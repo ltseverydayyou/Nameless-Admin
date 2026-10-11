@@ -5335,9 +5335,9 @@
         "devproducts",
         "products"
       ],
-      "usage": "devproducts (products)",
-      "args": "",
-      "desc": "Lists Developer Products"
+      "usage": "devproducts [id] (products)",
+      "args": "[id]",
+      "desc": "List products, capture prompts, and send fake purchase completion signals"
     },
     {
       "name": "gamepasses",
@@ -5345,9 +5345,9 @@
         "gamepasses",
         "passes"
       ],
-      "usage": "gamepasses (passes)",
-      "args": "",
-      "desc": "Prompt & list Game Passes (manual IDs)"
+      "usage": "gamepasses [id] (passes)",
+      "args": "[id]",
+      "desc": "List game passes, capture prompts, and send fake purchase completion signals"
     },
     {
       "name": "listen",

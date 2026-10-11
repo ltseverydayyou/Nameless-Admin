@@ -1,2299 +1,694 @@
-cmd.add({"devproducts","products"},{"devproducts (products)","Lists Developer Products"},function()
-	do
-		if NA_DEVPROD_GUI and NA_DEVPROD_GUI.Parent then NA_DEVPROD_GUI:Destroy() end
-		const LocalPlayer=Services.Players.LocalPlayer
-		const GROUP="DevProductsGUI"
-		NAlib.disconnect(GROUP)
+do
+	const cfgs = {
+		product = {
+			title = "Developer Products";
+			gui = "NA_DEVPROD_GUI";
+			group = "DevProductsGUI";
+			method = "SignalPromptProductPurchaseFinished";
+			event = "PromptProductPurchaseFinished";
+			request = "PromptProductPurchaseRequested";
+			info = Enum.InfoType.Product;
+		};
+		pass = {
+			title = "Game Passes";
+			gui = "NA_GAMEPASS_GUI";
+			group = "GamePassesGUI";
+			method = "SignalPromptGamePassPurchaseFinished";
+			event = "PromptGamePassPurchaseFinished";
+			request = "PromptGamePassPurchaseRequested";
+			info = Enum.InfoType.GamePass;
+		};
+	}
+	const live = {}
+	const colors = {
+		back = Color3.fromRGB(18, 23, 32);
+		panel = Color3.fromRGB(24, 31, 44);
+		text = Color3.fromRGB(242, 246, 252);
+		muted = Color3.fromRGB(151, 167, 191);
+		accent = Color3.fromRGB(23, 132, 101);
+		danger = Color3.fromRGB(135, 46, 62);
+		stroke = Color3.fromRGB(86, 104, 132);
+	}
+	const modes = { "Auto", "Native", "Local" }
+	const ctrl = {}
+	ctrl.__index = ctrl
 
-		const COLORS={
-			Back=Color3.fromRGB(9,12,18),
-			Window=Color3.fromRGB(18,23,32),
-			Header=Color3.fromRGB(22,28,40),
-			Panel=Color3.fromRGB(16,20,29),
-			PanelSoft=Color3.fromRGB(24,31,44),
-			Card=Color3.fromRGB(24,31,44),
-			CardAlt=Color3.fromRGB(19,24,34),
-			Stroke=Color3.fromRGB(86,104,132),
-			Text=Color3.fromRGB(242,246,252),
-			Muted=Color3.fromRGB(151,167,191),
-			Accent=Color3.fromRGB(35,198,144),
-			AccentDark=Color3.fromRGB(23,132,101),
-			Loop=Color3.fromRGB(76,89,112),
-			LoopDark=Color3.fromRGB(58,69,88),
-			Danger=Color3.fromRGB(191,80,93),
-			DangerDark=Color3.fromRGB(135,46,62)
-		}
-
-		const function addTextConstraint(obj,minSize,maxSize)
-			const constraint=InstanceNew("UITextSizeConstraint",obj)
-			constraint.MinTextSize=minSize
-			constraint.MaxTextSize=maxSize
-			return constraint
+	const function idNum(value)
+		if type(value) == "string" then
+			value = value:match("^%s*(%d+)%s*$")
 		end
-
-		const function addGradient(obj,colorA,colorB,rotation)
-			const gradient=InstanceNew("UIGradient",obj)
-			gradient.Color=ColorSequence.new(colorA,colorB)
-			gradient.Rotation=rotation or 90
-			return gradient
+		const id = tonumber(value)
+		if not id or id ~= id or id < 1 or id > 9007199254740991 or id % 1 ~= 0 then
+			return nil
 		end
-
-		const function stylePill(obj,radius,strokeTransparency)
-			const corner=InstanceNew("UICorner",obj)
-			corner.CornerRadius=UDim.new(0, 6)
-			const stroke=InstanceNew("UIStroke",obj)
-			stroke.Color=COLORS.Stroke
-			stroke.Thickness=1
-			stroke.Transparency=strokeTransparency or 0.45
-			return stroke
-		end
-
-		const function styleButton(btn,colorA,colorB,textColor)
-			btn.AutoButtonColor=false
-			btn.TextColor3=textColor or COLORS.Text
-			btn.Font=Enum.Font.GothamSemibold
-			btn.TextScaled=true
-			const stroke=stylePill(btn,12,0.35)
-			const gradient=addGradient(btn,colorA,colorB,0)
-			addTextConstraint(btn,11,18)
-			return stroke,gradient
-		end
-
-		const function tween(obj,goal,duration)
-			pcall(function()
-				Services.TweenService:Create(obj,TweenInfo.new(duration or 0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),goal):Play()
-			end)
-		end
-
-		const function getViewport()
-			const cam=Services.Workspace.CurrentCamera
-			if cam and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0 then
-				return cam.ViewportSize
-			end
-			return Vector2.new(1280,720)
-		end
-
-		const function isCompactViewport(vp)
-			const touchOnly=Services.UserInputService and Services.UserInputService.TouchEnabled and not (Services.UserInputService.KeyboardEnabled or Services.UserInputService.MouseEnabled)
-			return vp.X < 760 or (touchOnly and vp.X < 980)
-		end
-
-		const gui=InstanceNew("ScreenGui")
-		gui.IgnoreGuiInset=true
-		gui.ResetOnSpawn=false
-		NAgui.NAProtection(gui)
-		NAgui.NaProtectUI(gui)
-		NA_DEVPROD_GUI=gui
-
-		const backdrop=InstanceNew("Frame",gui)
-		backdrop.BackgroundColor3=COLORS.Back
-		backdrop.BackgroundTransparency=1
-		backdrop.BorderSizePixel=0
-		backdrop.Size=UDim2.fromScale(1,1)
-		backdrop.ZIndex=0
-
-		const shadow=InstanceNew("Frame",gui)
-		shadow.BackgroundColor3=Color3.new(0,0,0)
-		shadow.BackgroundTransparency=0.5
-		shadow.BorderSizePixel=0
-		shadow.ZIndex=1
-		stylePill(shadow,28,1)
-
-		const win=InstanceNew("Frame",gui)
-		win.BackgroundColor3=COLORS.Window
-		win.BorderSizePixel=0
-		win.ClipsDescendants=true
-		win.ZIndex=2
-		NAgui.NAProtection(win)
-		const winStroke=stylePill(win,28,0.2)
-		winStroke.Color=COLORS.Stroke
-		addGradient(win,Color3.fromRGB(26,35,49),Color3.fromRGB(13,17,24),90)
-
-		const header=InstanceNew("Frame",win)
-		header.BackgroundColor3=COLORS.Header
-		header.BorderSizePixel=0
-		header.ZIndex=3
-		stylePill(header,24,0.32)
-		addGradient(header,Color3.fromRGB(31,41,59),Color3.fromRGB(21,27,39),0)
-
-		const headerMask=InstanceNew("Frame",header)
-		headerMask.BackgroundTransparency=1
-		headerMask.ZIndex=4
-		NAgui.draggerV2(win,headerMask)
-
-		const title=InstanceNew("TextLabel",header)
-		title.BackgroundTransparency=1
-		title.Font=Enum.Font.GothamBold
-		title.TextXAlignment=Enum.TextXAlignment.Left
-		title.TextColor3=COLORS.Text
-		title.Text="Developer Products"
-		title.TextScaled=true
-		title.ZIndex=4
-		addTextConstraint(title,14,26)
-
-		const countBadge=InstanceNew("TextLabel",header)
-		countBadge.BackgroundColor3=COLORS.PanelSoft
-		countBadge.TextColor3=COLORS.Text
-		countBadge.Font=Enum.Font.GothamSemibold
-		countBadge.Text="0 items"
-		countBadge.TextScaled=true
-		countBadge.ZIndex=4
-		stylePill(countBadge,11,0.38)
-		addTextConstraint(countBadge,10,14)
-
-		const topButtons=InstanceNew("Frame",header)
-		topButtons.BackgroundTransparency=1
-		topButtons.ZIndex=4
-
-		const minimize=InstanceNew("TextButton",topButtons)
-		minimize.Text="-"
-		minimize.BackgroundColor3=COLORS.PanelSoft
-		minimize.ZIndex=5
-		styleButton(minimize,Color3.fromRGB(65,76,95),Color3.fromRGB(46,54,68))
-
-		const close=InstanceNew("TextButton",topButtons)
-		close.Text="X"
-		close.BackgroundColor3=COLORS.PanelSoft
-		close.ZIndex=5
-		styleButton(close,Color3.fromRGB(170,71,82),Color3.fromRGB(128,45,57))
-
-		const controls=InstanceNew("Frame",win)
-		controls.BackgroundColor3=COLORS.Panel
-		controls.BorderSizePixel=0
-		controls.ZIndex=3
-		stylePill(controls,22,0.28)
-
-		const actionsRow=InstanceNew("Frame",controls)
-		actionsRow.BackgroundTransparency=1
-		actionsRow.ZIndex=4
-
-		const refresh=InstanceNew("TextButton",actionsRow)
-		refresh.Text="Refresh"
-		refresh.ZIndex=5
-		styleButton(refresh,Color3.fromRGB(70,88,114),Color3.fromRGB(50,62,82))
-
-		const buyAll=InstanceNew("TextButton",actionsRow)
-		buyAll.Text="Buy All"
-		buyAll.ZIndex=5
-		styleButton(buyAll,Color3.fromRGB(52,161,128),Color3.fromRGB(31,115,93))
-
-		const interval=InstanceNew("TextBox",actionsRow)
-		interval.PlaceholderText="Interval (s)"
-		interval.Text="0.1"
-		interval.ClearTextOnFocus=false
-		interval.TextXAlignment=Enum.TextXAlignment.Center
-		interval.Font=Enum.Font.GothamSemibold
-		interval.TextColor3=COLORS.Text
-		interval.PlaceholderColor3=COLORS.Muted
-		interval.BackgroundColor3=COLORS.PanelSoft
-		interval.TextScaled=true
-		interval.ZIndex=5
-		stylePill(interval,12,0.36)
-		addTextConstraint(interval,11,17)
-
-		const searchWrap=InstanceNew("Frame",controls)
-		searchWrap.BackgroundColor3=COLORS.PanelSoft
-		searchWrap.BorderSizePixel=0
-		searchWrap.ZIndex=4
-		stylePill(searchWrap,14,0.4)
-
-		const search=InstanceNew("TextBox",searchWrap)
-		search.BackgroundTransparency=1
-		search.PlaceholderText="Search by name or product ID"
-		search.Text=""
-		search.ClearTextOnFocus=false
-		search.TextXAlignment=Enum.TextXAlignment.Left
-		search.Font=Enum.Font.Gotham
-		search.TextColor3=COLORS.Text
-		search.PlaceholderColor3=COLORS.Muted
-		search.TextScaled=true
-		search.ZIndex=5
-		addTextConstraint(search,11,18)
-
-		const status=InstanceNew("TextLabel",controls)
-		status.BackgroundTransparency=1
-		status.Font=Enum.Font.Gotham
-		status.TextXAlignment=Enum.TextXAlignment.Left
-		status.TextColor3=COLORS.Muted
-		status.Text="Ready."
-		status.TextScaled=true
-		status.ZIndex=4
-		addTextConstraint(status,10,14)
-
-		const body=InstanceNew("Frame",win)
-		body.BackgroundColor3=COLORS.Panel
-		body.BorderSizePixel=0
-		body.ClipsDescendants=true
-		body.ZIndex=3
-		stylePill(body,24,0.28)
-
-		const list=InstanceNew("ScrollingFrame",body)
-		list.Active=true
-		list.BackgroundTransparency=1
-		list.BorderSizePixel=0
-		list.Position=UDim2.fromOffset(10,10)
-		list.Size=UDim2.new(1,-20,1,-20)
-		list.ScrollBarThickness=6
-		list.CanvasSize=UDim2.new()
-		list.ScrollingDirection=Enum.ScrollingDirection.Y
-		list.ScrollBarImageColor3=Color3.fromRGB(102,123,156)
-		list.ZIndex=4
-
-		const layout=InstanceNew("UIListLayout",list)
-		layout.Padding=UDim.new(0,10)
-		layout.SortOrder=Enum.SortOrder.LayoutOrder
-
-		const listPadding=InstanceNew("UIPadding",list)
-		listPadding.PaddingTop=UDim.new(0,2)
-		listPadding.PaddingBottom=UDim.new(0,2)
-		listPadding.PaddingLeft=UDim.new(0,2)
-		listPadding.PaddingRight=UDim.new(0,2)
-
-		local minimized=false
-		local isCompact=false
-		local fullSize=UDim2.fromOffset(760,600)
-		local miniSize=UDim2.fromOffset(760,118)
-		local didInitialCenter=false
-		const rows={}
-		const rowLayouts={}
-		const allItems={}
-		const loops={}
-		local fetching=false
-
-		const function setCanvas()
-			list.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y+18)
-		end
-		NAlib.connect(GROUP,layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(setCanvas))
-
-		const function updateCountText(visibleCount,totalCount)
-			totalCount=totalCount or #allItems
-			if totalCount <= 0 then
-				countBadge.Text="0 items"
-			elseif visibleCount and visibleCount ~= totalCount then
-				countBadge.Text=Format("%d / %d items",visibleCount,totalCount)
-			else
-				countBadge.Text=Format("%d items",totalCount)
-			end
-		end
-
-		const function notify(m,t)
-			if DoNotif then
-				DoNotif(m,t or 4,"DevProducts")
-			else
-				warn("[DevProducts] "..m)
-			end
-			status.Text=m
-		end
-
-		const function stopAllLoops()
-			for _,state in loops do
-				state.running=false
-			end
-			table.clear(loops)
-		end
-
-		const function setLoopVisual(rowData,active)
-			if not (rowData and rowData.loopBtn and rowData.loopGradient) then return end
-			rowData.loopBtn.Text=active and "Stop Loop" or "Loop Buy"
-			if active then
-				rowData.loopBtn.BackgroundColor3=COLORS.Danger
-				rowData.loopGradient.Color=ColorSequence.new(COLORS.Danger,COLORS.DangerDark)
-			else
-				rowData.loopBtn.BackgroundColor3=COLORS.Loop
-				rowData.loopGradient.Color=ColorSequence.new(COLORS.Loop,COLORS.LoopDark)
-			end
-		end
-
-		const function updatePriceText(rowData,price)
-			if rowData then
-				rowData.priceBadge.Text=price and (tostring(price).." R$") or "Price N/A"
-			end
-		end
-
-		const function parseInterval()
-			local v=tonumber(interval.Text) or tonumber(Match(interval.Text or "","%d*%.?%d+")) or 0.1
-			if v < 0 then v=0 end
-			return v
-		end
-
-		const function fireProductPurchaseSignals(id)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptProductPurchaseFinished", LocalPlayer.UserId, id, true)
-			end)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptBulkPurchaseFinished", LocalPlayer.UserId, id, true)
-			end)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptPurchaseFinished", LocalPlayer.UserId, id, true)
-			end)
-		end
-
-		const function clearList()
-			for _,ch in list:GetChildren() do
-				if ch:IsA("Frame") then
-					ch:Destroy()
-				end
-			end
-			table.clear(rows)
-			table.clear(rowLayouts)
-			setCanvas()
-			updateCountText(0,0)
-		end
-
-		const function updateWindowLayout()
-			const vp=getViewport()
-			isCompact=isCompactViewport(vp)
-			const width=isCompact and math.clamp(vp.X-28,320,540) or math.clamp(vp.X-120,640,860)
-			const height=isCompact and math.clamp(math.floor(vp.Y*0.76),430,620) or math.clamp(math.floor(vp.Y*0.82),500,700)
-			const headerH=isCompact and 72 or 68
-			const controlsH=isCompact and 124 or 118
-
-			fullSize=UDim2.fromOffset(width,height)
-			miniSize=UDim2.fromOffset(width,isCompact and 116 or 108)
-
-			win.Size=minimized and miniSize or fullSize
-			shadow.Size=win.Size
-			if not didInitialCenter then
-				NAmanage.centerFrame(win)
-				didInitialCenter=true
-			end
-			shadow.Position=win.Position
-
-			header.Size=UDim2.new(1,0,0,headerH)
-			headerMask.Size=UDim2.new(1,-24,1,-16)
-			headerMask.Position=UDim2.fromOffset(12,8)
-
-			title.Position=UDim2.fromOffset(18,12)
-			title.Size=UDim2.new(1,-130,0,isCompact and 28 or 30)
-
-			countBadge.Position=UDim2.fromOffset(18,isCompact and 42 or 40)
-			countBadge.Size=UDim2.fromOffset(isCompact and 112 or 120,22)
-
-			topButtons.Position=UDim2.new(1,-90,0,12)
-			topButtons.Size=UDim2.fromOffset(72,34)
-			minimize.Position=UDim2.fromOffset(0,0)
-			minimize.Size=UDim2.fromOffset(34,34)
-			close.Position=UDim2.fromOffset(38,0)
-			close.Size=UDim2.fromOffset(34,34)
-
-			controls.Position=UDim2.fromOffset(16,headerH+12)
-			controls.Size=UDim2.new(1,-32,0,controlsH)
-
-			actionsRow.Position=UDim2.fromOffset(12,12)
-			actionsRow.Size=UDim2.new(1,-24,0,38)
-			if isCompact then
-				refresh.Position=UDim2.new(0,0,0,0)
-				refresh.Size=UDim2.new(0.33,-4,1,0)
-				buyAll.Position=UDim2.new(0.33,2,0,0)
-				buyAll.Size=UDim2.new(0.33,-4,1,0)
-				interval.Position=UDim2.new(0.66,4,0,0)
-				interval.Size=UDim2.new(0.34,-4,1,0)
-			else
-				refresh.Position=UDim2.fromOffset(0,0)
-				refresh.Size=UDim2.fromOffset(116,38)
-				buyAll.Position=UDim2.fromOffset(124,0)
-				buyAll.Size=UDim2.fromOffset(124,38)
-				interval.Size=UDim2.fromOffset(138,38)
-				interval.Position=UDim2.new(1,-138,0,0)
-			end
-
-			searchWrap.Position=UDim2.fromOffset(12,58)
-			searchWrap.Size=UDim2.new(1,-24,0,38)
-			search.Position=UDim2.fromOffset(12,0)
-			search.Size=UDim2.new(1,-24,1,0)
-
-			status.Position=UDim2.fromOffset(14,102)
-			status.Size=UDim2.new(1,-28,0,14)
-
-			body.Position=UDim2.fromOffset(16,headerH+controlsH+24)
-			body.Size=UDim2.new(1,-32,1,-(headerH+controlsH+40))
-
-			for _,updateRow in rowLayouts do
-				updateRow(isCompact)
-			end
-			setCanvas()
-		end
-
-		const function makeChip(parent,text)
-			const chip=InstanceNew("TextLabel",parent)
-			chip.BackgroundColor3=COLORS.CardAlt
-			chip.TextColor3=COLORS.Text
-			chip.Font=Enum.Font.GothamSemibold
-			chip.Text=text
-			chip.TextScaled=true
-			chip.Size=UDim2.fromOffset(96,24)
-			chip.ZIndex=5
-			stylePill(chip,10,0.44)
-			addTextConstraint(chip,9,13)
-			return chip
-		end
-
-		const function makeRow(info)
-			const id=info.ProductId
-			const row=InstanceNew("Frame",list)
-			row.BackgroundColor3=COLORS.Card
-			row.BorderSizePixel=0
-			row.ZIndex=4
-			stylePill(row,20,0.32)
-			addGradient(row,Color3.fromRGB(30,39,55),Color3.fromRGB(20,26,36),90)
-
-			const inner=InstanceNew("Frame",row)
-			inner.BackgroundTransparency=1
-			inner.ZIndex=5
-
-			const nameL=InstanceNew("TextLabel",inner)
-			nameL.BackgroundTransparency=1
-			nameL.Font=Enum.Font.GothamSemibold
-			nameL.TextXAlignment=Enum.TextXAlignment.Left
-			nameL.TextYAlignment=Enum.TextYAlignment.Top
-			nameL.TextColor3=COLORS.Text
-			nameL.Text=info.Name or ("Product "..id)
-			nameL.TextWrapped=true
-			nameL.TextScaled=true
-			nameL.ZIndex=6
-			addTextConstraint(nameL,12,20)
-
-			const metaRow=InstanceNew("Frame",inner)
-			metaRow.BackgroundTransparency=1
-			metaRow.ZIndex=6
-			const metaLayout=InstanceNew("UIListLayout",metaRow)
-			metaLayout.FillDirection=Enum.FillDirection.Horizontal
-			metaLayout.VerticalAlignment=Enum.VerticalAlignment.Center
-			metaLayout.SortOrder=Enum.SortOrder.LayoutOrder
-			metaLayout.Padding=UDim.new(0,8)
-
-			const idBadge=makeChip(metaRow,"ID "..tostring(id))
-			idBadge.LayoutOrder=1
-			const priceBadge=makeChip(metaRow,info.PriceInRobux and (tostring(info.PriceInRobux).." R$") or "Price N/A")
-			priceBadge.LayoutOrder=2
-
-			const buttons=InstanceNew("Frame",row)
-			buttons.BackgroundTransparency=1
-			buttons.ZIndex=6
-
-			const purchase=InstanceNew("TextButton",buttons)
-			purchase.Text="Purchase"
-			purchase.ZIndex=7
-			styleButton(purchase,COLORS.Accent,COLORS.AccentDark)
-
-			const loopBtn=InstanceNew("TextButton",buttons)
-			loopBtn.Text="Loop Buy"
-			loopBtn.ZIndex=7
-			local _,loopGradient=styleButton(loopBtn,COLORS.Loop,COLORS.LoopDark)
-
-			const rowData={
-				frame=row,
-				info=info,
-				nameL=nameL,
-				idBadge=idBadge,
-				priceBadge=priceBadge,
-				purchase=purchase,
-				loopBtn=loopBtn,
-				loopGradient=loopGradient
-			}
-
-			const function updateRowLayout(compact)
-				if compact then
-					row.Size=UDim2.new(1,0,0,114)
-					inner.Position=UDim2.fromOffset(14,12)
-					inner.Size=UDim2.new(1,-28,0,56)
-					nameL.Position=UDim2.fromOffset(0,0)
-					nameL.Size=UDim2.new(1,0,0,28)
-					metaRow.Position=UDim2.fromOffset(0,34)
-					metaRow.Size=UDim2.new(1,0,0,24)
-					buttons.Position=UDim2.fromOffset(14,72)
-					buttons.Size=UDim2.new(1,-28,0,30)
-					purchase.Position=UDim2.new(0,0,0,0)
-					purchase.Size=UDim2.new(0.5,-4,1,0)
-					loopBtn.Position=UDim2.new(0.5,4,0,0)
-					loopBtn.Size=UDim2.new(0.5,-4,1,0)
-				else
-					row.Size=UDim2.new(1,0,0,92)
-					inner.Position=UDim2.fromOffset(16,14)
-					inner.Size=UDim2.new(1,-156,1,-28)
-					nameL.Position=UDim2.fromOffset(0,0)
-					nameL.Size=UDim2.new(1,0,0,26)
-					metaRow.Position=UDim2.fromOffset(0,34)
-					metaRow.Size=UDim2.new(1,0,0,24)
-					buttons.Position=UDim2.new(1,-128,0.5,-37)
-					buttons.Size=UDim2.fromOffset(112,74)
-					purchase.Position=UDim2.fromOffset(0,0)
-					purchase.Size=UDim2.new(1,0,0,34)
-					loopBtn.Position=UDim2.fromOffset(0,40)
-					loopBtn.Size=UDim2.new(1,0,0,34)
-				end
-			end
-
-			rowData.updateLayout=updateRowLayout
-			rowLayouts[id]=updateRowLayout
-			updateRowLayout(isCompact)
-			setLoopVisual(rowData,false)
-
-			NAlib.connect(GROUP, MouseButtonFix(purchase,function()
-				fireProductPurchaseSignals(id)
-			end))
-
-			NAlib.connect(GROUP, MouseButtonFix(loopBtn,function()
-				local state=loops[id]
-				if state and state.running then
-					state.running=false
-					setLoopVisual(rowData,false)
-				else
-					state={running=true}
-					loops[id]=state
-					setLoopVisual(rowData,true)
-					SpawnCall(function()
-						while state.running do
-							fireProductPurchaseSignals(id)
-							Wait(parseInterval())
-						end
-						if rowData.frame and rowData.frame.Parent then
-							setLoopVisual(rowData,false)
-						end
-						loops[id]=nil
-					end)
-				end
-			end))
-
-			rows[id]=rowData
-
-			SpawnCall(function()
-				local ok,pi=pcall(function()
-					return __lt.cm("MarketplaceService", "GetProductInfo", id,Enum.InfoType.Product)
-				end)
-				if ok and type(pi)=="table" and rows[id] and rows[id].frame and rows[id].frame.Parent then
-					info.Name=pi.Name or info.Name
-					info.PriceInRobux=pi.PriceInRobux
-					nameL.Text=info.Name or nameL.Text
-					updatePriceText(rowData,pi.PriceInRobux)
-				end
-			end)
-		end
-
-		const function applyFilter(q)
-			q=Lower(q or "")
-			local visibleCount=0
-			for _,info in allItems do
-				const rowData=rows[info.ProductId]
-				if rowData then
-					const nameText=Lower(info.Name or rowData.nameL.Text or "")
-					const idText=tostring(info.ProductId)
-					const visible=(q=="" or Find(nameText,q,1,true)~=nil or Find(idText,q,1,true)~=nil)
-					rowData.frame.Visible=visible
-					if visible then
-						visibleCount=visibleCount+1
-					end
-				end
-			end
-			updateCountText(visibleCount,#allItems)
-			setCanvas()
-		end
-
-		const function fetchAll()
-			if fetching then return end
-			fetching=true
-			stopAllLoops()
-			clearList()
-			table.clear(allItems)
-			notify("Loading developer products...")
-
-			local ok,pagesOrErr=pcall(function()
-				return __lt.cm("MarketplaceService", "GetDeveloperProductsAsync")
-			end)
-			if not ok then
-				notify("Failed to get pages: "..tostring(pagesOrErr),8)
-				fetching=false
-				return
-			end
-
-			const pages=pagesOrErr
-			while true do
-				local pageOk,pageRes=pcall(function()
-					return pages:GetCurrentPage()
-				end)
-				if not pageOk then
-					notify("Page error: "..tostring(pageRes),8)
-					break
-				end
-
-				for _,entry in pageRes do
-					const id=entry.ProductId or entry.DeveloperProductId
-					if id then
-						Insert(allItems,{
-							ProductId=id,
-							Name=entry.Name,
-							PriceInRobux=entry.PriceInRobux
-						})
-					end
-				end
-
-				if pages.IsFinished then break end
-
-				local advanceOk,advanceErr=pcall(function()
-					pages:AdvanceToNextPageAsync()
-				end)
-				if not advanceOk then
-					notify("Advance failed: "..tostring(advanceErr),8)
-					break
-				end
-				Wait()
-			end
-
-			table.sort(allItems,function(a,b)
-				const an=Lower(a.Name or ("Product "..tostring(a.ProductId)))
-				const bn=Lower(b.Name or ("Product "..tostring(b.ProductId)))
-				return an < bn
-			end)
-
-			for _,info in allItems do
-				makeRow(info)
-				Wait()
-			end
-
-			applyFilter(search.Text)
-			notify(Format("Loaded %d developer product(s).",#allItems))
-			fetching=false
-		end
-
-		NAlib.connect(GROUP, MouseButtonFix(close,function()
-			stopAllLoops()
-			NAlib.disconnect(GROUP)
-			pcall(gui.Destroy,gui)
-			NA_DEVPROD_GUI=nil
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(minimize,function()
-			minimized=not minimized
-			controls.Visible=not minimized
-			body.Visible=not minimized
-			minimize.Text=minimized and "+" or "-"
-			const target=minimized and miniSize or fullSize
-			tween(win,{Size=target},0.18)
-			tween(shadow,{Size=target},0.18)
-			shadow.Position=win.Position
-		end))
-
-		NAlib.connect(GROUP,win:GetPropertyChangedSignal("Position"):Connect(function()
-			shadow.Position=win.Position
-		end))
-
-		const cam=Services.Workspace.CurrentCamera
-		if cam then
-			NAlib.connect(GROUP,cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-				updateWindowLayout()
-			end))
-		end
-
-		NAlib.connect(GROUP,search:GetPropertyChangedSignal("Text"):Connect(function()
-			applyFilter(search.Text)
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(refresh,function()
-			search.Text=""
-			fetchAll()
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(buyAll,function()
-			if #allItems==0 then return end
-			const delayS=parseInterval()
-			SpawnCall(function()
-				for _,info in allItems do
-					fireProductPurchaseSignals(info.ProductId)
-					Wait(delayS)
-				end
-			end)
-		end))
-
-		updateWindowLayout()
-		fetchAll()
-		return
-	end
-	if NA_DEVPROD_GUI and NA_DEVPROD_GUI.Parent then NA_DEVPROD_GUI:Destroy() end
-	const GROUP="DevProductsGUI"
-	NAlib.disconnect(GROUP)
-
-	const gui=InstanceNew("ScreenGui")
-	NAgui.NAProtection(gui)
-	NAgui.NaProtectUI(gui)
-	NA_DEVPROD_GUI=gui
-
-	const shadow=InstanceNew("Frame",gui)
-	shadow.BackgroundColor3=Color3.fromRGB(0,0,0)
-	shadow.BackgroundTransparency=0.6
-	shadow.BorderSizePixel=0
-	shadow.Size=UDim2.fromOffset(680,600)
-	shadow.ZIndex=0
-	const shCorner=InstanceNew("UICorner",shadow); shCorner.CornerRadius=UDim.new(0, 6)
-
-	const win=InstanceNew("Frame",gui)
-	win.BackgroundColor3=Color3.fromRGB(20,20,20)
-	win.BorderSizePixel=0
-	win.Size=UDim2.fromOffset(680,600)
-	win.ZIndex=1
-	NAgui.NAProtection(win)
-	NAmanage.centerFrame(win)
-	shadow.Position=win.Position
-	NAlib.connect(GROUP,win:GetPropertyChangedSignal("Position"):Connect(function() shadow.Position=win.Position end))
-
-	const corner=InstanceNew("UICorner",win)
-	corner.CornerRadius=UDim.new(0, 6)
-	const stroke=InstanceNew("UIStroke",win)
-	stroke.Thickness=1
-	stroke.Transparency=0.6
-	stroke.Color=Color3.fromRGB(255,255,255)
-
-	const top=InstanceNew("Frame",win)
-	top.BackgroundColor3=Color3.fromRGB(26,26,26)
-	top.Size=UDim2.new(1,0,0,60)
-	top.BorderSizePixel=0
-	const topCorner=InstanceNew("UICorner",top); topCorner.CornerRadius=UDim.new(0, 6)
-	const topMask=InstanceNew("Frame",top); topMask.BackgroundTransparency=1; topMask.Size=UDim2.new(1,-24,1,-16); topMask.Position=UDim2.fromOffset(12,8)
-	NAgui.draggerV2(win,topMask)
-
-	const title=InstanceNew("TextLabel",top)
-	title.BackgroundTransparency=1
-	title.Position=UDim2.fromOffset(20,0)
-	title.Size=UDim2.new(1,-260,1,0)
-	title.Font=Enum.Font.GothamBold
-	title.TextXAlignment=Enum.TextXAlignment.Left
-	title.TextColor3=Color3.fromRGB(240,240,240)
-	title.Text="Developer Products"
-	title.TextScaled=true
-
-	const close=InstanceNew("TextButton",top)
-	close.Size=UDim2.fromOffset(36,36)
-	close.Position=UDim2.new(1,-44,0.5,-18)
-	close.Text="X"
-	close.Font=Enum.Font.GothamBold
-	close.BackgroundColor3=Color3.fromRGB(50,50,50)
-	close.TextColor3=Color3.fromRGB(255,255,255)
-	close.TextScaled=true
-	const closeCorner=InstanceNew("UICorner",close); closeCorner.CornerRadius=UDim.new(0, 6)
-
-	const minimize=InstanceNew("TextButton",top)
-	minimize.Size=UDim2.fromOffset(36,36)
-	minimize.Position=UDim2.new(1,-88,0.5,-18)
-	minimize.Text="-"
-	minimize.Font=Enum.Font.GothamBold
-	minimize.BackgroundColor3=Color3.fromRGB(50,50,50)
-	minimize.TextColor3=Color3.fromRGB(255,255,255)
-	minimize.TextScaled=true
-	const minCorner=InstanceNew("UICorner",minimize); minCorner.CornerRadius=UDim.new(0, 6)
-
-	const head=InstanceNew("Frame",win)
-	head.BackgroundColor3=Color3.fromRGB(20,20,20)
-	head.Position=UDim2.fromOffset(16,68)
-	head.Size=UDim2.new(1,-32,0,48)
-	head.BorderSizePixel=0
-	const headCorner=InstanceNew("UICorner",head); headCorner.CornerRadius=UDim.new(0, 6)
-	const headStroke=InstanceNew("UIStroke",head); headStroke.Thickness=1; headStroke.Transparency=0.7
-
-	const refresh=InstanceNew("TextButton",head)
-	refresh.Size=UDim2.fromOffset(104,34)
-	refresh.Position=UDim2.fromOffset(8,7)
-	refresh.Text="Refresh"
-	refresh.Font=Enum.Font.GothamMedium
-	refresh.BackgroundColor3=Color3.fromRGB(56,56,56)
-	refresh.TextColor3=Color3.fromRGB(255,255,255)
-	refresh.TextScaled=true
-	const rCorner=InstanceNew("UICorner",refresh); rCorner.CornerRadius=UDim.new(0, 6)
-
-	const search=InstanceNew("TextBox",head)
-	search.Size=UDim2.new(1,-372,0,34)
-	search.Position=UDim2.fromOffset(120,7)
-	search.PlaceholderText="Search by name or ID"
-	search.ClearTextOnFocus=false
-	search.TextXAlignment=Enum.TextXAlignment.Left
-	search.Text=""
-	search.Font=Enum.Font.Gotham
-	search.BackgroundColor3=Color3.fromRGB(34,34,34)
-	search.TextColor3=Color3.fromRGB(230,230,230)
-	search.TextScaled=true
-	const sCorner=InstanceNew("UICorner",search); sCorner.CornerRadius=UDim.new(0, 6)
-
-	const buyAll=InstanceNew("TextButton",head)
-	buyAll.Size=UDim2.fromOffset(108,34)
-	buyAll.Position=UDim2.new(1,-244,0,7)
-	buyAll.Text="Buy All"
-	buyAll.Font=Enum.Font.GothamMedium
-	buyAll.BackgroundColor3=Color3.fromRGB(70,70,110)
-	buyAll.TextColor3=Color3.fromRGB(255,255,255)
-	buyAll.TextScaled=true
-	const bCorner=InstanceNew("UICorner",buyAll); bCorner.CornerRadius=UDim.new(0, 6)
-
-	const interval=InstanceNew("TextBox",head)
-	interval.Size=UDim2.fromOffset(120,34)
-	interval.Position=UDim2.new(1,-124,0,7)
-	interval.PlaceholderText="Interval (s)"
-	interval.Text="0.1"
-	interval.ClearTextOnFocus=false
-	interval.TextXAlignment=Enum.TextXAlignment.Center
-	interval.Font=Enum.Font.GothamMedium
-	interval.BackgroundColor3=Color3.fromRGB(34,34,34)
-	interval.TextColor3=Color3.fromRGB(255,255,255)
-	interval.TextScaled=true
-	const iCorner=InstanceNew("UICorner",interval); iCorner.CornerRadius=UDim.new(0, 6)
-
-	const status=InstanceNew("TextLabel",win)
-	status.BackgroundTransparency=1
-	status.Size=UDim2.new(1,-32,0,20)
-	status.Position=UDim2.fromOffset(16,116)
-	status.Font=Enum.Font.Gotham
-	status.TextXAlignment=Enum.TextXAlignment.Left
-	status.TextColor3=Color3.fromRGB(190,190,190)
-	status.Text="Ready."
-	status.TextScaled=true
-
-	const body=InstanceNew("Frame",win)
-	body.BackgroundColor3=Color3.fromRGB(16,16,16)
-	body.Position=UDim2.fromOffset(16,140)
-	body.Size=UDim2.new(1,-32,1,-156)
-	body.BorderSizePixel=0
-	const bodyCorner=InstanceNew("UICorner",body); bodyCorner.CornerRadius=UDim.new(0, 6)
-	const bodyStroke=InstanceNew("UIStroke",body); bodyStroke.Thickness=1; bodyStroke.Transparency=0.75
-
-	const list=InstanceNew("ScrollingFrame",body)
-	list.BackgroundTransparency=1
-	list.BorderSizePixel=0
-	list.Position=UDim2.fromOffset(10,10)
-	list.Size=UDim2.new(1,-20,1,-20)
-	list.ScrollBarThickness=6
-	list.CanvasSize=UDim2.new()
-
-	const layout=InstanceNew("UIListLayout",list)
-	layout.Padding=UDim.new(0,10)
-	layout.SortOrder=Enum.SortOrder.LayoutOrder
-
-	const padding=InstanceNew("UIPadding",list)
-	padding.PaddingTop=UDim.new(0,2)
-	padding.PaddingBottom=UDim.new(0,2)
-	padding.PaddingLeft=UDim.new(0,2)
-	padding.PaddingRight=UDim.new(0,2)
-
-	local minimized=false
-	const fullSize=win.Size
-	const miniSize=UDim2.fromOffset(520,140)
-
-	const function notify(m,t) if DoNotif then DoNotif(m,t or 4,"DevProducts") else warn("[DevProducts] "..m) end status.Text=m end
-	const function setCanvas() list.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y+16) end
-	NAlib.connect(GROUP,layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(setCanvas))
-
-	local loops={}
-	const function stopAllLoops() for _,l in loops do l.running=false end loops={} end
-
-	NAlib.connect(GROUP, MouseButtonFix(close, function()
-		stopAllLoops()
-		NAlib.disconnect(GROUP)
-		pcall(gui.Destroy,gui)
-		NA_DEVPROD_GUI=nil
-	end))
-
-	NAlib.connect(GROUP, MouseButtonFix(minimize, function()
-		if minimized then
-			minimized=false
-			body.Visible=true
-			status.Visible=true
-			__lt.cm("TweenService", "Create", win,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=fullSize}):Play()
-			__lt.cm("TweenService", "Create", shadow,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=fullSize}):Play()
-			minimize.Text="-"
-		else
-			minimized=true
-			body.Visible=false
-			status.Visible=false
-			__lt.cm("TweenService", "Create", win,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=miniSize}):Play()
-			__lt.cm("TweenService", "Create", shadow,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=miniSize}):Play()
-			minimize.Text="+"
-		end
-	end))
-
-	const cam=Services.Workspace.CurrentCamera
-	if cam then
-		NAlib.connect(GROUP,cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-			NAmanage.centerFrame(win)
-			shadow.Position=win.Position
-		end))
+		return id
 	end
 
-	const rows={}
-	const allItems={}
-
-	const function clearList()
-		for _,ch in list:GetChildren() do if ch:IsA("Frame") then ch:Destroy() end end
-		table.clear(rows)
-		setCanvas()
+	const function short(value, limit)
+		const text = tostring(value or ""):gsub("%c", " ")
+		return #text > (limit or 140) and text:sub(1, (limit or 140) - 3).."..." or text
 	end
 
-	const function parseInterval()
-		local v=tonumber(interval.Text) or tonumber(Match(interval.Text or "","%d*%.?%d+")) or 0.1
-		if v<0 then v=0 end
-		return v
+	function ctrl:alive()
+		return self.on and self.gui and self.gui.Parent ~= nil
 	end
 
-	const function fireProductPurchaseSignals(id)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptProductPurchaseFinished", LocalPlayer.UserId, id, true)
-		end)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptBulkPurchaseFinished", LocalPlayer.UserId, id, true)
-		end)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptPurchaseFinished", LocalPlayer.UserId, id, true)
-		end)
+	function ctrl:bind(signal, fn, row)
+		const conn = signal:Connect(fn)
+		self.cons[conn] = true
+		if row then row.cons[conn] = true end
+		return conn
 	end
 
-	const function makeRow(info)
-		const id=info.ProductId
-		const row=InstanceNew("Frame",list)
-		row.BackgroundColor3=Color3.fromRGB(24,24,24)
-		row.BorderSizePixel=0
-		row.Size=UDim2.new(1,0,0,90)
-		const rCorner=InstanceNew("UICorner",row); rCorner.CornerRadius=UDim.new(0, 6)
-		const rStroke=InstanceNew("UIStroke",row); rStroke.Thickness=1; rStroke.Transparency=0.75
+	function ctrl:note(text)
+		if self:alive() then self.ui.status.Text = short(text, 200) end
+	end
 
-		const nameL=InstanceNew("TextLabel",row)
-		nameL.BackgroundTransparency=1
-		nameL.Position=UDim2.fromOffset(14,10)
-		nameL.Size=UDim2.new(1,-260,0,32)
-		nameL.Font=Enum.Font.GothamMedium
-		nameL.TextXAlignment=Enum.TextXAlignment.Left
-		nameL.TextColor3=Color3.fromRGB(245,245,245)
-		nameL.Text=info.Name or ("Product "..id)
-		nameL.TextScaled=true
-		nameL.TextWrapped=true
+	function ctrl:delay()
+		local secs = tonumber(self.ui.delay.Text)
+		if not secs or secs ~= secs or math.abs(secs) == math.huge then secs = 0.25 end
+		return math.clamp(secs, 0.05, 60)
+	end
 
-		const sub=InstanceNew("TextLabel",row)
-		sub.BackgroundTransparency=1
-		sub.Position=UDim2.fromOffset(14,46)
-		sub.Size=UDim2.new(1,-260,0,24)
-		sub.Font=Enum.Font.Gotham
-		sub.TextXAlignment=Enum.TextXAlignment.Left
-		sub.TextColor3=Color3.fromRGB(190,190,190)
-		sub.Text=Format("ID: %d  •  Price: %s",id,info.PriceInRobux and (info.PriceInRobux.." R$") or "…")
-		sub.TextScaled=true
-		sub.TextWrapped=true
+	function ctrl:draw(row)
+		if not self:alive() or self.rows[row.id] ~= row then return end
+		const info = row.info
+		row.name.Text = info.name or ("ID "..tostring(row.id))
+		const price = info.sale == false and "Offsale" or (info.price ~= nil and (tostring(info.price).." R$") or "Price N/A")
+		row.meta.Text = "ID "..tostring(row.id).."  |  "..price.."  |  "..(row.origin or "Catalog")
+		row.result.Text = short(row.last or "Ready", 120)..(row.sends > 0 and ("  |  "..row.sends.." sent") or "")
+		row.result.TextColor3 = row.failed and Color3.fromRGB(255, 142, 151) or colors.muted
+		row.auto.Text = self.auto[row.id] and "Auto ON" or "Auto"
+		row.auto.BackgroundColor3 = self.auto[row.id] and colors.danger or colors.panel
+		const icon = idNum(info.icon)
+		row.icon.Image = icon and ("rbxthumb://type=Asset&id="..tostring(icon).."&w=150&h=150") or ""
+		row.icon.Visible = icon ~= nil
+		const left = icon and 70 or 12
+		row.name.Position = UDim2.fromOffset(left, 10)
+		row.name.Size = UDim2.new(1, -left - 12, 0, 24)
+		row.meta.Position = UDim2.fromOffset(left, 36)
+		row.meta.Size = UDim2.new(1, -left - 12, 0, 20)
+	end
 
-		const purchase=InstanceNew("TextButton",row)
-		purchase.Size=UDim2.fromOffset(112,40)
-		purchase.Position=UDim2.new(1,-240,0.5,-20)
-		purchase.Font=Enum.Font.GothamBold
-		purchase.AutoButtonColor=true
-		purchase.TextColor3=Color3.fromRGB(255,255,255)
-		purchase.BackgroundColor3=Color3.fromRGB(0,170,127)
-		purchase.Text="Purchase"
-		purchase.TextScaled=true
-		const pCorner=InstanceNew("UICorner",purchase); pCorner.CornerRadius=UDim.new(0, 6)
+	function ctrl:filter()
+		if not self:alive() then return end
+		const query = string.lower(self.ui.search.Text)
+		local count, active = 0, 0
+		for _, id in self.ids do
+			const row = self.rows[id]
+			const visible = query == "" or string.find(string.lower(row.info.name or ""), query, 1, true) ~= nil or string.find(tostring(id), query, 1, true) ~= nil
+			row.frame.Visible = visible
+			if visible then count += 1 end
+			if self.auto[id] then active += 1 end
+		end
+		self.ui.count.Text = string.format("%d / %d items  |  %d auto", count, #self.ids, active)
+		self.ui.empty.Visible = #self.ids == 0
+	end
 
-		const loopBtn=InstanceNew("TextButton",row)
-		loopBtn.Size=UDim2.fromOffset(112,40)
-		loopBtn.Position=UDim2.new(1,-120,0.5,-20)
-		loopBtn.Font=Enum.Font.GothamBold
-		loopBtn.AutoButtonColor=true
-		loopBtn.TextColor3=Color3.fromRGB(255,255,255)
-		loopBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-		loopBtn.Text="Loop"
-		loopBtn.TextScaled=true
-		const lCorner=InstanceNew("UICorner",loopBtn); lCorner.CornerRadius=UDim.new(0, 6)
+	function ctrl:stop(quiet)
+		self.worker = nil
+		self.batch = false
+		self.head = 1
+		table.clear(self.todo)
+		table.clear(self.pending)
+		table.clear(self.auto)
+		for _, row in self.rows do self:draw(row) end
+		self:filter()
+		if not quiet then self:note("Stopped all auto runs and queued signals.") end
+	end
 
-		NAlib.connect(GROUP, MouseButtonFix(purchase, function()
-			fireProductPurchaseSignals(id)
-		end))
-		NAlib.connect(GROUP, MouseButtonFix(loopBtn, function()
-			const l=loops[id]
-			if l and l.running then
-				l.running=false
-				loopBtn.Text="Loop"
-				loopBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-			else
-				const state={running=true}
-				loops[id]=state
-				loopBtn.Text="Stop"
-				loopBtn.BackgroundColor3=Color3.fromRGB(180,60,60)
-				SpawnCall(function()
-					while state.running do
-						fireProductPurchaseSignals(id)
-						Wait(parseInterval())
-					end
-					if loopBtn and loopBtn.Parent then
-						loopBtn.Text="Loop"
-						loopBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-					end
-					loops[id]=nil
-				end)
+	function ctrl:close()
+		if not self.on then return end
+		self.on = false
+		self.rev += 1
+		self:stop(true)
+		for conn in self.cons do pcall(conn.Disconnect, conn) end
+		table.clear(self.cons)
+		table.clear(self.rows)
+		table.clear(self.ids)
+		table.clear(self.meta)
+		table.clear(self.sent)
+		self.lookup = nil
+		NAlib.disconnect(self.cfg.group)
+		if live[self.kind] == self then live[self.kind] = nil end
+		if self.kind == "product" then
+			if NA_DEVPROD_GUI == self.gui then NA_DEVPROD_GUI = nil end
+		elseif NA_GAMEPASS_GUI == self.gui then
+			NA_GAMEPASS_GUI = nil
+		end
+		if self.gui then pcall(self.gui.Destroy, self.gui) end
+	end
+
+	function ctrl:fire(value)
+		const id = idNum(value)
+		if not id then return false, "Invalid item ID" end
+		if not self:alive() then return false, "Window closed" end
+		const target = self.kind == "product" and self.player.UserId or self.player
+		const mode = modes[self.mode]
+		self.sent[id] = os.clock() + 1
+		local err = self.nativeErr or "Native signal unavailable"
+		if mode ~= "Local" and (mode == "Native" or self.native ~= false) then
+			const ok, result = pcall(function()
+				__lt.cm("MarketplaceService", self.cfg.method, target, id, true)
+			end)
+			if ok then
+				self.native = true
+				return true, "Sent using native signal"
 			end
-		end))
+			err = tostring(result)
+			self.nativeErr = err
+			self.native = false
+		end
+		if mode ~= "Native" and type(firesignal) == "function" then
+			const ok, result = pcall(function()
+				firesignal(Services.MarketplaceService[self.cfg.event], target, id, true)
+			end)
+			if ok then return true, "Sent to local listeners" end
+			err = tostring(result)
+		elseif mode == "Local" then
+			err = "This executor does not support firesignal"
+		end
+		self.sent[id] = nil
+		return false, short(err)
+	end
 
-		rows[id]=row
+	function ctrl:nextId()
+		const id = self.todo[self.head]
+		if id then
+			self.head += 1
+			self.pending[id] = nil
+			return id
+		end
+		table.clear(self.todo)
+		self.head = 1
+		self.batch = false
+		for _ = 1, #self.ids do
+			self.turn = self.turn % #self.ids + 1
+			const nextId = self.ids[self.turn]
+			if self.auto[nextId] then return nextId end
+		end
+		return nil
+	end
 
+	function ctrl:kick()
+		if self.worker or not self:alive() then return end
+		const token = {}
+		self.worker = token
 		SpawnCall(function()
-			local ok,pi=pcall(function() return __lt.cm("MarketplaceService", "GetProductInfo", id,Enum.InfoType.Product) end)
-			if ok and type(pi)=="table" and rows[id] and rows[id].Parent then
-				nameL.Text=pi.Name or nameL.Text
-				sub.Text=Format("ID: %d  •  Price: %s",id,pi.PriceInRobux and (pi.PriceInRobux.." R$") or "—")
-				info.Name=pi.Name or info.Name
-				info.PriceInRobux=pi.PriceInRobux
-				info.Description=pi.Description
+			while self:alive() and self.worker == token do
+				const id = self:nextId()
+				if not id then break end
+				const ok, msg = self:fire(id)
+				if not self:alive() or self.worker ~= token then break end
+				const row = self.rows[id]
+				if row then
+					row.failed = not ok
+					row.last = msg
+					if ok then row.sends += 1 else self.auto[id] = nil end
+					self:draw(row)
+				end
+				self:note((ok and "ID " or "Failed ID ")..tostring(id)..": "..msg)
+				if not ok then self:filter() end
+				const untilAt = os.clock() + self:delay()
+				repeat
+					Wait(math.max(0.001, math.min(0.1, untilAt - os.clock())))
+				until not self:alive() or self.worker ~= token or os.clock() >= untilAt
 			end
+			if self.worker == token then self.worker = nil end
 		end)
+	end
 
+	function ctrl:queue(id)
+		if not self:alive() or not self.rows[id] or self.pending[id] then return end
+		self.pending[id] = true
+		self.todo[#self.todo + 1] = id
+	end
+
+	function ctrl:runAll()
+		if self.batch then self:note("A batch is running. Stop All cancels it.") return end
+		local count = 0
+		for _, id in self.ids do
+			if self.rows[id].frame.Visible then self:queue(id) count += 1 end
+		end
+		if count == 0 then self:note("No matching items to run.") return end
+		self.batch = true
+		self:note("Queued "..tostring(count).." visible item(s).")
+		self:kick()
+	end
+
+	function ctrl:style(obj, bg)
+		obj.BorderSizePixel = 0
+		if bg then obj.BackgroundColor3 = bg end
+		const corner = InstanceNew("UICorner", obj)
+		corner.CornerRadius = UDim.new(0, 6)
+		const stroke = InstanceNew("UIStroke", obj)
+		stroke.Color = colors.stroke
+		stroke.Transparency = 0.6
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
+
+	function ctrl:label(parent, text, size)
+		const label = InstanceNew("TextLabel", parent)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.Gotham
+		label.TextColor3 = colors.muted
+		label.TextSize = size or 12
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.Text = text
+		label.ZIndex = parent.ZIndex + 1
+		return label
+	end
+
+	function ctrl:button(parent, text, fn, row, bg)
+		const btn = InstanceNew("TextButton", parent)
+		btn.Text = text
+		btn.TextColor3 = colors.text
+		btn.Font = Enum.Font.GothamSemibold
+		btn.TextSize = 12
+		btn.ZIndex = parent.ZIndex + 1
+		self:style(btn, bg or colors.panel)
+		self:bind(btn.Activated, function()
+			if self:alive() then fn() end
+		end, row)
+		return btn
+	end
+
+	function ctrl:box(parent, hint, text)
+		const box = InstanceNew("TextBox", parent)
+		box.ClearTextOnFocus = false
+		box.Text = text or ""
+		box.PlaceholderText = hint
+		box.TextColor3 = colors.text
+		box.PlaceholderColor3 = colors.muted
+		box.Font = Enum.Font.Gotham
+		box.TextSize = 13
+		box.ZIndex = parent.ZIndex + 1
+		self:style(box, colors.panel)
+		return box
+	end
+
+	function ctrl:row(info, origin)
+		const id = idNum(info.id)
+		if not id or not self:alive() then return nil end
+		local row = self.rows[id]
+		if row then
+			for key, value in info do row.info[key] = value end
+			if origin ~= "Catalog" then row.keep = true row.origin = origin end
+			self:draw(row)
+			return row
+		end
+		row = { id = id; info = info; origin = origin; keep = origin ~= "Catalog"; cons = {}; sends = 0; }
+		self.rows[id] = row
+		self.ids[#self.ids + 1] = id
+		row.frame = InstanceNew("Frame", self.ui.list)
+		row.frame.Size = UDim2.new(1, -8, 0, 140)
+		row.frame.LayoutOrder = #self.ids
+		row.frame.ZIndex = 4
+		self:style(row.frame, colors.panel)
+		row.icon = InstanceNew("ImageLabel", row.frame)
+		row.icon.BackgroundTransparency = 1
+		row.icon.Position = UDim2.fromOffset(12, 10)
+		row.icon.Size = UDim2.fromOffset(48, 48)
+		row.icon.ZIndex = 5
+		row.name = self:label(row.frame, "", 15)
+		row.name.Font = Enum.Font.GothamSemibold
+		row.name.TextColor3 = colors.text
+		row.meta = self:label(row.frame, "", 11)
+		row.result = self:label(row.frame, "Ready", 11)
+		row.result.Position = UDim2.fromOffset(12, 64)
+		row.result.Size = UDim2.new(1, -24, 0, 20)
+		row.run = self:button(row.frame, "Fake once", function()
+			self:queue(id)
+			self:kick()
+		end, row, colors.accent)
+		row.auto = self:button(row.frame, "Auto", function()
+			self.auto[id] = not self.auto[id] or nil
+			self:draw(row)
+			self:filter()
+			self:kick()
+		end, row)
+		row.copy = self:button(row.frame, "Copy ID", function()
+			if type(setclipboard) ~= "function" then self:note("Clipboard is unavailable.") return end
+			const ok, err = pcall(setclipboard, tostring(id))
+			self:note(ok and ("Copied ID "..tostring(id)..".") or ("Copy failed: "..short(err)))
+		end, row)
+		for index, btn in { row.run, row.auto, row.copy } do
+			btn.Position = UDim2.new((index - 1) / 3, 12 - (index - 1) * 4, 0, 92)
+			btn.Size = UDim2.new(1 / 3, -16, 0, 36)
+		end
+		self:draw(row)
+		self.ui.empty.Visible = false
+		if not self.fetching then self:filter() end
 		return row
 	end
 
-	local fetching=false
-	const function fetchAll()
-		if fetching then return end
-		fetching=true
-		clearList()
-		table.clear(allItems)
-		notify("Loading developer products…")
-		local ok,pagesOrErr=pcall(function() return __lt.cm("MarketplaceService", "GetDeveloperProductsAsync") end)
-		if not ok then notify("Failed to get pages: "..tostring(pagesOrErr),8) fetching=false return end
-		const pages=pagesOrErr
-		local count=0
-		while true do
-			local pOk,pRes=pcall(function() return pages:GetCurrentPage() end)
-			if not pOk then notify("Page error: "..tostring(pRes),8) break end
-			for _,entry in pRes do
-				const id=entry.ProductId or entry.DeveloperProductId
-				if id then
-					const info={ProductId=id,Name=entry.Name}
-					Insert(allItems,info)
-					makeRow(info)
-					count+=1
-					Wait()
-				end
-			end
-			if pages.IsFinished then break end
-			local aOk,aErr=pcall(function() pages:AdvanceToNextPageAsync() end)
-			if not aOk then notify("Advance failed: "..tostring(aErr),8) break end
-			Wait()
+	function ctrl:drop(id)
+		const row = self.rows[id]
+		if not row then return end
+		for conn in row.cons do
+			pcall(conn.Disconnect, conn)
+			self.cons[conn] = nil
 		end
-		table.sort(allItems,function(a,b)
-			const an=a.Name and Lower(a.Name) or ""
-			const bn=b.Name and Lower(b.Name) or ""
-			return an<bn
-		end)
-		notify(Format("Loaded %d developer product(s).",count))
-		setCanvas()
-		fetching=false
+		self.rows[id] = nil
+		self.auto[id] = nil
+		self.sent[id] = nil
+		row.frame:Destroy()
+		const index = table.find(self.ids, id)
+		if index then table.remove(self.ids, index) end
 	end
 
-	const function applyFilter(q)
-		q=Lower(q or "")
-		for _,info in allItems do
-			const row=rows[info.ProductId]
-			if row then
-				local nameLabel=nil
-				for _,c in row:GetChildren() do if c:IsA("TextLabel") then nameLabel=c break end end
-				const nameText=nameLabel and nameLabel.Text or ""
-				const idStr=tostring(info.ProductId)
-				const vis=(q=="" or Find(Lower(nameText),q,1,true)~=nil or Find(idStr,q,1,true)~=nil)
-				row.Visible=vis
-			end
-		end
-		setCanvas()
-	end
-
-	NAlib.connect(GROUP,search:GetPropertyChangedSignal("Text"):Connect(function() applyFilter(search.Text) end))
-	NAlib.connect(GROUP, MouseButtonFix(refresh, function() search.Text="" fetchAll() end))
-	NAlib.connect(GROUP, MouseButtonFix(buyAll, function()
-		if #allItems==0 then return end
-		const delayS=parseInterval()
+	function ctrl:info(id)
+		const row = self.rows[id]
+		if not row or row.lookup then return end
+		row.lookup = true
+		self.meta[#self.meta + 1] = row
+		if self.lookup then return end
+		const token = {}
+		self.lookup = token
 		SpawnCall(function()
-			for _,info in allItems do
-				fireProductPurchaseSignals(info.ProductId)
-				Wait(delayS)
-			end
-		end)
-	end))
-
-	fetchAll()
-end)
-
-NA_GAMEPASS_GUI=nil
-
-cmd.add({"gamepasses","passes"},{"gamepasses (passes)","Prompt & list Game Passes (manual IDs)"},function()
-	do
-		if NA_GAMEPASS_GUI and NA_GAMEPASS_GUI.Parent then NA_GAMEPASS_GUI:Destroy() end
-		const LocalPlayer=Services.Players.LocalPlayer
-		const GROUP="GamePassesGUI"
-		NAlib.disconnect(GROUP)
-
-		const COLORS={
-			Window=Color3.fromRGB(18,23,32),
-			Header=Color3.fromRGB(22,28,40),
-			Panel=Color3.fromRGB(16,20,29),
-			PanelSoft=Color3.fromRGB(24,31,44),
-			Card=Color3.fromRGB(24,31,44),
-			CardAlt=Color3.fromRGB(19,24,34),
-			Stroke=Color3.fromRGB(86,104,132),
-			Text=Color3.fromRGB(242,246,252),
-			Muted=Color3.fromRGB(151,167,191),
-			Accent=Color3.fromRGB(35,198,144),
-			AccentDark=Color3.fromRGB(23,132,101),
-			Loop=Color3.fromRGB(76,89,112),
-			LoopDark=Color3.fromRGB(58,69,88),
-			Danger=Color3.fromRGB(191,80,93),
-			DangerDark=Color3.fromRGB(135,46,62),
-			Warn=Color3.fromRGB(190,132,56),
-			WarnDark=Color3.fromRGB(138,92,34)
-		}
-
-		const function addTextConstraint(obj,minSize,maxSize)
-			const constraint=InstanceNew("UITextSizeConstraint",obj)
-			constraint.MinTextSize=minSize
-			constraint.MaxTextSize=maxSize
-			return constraint
-		end
-
-		const function addGradient(obj,colorA,colorB,rotation)
-			const gradient=InstanceNew("UIGradient",obj)
-			gradient.Color=ColorSequence.new(colorA,colorB)
-			gradient.Rotation=rotation or 90
-			return gradient
-		end
-
-		const function stylePill(obj,radius,strokeTransparency)
-			const corner=InstanceNew("UICorner",obj)
-			corner.CornerRadius=UDim.new(0, 6)
-			const stroke=InstanceNew("UIStroke",obj)
-			stroke.Color=COLORS.Stroke
-			stroke.Thickness=1
-			stroke.Transparency=strokeTransparency or 0.45
-			return stroke
-		end
-
-		const function styleButton(btn,colorA,colorB,textColor)
-			btn.AutoButtonColor=false
-			btn.TextColor3=textColor or COLORS.Text
-			btn.Font=Enum.Font.GothamSemibold
-			btn.TextScaled=true
-			const stroke=stylePill(btn,12,0.35)
-			const gradient=addGradient(btn,colorA,colorB,0)
-			addTextConstraint(btn,11,18)
-			return stroke,gradient
-		end
-
-		const function tween(obj,goal,duration)
-			pcall(function()
-				Services.TweenService:Create(obj,TweenInfo.new(duration or 0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),goal):Play()
-			end)
-		end
-
-		const function getViewport()
-			const cam=Services.Workspace.CurrentCamera
-			if cam and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0 then
-				return cam.ViewportSize
-			end
-			return Vector2.new(1280,720)
-		end
-
-		const function isCompactViewport(vp)
-			const touchOnly=Services.UserInputService and Services.UserInputService.TouchEnabled and not (Services.UserInputService.KeyboardEnabled or Services.UserInputService.MouseEnabled)
-			return vp.X < 760 or (touchOnly and vp.X < 980)
-		end
-
-		const gui=InstanceNew("ScreenGui")
-		gui.IgnoreGuiInset=true
-		gui.ResetOnSpawn=false
-		NAgui.NAProtection(gui)
-		NAgui.NaProtectUI(gui)
-		NA_GAMEPASS_GUI=gui
-
-		const shadow=InstanceNew("Frame",gui)
-		shadow.BackgroundColor3=Color3.new(0,0,0)
-		shadow.BackgroundTransparency=0.5
-		shadow.BorderSizePixel=0
-		shadow.ZIndex=1
-		stylePill(shadow,28,1)
-
-		const win=InstanceNew("Frame",gui)
-		win.BackgroundColor3=COLORS.Window
-		win.BorderSizePixel=0
-		win.ClipsDescendants=true
-		win.ZIndex=2
-		NAgui.NAProtection(win)
-		const winStroke=stylePill(win,28,0.2)
-		winStroke.Color=COLORS.Stroke
-		addGradient(win,Color3.fromRGB(26,35,49),Color3.fromRGB(13,17,24),90)
-
-		const header=InstanceNew("Frame",win)
-		header.BackgroundColor3=COLORS.Header
-		header.BorderSizePixel=0
-		header.ZIndex=3
-		stylePill(header,24,0.32)
-		addGradient(header,Color3.fromRGB(31,41,59),Color3.fromRGB(21,27,39),0)
-
-		const headerMask=InstanceNew("Frame",header)
-		headerMask.BackgroundTransparency=1
-		headerMask.ZIndex=4
-		NAgui.draggerV2(win,headerMask)
-
-		const title=InstanceNew("TextLabel",header)
-		title.BackgroundTransparency=1
-		title.Font=Enum.Font.GothamBold
-		title.TextXAlignment=Enum.TextXAlignment.Left
-		title.TextColor3=COLORS.Text
-		title.Text="Game Passes"
-		title.TextScaled=true
-		title.ZIndex=4
-		addTextConstraint(title,14,26)
-
-		const countBadge=InstanceNew("TextLabel",header)
-		countBadge.BackgroundColor3=COLORS.PanelSoft
-		countBadge.TextColor3=COLORS.Text
-		countBadge.Font=Enum.Font.GothamSemibold
-		countBadge.Text="0 passes"
-		countBadge.TextScaled=true
-		countBadge.ZIndex=4
-		stylePill(countBadge,11,0.38)
-		addTextConstraint(countBadge,10,14)
-
-		const topButtons=InstanceNew("Frame",header)
-		topButtons.BackgroundTransparency=1
-		topButtons.ZIndex=4
-
-		const minimize=InstanceNew("TextButton",topButtons)
-		minimize.Text="-"
-		minimize.BackgroundColor3=COLORS.PanelSoft
-		minimize.ZIndex=5
-		styleButton(minimize,Color3.fromRGB(65,76,95),Color3.fromRGB(46,54,68))
-
-		const close=InstanceNew("TextButton",topButtons)
-		close.Text="X"
-		close.BackgroundColor3=COLORS.PanelSoft
-		close.ZIndex=5
-		styleButton(close,Color3.fromRGB(170,71,82),Color3.fromRGB(128,45,57))
-
-		const controls=InstanceNew("Frame",win)
-		controls.BackgroundColor3=COLORS.Panel
-		controls.BorderSizePixel=0
-		controls.ZIndex=3
-		stylePill(controls,22,0.28)
-
-		const actionsRow=InstanceNew("Frame",controls)
-		actionsRow.BackgroundTransparency=1
-		actionsRow.ZIndex=4
-
-		const refresh=InstanceNew("TextButton",actionsRow)
-		refresh.Text="Refresh"
-		refresh.ZIndex=5
-		styleButton(refresh,Color3.fromRGB(70,88,114),Color3.fromRGB(50,62,82))
-
-		const buyAll=InstanceNew("TextButton",actionsRow)
-		buyAll.Text="Buy All"
-		buyAll.ZIndex=5
-		styleButton(buyAll,Color3.fromRGB(52,161,128),Color3.fromRGB(31,115,93))
-
-		const interval=InstanceNew("TextBox",actionsRow)
-		interval.PlaceholderText="Interval (s)"
-		interval.Text="0.1"
-		interval.ClearTextOnFocus=false
-		interval.TextXAlignment=Enum.TextXAlignment.Center
-		interval.Font=Enum.Font.GothamSemibold
-		interval.TextColor3=COLORS.Text
-		interval.PlaceholderColor3=COLORS.Muted
-		interval.BackgroundColor3=COLORS.PanelSoft
-		interval.TextScaled=true
-		interval.ZIndex=5
-		stylePill(interval,12,0.36)
-		addTextConstraint(interval,11,17)
-
-		const searchWrap=InstanceNew("Frame",controls)
-		searchWrap.BackgroundColor3=COLORS.PanelSoft
-		searchWrap.BorderSizePixel=0
-		searchWrap.ZIndex=4
-		stylePill(searchWrap,14,0.4)
-
-		const search=InstanceNew("TextBox",searchWrap)
-		search.BackgroundTransparency=1
-		search.PlaceholderText="Search by name or pass ID"
-		search.Text=""
-		search.ClearTextOnFocus=false
-		search.TextXAlignment=Enum.TextXAlignment.Left
-		search.Font=Enum.Font.Gotham
-		search.TextColor3=COLORS.Text
-		search.PlaceholderColor3=COLORS.Muted
-		search.TextScaled=true
-		search.ZIndex=5
-		addTextConstraint(search,11,18)
-
-		const status=InstanceNew("TextLabel",controls)
-		status.BackgroundTransparency=1
-		status.Font=Enum.Font.Gotham
-		status.TextXAlignment=Enum.TextXAlignment.Left
-		status.TextColor3=COLORS.Muted
-		status.Text="Ready."
-		status.TextScaled=true
-		status.ZIndex=4
-		addTextConstraint(status,10,14)
-
-		const body=InstanceNew("Frame",win)
-		body.BackgroundColor3=COLORS.Panel
-		body.BorderSizePixel=0
-		body.ClipsDescendants=true
-		body.ZIndex=3
-		stylePill(body,24,0.28)
-
-		const list=InstanceNew("ScrollingFrame",body)
-		list.Active=true
-		list.BackgroundTransparency=1
-		list.BorderSizePixel=0
-		list.Position=UDim2.fromOffset(10,10)
-		list.Size=UDim2.new(1,-20,1,-20)
-		list.ScrollBarThickness=6
-		list.CanvasSize=UDim2.new()
-		list.ScrollingDirection=Enum.ScrollingDirection.Y
-		list.ScrollBarImageColor3=Color3.fromRGB(102,123,156)
-		list.ZIndex=4
-
-		const layout=InstanceNew("UIListLayout",list)
-		layout.Padding=UDim.new(0,10)
-		layout.SortOrder=Enum.SortOrder.LayoutOrder
-
-		const listPadding=InstanceNew("UIPadding",list)
-		listPadding.PaddingTop=UDim.new(0,2)
-		listPadding.PaddingBottom=UDim.new(0,2)
-		listPadding.PaddingLeft=UDim.new(0,2)
-		listPadding.PaddingRight=UDim.new(0,2)
-
-		local minimized=false
-		local isCompact=false
-		local didInitialCenter=false
-		local fullSize=UDim2.fromOffset(760,600)
-		local miniSize=UDim2.fromOffset(760,118)
-		const rows={}
-		const allItems={}
-		const loops={}
-		const rowLayouts={}
-		local fetching=false
-
-		const function setCanvas()
-			list.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y+18)
-		end
-		NAlib.connect(GROUP,layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(setCanvas))
-
-		const function notify(m,t)
-			if DoNotif then
-				DoNotif(m,t or 4,"GamePasses")
-			else
-				warn("[GamePasses] "..m)
-			end
-			status.Text=m
-		end
-
-		const function updateCountText(visibleCount,totalCount)
-			totalCount=totalCount or #allItems
-			if totalCount <= 0 then
-				countBadge.Text="0 passes"
-			elseif visibleCount and visibleCount ~= totalCount then
-				countBadge.Text=Format("%d / %d passes",visibleCount,totalCount)
-			else
-				countBadge.Text=Format("%d passes",totalCount)
-			end
-		end
-
-		const function parseInterval()
-			local v=tonumber(interval.Text) or tonumber(Match(interval.Text or "","%d*%.?%d+")) or 0.1
-			if v < 0 then v=0 end
-			return v
-		end
-
-		const function fireGamePassPurchaseSignals(id)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptGamePassPurchaseFinished", LocalPlayer,id,true)
-			end)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptBulkPurchaseFinished", LocalPlayer.UserId,id,true)
-			end)
-			pcall(function()
-				__lt.cm("MarketplaceService", "SignalPromptPurchaseFinished", LocalPlayer.UserId,id,true)
-			end)
-		end
-
-		const function stopAllLoops()
-			for _,state in loops do
-				state.running=false
-			end
-			table.clear(loops)
-		end
-
-		const function clearRows()
-			stopAllLoops()
-			for _,rowData in rows do
-				if rowData.frame then
-					pcall(rowData.frame.Destroy,rowData.frame)
-				end
-			end
-			table.clear(rows)
-			table.clear(rowLayouts)
-			table.clear(allItems)
-			updateCountText(0,0)
-			setCanvas()
-		end
-
-		const function setSpamVisual(rowData,active)
-			if not (rowData and rowData.spamBtn and rowData.spamGradient) then return end
-			rowData.spamBtn.Text=active and "Stop Spam" or "Spam Buy"
-			if active then
-				rowData.spamBtn.BackgroundColor3=COLORS.Danger
-				rowData.spamGradient.Color=ColorSequence.new(COLORS.Danger,COLORS.DangerDark)
-			else
-				rowData.spamBtn.BackgroundColor3=COLORS.Loop
-				rowData.spamGradient.Color=ColorSequence.new(COLORS.Loop,COLORS.LoopDark)
-			end
-		end
-
-		const function getPriceText(priceText,isForSale)
-			if isForSale == false then
-				return "Offsale"
-			end
-			return priceText or "Unknown"
-		end
-
-		const function normalizeDescription(text)
-			if type(text)~="string" then return nil end
-			text=text:gsub("[%c\r\n]+"," "):gsub("%s+"," ")
-			if text=="" then return nil end
-			if #text > 120 then
-				text=text:sub(1,117).."..."
-			end
-			return text
-		end
-
-		const function normalizeAssetId(value)
-			if typeof(value)=="number" then
-				return value
-			end
-			if typeof(value)=="string" then
-				const digits=value:match("(%d+)")
-				if digits then
-					return tonumber(digits)
-				end
-			end
-			return nil
-		end
-
-		const function getImageSource(passInfo)
-			const iconId=normalizeAssetId(passInfo.iconAssetId)
-			if iconId and iconId > 0 then
-				return "rbxthumb://type=Asset&id="..tostring(iconId).."&w=420&h=420"
-			end
-			if type(passInfo.imageUrl)=="string" and passInfo.imageUrl~="" then
-				return passInfo.imageUrl
-			end
-			return ""
-		end
-
-		const function updateWindowLayout()
-			const vp=getViewport()
-			isCompact=isCompactViewport(vp)
-			const width=isCompact and math.clamp(vp.X-28,320,540) or math.clamp(vp.X-120,640,860)
-			const height=isCompact and math.clamp(math.floor(vp.Y*0.76),430,620) or math.clamp(math.floor(vp.Y*0.82),500,700)
-			const headerH=isCompact and 72 or 68
-			const controlsH=isCompact and 124 or 118
-
-			fullSize=UDim2.fromOffset(width,height)
-			miniSize=UDim2.fromOffset(width,isCompact and 116 or 108)
-
-			win.Size=minimized and miniSize or fullSize
-			shadow.Size=win.Size
-			if not didInitialCenter then
-				NAmanage.centerFrame(win)
-				didInitialCenter=true
-			end
-			shadow.Position=win.Position
-
-			header.Size=UDim2.new(1,0,0,headerH)
-			headerMask.Size=UDim2.new(1,-24,1,-16)
-			headerMask.Position=UDim2.fromOffset(12,8)
-
-			title.Position=UDim2.fromOffset(18,12)
-			title.Size=UDim2.new(1,-130,0,isCompact and 28 or 30)
-			countBadge.Position=UDim2.fromOffset(18,isCompact and 42 or 40)
-			countBadge.Size=UDim2.fromOffset(isCompact and 112 or 120,22)
-
-			topButtons.Position=UDim2.new(1,-90,0,12)
-			topButtons.Size=UDim2.fromOffset(72,34)
-			minimize.Position=UDim2.fromOffset(0,0)
-			minimize.Size=UDim2.fromOffset(34,34)
-			close.Position=UDim2.fromOffset(38,0)
-			close.Size=UDim2.fromOffset(34,34)
-
-			controls.Position=UDim2.fromOffset(16,headerH+12)
-			controls.Size=UDim2.new(1,-32,0,controlsH)
-
-			actionsRow.Position=UDim2.fromOffset(12,12)
-			actionsRow.Size=UDim2.new(1,-24,0,38)
-			if isCompact then
-				refresh.Position=UDim2.new(0,0,0,0)
-				refresh.Size=UDim2.new(0.33,-4,1,0)
-				buyAll.Position=UDim2.new(0.33,2,0,0)
-				buyAll.Size=UDim2.new(0.33,-4,1,0)
-				interval.Position=UDim2.new(0.66,4,0,0)
-				interval.Size=UDim2.new(0.34,-4,1,0)
-			else
-				refresh.Position=UDim2.fromOffset(0,0)
-				refresh.Size=UDim2.fromOffset(116,38)
-				buyAll.Position=UDim2.fromOffset(124,0)
-				buyAll.Size=UDim2.fromOffset(124,38)
-				interval.Size=UDim2.fromOffset(138,38)
-				interval.Position=UDim2.new(1,-138,0,0)
-			end
-
-			searchWrap.Position=UDim2.fromOffset(12,58)
-			searchWrap.Size=UDim2.new(1,-24,0,38)
-			search.Position=UDim2.fromOffset(12,0)
-			search.Size=UDim2.new(1,-24,1,0)
-			status.Position=UDim2.fromOffset(14,102)
-			status.Size=UDim2.new(1,-28,0,14)
-
-			body.Position=UDim2.fromOffset(16,headerH+controlsH+24)
-			body.Size=UDim2.new(1,-32,1,-(headerH+controlsH+40))
-
-			for _,updateRow in rowLayouts do
-				updateRow(isCompact)
-			end
-			setCanvas()
-		end
-
-		const function makeChip(parent,text)
-			const chip=InstanceNew("TextLabel",parent)
-			chip.BackgroundColor3=COLORS.CardAlt
-			chip.TextColor3=COLORS.Text
-			chip.Font=Enum.Font.GothamSemibold
-			chip.Text=text
-			chip.TextScaled=true
-			chip.Size=UDim2.fromOffset(96,24)
-			chip.ZIndex=5
-			stylePill(chip,10,0.44)
-			addTextConstraint(chip,9,13)
-			return chip
-		end
-
-		const function makeRow(passInfo)
-			const id=passInfo.id
-			if rows[id] then return end
-
-			const row=InstanceNew("Frame",list)
-			row.BackgroundColor3=COLORS.Card
-			row.BorderSizePixel=0
-			row.ZIndex=4
-			stylePill(row,20,0.32)
-			addGradient(row,Color3.fromRGB(30,39,55),Color3.fromRGB(20,26,36),90)
-
-			const iconHolder=InstanceNew("Frame",row)
-			iconHolder.BackgroundColor3=COLORS.CardAlt
-			iconHolder.BorderSizePixel=0
-			iconHolder.ZIndex=6
-			stylePill(iconHolder,16,0.42)
-
-			const icon=InstanceNew("ImageLabel",iconHolder)
-			icon.BackgroundTransparency=1
-			icon.Position=UDim2.fromOffset(4,4)
-			icon.Size=UDim2.new(1,-8,1,-8)
-			icon.ScaleType=Enum.ScaleType.Crop
-			icon.Image=getImageSource(passInfo)
-			icon.ZIndex=7
-			const iconCorner=InstanceNew("UICorner",icon)
-			iconCorner.CornerRadius=UDim.new(0, 6)
-
-			const inner=InstanceNew("Frame",row)
-			inner.BackgroundTransparency=1
-			inner.ZIndex=5
-
-			const nameL=InstanceNew("TextLabel",inner)
-			nameL.BackgroundTransparency=1
-			nameL.Font=Enum.Font.GothamSemibold
-			nameL.TextXAlignment=Enum.TextXAlignment.Left
-			nameL.TextYAlignment=Enum.TextYAlignment.Top
-			nameL.TextColor3=COLORS.Text
-			nameL.Text=passInfo.name or ("Pass "..id)
-			nameL.TextWrapped=true
-			nameL.TextScaled=true
-			nameL.ZIndex=6
-			addTextConstraint(nameL,12,20)
-
-			const metaRow=InstanceNew("Frame",inner)
-			metaRow.BackgroundTransparency=1
-			metaRow.ZIndex=6
-			const metaLayout=InstanceNew("UIListLayout",metaRow)
-			metaLayout.FillDirection=Enum.FillDirection.Horizontal
-			metaLayout.VerticalAlignment=Enum.VerticalAlignment.Center
-			metaLayout.SortOrder=Enum.SortOrder.LayoutOrder
-			metaLayout.Padding=UDim.new(0,8)
-
-			const idBadge=makeChip(metaRow,"ID "..tostring(id))
-			idBadge.LayoutOrder=1
-
-			const priceBadge=makeChip(metaRow,getPriceText(passInfo.priceText,passInfo.isForSale))
-			priceBadge.LayoutOrder=2
-
-			local saleBadge
-			if passInfo.isForSale == false then
-				saleBadge=makeChip(metaRow,"OFFSALE")
-				saleBadge.LayoutOrder=3
-				saleBadge.BackgroundColor3=COLORS.Warn
-			end
-
-			const detail=InstanceNew("TextLabel",inner)
-			detail.BackgroundTransparency=1
-			detail.Font=Enum.Font.Gotham
-			detail.TextXAlignment=Enum.TextXAlignment.Left
-			detail.TextYAlignment=Enum.TextYAlignment.Top
-			detail.TextColor3=COLORS.Muted
-			detail.TextWrapped=true
-			detail.TextScaled=true
-			detail.ZIndex=6
-			addTextConstraint(detail,10,14)
-
-			const buttons=InstanceNew("Frame",row)
-			buttons.BackgroundTransparency=1
-			buttons.ZIndex=6
-
-			const buyBtn=InstanceNew("TextButton",buttons)
-			buyBtn.Text="Buy"
-			buyBtn.ZIndex=7
-			local _,buyGradient=styleButton(buyBtn,COLORS.Accent,COLORS.AccentDark)
-
-			const spamBtn=InstanceNew("TextButton",buttons)
-			spamBtn.Text="Spam Buy"
-			spamBtn.ZIndex=7
-			local _,spamGradient=styleButton(spamBtn,COLORS.Loop,COLORS.LoopDark)
-
-			const rowData={
-				frame=row,
-				info=passInfo,
-				iconHolder=iconHolder,
-				icon=icon,
-				nameL=nameL,
-				idBadge=idBadge,
-				priceBadge=priceBadge,
-				saleBadge=saleBadge,
-				detail=detail,
-				buyBtn=buyBtn,
-				buyGradient=buyGradient,
-				spamBtn=spamBtn,
-				spamGradient=spamGradient
-			}
-
-			const function updateRowLayout(compact)
-				const hasDetail=detail.Visible
-				if compact then
-					row.Size=UDim2.new(1,0,0,hasDetail and 138 or 114)
-					iconHolder.Position=UDim2.fromOffset(14,12)
-					iconHolder.Size=UDim2.fromOffset(48,48)
-					inner.Position=UDim2.fromOffset(72,12)
-					inner.Size=UDim2.new(1,-86,0,hasDetail and 80 or 56)
-					nameL.Position=UDim2.fromOffset(0,0)
-					nameL.Size=UDim2.new(1,0,0,28)
-					metaRow.Position=UDim2.fromOffset(0,34)
-					metaRow.Size=UDim2.new(1,0,0,24)
-					detail.Position=UDim2.fromOffset(0,60)
-					detail.Size=UDim2.new(1,0,0,20)
-					buttons.Position=UDim2.fromOffset(14,hasDetail and 96 or 72)
-					buttons.Size=UDim2.new(1,-28,0,30)
-					buyBtn.Position=UDim2.new(0,0,0,0)
-					buyBtn.Size=UDim2.new(0.5,-4,1,0)
-					spamBtn.Position=UDim2.new(0.5,4,0,0)
-					spamBtn.Size=UDim2.new(0.5,-4,1,0)
-				else
-					row.Size=UDim2.new(1,0,0,hasDetail and 112 or 92)
-					iconHolder.Position=UDim2.fromOffset(16,16)
-					iconHolder.Size=UDim2.fromOffset(58,58)
-					inner.Position=UDim2.fromOffset(88,14)
-					inner.Size=UDim2.new(1,-228,1,-28)
-					nameL.Position=UDim2.fromOffset(0,0)
-					nameL.Size=UDim2.new(1,0,0,26)
-					metaRow.Position=UDim2.fromOffset(0,34)
-					metaRow.Size=UDim2.new(1,0,0,24)
-					detail.Position=UDim2.fromOffset(0,64)
-					detail.Size=UDim2.new(1,0,0,20)
-					buttons.Position=UDim2.new(1,-128,0.5,-37)
-					buttons.Size=UDim2.fromOffset(112,74)
-					buyBtn.Position=UDim2.fromOffset(0,0)
-					buyBtn.Size=UDim2.new(1,0,0,34)
-					spamBtn.Position=UDim2.fromOffset(0,40)
-					spamBtn.Size=UDim2.new(1,0,0,34)
-				end
-			end
-
-			rowLayouts[id]=updateRowLayout
-			detail.Text=normalizeDescription(passInfo.description) or ""
-			detail.Visible=detail.Text~=""
-			updateRowLayout(isCompact)
-			setSpamVisual(rowData,false)
-
-			NAlib.connect(GROUP, MouseButtonFix(buyBtn,function()
-				fireGamePassPurchaseSignals(id)
-			end))
-
-			NAlib.connect(GROUP, MouseButtonFix(spamBtn,function()
-				local state=loops[id]
-				if state and state.running then
-					state.running=false
-					setSpamVisual(rowData,false)
-				else
-					state={running=true}
-					loops[id]=state
-					setSpamVisual(rowData,true)
-					SpawnCall(function()
-						while state.running do
-							fireGamePassPurchaseSignals(id)
-							Wait(parseInterval())
-						end
-						if rowData.frame and rowData.frame.Parent then
-							setSpamVisual(rowData,false)
-						end
-						loops[id]=nil
-					end)
-				end
-			end))
-
-			rows[id]=rowData
-		end
-
-		const function applyFilter(q)
-			q=Lower(q or "")
-			local visibleCount=0
-			for _,info in allItems do
-				const rowData=rows[info.id]
-				if rowData then
-					const nameText=Lower(info.name or rowData.nameL.Text or "")
-					const idText=tostring(info.id)
-					const visible=(q=="" or Find(nameText,q,1,true)~=nil or Find(idText,q,1,true)~=nil)
-					rowData.frame.Visible=visible
-					if visible then
-						visibleCount=visibleCount+1
-					end
-				end
-			end
-			updateCountText(visibleCount,#allItems)
-			setCanvas()
-		end
-
-		const function buyAllQueued()
-			if #allItems==0 then return end
-			const delayS=parseInterval()
-			SpawnCall(function()
-				for _,info in allItems do
-					fireGamePassPurchaseSignals(info.id)
-					Wait(delayS)
-				end
-			end)
-		end
-
-		const function fetchPasses()
-			const fetched={}
-			const base=Format("https://apis.roblox.com/game-passes/v1/universes/%s/game-passes?passView=Full&pageSize=100", tostring(GameId))
-			local nextToken=nil
-
-			repeat
-				local url=base
-				if nextToken and nextToken~="" then
-					url=Format("%s&pageToken=%s",base,tostring(nextToken))
-				end
-
-				const decoded=NAmanage.FetchRobloxApiJSON(url, { Timeout = 5 })
-				if type(decoded)~="table" then
-					return nil,"Failed to decode API response"
-				end
-
-				if decoded.gamePasses and type(decoded.gamePasses)=="table" then
-					for _,gp in next, decoded.gamePasses do
-						if gp and gp.id then
-							local priceText
-							if gp.isForSale == false then
-								priceText="Offsale"
-							elseif gp.price then
-								priceText=tostring(gp.price).." R$"
-							elseif gp.displayPrice then
-								priceText=tostring(gp.displayPrice)
-							else
-								priceText="Unknown"
-							end
-
-							Insert(fetched,{
-								id=gp.id,
-								name=gp.displayName or gp.name or ("Pass "..tostring(gp.id)),
-								priceText=priceText,
-								isForSale=gp.isForSale,
-								description=gp.description,
-								iconAssetId=normalizeAssetId(gp.iconImageAssetId or gp.iconImageAssetID or gp.imageAssetId),
-								imageUrl=gp.imageUrl
-							})
-						end
-					end
-				end
-
-				nextToken=decoded.nextPageToken
-				if nextToken=="" then
-					nextToken=nil
-				end
-			until not nextToken
-
-			table.sort(fetched,function(a,b)
-				return Lower(a.name or "") < Lower(b.name or "")
-			end)
-
-			return fetched
-		end
-
-		const function fetchFromApi()
-			if fetching then return end
-			fetching=true
-			clearRows()
-			notify("Fetching gamepasses...")
-
-			local passes,err=fetchPasses()
-			if not passes then
-				notify("Failed to fetch gamepasses: "..tostring(err),6)
-				fetching=false
-				return
-			end
-
-			for _,passInfo in passes do
-				Insert(allItems,passInfo)
-				makeRow(passInfo)
-				SpawnCall(function()
-					local ok,info=pcall(function()
-						return __lt.cm("MarketplaceService", "GetProductInfo", passInfo.id,Enum.InfoType.GamePass)
-					end)
-					if ok and type(info)=="table" and rows[passInfo.id] and rows[passInfo.id].frame and rows[passInfo.id].frame.Parent then
-						passInfo.name=info.Name or passInfo.name
-						passInfo.description=info.Description or passInfo.description
-						passInfo.iconAssetId=normalizeAssetId(info.IconImageAssetId or info.IconImageAssetID) or passInfo.iconAssetId
-						if info.PriceInRobux then
-							passInfo.priceText=tostring(info.PriceInRobux).." R$"
-						end
-						rows[passInfo.id].nameL.Text=passInfo.name or rows[passInfo.id].nameL.Text
-						rows[passInfo.id].priceBadge.Text=getPriceText(passInfo.priceText,passInfo.isForSale)
-						rows[passInfo.id].icon.Image=getImageSource(passInfo)
-						rows[passInfo.id].detail.Text=normalizeDescription(passInfo.description) or ""
-						rows[passInfo.id].detail.Visible=rows[passInfo.id].detail.Text~=""
-						if rowLayouts[passInfo.id] then
-							rowLayouts[passInfo.id](isCompact)
-						end
-					end
+			while self:alive() and self.lookup == token and #self.meta > 0 do
+				const item = table.remove(self.meta, 1)
+				local ok, data = pcall(function()
+					return __lt.cm("MarketplaceService", "GetProductInfoAsync", item.id, self.cfg.info)
 				end)
+				if not ok and self:alive() and self.lookup == token then
+					ok, data = pcall(function()
+						return __lt.cm("MarketplaceService", "GetProductInfo", item.id, self.cfg.info)
+					end)
+				end
+				if not self:alive() or self.lookup ~= token then break end
+				if self.rows[item.id] == item then
+					item.lookup = nil
+					if ok and type(data) == "table" then
+						self:row({ id = item.id; name = data.Name; price = data.PriceInRobux; sale = data.IsForSale; icon = data.IconImageAssetId; }, item.origin)
+						self:filter()
+					else
+						self:note("Info lookup failed for ID "..item.id..": "..short(data))
+					end
+				end
+				Wait(0.05)
+			end
+			if self.lookup == token then self.lookup = nil end
+		end)
+	end
+
+	function ctrl:add(value)
+		const id = idNum(value)
+		if not id then self:note("Enter a positive whole-number item ID.") return end
+		const row = self:row({ id = id }, "Manual")
+		if not row then return end
+		self.ui.search.Text = ""
+		self:info(id)
+		self:note("Added ID "..tostring(id)..".")
+	end
+
+	function ctrl:capture(who, value, result, opened)
+		if not self:alive() then return end
+		const mine = who == self.player or (type(who) == "number" and who == self.player.UserId)
+		if not mine then return end
+		const id = idNum(value)
+		if not id or (not opened and (self.sent[id] or 0) > os.clock()) then return end
+		local row = self.rows[id]
+		if not row then
+			if self.extra >= 300 then self:note("Captured ID limit reached. Reopen this window to clear it.") return end
+			self.extra += 1
+		end
+		row = self:row({ id = id }, "Captured")
+		if not row then return end
+		row.last = (opened and "Prompt opened" or (result and "Prompt closed: accepted" or "Prompt closed: cancelled")).." at "..os.date("%H:%M:%S")
+		row.failed = false
+		self:draw(row)
+		self:info(id)
+	end
+
+	function ctrl:listen()
+		for _, data in { { self.cfg.event, false }, { self.cfg.request, true } } do
+			const opened = data[2]
+			pcall(function()
+				self:bind(Services.MarketplaceService[data[1]], function(who, id, result)
+					self:capture(who, id, result, opened)
+				end)
+			end)
+		end
+	end
+
+	function ctrl:fetch(rev)
+		const items, seen = {}, {}
+		if self.kind == "product" then
+			const pages = __lt.cm("MarketplaceService", "GetDeveloperProductsAsync")
+			while self:alive() and self.rev == rev do
+				const ok, page = pcall(pages.GetCurrentPage, pages)
+				if not ok or type(page) ~= "table" then return items, "Could not read a product page: "..short(page) end
+				local added = 0
+				for _, data in page do
+					const id = idNum(data.ProductId or data.DeveloperProductId)
+					if id and not seen[id] then
+						seen[id] = true
+						added += 1
+						items[#items + 1] = { id = id; name = data.Name; price = data.PriceInRobux; sale = data.IsForSale; icon = data.IconImageAssetId; }
+					end
+				end
+				if pages.IsFinished then return items end
+				if added == 0 then return items, "Product pagination returned a repeated or empty page" end
+				const nextOk, err = pcall(pages.AdvanceToNextPageAsync, pages)
+				if not nextOk then return items, "Product pagination failed: "..short(err) end
 				Wait()
 			end
-
-			applyFilter(search.Text)
-			notify(Format("Loaded %d gamepasses.",#allItems))
-			fetching=false
-		end
-
-		NAlib.connect(GROUP, MouseButtonFix(close,function()
-			stopAllLoops()
-			NAlib.disconnect(GROUP)
-			pcall(gui.Destroy,gui)
-			NA_GAMEPASS_GUI=nil
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(minimize,function()
-			minimized=not minimized
-			controls.Visible=not minimized
-			body.Visible=not minimized
-			minimize.Text=minimized and "+" or "-"
-			const target=minimized and miniSize or fullSize
-			tween(win,{Size=target},0.18)
-			tween(shadow,{Size=target},0.18)
-			shadow.Position=win.Position
-		end))
-
-		NAlib.connect(GROUP,win:GetPropertyChangedSignal("Position"):Connect(function()
-			shadow.Position=win.Position
-		end))
-
-		const cam=Services.Workspace.CurrentCamera
-		if cam then
-			NAlib.connect(GROUP,cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-				updateWindowLayout()
-			end))
-		end
-
-		NAlib.connect(GROUP,search:GetPropertyChangedSignal("Text"):Connect(function()
-			applyFilter(search.Text)
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(refresh,function()
-			search.Text=""
-			fetchFromApi()
-		end))
-
-		NAlib.connect(GROUP, MouseButtonFix(buyAll,function()
-			buyAllQueued()
-		end))
-
-		updateWindowLayout()
-		fetchFromApi()
-		return
-	end
-	if NA_GAMEPASS_GUI and NA_GAMEPASS_GUI.Parent then NA_GAMEPASS_GUI:Destroy() end
-	const LocalPlayer=Services.Players.LocalPlayer
-	const GROUP="GamePassesGUI"
-	NAlib.disconnect(GROUP)
-
-	const gui=InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(gui)
-	NA_GAMEPASS_GUI=gui
-
-	const shadow=InstanceNew("Frame",gui)
-	shadow.BackgroundColor3=Color3.fromRGB(0,0,0)
-	shadow.BackgroundTransparency=0.6
-	shadow.BorderSizePixel=0
-	shadow.Size=UDim2.fromOffset(640,520)
-	shadow.ZIndex=0
-	const shCorner=InstanceNew("UICorner",shadow); shCorner.CornerRadius=UDim.new(0, 6)
-
-	const win=InstanceNew("Frame",gui)
-	win.BackgroundColor3=Color3.fromRGB(20,20,20)
-	win.BorderSizePixel=0
-	win.Size=UDim2.fromOffset(640,520)
-	win.ZIndex=1
-	NAgui.NAProtection(win)
-	NAmanage.centerFrame(win)
-	shadow.Position=win.Position
-	NAlib.connect(GROUP,win:GetPropertyChangedSignal("Position"):Connect(function() shadow.Position=win.Position end))
-
-	const corner=InstanceNew("UICorner",win); corner.CornerRadius=UDim.new(0, 6)
-	const stroke=InstanceNew("UIStroke",win); stroke.Thickness=1; stroke.Transparency=0.6; stroke.Color=Color3.fromRGB(255,255,255)
-
-	const top=InstanceNew("Frame",win)
-	top.BackgroundColor3=Color3.fromRGB(26,26,26)
-	top.Size=UDim2.new(1,0,0,56)
-	top.BorderSizePixel=0
-	const topCorner=InstanceNew("UICorner",top); topCorner.CornerRadius=UDim.new(0, 6)
-	const topMask=InstanceNew("Frame",top); topMask.BackgroundTransparency=1; topMask.Size=UDim2.new(1,-24,1,-16); topMask.Position=UDim2.fromOffset(12,8)
-	NAgui.draggerV2(win,topMask)
-
-	const title=InstanceNew("TextLabel",top)
-	title.BackgroundTransparency=1
-	title.Position=UDim2.fromOffset(20,0)
-	title.Size=UDim2.new(1,-200,1,0)
-	title.Font=Enum.Font.GothamBold
-	title.TextXAlignment=Enum.TextXAlignment.Left
-	title.TextColor3=Color3.fromRGB(240,240,240)
-	title.Text="Game Passes"
-	title.TextScaled=true
-
-	const close=InstanceNew("TextButton",top)
-	close.Size=UDim2.fromOffset(36,36)
-	close.Position=UDim2.new(1,-44,0.5,-18)
-	close.Text="X"
-	close.Font=Enum.Font.GothamBold
-	close.BackgroundColor3=Color3.fromRGB(50,50,50)
-	close.TextColor3=Color3.fromRGB(255,255,255)
-	close.TextScaled=true
-	const closeCorner=InstanceNew("UICorner",close); closeCorner.CornerRadius=UDim.new(0, 6)
-
-	const head=InstanceNew("Frame",win)
-	head.BackgroundColor3=Color3.fromRGB(20,20,20)
-	head.Position=UDim2.fromOffset(16,64)
-	head.Size=UDim2.new(1,-32,0,72)
-	head.BorderSizePixel=0
-	const headCorner=InstanceNew("UICorner",head); headCorner.CornerRadius=UDim.new(0, 6)
-	const headStroke=InstanceNew("UIStroke",head); headStroke.Thickness=1; headStroke.Transparency=0.7
-
-	const interval=InstanceNew("TextBox",head)
-	interval.Size=UDim2.fromOffset(120,34)
-	interval.Position=UDim2.new(1,-120,0,8)
-	interval.PlaceholderText="Interval (s)"
-	interval.Text="0.5"
-	interval.ClearTextOnFocus=false
-	interval.TextXAlignment=Enum.TextXAlignment.Center
-	interval.Font=Enum.Font.GothamMedium
-	interval.BackgroundColor3=Color3.fromRGB(34,34,34)
-	interval.TextColor3=Color3.fromRGB(255,255,255)
-	interval.TextScaled=true
-	const iCorner=InstanceNew("UICorner",interval); iCorner.CornerRadius=UDim.new(0, 6)
-
-	const allBtn=InstanceNew("TextButton",head)
-	allBtn.Size=UDim2.fromOffset(120,34)
-	allBtn.Position=UDim2.new(1,-120-8-120,0,8)
-	allBtn.Text="Buy All"
-	allBtn.Font=Enum.Font.GothamMedium
-	allBtn.BackgroundColor3=Color3.fromRGB(70,70,110)
-	allBtn.TextColor3=Color3.fromRGB(255,255,255)
-	allBtn.TextScaled=true
-	const allCorner=InstanceNew("UICorner",allBtn); allCorner.CornerRadius=UDim.new(0, 6)
-
-	const search=InstanceNew("TextBox",head)
-	search.Size=UDim2.new(1,-8-120-8-120-8,0,34)
-	search.Position=UDim2.fromOffset(8,8)
-	search.PlaceholderText="Search by name or ID"
-	search.ClearTextOnFocus=false
-	search.TextXAlignment=Enum.TextXAlignment.Left
-	search.Text=""
-	search.Font=Enum.Font.Gotham
-	search.BackgroundColor3=Color3.fromRGB(34,34,34)
-	search.TextColor3=Color3.fromRGB(230,230,230)
-	search.TextScaled=true
-	const sCorner=InstanceNew("UICorner",search); sCorner.CornerRadius=UDim.new(0, 6)
-
-	const status=InstanceNew("TextLabel",win)
-	status.BackgroundTransparency=1
-	status.Size=UDim2.new(1,-32,0,20)
-	status.Position=UDim2.fromOffset(16,144)
-	status.Font=Enum.Font.Gotham
-	status.TextXAlignment=Enum.TextXAlignment.Left
-	status.TextColor3=Color3.fromRGB(190,190,190)
-	status.Text="Ready."
-	status.TextScaled=true
-
-	const body=InstanceNew("Frame",win)
-	body.BackgroundColor3=Color3.fromRGB(16,16,16)
-	body.Position=UDim2.fromOffset(16,172)
-	body.Size=UDim2.new(1,-32,1,-188)
-	body.BorderSizePixel=0
-	const bodyCorner=InstanceNew("UICorner",body); bodyCorner.CornerRadius=UDim.new(0, 6)
-	const bodyStroke=InstanceNew("UIStroke",body); bodyStroke.Thickness=1; bodyStroke.Transparency=0.75
-
-	const list=InstanceNew("ScrollingFrame",body)
-	list.BackgroundTransparency=1
-	list.BorderSizePixel=0
-	list.Position=UDim2.fromOffset(10,10)
-	list.Size=UDim2.new(1,-20,1,-20)
-	list.ScrollBarThickness=6
-	list.CanvasSize=UDim2.new()
-
-	const layout=InstanceNew("UIListLayout",list)
-	layout.Padding=UDim.new(0,10)
-	layout.SortOrder=Enum.SortOrder.LayoutOrder
-
-	const padding=InstanceNew("UIPadding",list)
-	padding.PaddingTop=UDim.new(0,2)
-	padding.PaddingBottom=UDim.new(0,2)
-	padding.PaddingLeft=UDim.new(0,2)
-	padding.PaddingRight=UDim.new(0,2)
-
-	const function notify(m,t) if DoNotif then DoNotif(m,t or 4,"GamePasses") else warn("[GamePasses] "..m) end status.Text=m end
-	const function setCanvas() list.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y+16) end
-	NAlib.connect(GROUP,layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(setCanvas))
-	NAlib.connect(GROUP, MouseButtonFix(close, function() NAlib.disconnect(GROUP) pcall(gui.Destroy,gui) NA_GAMEPASS_GUI=nil end))
-
-	const function parseInterval()
-		local v=tonumber(interval.Text) or tonumber(Match(interval.Text or "","%d*%.?%d+")) or 0.5
-		if v<0 then v=0 end
-		return v
-	end
-
-	const function fireGamePassPurchaseSignals(id)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptGamePassPurchaseFinished", LocalPlayer,id,true)
-		end)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptBulkPurchaseFinished", LocalPlayer.UserId,id,true)
-		end)
-		pcall(function()
-			__lt.cm("MarketplaceService", "SignalPromptPurchaseFinished", LocalPlayer.UserId,id,true)
-		end)
-	end
-
-	local rows={}
-	local loops={}
-
-	const function makeRow(id:number, nameText:string?, priceText:string?, isForSale:boolean?)
-		if rows[id] then return end
-		const row=InstanceNew("Frame",list)
-		row.BackgroundColor3=Color3.fromRGB(24,24,24)
-		row.BorderSizePixel=0
-		row.Size=UDim2.new(1,0,0,84)
-		const rCorner=InstanceNew("UICorner",row); rCorner.CornerRadius=UDim.new(0, 6)
-		const rStroke=InstanceNew("UIStroke",row); rStroke.Thickness=1; rStroke.Transparency=0.75
-
-		const nameL=InstanceNew("TextLabel",row)
-		nameL.BackgroundTransparency=1
-		nameL.Position=UDim2.fromOffset(14,10)
-		nameL.Size=UDim2.new(1,-240,0,30)
-		nameL.Font=Enum.Font.GothamMedium
-		nameL.TextXAlignment=Enum.TextXAlignment.Left
-		nameL.TextColor3=Color3.fromRGB(245,245,245)
-		nameL.Text=nameText or ("Pass "..id)
-		nameL.TextScaled=true
-		nameL.TextWrapped=true
-
-		const sub=InstanceNew("TextLabel",row)
-		sub.BackgroundTransparency=1
-		sub.Position=UDim2.fromOffset(14,44)
-		sub.Size=UDim2.new(1,-240,0,24)
-		sub.Font=Enum.Font.Gotham
-		sub.TextXAlignment=Enum.TextXAlignment.Left
-		sub.TextColor3=Color3.fromRGB(190,190,190)
-		sub.Text=Format("ID: %d | Price: %s%s",id, priceText or "Unknown", (isForSale == false) and " (Offsale)" or "")
-		sub.TextScaled=true
-		sub.TextWrapped=true
-
-		const buy=InstanceNew("TextButton",row)
-		buy.Size=UDim2.fromOffset(104,38)
-		buy.Position=UDim2.new(1,-220,0.5,-19)
-		buy.Font=Enum.Font.GothamBold
-		buy.AutoButtonColor=true
-		buy.TextColor3=Color3.fromRGB(255,255,255)
-		buy.BackgroundColor3=Color3.fromRGB(0,170,127)
-		buy.Text="Buy"
-		buy.TextScaled=true
-		const bCorner=InstanceNew("UICorner",buy); bCorner.CornerRadius=UDim.new(0, 6)
-
-		const spamBtn=InstanceNew("TextButton",row)
-		spamBtn.Size=UDim2.fromOffset(104,38)
-		spamBtn.Position=UDim2.new(1,-108,0.5,-19)
-		spamBtn.Font=Enum.Font.GothamBold
-		spamBtn.AutoButtonColor=true
-		spamBtn.TextColor3=Color3.fromRGB(255,255,255)
-		spamBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-		spamBtn.Text="Spam"
-		spamBtn.TextScaled=true
-		const sCorner=InstanceNew("UICorner",spamBtn); sCorner.CornerRadius=UDim.new(0, 6)
-
-		NAlib.connect(GROUP, MouseButtonFix(buy, function()
-			fireGamePassPurchaseSignals(id)
-		end))
-		NAlib.connect(GROUP, MouseButtonFix(spamBtn, function()
-			const loop=loops[id]
-			if loop and loop.running then
-				loop.running=false
-				loops[id]=nil
-				spamBtn.Text="Spam"
-				spamBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-			else
-				const state={running=true}
-				loops[id]=state
-				spamBtn.Text="Stop"
-				spamBtn.BackgroundColor3=Color3.fromRGB(180,60,60)
-				SpawnCall(function()
-					while state.running do
-						fireGamePassPurchaseSignals(id)
-						Wait(parseInterval())
-					end
-					if spamBtn and spamBtn.Parent then
-						spamBtn.Text="Spam"
-						spamBtn.BackgroundColor3=Color3.fromRGB(80,80,80)
-					end
-					loops[id]=nil
-				end)
-			end
-		end))
-
-		rows[id]=row
-		SpawnCall(function()
-			local ok,info=pcall(function() return __lt.cm("MarketplaceService", "GetProductInfo", id,Enum.InfoType.GamePass) end)
-			if ok and type(info)=="table" and rows[id] and rows[id].Parent then
-				nameL.Text=info.Name or nameL.Text
-				const price=info.PriceInRobux and (tostring(info.PriceInRobux).." R$") or "Unknown"
-				sub.Text=Format("ID: %d | Price: %s",id,price)
-			end
-		end)
-		setCanvas()
-	end
-
-	const function applyFilter(q)
-		q=Lower(q or "")
-		for id,row in rows do
-			local nameLabel
-			for _,c in row:GetChildren() do if c:IsA("TextLabel") then nameLabel=c break end end
-			const nameText=Lower(tostring(nameLabel and nameLabel.Text or ""))
-			const idStr=tostring(id)
-			row.Visible=(q=="" or (Find(nameText,q,1,true)~=nil) or (Find(idStr,q,1,true)~=nil))
-		end
-		setCanvas()
-	end
-
-	const function buyAllQueued()
-		const ids={}
-		for id in rows do Insert(ids,id) end
-		if #ids==0 then return end
-		const delayS=parseInterval()
-		SpawnCall(function()
-			for _,id in ids do
-				fireGamePassPurchaseSignals(id)
-				Wait(delayS)
-			end
-		end)
-	end
-
-	const function clearRows()
-		for _, loop in loops do
-			loop.running=false
-		end
-		loops={}
-		for _, row in rows do
-			pcall(row.Destroy, row)
-		end
-		rows={}
-	end
-
-	const function fetchFromApi()
-		clearRows()
-		status.Text="Fetching gamepasses..."
-
-		const function fetchPages()
-			const fetched={}
-			const base=Format("https://apis.roblox.com/game-passes/v1/universes/%s/game-passes?passView=Full&pageSize=100", tostring(GameId))
-			local nextToken=nil
-
+		else
+			const base = "https://apis.roblox.com/game-passes/v1/universes/"..tostring(GameId).."/game-passes?passView=Full&pageSize=100"
+			const tokens = {}
+			local cursor = nil
 			repeat
-				local url=base
-				if nextToken and nextToken~="" then
-					url=Format("%s&pageToken=%s",base,tostring(nextToken))
-				end
-
-				const decoded=NAmanage.FetchRobloxApiJSON(url, { Timeout = 5 })
-				if type(decoded)~="table" then
-					return nil, "Failed to decode API response"
-				end
-
-				if decoded.gamePasses and type(decoded.gamePasses)=="table" then
-					for _, gp in next, decoded.gamePasses do
-						if gp and gp.id then
-							Insert(fetched, gp)
-						end
+				if not self:alive() or self.rev ~= rev then break end
+				const url = base..(cursor and ("&pageToken="..__lt.cm("HttpService", "UrlEncode", cursor)) or "")
+				const ok, data = pcall(NAmanage.FetchRobloxApiJSON, url, { Timeout = 5 })
+				const page = ok and type(data) == "table" and (data.gamePasses or data.data)
+				if type(page) ~= "table" then return items, "Could not fetch a game pass page: "..short(data) end
+				for _, pass in page do
+					const id = idNum(pass.id)
+					if id and not seen[id] then
+						seen[id] = true
+						items[#items + 1] = { id = id; name = pass.displayName or pass.name; price = pass.price or pass.displayPrice; sale = pass.isForSale; icon = pass.iconImageAssetId or pass.iconImageAssetID or pass.imageAssetId; }
 					end
 				end
-
-				nextToken=decoded.nextPageToken
-				if nextToken=="" then
-					nextToken=nil
-				end
-			until not nextToken
-
-			return fetched
+				cursor = data.nextPageToken or data.nextPageCursor
+				if cursor == "" then cursor = nil end
+				if cursor and (type(cursor) ~= "string" or tokens[cursor]) then return items, "Game pass pagination returned a repeated or invalid token" end
+				if cursor then tokens[cursor] = true Wait() end
+			until not cursor
 		end
+		return items
+	end
 
-		local passes, err=fetchPages()
-		if not passes then
-			status.Text="Failed to fetch gamepasses."
-			notify("Failed to fetch gamepasses: "..tostring(err),6)
+	function ctrl:refresh()
+		if self.fetching or not self:alive() then return end
+		self:stop(true)
+		self.native = nil
+		self.nativeErr = nil
+		self.fetching = true
+		self.rev += 1
+		const rev = self.rev
+		self:note("Loading "..string.lower(self.cfg.title).."...")
+		SpawnCall(function()
+			local ok, items, err = pcall(self.fetch, self, rev)
+			if not self:alive() or self.rev ~= rev then return end
+			if not ok then err = tostring(items) items = {} end
+			const seen = {}
+			for index, info in items do
+				if not self:alive() or self.rev ~= rev then return end
+				seen[info.id] = true
+				self:row(info, "Catalog")
+				if index % 8 == 0 then Wait() end
+			end
+			if not err then
+				const stale = {}
+				for id, row in self.rows do
+					if not seen[id] and not row.keep then stale[#stale + 1] = id end
+				end
+				for _, id in stale do self:drop(id) end
+			end
+			if not self:alive() or self.rev ~= rev then return end
+			self.fetching = false
+			self:filter()
+			self:note(err and ("Loaded "..#items.." items; "..short(err)) or ("Loaded "..#items.." items. Listening for purchase prompts."))
+		end)
+	end
+
+	function ctrl:resize()
+		if not self:alive() then return end
+		const cam = Services.Workspace.CurrentCamera
+		const size = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		const width = math.max(1, math.min(820, size.X - 24))
+		const height = math.max(1, math.min(700, size.Y - 24))
+		const ui = self.ui
+		ui.win.Size = UDim2.fromOffset(width, self.mini and math.min(60, height) or height)
+		ui.body.Visible = not self.mini
+		ui.controls.Visible = not self.mini
+		ui.status.Visible = not self.mini
+		ui.min.Text = self.mini and "+" or "-"
+		if not self.centered then
+			ui.win.Position = UDim2.fromOffset((size.X - width) * 0.5, (size.Y - height) * 0.5)
+			self.centered = true
+		else
+			const pos = ui.win.AbsolutePosition
+			ui.win.Position = UDim2.fromOffset(math.clamp(pos.X, 0, math.max(0, size.X - width)), math.clamp(pos.Y, 0, math.max(0, size.Y - ui.win.Size.Y.Offset)))
+		end
+	end
+
+	function ctrl:camera()
+		if self.camConn then
+			self.camConn:Disconnect()
+			self.cons[self.camConn] = nil
+			self.camConn = nil
+		end
+		const cam = Services.Workspace.CurrentCamera
+		if cam then self.camConn = self:bind(cam:GetPropertyChangedSignal("ViewportSize"), function() self:resize() end) end
+		self:resize()
+	end
+
+	function ctrl:create()
+		const gui = InstanceNew("ScreenGui")
+		self.gui = gui
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		NAgui.NAProtection(gui)
+		NAgui.NaProtectUI(gui)
+		if self.kind == "product" then NA_DEVPROD_GUI = gui else NA_GAMEPASS_GUI = gui end
+		const ui = self.ui
+		ui.win = InstanceNew("Frame", gui)
+		ui.win.ZIndex = 2
+		ui.win.ClipsDescendants = true
+		self:style(ui.win, colors.back)
+		const header = InstanceNew("Frame", ui.win)
+		header.Size = UDim2.new(1, 0, 0, 60)
+		header.BackgroundTransparency = 1
+		header.ZIndex = 3
+		NAgui.draggerV2(ui.win, header)
+		const title = self:label(header, self.cfg.title, 19)
+		title.TextColor3 = colors.text
+		title.Font = Enum.Font.GothamBold
+		title.Position = UDim2.fromOffset(14, 8)
+		title.Size = UDim2.new(1, -112, 0, 26)
+		ui.count = self:label(header, "0 items", 11)
+		ui.count.Position = UDim2.fromOffset(14, 36)
+		ui.count.Size = UDim2.new(1, -112, 0, 16)
+		ui.min = self:button(header, "-", function() self.mini = not self.mini self:resize() end)
+		ui.min.Position = UDim2.new(1, -86, 0, 12)
+		ui.min.Size = UDim2.fromOffset(32, 34)
+		const close = self:button(header, "X", function() self:close() end, nil, colors.danger)
+		close.Position = UDim2.new(1, -46, 0, 12)
+		close.Size = UDim2.fromOffset(32, 34)
+		ui.controls = InstanceNew("Frame", ui.win)
+		ui.controls.BackgroundTransparency = 1
+		ui.controls.Position = UDim2.fromOffset(12, 64)
+		ui.controls.Size = UDim2.new(1, -24, 0, 130)
+		ui.controls.ZIndex = 3
+		ui.search = self:box(ui.controls, "Search name or ID")
+		ui.search.Size = UDim2.new(1, 0, 0, 34)
+		const refresh = self:button(ui.controls, "Refresh", function() self:refresh() end)
+		const runAll = self:button(ui.controls, "Run all", function() self:runAll() end, nil, colors.accent)
+		const stop = self:button(ui.controls, "Stop all", function() self:stop() end, nil, colors.danger)
+		ui.method = self:button(ui.controls, "Auto method", function()
+			self.mode = self.mode % #modes + 1
+			self.native = nil
+			self.nativeErr = nil
+			ui.method.Text = modes[self.mode].." method"
+			self:note(self.mode == 1 and "Auto uses the native signal, with a local fallback." or (self.mode == 2 and "Native sends the matching marketplace completion signal." or "Local fires only local completion listeners."))
+		end)
+		for index, btn in { refresh, runAll, stop, ui.method } do
+			btn.Position = UDim2.new((index - 1) / 4, (index - 1) * 2, 0, 42)
+			btn.Size = UDim2.new(1 / 4, -6, 0, 34)
+		end
+		ui.id = self:box(ui.controls, "Manual item ID")
+		ui.id.Position = UDim2.fromOffset(0, 84)
+		ui.id.Size = UDim2.new(0.5, -4, 0, 34)
+		const add = self:button(ui.controls, "Add ID", function() self:add(ui.id.Text) end)
+		add.Position = UDim2.new(0.5, 4, 0, 84)
+		add.Size = UDim2.new(0.22, -8, 0, 34)
+		ui.delay = self:box(ui.controls, "Delay (s)", "0.25")
+		ui.delay.Position = UDim2.new(0.72, 4, 0, 84)
+		ui.delay.Size = UDim2.new(0.28, -4, 0, 34)
+		const delayLabel = self:label(ui.controls, "Delay (sec)", 10)
+		delayLabel.Position = UDim2.new(0.72, 4, 0, 119)
+		delayLabel.Size = UDim2.new(0.28, -4, 0, 11)
+		ui.body = InstanceNew("Frame", ui.win)
+		ui.body.BackgroundTransparency = 1
+		ui.body.Position = UDim2.fromOffset(12, 196)
+		ui.body.Size = UDim2.new(1, -24, 1, -234)
+		ui.body.ZIndex = 3
+		ui.list = InstanceNew("ScrollingFrame", ui.body)
+		ui.list.BackgroundTransparency = 1
+		ui.list.BorderSizePixel = 0
+		ui.list.Size = UDim2.fromScale(1, 1)
+		ui.list.CanvasSize = UDim2.new()
+		ui.list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		ui.list.ScrollingDirection = Enum.ScrollingDirection.Y
+		ui.list.ScrollBarThickness = 4
+		ui.list.ScrollBarImageColor3 = colors.muted
+		ui.list.ZIndex = 4
+		const layout = InstanceNew("UIListLayout", ui.list)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, 8)
+		ui.empty = self:label(ui.body, "No items yet. Add an ID or open a purchase prompt in the game.", 14)
+		ui.empty.Size = UDim2.fromScale(1, 1)
+		ui.empty.TextWrapped = true
+		ui.empty.TextTruncate = Enum.TextTruncate.None
+		ui.status = self:label(ui.win, "Fake purchase signals; no Robux are spent.", 11)
+		ui.status.Position = UDim2.new(0, 12, 1, -32)
+		ui.status.Size = UDim2.new(1, -24, 0, 24)
+		self:bind(ui.search:GetPropertyChangedSignal("Text"), function() self:filter() end)
+		self:bind(ui.delay.FocusLost, function()
+			const text = tostring(self:delay())
+			if ui.delay.Text ~= text then ui.delay.Text = text end
+		end)
+		self:bind(ui.id.FocusLost, function(enter) if enter then self:add(ui.id.Text) end end)
+		self:bind(gui.Destroying, function() self:close() end)
+		self:bind(Services.Workspace:GetPropertyChangedSignal("CurrentCamera"), function() self:camera() end)
+		self:camera()
+		self:listen()
+		NAlib.connect(self.cfg.group, { Connected = true; Disconnect = function() self:close() end; })
+	end
+
+	const function open(kind, value)
+		if live[kind] then live[kind]:close() end
+		const cfg = cfgs[kind]
+		NAlib.disconnect(cfg.group)
+		local old
+		if kind == "product" then old = NA_DEVPROD_GUI else old = NA_GAMEPASS_GUI end
+		if old then pcall(old.Destroy, old) end
+		const self = setmetatable({
+			kind = kind; cfg = cfg; player = Services.Players.LocalPlayer;
+			on = true; rev = 0; extra = 0; mode = 1; turn = 0; head = 1;
+			ui = {}; rows = {}; ids = {}; cons = {}; auto = {}; sent = {};
+			todo = {}; pending = {}; meta = {};
+		}, ctrl)
+		live[kind] = self
+		const ok, err = pcall(self.create, self)
+		if not ok then
+			self:close()
+			DoNotif("Could not open "..cfg.title..": "..short(err), 6, cfg.title)
 			return
 		end
-
-		for _, gp in passes do
-			local priceText
-			if gp.isForSale == false then
-				priceText="Offsale"
-			elseif gp.price then
-				priceText=tostring(gp.price).." R$"
-			elseif gp.displayPrice then
-				priceText=tostring(gp.displayPrice)
-			else
-				priceText="Unknown"
-			end
-
-			const displayName=gp.displayName or gp.name or ("Pass "..tostring(gp.id))
-			makeRow(gp.id, displayName, priceText, gp.isForSale)
-			Wait()
-		end
-
-		applyFilter(search.Text)
-		status.Text=Format("Loaded %d gamepasses.", #passes)
-		notify(status.Text,4)
+		if value and value ~= "" then self:add(value) end
+		self:refresh()
 	end
 
-	NAlib.connect(GROUP, MouseButtonFix(allBtn, function() buyAllQueued() end))
-	NAlib.connect(GROUP,search:GetPropertyChangedSignal("Text"):Connect(function() applyFilter(search.Text) end))
-	NAlib.connect(GROUP, MouseButtonFix(close, function() NAlib.disconnect(GROUP) pcall(gui.Destroy,gui) NA_GAMEPASS_GUI=nil end))
-	fetchFromApi()
-end)
+	NAmanage.RegisterUnloadCleanup("market_windows", function()
+		for _, kind in { "product", "pass" } do
+			if live[kind] then live[kind]:close() end
+		end
+	end)
+
+	cmd.add({"devproducts","products"},{"devproducts [id] (products)","List products, capture prompts, and send fake purchase completion signals"},function(id)
+		open("product", id)
+	end)
+
+	cmd.add({"gamepasses","passes"},{"gamepasses [id] (passes)","List game passes, capture prompts, and send fake purchase completion signals"},function(id)
+		open("pass", id)
+	end)
+end
 
 cmd.add({"listen"}, {"listen <player>", "Listen to your target's voice chat"}, function(plr)
 	const trg = getPlr(plr)
