@@ -5361,6 +5361,7 @@ NAmanage.StandardWindowResponsive.configs = {
 	Binders = { frame = "BindersFrame"; baseWidth = 560; baseHeight = 390; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
 	Plugins = { frame = "PluginsFrame"; baseWidth = 620; baseHeight = 440; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Music = { frame = "MusicFrame"; baseWidth = 620; baseHeight = 450; minWidth = 420; minHeight = 290; mobileMinWidth = 300; mobileMinHeight = 240; };
+	Purchases = { frame = "PurchaseFrame"; baseWidth = 820; baseHeight = 640; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
 }
 NAmanage.StandardWindowResponsive.Apply = function(center)
 	for key, config in NAmanage.StandardWindowResponsive.configs do
@@ -5458,6 +5459,7 @@ NAStartupUI("Menu:Music", 0.25, function()
 		NAgui.menu(NAUIMANAGER.MusicFrame)
 	end
 end)
+NAStartupUI("Menu:Purchases", 0.075, function() if NAmanage.PurchaseWindow_Init then NAmanage.PurchaseWindow_Init() end end)
 NAStartupUI("Menu:Executor", 0.08, function() if NAUIMANAGER.ExecutorFrame then NAgui.menu(NAUIMANAGER.ExecutorFrame) end end)
 NAStartupUI("Menu:Notepad", 0.09, function() if NAUIMANAGER.NotepadFrame then NAgui.menu(NAUIMANAGER.NotepadFrame) end end)
 NAStartupUI("Menu:ScriptHub", 0.1, function() if NAUIMANAGER.ScriptHubFrame then NAgui.menu(NAUIMANAGER.ScriptHubFrame) end end)

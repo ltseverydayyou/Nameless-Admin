@@ -1694,6 +1694,13 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Music player UI unavailable.", 3, "Music")
 			end
 		end},
+		{name="purchases",icon="shopping-cart",activeFrame="PurchaseFrame",func=function()
+			if NAmanage and NAmanage.PurchaseWindow_Toggle then
+				NAmanage.PurchaseWindow_Toggle()
+			else
+				DoNotif("Purchase UI unavailable.", 3, "Purchases")
+			end
+		end},
 		{name="scripthub",icon="cloud",activeFrame="ScriptHubFrame",func=function()
 			if NAmanage and NAmanage.ScriptHub_Toggle then
 				NAmanage.ScriptHub_Toggle()

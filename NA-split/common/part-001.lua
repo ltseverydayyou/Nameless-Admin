@@ -3073,6 +3073,9 @@ NAmanage.OnUIWindowShown = NAmanage.OnUIWindowShown or function(frame)
 		elseif frame == NAUIMANAGER.MusicFrame and type(NAgui.menu) == "function" then
 			lazyMenuKey = "MusicFrame"
 			lazyMenuBinder = function() NAgui.menu(frame) end
+		elseif frame == NAUIMANAGER.PurchaseFrame and type(NAmanage.PurchaseWindow_Init) == "function" then
+			lazyMenuKey = "PurchaseFrame"
+			lazyMenuBinder = function() NAmanage.PurchaseWindow_Init() end
 		elseif frame == NAUIMANAGER.ScriptHubFrame and type(NAgui.menu) == "function" then
 			lazyMenuKey = "ScriptHubFrame"
 			lazyMenuBinder = function() NAgui.menu(frame) end
@@ -3119,7 +3122,7 @@ NAmanage.InstallUIVisibilityOptimizer = NAmanage.InstallUIVisibilityOptimizer or
 	if not NAUIMANAGER or NAmanage._uiVisOptInstalled then return end
 	NAmanage._uiVisOptInstalled = true
 	NAmanage._uiVisibilityConns = NAmanage._uiVisibilityConns or {}
-	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame"} do
+	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","PurchaseFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame"} do
 		const frame = NAUIMANAGER[name]
 		if typeof(frame) == "Instance" and frame.GetPropertyChangedSignal then
 			const function sync()

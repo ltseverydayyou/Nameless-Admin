@@ -5703,4 +5703,267 @@ do
 	G2L.ndk.ZIndex = 7;
 
 end
+do
+	const colors = {
+		back = Color3.fromRGB(15, 16, 21);
+		panel = Color3.fromRGB(31, 32, 42);
+		text = Color3.fromRGB(245, 246, 250);
+		muted = Color3.fromRGB(160, 167, 184);
+		accent = Color3.fromRGB(115, 72, 195);
+		danger = Color3.fromRGB(135, 46, 62);
+		stroke = Color3.fromRGB(155, 100, 255);
+	}
+	const fonts = {
+		body = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal);
+		bold = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal);
+		icon = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal);
+	}
+	const function make(class, parent, name, props)
+		const obj = Instance.new(class)
+		obj.Name = name
+		for key, value in props do obj[key] = value end
+		obj.Parent = parent
+		return obj
+	end
+	const function round(obj, stroke)
+		make("UICorner", obj, "Corner", { CornerRadius = UDim.new(0, 6) })
+		if stroke then
+			make("UIStroke", obj, "UIStroker", {
+				Color = colors.stroke;
+				Transparency = 0.38;
+				Thickness = 1;
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+			})
+		end
+	end
+	const function gradient(obj, top, bottom)
+		make("UIGradient", obj, "Gradient", {
+			Rotation = 90;
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(1, bottom) });
+		})
+	end
+	const function label(parent, name, text, pos, size, fontSize)
+		return make("TextLabel", parent, name, {
+			BackgroundTransparency = 1;
+			Position = pos;
+			Size = size;
+			FontFace = fonts.body;
+			Text = text;
+			TextSize = fontSize or 12;
+			TextColor3 = colors.muted;
+			TextXAlignment = Enum.TextXAlignment.Left;
+			TextTruncate = Enum.TextTruncate.AtEnd;
+			ZIndex = parent.ZIndex + 1;
+		})
+	end
+	const function button(parent, name, text, pos, size, color)
+		const obj = make("TextButton", parent, name, {
+			BorderSizePixel = 0;
+			BackgroundColor3 = color or colors.panel;
+			BackgroundTransparency = 0.12;
+			Position = pos;
+			Size = size;
+			FontFace = fonts.bold;
+			Text = text;
+			TextSize = 12;
+			TextColor3 = colors.text;
+			TextTruncate = Enum.TextTruncate.AtEnd;
+			ZIndex = parent.ZIndex + 1;
+		})
+		round(obj, true)
+		return obj
+	end
+	const function box(parent, name, hint, text, pos, size)
+		const obj = make("TextBox", parent, name, {
+			BorderSizePixel = 0;
+			BackgroundColor3 = colors.panel;
+			BackgroundTransparency = 0.12;
+			Position = pos;
+			Size = size;
+			ClearTextOnFocus = false;
+			FontFace = fonts.body;
+			Text = text;
+			TextSize = 12;
+			TextColor3 = colors.text;
+			PlaceholderText = hint;
+			PlaceholderColor3 = colors.muted;
+			TextTruncate = Enum.TextTruncate.AtEnd;
+			ZIndex = parent.ZIndex + 1;
+		})
+		round(obj, true)
+		make("UIPadding", obj, "Padding", { PaddingLeft = UDim.new(0, 8); PaddingRight = UDim.new(0, 8); })
+		return obj
+	end
+	const win = make("Frame", G2L["1"], "Purchases", {
+		BorderSizePixel = 0;
+		BackgroundColor3 = colors.back;
+		BackgroundTransparency = 0.1;
+		AnchorPoint = Vector2.new(0.5, 0.5);
+		Position = UDim2.fromScale(0.5, 0.5);
+		Size = UDim2.fromOffset(820, 640);
+		ClipsDescendants = true;
+		Visible = false;
+		ZIndex = 3;
+	})
+	round(win, true)
+	gradient(win, Color3.fromRGB(18, 19, 25), colors.back)
+	const top = make("Frame", win, "Topbar", {
+		BorderSizePixel = 0;
+		BackgroundColor3 = Color3.fromRGB(21, 22, 29);
+		BackgroundTransparency = 0.12;
+		Size = UDim2.new(1, 0, 0, 44);
+		Active = true;
+		ZIndex = 4;
+	})
+	round(top, true)
+	gradient(top, Color3.fromRGB(27, 28, 36), Color3.fromRGB(18, 19, 25))
+	const accent = make("Frame", top, "HeaderAccent", {
+		BorderSizePixel = 0;
+		BackgroundColor3 = colors.stroke;
+		AnchorPoint = Vector2.new(0.5, 1);
+		Position = UDim2.new(0.5, 0, 1, -2);
+		Size = UDim2.fromOffset(34, 2);
+		ZIndex = 5;
+	})
+	round(accent, false)
+	accent:SetAttribute("NAAccentSurface", true)
+	make("Frame", top, "HeaderDivider", {
+		BorderSizePixel = 0;
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255);
+		BackgroundTransparency = 0.9;
+		Position = UDim2.new(0, 14, 1, -1);
+		Size = UDim2.new(1, -28, 0, 1);
+		ZIndex = 5;
+	})
+	const icon = label(top, "Icon", "shopping-cart", UDim2.fromOffset(12, 0), UDim2.new(0, 24, 1, 0), 20)
+	icon.FontFace = fonts.icon
+	icon.TextColor3 = colors.text
+	icon.TextXAlignment = Enum.TextXAlignment.Center
+	const title = label(top, "Title", "Purchases", UDim2.fromOffset(44, 0), UDim2.new(1, -164, 1, 0), 18)
+	title.FontFace = fonts.bold
+	title.TextColor3 = colors.text
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	for _, data in { { "Minimize", "minus", -78 }, { "Maximize", "square-corner-line", -44 }, { "Exit", "x", -10 } } do
+		const btn = button(top, data[1], data[2], UDim2.new(1, data[3], 0.5, 0), UDim2.fromOffset(28, 28))
+		btn.AnchorPoint = Vector2.new(1, 0.5)
+		btn.FontFace = fonts.icon
+		btn.TextSize = 16
+		btn.BackgroundTransparency = data[1] == "Exit" and 0.08 or 0.18
+		if data[1] == "Exit" then
+			btn.BackgroundColor3 = Color3.fromRGB(60, 32, 39)
+			btn.TextColor3 = Color3.fromRGB(255, 205, 212)
+		end
+	end
+	const body = make("Frame", win, "Container", {
+		BorderSizePixel = 0;
+		BackgroundColor3 = Color3.fromRGB(21, 22, 29);
+		BackgroundTransparency = 0.18;
+		AnchorPoint = Vector2.new(0.5, 1);
+		Position = UDim2.new(0.5, 0, 1, -10);
+		Size = UDim2.new(1, -20, 1, -66);
+		ClipsDescendants = true;
+		ZIndex = 4;
+	})
+	round(body, false)
+	gradient(body, Color3.fromRGB(25, 26, 34), Color3.fromRGB(18, 19, 25))
+	const tabs = make("Frame", body, "Tabs", {
+		BackgroundTransparency = 1;
+		Size = UDim2.new(1, 0, 0, 34);
+		ZIndex = 5;
+	})
+	button(tabs, "Products", "Products", UDim2.fromOffset(0, 0), UDim2.new(0.5, -4, 1, 0), colors.accent)
+	button(tabs, "GamePasses", "Game Passes", UDim2.new(0.5, 4, 0, 0), UDim2.new(0.5, -4, 1, 0))
+	const pages = make("Frame", body, "Pages", {
+		BackgroundTransparency = 1;
+		Position = UDim2.fromOffset(0, 42);
+		Size = UDim2.new(1, 0, 1, -42);
+		ClipsDescendants = true;
+		ZIndex = 5;
+	})
+	for index, name in { "Products", "GamePasses" } do
+		const page = make("ScrollingFrame", pages, name, {
+			BackgroundTransparency = 1;
+			BorderSizePixel = 0;
+			Size = UDim2.fromScale(1, 1);
+			CanvasSize = UDim2.new();
+			AutomaticCanvasSize = Enum.AutomaticSize.Y;
+			ScrollingDirection = Enum.ScrollingDirection.Y;
+			ScrollBarThickness = 4;
+			ScrollBarImageColor3 = colors.muted;
+			ClipsDescendants = true;
+			Visible = index == 1;
+			ZIndex = 5;
+		})
+		const content = make("Frame", page, "Content", {
+			BackgroundTransparency = 1;
+			Size = UDim2.new(1, -6, 1, 0);
+			ZIndex = 5;
+		})
+		make("UISizeConstraint", content, "MinSize", { MinSize = Vector2.new(0, 200); })
+		const controls = make("Frame", content, "Controls", {
+			BackgroundTransparency = 1;
+			Size = UDim2.new(1, 0, 0, 106);
+			ZIndex = 6;
+		})
+		box(controls, "Search", "Search name or ID", "", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 0, 28))
+		for i, data in { { "Refresh", "Refresh" }, { "RunAll", "Run all", colors.accent }, { "StopAll", "Stop all", colors.danger }, { "Method", "Auto method" } } do
+			button(controls, data[1], data[2], UDim2.new((i - 1) / 4, (i - 1) * 2, 0, 34), UDim2.new(1 / 4, -6, 0, 28), data[3])
+		end
+		box(controls, "ID", "Manual item ID", "", UDim2.fromOffset(0, 68), UDim2.new(0.5, -4, 0, 28))
+		button(controls, "Add", "Add ID", UDim2.new(0.5, 4, 0, 68), UDim2.new(0.22, -8, 0, 28))
+		box(controls, "Delay", "Delay (s)", "0.25", UDim2.new(0.72, 4, 0, 68), UDim2.new(0.28, -4, 0, 28))
+		label(controls, "DelayLabel", "Delay (sec)", UDim2.new(0.72, 4, 0, 97), UDim2.new(0.28, -4, 0, 10), 10)
+		const listBody = make("Frame", content, "Body", {
+			BackgroundTransparency = 1;
+			Position = UDim2.fromOffset(0, 112);
+			Size = UDim2.new(1, 0, 1, -142);
+			ClipsDescendants = true;
+			ZIndex = 6;
+		})
+		const list = make("ScrollingFrame", listBody, "List", {
+			BackgroundTransparency = 1;
+			BorderSizePixel = 0;
+			Size = UDim2.fromScale(1, 1);
+			CanvasSize = UDim2.new();
+			AutomaticCanvasSize = Enum.AutomaticSize.Y;
+			ScrollingDirection = Enum.ScrollingDirection.Y;
+			ScrollBarThickness = 4;
+			ScrollBarImageColor3 = colors.muted;
+			ZIndex = 7;
+		})
+		make("UIListLayout", list, "Layout", { SortOrder = Enum.SortOrder.LayoutOrder; Padding = UDim.new(0, 8); })
+		const empty = label(listBody, "Empty", "No items yet. Add an ID or open a purchase prompt in the game.", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), 14)
+		empty.TextWrapped = true
+		empty.TextTruncate = Enum.TextTruncate.None
+		label(content, "Count", "0 / 0 items  |  0 auto", UDim2.new(0, 0, 1, -28), UDim2.new(1, 0, 0, 14), 11)
+		label(content, "Status", "Fake purchase signals; no Robux are spent.", UDim2.new(0, 0, 1, -14), UDim2.new(1, 0, 0, 14), 11)
+		const templates = make("Folder", content, "Templates", {})
+		const row = make("Frame", templates, "Row", {
+			BorderSizePixel = 0;
+			BackgroundColor3 = colors.panel;
+			BackgroundTransparency = 0.12;
+			Size = UDim2.new(1, -8, 0, 134);
+			Visible = false;
+			ZIndex = 7;
+		})
+		round(row, true)
+		const icon = make("ImageLabel", row, "Icon", {
+			BackgroundTransparency = 1;
+			Position = UDim2.fromOffset(12, 10);
+			Size = UDim2.fromOffset(48, 48);
+			Image = "";
+			ScaleType = Enum.ScaleType.Fit;
+			ZIndex = 8;
+		})
+		round(icon, false)
+		const rowName = label(row, "ItemName", "Item", UDim2.fromOffset(70, 10), UDim2.new(1, -82, 0, 24), 15)
+		rowName.FontFace = fonts.bold
+		rowName.TextColor3 = colors.text
+		label(row, "Meta", "ID  |  Price  |  Catalog", UDim2.fromOffset(70, 36), UDim2.new(1, -82, 0, 20), 11)
+		label(row, "Result", "Ready", UDim2.fromOffset(12, 64), UDim2.new(1, -24, 0, 20), 11)
+		for i, data in { { "Run", "Fake once", colors.accent }, { "Auto", "Auto" }, { "Copy", "Copy ID" } } do
+			button(row, data[1], data[2], UDim2.new((i - 1) / 3, 12 - (i - 1) * 4, 0, 92), UDim2.new(1 / 3, -16, 0, 30), data[3])
+		end
+	end
+end
 return G2L["1"];

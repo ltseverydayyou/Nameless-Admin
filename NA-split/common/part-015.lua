@@ -2,8 +2,8 @@ do
 	const cfgs = {
 		product = {
 			title = "Developer Products";
-			gui = "NA_DEVPROD_GUI";
-			group = "DevProductsGUI";
+			page = "Products";
+			tab = "Products";
 			method = "SignalPromptProductPurchaseFinished";
 			event = "PromptProductPurchaseFinished";
 			request = "PromptProductPurchaseRequested";
@@ -11,8 +11,8 @@ do
 		};
 		pass = {
 			title = "Game Passes";
-			gui = "NA_GAMEPASS_GUI";
-			group = "GamePassesGUI";
+			page = "GamePasses";
+			tab = "Game Passes";
 			method = "SignalPromptGamePassPurchaseFinished";
 			event = "PromptGamePassPurchaseFinished";
 			request = "PromptGamePassPurchaseRequested";
@@ -20,18 +20,27 @@ do
 		};
 	}
 	const live = {}
+	const kinds = { "product", "pass" }
+	local liveWin
+	local bound
+	local tab = "product"
 	const colors = {
-		back = Color3.fromRGB(18, 23, 32);
-		panel = Color3.fromRGB(24, 31, 44);
-		text = Color3.fromRGB(242, 246, 252);
-		muted = Color3.fromRGB(151, 167, 191);
-		accent = Color3.fromRGB(23, 132, 101);
+		panel = Color3.fromRGB(31, 32, 42);
+		text = Color3.fromRGB(245, 246, 250);
+		muted = Color3.fromRGB(160, 167, 184);
+		accent = Color3.fromRGB(115, 72, 195);
 		danger = Color3.fromRGB(135, 46, 62);
-		stroke = Color3.fromRGB(86, 104, 132);
 	}
 	const modes = { "Auto", "Native", "Local" }
 	const ctrl = {}
 	ctrl.__index = ctrl
+	const win = {}
+	win.__index = win
+	const sizing = {
+		key = "Purchases"; baseWidth = 820; baseHeight = 640;
+		minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280;
+		center = true;
+	}
 
 	const function idNum(value)
 		if type(value) == "string" then
@@ -50,7 +59,7 @@ do
 	end
 
 	function ctrl:alive()
-		return self.on and self.gui and self.gui.Parent ~= nil
+		return self.on and self.hub.on and self.gui and self.gui.Parent ~= nil
 	end
 
 	function ctrl:bind(signal, fn, row)
@@ -81,9 +90,10 @@ do
 		row.auto.Text = self.auto[row.id] and "Auto ON" or "Auto"
 		row.auto.BackgroundColor3 = self.auto[row.id] and colors.danger or colors.panel
 		const icon = idNum(info.icon)
-		row.icon.Image = icon and ("rbxthumb://type=Asset&id="..tostring(icon).."&w=150&h=150") or ""
-		row.icon.Visible = icon ~= nil
-		const left = icon and 70 or 12
+		const image = self.kind == "pass" and ("rbxthumb://type=GamePass&id="..tostring(row.id).."&w=150&h=150") or (icon and ("rbxthumb://type=Asset&id="..tostring(icon).."&w=150&h=150") or "")
+		row.icon.Image = image
+		row.icon.Visible = image ~= ""
+		const left = image ~= "" and 70 or 12
 		row.name.Position = UDim2.fromOffset(left, 10)
 		row.name.Size = UDim2.new(1, -left - 12, 0, 24)
 		row.meta.Position = UDim2.fromOffset(left, 36)
@@ -102,7 +112,9 @@ do
 			if self.auto[id] then active += 1 end
 		end
 		self.ui.count.Text = string.format("%d / %d items  |  %d auto", count, #self.ids, active)
-		self.ui.empty.Visible = #self.ids == 0
+		self.ui.empty.Visible = count == 0
+		self.ui.empty.Text = #self.ids == 0 and "No items yet. Add an ID or open a purchase prompt in the game." or "No matching items."
+		self.hub:tabs()
 	end
 
 	function ctrl:stop(quiet)
@@ -124,19 +136,13 @@ do
 		self:stop(true)
 		for conn in self.cons do pcall(conn.Disconnect, conn) end
 		table.clear(self.cons)
+		for _, row in self.rows do pcall(row.frame.Destroy, row.frame) end
 		table.clear(self.rows)
 		table.clear(self.ids)
 		table.clear(self.meta)
 		table.clear(self.sent)
 		self.lookup = nil
-		NAlib.disconnect(self.cfg.group)
 		if live[self.kind] == self then live[self.kind] = nil end
-		if self.kind == "product" then
-			if NA_DEVPROD_GUI == self.gui then NA_DEVPROD_GUI = nil end
-		elseif NA_GAMEPASS_GUI == self.gui then
-			NA_GAMEPASS_GUI = nil
-		end
-		if self.gui then pcall(self.gui.Destroy, self.gui) end
 	end
 
 	function ctrl:fire(value)
@@ -236,56 +242,16 @@ do
 		self:kick()
 	end
 
-	function ctrl:style(obj, bg)
-		obj.BorderSizePixel = 0
-		if bg then obj.BackgroundColor3 = bg end
-		const corner = InstanceNew("UICorner", obj)
-		corner.CornerRadius = UDim.new(0, 6)
-		const stroke = InstanceNew("UIStroke", obj)
-		stroke.Color = colors.stroke
-		stroke.Transparency = 0.6
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	const function child(parent, name)
+		const obj = parent and parent:FindFirstChild(name)
+		assert(obj, "Purchase UI is missing "..name)
+		return obj
 	end
 
-	function ctrl:label(parent, text, size)
-		const label = InstanceNew("TextLabel", parent)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.Gotham
-		label.TextColor3 = colors.muted
-		label.TextSize = size or 12
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextTruncate = Enum.TextTruncate.AtEnd
-		label.Text = text
-		label.ZIndex = parent.ZIndex + 1
-		return label
-	end
-
-	function ctrl:button(parent, text, fn, row, bg)
-		const btn = InstanceNew("TextButton", parent)
-		btn.Text = text
-		btn.TextColor3 = colors.text
-		btn.Font = Enum.Font.GothamSemibold
-		btn.TextSize = 12
-		btn.ZIndex = parent.ZIndex + 1
-		self:style(btn, bg or colors.panel)
+	function ctrl:action(btn, fn, row)
 		self:bind(btn.Activated, function()
 			if self:alive() then fn() end
 		end, row)
-		return btn
-	end
-
-	function ctrl:box(parent, hint, text)
-		const box = InstanceNew("TextBox", parent)
-		box.ClearTextOnFocus = false
-		box.Text = text or ""
-		box.PlaceholderText = hint
-		box.TextColor3 = colors.text
-		box.PlaceholderColor3 = colors.muted
-		box.Font = Enum.Font.Gotham
-		box.TextSize = 13
-		box.ZIndex = parent.ZIndex + 1
-		self:style(box, colors.panel)
-		return box
 	end
 
 	function ctrl:row(info, origin)
@@ -301,42 +267,34 @@ do
 		row = { id = id; info = info; origin = origin; keep = origin ~= "Catalog"; cons = {}; sends = 0; }
 		self.rows[id] = row
 		self.ids[#self.ids + 1] = id
-		row.frame = InstanceNew("Frame", self.ui.list)
-		row.frame.Size = UDim2.new(1, -8, 0, 140)
+		row.frame = self.ui.template:Clone()
+		row.frame.Name = "Item_"..tostring(id)
 		row.frame.LayoutOrder = #self.ids
-		row.frame.ZIndex = 4
-		self:style(row.frame, colors.panel)
-		row.icon = InstanceNew("ImageLabel", row.frame)
-		row.icon.BackgroundTransparency = 1
-		row.icon.Position = UDim2.fromOffset(12, 10)
-		row.icon.Size = UDim2.fromOffset(48, 48)
-		row.icon.ZIndex = 5
-		row.name = self:label(row.frame, "", 15)
-		row.name.Font = Enum.Font.GothamSemibold
-		row.name.TextColor3 = colors.text
-		row.meta = self:label(row.frame, "", 11)
-		row.result = self:label(row.frame, "Ready", 11)
-		row.result.Position = UDim2.fromOffset(12, 64)
-		row.result.Size = UDim2.new(1, -24, 0, 20)
-		row.run = self:button(row.frame, "Fake once", function()
+		row.frame.Visible = true
+		row.frame.Parent = self.ui.list
+		row.icon = child(row.frame, "Icon")
+		row.name = child(row.frame, "ItemName")
+		row.meta = child(row.frame, "Meta")
+		row.result = child(row.frame, "Result")
+		row.run = child(row.frame, "Run")
+		row.auto = child(row.frame, "Auto")
+		row.copy = child(row.frame, "Copy")
+		if NAgui.RegisterStrokesFrom then NAgui.RegisterStrokesFrom(row.frame) end
+		self:action(row.run, function()
 			self:queue(id)
 			self:kick()
-		end, row, colors.accent)
-		row.auto = self:button(row.frame, "Auto", function()
+		end, row)
+		self:action(row.auto, function()
 			self.auto[id] = not self.auto[id] or nil
 			self:draw(row)
 			self:filter()
 			self:kick()
 		end, row)
-		row.copy = self:button(row.frame, "Copy ID", function()
+		self:action(row.copy, function()
 			if type(setclipboard) ~= "function" then self:note("Clipboard is unavailable.") return end
 			const ok, err = pcall(setclipboard, tostring(id))
 			self:note(ok and ("Copied ID "..tostring(id)..".") or ("Copy failed: "..short(err)))
 		end, row)
-		for index, btn in { row.run, row.auto, row.copy } do
-			btn.Position = UDim2.new((index - 1) / 3, 12 - (index - 1) * 4, 0, 92)
-			btn.Size = UDim2.new(1 / 3, -16, 0, 36)
-		end
 		self:draw(row)
 		self.ui.empty.Visible = false
 		if not self.fetching then self:filter() end
@@ -483,6 +441,7 @@ do
 
 	function ctrl:refresh()
 		if self.fetching or not self:alive() then return end
+		self.loaded = true
 		self:stop(true)
 		self.native = nil
 		self.nativeErr = nil
@@ -515,177 +474,191 @@ do
 		end)
 	end
 
-	function ctrl:resize()
-		if not self:alive() then return end
-		const cam = Services.Workspace.CurrentCamera
-		const size = cam and cam.ViewportSize or Vector2.new(1280, 720)
-		const width = math.max(1, math.min(820, size.X - 24))
-		const height = math.max(1, math.min(700, size.Y - 24))
+	function ctrl:create(page)
+		const content = child(page, "Content")
+		const controls = child(content, "Controls")
+		const body = child(content, "Body")
 		const ui = self.ui
-		ui.win.Size = UDim2.fromOffset(width, self.mini and math.min(60, height) or height)
-		ui.body.Visible = not self.mini
-		ui.controls.Visible = not self.mini
-		ui.status.Visible = not self.mini
-		ui.min.Text = self.mini and "+" or "-"
-		if not self.centered then
-			ui.win.Position = UDim2.fromOffset((size.X - width) * 0.5, (size.Y - height) * 0.5)
-			self.centered = true
-		else
-			const pos = ui.win.AbsolutePosition
-			ui.win.Position = UDim2.fromOffset(math.clamp(pos.X, 0, math.max(0, size.X - width)), math.clamp(pos.Y, 0, math.max(0, size.Y - ui.win.Size.Y.Offset)))
-		end
-	end
-
-	function ctrl:camera()
-		if self.camConn then
-			self.camConn:Disconnect()
-			self.cons[self.camConn] = nil
-			self.camConn = nil
-		end
-		const cam = Services.Workspace.CurrentCamera
-		if cam then self.camConn = self:bind(cam:GetPropertyChangedSignal("ViewportSize"), function() self:resize() end) end
-		self:resize()
-	end
-
-	function ctrl:create()
-		const gui = InstanceNew("ScreenGui")
-		self.gui = gui
-		gui.IgnoreGuiInset = true
-		gui.ResetOnSpawn = false
-		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		NAgui.NAProtection(gui)
-		NAgui.NaProtectUI(gui)
-		if self.kind == "product" then NA_DEVPROD_GUI = gui else NA_GAMEPASS_GUI = gui end
-		const ui = self.ui
-		ui.win = InstanceNew("Frame", gui)
-		ui.win.ZIndex = 2
-		ui.win.ClipsDescendants = true
-		self:style(ui.win, colors.back)
-		const header = InstanceNew("Frame", ui.win)
-		header.Size = UDim2.new(1, 0, 0, 60)
-		header.BackgroundTransparency = 1
-		header.ZIndex = 3
-		NAgui.draggerV2(ui.win, header)
-		const title = self:label(header, self.cfg.title, 19)
-		title.TextColor3 = colors.text
-		title.Font = Enum.Font.GothamBold
-		title.Position = UDim2.fromOffset(14, 8)
-		title.Size = UDim2.new(1, -112, 0, 26)
-		ui.count = self:label(header, "0 items", 11)
-		ui.count.Position = UDim2.fromOffset(14, 36)
-		ui.count.Size = UDim2.new(1, -112, 0, 16)
-		ui.min = self:button(header, "-", function() self.mini = not self.mini self:resize() end)
-		ui.min.Position = UDim2.new(1, -86, 0, 12)
-		ui.min.Size = UDim2.fromOffset(32, 34)
-		const close = self:button(header, "X", function() self:close() end, nil, colors.danger)
-		close.Position = UDim2.new(1, -46, 0, 12)
-		close.Size = UDim2.fromOffset(32, 34)
-		ui.controls = InstanceNew("Frame", ui.win)
-		ui.controls.BackgroundTransparency = 1
-		ui.controls.Position = UDim2.fromOffset(12, 64)
-		ui.controls.Size = UDim2.new(1, -24, 0, 130)
-		ui.controls.ZIndex = 3
-		ui.search = self:box(ui.controls, "Search name or ID")
-		ui.search.Size = UDim2.new(1, 0, 0, 34)
-		const refresh = self:button(ui.controls, "Refresh", function() self:refresh() end)
-		const runAll = self:button(ui.controls, "Run all", function() self:runAll() end, nil, colors.accent)
-		const stop = self:button(ui.controls, "Stop all", function() self:stop() end, nil, colors.danger)
-		ui.method = self:button(ui.controls, "Auto method", function()
+		ui.page = page
+		page.CanvasPosition = Vector2.new(0, 0)
+		ui.search = child(controls, "Search")
+		ui.id = child(controls, "ID")
+		ui.delay = child(controls, "Delay")
+		ui.method = child(controls, "Method")
+		ui.list = child(body, "List")
+		ui.empty = child(body, "Empty")
+		ui.status = child(content, "Status")
+		ui.count = child(content, "Count")
+		ui.template = child(child(content, "Templates"), "Row")
+		ui.search.Text = ""
+		ui.id.Text = ""
+		ui.delay.Text = "0.25"
+		ui.method.Text = "Auto method"
+		ui.list.CanvasPosition = Vector2.new(0, 0)
+		ui.count.Text = "0 / 0 items  |  0 auto"
+		ui.empty.Visible = true
+		self:note("Fake purchase signals; no Robux are spent.")
+		self:action(child(controls, "Refresh"), function() self:refresh() end)
+		self:action(child(controls, "RunAll"), function() self:runAll() end)
+		self:action(child(controls, "StopAll"), function() self.hub:stop() end)
+		self:action(child(controls, "Add"), function() self:add(ui.id.Text) end)
+		self:action(ui.method, function()
 			self.mode = self.mode % #modes + 1
 			self.native = nil
 			self.nativeErr = nil
 			ui.method.Text = modes[self.mode].." method"
 			self:note(self.mode == 1 and "Auto uses the native signal, with a local fallback." or (self.mode == 2 and "Native sends the matching marketplace completion signal." or "Local fires only local completion listeners."))
 		end)
-		for index, btn in { refresh, runAll, stop, ui.method } do
-			btn.Position = UDim2.new((index - 1) / 4, (index - 1) * 2, 0, 42)
-			btn.Size = UDim2.new(1 / 4, -6, 0, 34)
-		end
-		ui.id = self:box(ui.controls, "Manual item ID")
-		ui.id.Position = UDim2.fromOffset(0, 84)
-		ui.id.Size = UDim2.new(0.5, -4, 0, 34)
-		const add = self:button(ui.controls, "Add ID", function() self:add(ui.id.Text) end)
-		add.Position = UDim2.new(0.5, 4, 0, 84)
-		add.Size = UDim2.new(0.22, -8, 0, 34)
-		ui.delay = self:box(ui.controls, "Delay (s)", "0.25")
-		ui.delay.Position = UDim2.new(0.72, 4, 0, 84)
-		ui.delay.Size = UDim2.new(0.28, -4, 0, 34)
-		const delayLabel = self:label(ui.controls, "Delay (sec)", 10)
-		delayLabel.Position = UDim2.new(0.72, 4, 0, 119)
-		delayLabel.Size = UDim2.new(0.28, -4, 0, 11)
-		ui.body = InstanceNew("Frame", ui.win)
-		ui.body.BackgroundTransparency = 1
-		ui.body.Position = UDim2.fromOffset(12, 196)
-		ui.body.Size = UDim2.new(1, -24, 1, -234)
-		ui.body.ZIndex = 3
-		ui.list = InstanceNew("ScrollingFrame", ui.body)
-		ui.list.BackgroundTransparency = 1
-		ui.list.BorderSizePixel = 0
-		ui.list.Size = UDim2.fromScale(1, 1)
-		ui.list.CanvasSize = UDim2.new()
-		ui.list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		ui.list.ScrollingDirection = Enum.ScrollingDirection.Y
-		ui.list.ScrollBarThickness = 4
-		ui.list.ScrollBarImageColor3 = colors.muted
-		ui.list.ZIndex = 4
-		const layout = InstanceNew("UIListLayout", ui.list)
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.Padding = UDim.new(0, 8)
-		ui.empty = self:label(ui.body, "No items yet. Add an ID or open a purchase prompt in the game.", 14)
-		ui.empty.Size = UDim2.fromScale(1, 1)
-		ui.empty.TextWrapped = true
-		ui.empty.TextTruncate = Enum.TextTruncate.None
-		ui.status = self:label(ui.win, "Fake purchase signals; no Robux are spent.", 11)
-		ui.status.Position = UDim2.new(0, 12, 1, -32)
-		ui.status.Size = UDim2.new(1, -24, 0, 24)
 		self:bind(ui.search:GetPropertyChangedSignal("Text"), function() self:filter() end)
 		self:bind(ui.delay.FocusLost, function()
 			const text = tostring(self:delay())
 			if ui.delay.Text ~= text then ui.delay.Text = text end
 		end)
 		self:bind(ui.id.FocusLost, function(enter) if enter then self:add(ui.id.Text) end end)
-		self:bind(gui.Destroying, function() self:close() end)
-		self:bind(Services.Workspace:GetPropertyChangedSignal("CurrentCamera"), function() self:camera() end)
-		self:camera()
 		self:listen()
-		NAlib.connect(self.cfg.group, { Connected = true; Disconnect = function() self:close() end; })
+	end
+
+	function win:bind(signal, fn)
+		const conn = signal:Connect(fn)
+		self.cons[conn] = true
+		return conn
+	end
+
+	function win:tabs()
+		if not self.on then return end
+		for _, kind in kinds do
+			const page = live[kind]
+			const btn = self.buttons[kind]
+			if page and btn then
+				local count = 0
+				for _ in page.auto do count += 1 end
+				btn.Text = page.cfg.tab..(count > 0 and (" ("..count.." auto)") or "")
+				btn.BackgroundColor3 = self.kind == kind and colors.accent or colors.panel
+			end
+		end
+	end
+
+	function win:select(kind)
+		if not self.on then return end
+		self.kind = kind
+		tab = kind
+		for _, key in kinds do live[key].ui.page.Visible = key == kind end
+		self:tabs()
+		const page = live[kind]
+		if not page.loaded then page:refresh() end
+	end
+
+	function win:stop()
+		for _, kind in kinds do
+			if live[kind] then live[kind]:stop() end
+		end
+	end
+
+	function win:close()
+		if not self.on then return end
+		self.on = false
+		for _, kind in kinds do
+			if live[kind] then live[kind]:close() end
+		end
+		for conn in self.cons do pcall(conn.Disconnect, conn) end
+		table.clear(self.cons)
+		if NAgui.pruneRegisteredStrokes then NAgui.pruneRegisteredStrokes(true) end
+		NAlib.disconnect("MarketPurchasesUI")
+		if liveWin == self then liveWin = nil end
+		if self.gui and self.gui.Visible then pcall(function() self.gui.Visible = false end) end
+	end
+
+	NAmanage.PurchaseWindow_Init = function()
+		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
+		if not (frame and frame.Parent) then return false end
+		if bound ~= frame or NAmanage.GetAttr(frame, "NAMenuMinimized") == true then
+			NAgui.menu(frame)
+			if NAgui.RegisterStrokesFrom then NAgui.RegisterStrokesFrom(frame) end
+			bound = frame
+		end
+		NAStuff.LazyMenuBound_PurchaseFrame = frame
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(sizing.baseWidth, sizing.baseHeight, sizing)
+		NAgui.resizeable(frame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 1000))
+		return true
+	end
+
+	function win:create()
+		assert(NAmanage.PurchaseWindow_Init(), "Purchase window is unavailable; update NAUI/NAUITEST")
+		self.gui = NAUIMANAGER.PurchaseFrame
+		const body = child(self.gui, "Container")
+		const tabs = child(body, "Tabs")
+		const pages = child(body, "Pages")
+		for _, kind in kinds do
+			const cfg = cfgs[kind]
+			const page = setmetatable({
+				kind = kind; cfg = cfg; player = Services.Players.LocalPlayer; hub = self; gui = self.gui;
+				on = true; rev = 0; extra = 0; mode = 1; turn = 0; head = 1;
+				ui = {}; rows = {}; ids = {}; cons = {}; auto = {}; sent = {};
+				todo = {}; pending = {}; meta = {};
+			}, ctrl)
+			live[kind] = page
+			page:create(child(pages, cfg.page))
+			self.buttons[kind] = child(tabs, cfg.page)
+			self:bind(self.buttons[kind].Activated, function() self:select(kind) end)
+		end
+		self:bind(self.gui:GetPropertyChangedSignal("Visible"), function()
+			if not self.gui.Visible then self:close() end
+		end)
+		self:bind(self.gui.Destroying, function() self:close() end)
+		self:bind(self.gui.AncestryChanged, function()
+			if not self.gui.Parent then self:close() end
+		end)
+		NAlib.connect("MarketPurchasesUI", { Connected = true; Disconnect = function() self:close() end; })
 	end
 
 	const function open(kind, value)
-		if live[kind] then live[kind]:close() end
-		const cfg = cfgs[kind]
-		NAlib.disconnect(cfg.group)
-		local old
-		if kind == "product" then old = NA_DEVPROD_GUI else old = NA_GAMEPASS_GUI end
-		if old then pcall(old.Destroy, old) end
-		const self = setmetatable({
-			kind = kind; cfg = cfg; player = Services.Players.LocalPlayer;
-			on = true; rev = 0; extra = 0; mode = 1; turn = 0; head = 1;
-			ui = {}; rows = {}; ids = {}; cons = {}; auto = {}; sent = {};
-			todo = {}; pending = {}; meta = {};
-		}, ctrl)
-		live[kind] = self
-		const ok, err = pcall(self.create, self)
-		if not ok then
-			self:close()
-			DoNotif("Could not open "..cfg.title..": "..short(err), 6, cfg.title)
-			return
+		kind = cfgs[kind] and kind or tab
+		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
+		if not (frame and frame.Parent) then
+			DoNotif("Purchase window is unavailable. Update NAUI/NAUITEST.", 6, "Purchases")
+			return false
 		end
-		if value and value ~= "" then self:add(value) end
-		self:refresh()
+		if liveWin and not liveWin.gui.Parent then liveWin:close() end
+		if not liveWin then
+			NAlib.disconnect("MarketPurchasesUI")
+			liveWin = setmetatable({ on = true; cons = {}; buttons = {}; }, win)
+			const ok, err = pcall(liveWin.create, liveWin)
+			if not ok then
+				liveWin:close()
+				DoNotif("Could not open purchases: "..short(err), 6, "Purchases")
+				return false
+			end
+			NAmanage.ExecutorWindowSizing.Apply(liveWin.gui, sizing)
+		end
+		if NAmanage.WindowAppearance and NAmanage.WindowAppearance.applyFrame then
+			pcall(NAmanage.WindowAppearance.applyFrame, liveWin.gui)
+		end
+		if not liveWin.gui.Visible then liveWin.gui.Visible = true end
+		liveWin:select(kind)
+		if value and value ~= "" then live[kind]:add(value) end
+		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, liveWin.gui) end
+		return true
+	end
+
+	NAmanage.PurchaseWindow_Open = open
+	NAmanage.PurchaseWindow_Toggle = function()
+		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
+		if frame and frame.Visible then
+			frame.Visible = false
+			return true
+		end
+		return open()
 	end
 
 	NAmanage.RegisterUnloadCleanup("market_windows", function()
-		for _, kind in { "product", "pass" } do
-			if live[kind] then live[kind]:close() end
-		end
+		if liveWin then liveWin:close() end
 	end)
 
-	cmd.add({"devproducts","products"},{"devproducts [id] (products)","List products, capture prompts, and send fake purchase completion signals"},function(id)
+	cmd.add({"devproducts","products"},{"devproducts [id] (products)","Open the Products tab, capture prompts, and send fake purchase completion signals"},function(id)
 		open("product", id)
 	end)
 
-	cmd.add({"gamepasses","passes"},{"gamepasses [id] (passes)","List game passes, capture prompts, and send fake purchase completion signals"},function(id)
+	cmd.add({"gamepasses","passes"},{"gamepasses [id] (passes)","Open the Game Passes tab, capture prompts, and send fake purchase completion signals"},function(id)
 		open("pass", id)
 	end)
 end

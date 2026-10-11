@@ -5090,6 +5090,7 @@ if not NAmanage.hasUIRefs(NAStuff.NASCREENGUI) then
 		PluginsContainer = NAStuff.NASCREENGUI:FindFirstChild("Plugins") and (NAStuff.NASCREENGUI:FindFirstChild("Plugins")):FindFirstChild("Container"),
 		PluginsList = NAStuff.NASCREENGUI:FindFirstChild("Plugins") and (NAStuff.NASCREENGUI:FindFirstChild("Plugins")):FindFirstChild("Container") and ((NAStuff.NASCREENGUI:FindFirstChild("Plugins")):FindFirstChild("Container")):FindFirstChild("List"),
 		PluginsFilter = NAStuff.NASCREENGUI:FindFirstChild("Plugins") and (NAStuff.NASCREENGUI:FindFirstChild("Plugins")):FindFirstChild("Container") and ((NAStuff.NASCREENGUI:FindFirstChild("Plugins")):FindFirstChild("Container")):FindFirstChild("Filter"),
+		PurchaseFrame = NAStuff.NASCREENGUI:FindFirstChild("Purchases"),
 		MusicFrame = NAStuff.NASCREENGUI:FindFirstChild("MusicPlayer"),
 		MusicContainer = NAStuff.NASCREENGUI:FindFirstChild("MusicPlayer") and (NAStuff.NASCREENGUI:FindFirstChild("MusicPlayer")):FindFirstChild("Container"),
 		ScriptHubFrame = NAStuff.NASCREENGUI:FindFirstChild("ScriptHub"),
@@ -5115,6 +5116,7 @@ for key, frame in {
 	NAChatUI = NAUIMANAGER.NAchatFrame,
 	SubplaceViewer = NAUIMANAGER.SubplaceViewerFrame,
 	ServerList = NAUIMANAGER.ServerListFrame,
+	Purchases = NAUIMANAGER.PurchaseFrame,
 } do
 	if frame then
 		NAmanage.ProtectInstance(frame, {

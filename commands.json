@@ -5337,7 +5337,7 @@
       ],
       "usage": "devproducts [id] (products)",
       "args": "[id]",
-      "desc": "List products, capture prompts, and send fake purchase completion signals"
+      "desc": "Open the Products tab, capture prompts, and send fake purchase completion signals"
     },
     {
       "name": "gamepasses",
@@ -5347,7 +5347,7 @@
       ],
       "usage": "gamepasses [id] (passes)",
       "args": "[id]",
-      "desc": "List game passes, capture prompts, and send fake purchase completion signals"
+      "desc": "Open the Game Passes tab, capture prompts, and send fake purchase completion signals"
     },
     {
       "name": "listen",

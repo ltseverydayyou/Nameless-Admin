@@ -2897,6 +2897,10 @@ NAmanage.RefreshResizeHandles=function()
 		if NAUIMANAGER.MusicFrame then
 			NAgui.resizeable(NAUIMANAGER.MusicFrame, Vector2.new(380, 280), Vector2.new(1100, 820))
 		end
+		if NAUIMANAGER.PurchaseFrame then
+			const metrics = NAmanage.ExecutorWindowSizing.GetSize(820, 640, { minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; })
+			NAgui.resizeable(NAUIMANAGER.PurchaseFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 1000))
+		end
 		if NAUIMANAGER.ScriptHubFrame then
 			NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(680, 420), Vector2.new(5000, 5000))
 		end

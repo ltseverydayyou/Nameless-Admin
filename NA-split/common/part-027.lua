@@ -6966,6 +6966,7 @@ NAmanage.WindowAppearance.targetKeys = NAmanage.WindowAppearance.targetKeys or {
 	"NotepadFrame";
 	"PluginsFrame";
 	"MusicFrame";
+	"PurchaseFrame";
 	"ScriptHubFrame";
 	"SubplaceViewerFrame";
 	"ServerListFrame";
@@ -6975,6 +6976,9 @@ if not table.find(NAmanage.WindowAppearance.targetKeys, "ServerListFrame") then
 end
 if not table.find(NAmanage.WindowAppearance.targetKeys, "NAchatFrame") then
 	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "NAchatFrame"
+end
+if not table.find(NAmanage.WindowAppearance.targetKeys, "PurchaseFrame") then
+	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "PurchaseFrame"
 end
 
 NAmanage.WindowAppearance.manifestPath = NAfiles.NAWINDOWBACKGROUNDPATH.."/SavedBackgrounds.json"
