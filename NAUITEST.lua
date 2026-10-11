@@ -5908,11 +5908,7 @@ do
 		Size = UDim2.new(1, -28, 0, 1);
 		ZIndex = 5;
 	})
-	const icon = label(top, "Icon", "shopping-cart", UDim2.fromOffset(12, 0), UDim2.new(0, 24, 1, 0), 20)
-	icon.FontFace = fonts.icon
-	icon.TextColor3 = colors.text
-	icon.TextXAlignment = Enum.TextXAlignment.Center
-	const title = label(top, "Title", "Purchases", UDim2.fromOffset(44, 0), UDim2.new(1, -164, 1, 0), 18)
+	const title = label(top, "Title", "Purchases", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), 18)
 	title.FontFace = fonts.bold
 	title.TextColor3 = colors.text
 	title.TextXAlignment = Enum.TextXAlignment.Center
