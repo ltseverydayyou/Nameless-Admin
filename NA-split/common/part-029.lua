@@ -829,21 +829,20 @@ NAgui.nachat = function()
 	if not frame then
 		return
 	end
-	frame.Visible = true
+	if not frame.Visible then frame.Visible = true end
 	local initialized = false
 	local openedOnce = false
 	if frame.GetAttribute and NAmanage and type(NAmanage.GetAttr) == "function" then
 		initialized = NAmanage.GetAttr(frame, "NANAChatDefaultSized") == true
 		openedOnce = NAmanage.GetAttr(frame, "NANAChatOpenedOnce") == true
 	end
-	if NAmanage and type(NAmanage.NAChat_ApplyResponsive) == "function" then
-		if not openedOnce then
-			pcall(NAmanage.NAChat_ApplyResponsive, true)
-		elseif not initialized then
-			pcall(NAmanage.NAChat_ApplyResponsive, false)
-		end
-	elseif not openedOnce and NAmanage and type(NAmanage.centerFrame) == "function" then
-		pcall(NAmanage.centerFrame, frame)
+	if not initialized and NAmanage and type(NAmanage.NAChat_ApplyResponsive) == "function" then
+		pcall(NAmanage.NAChat_ApplyResponsive, false)
+	end
+	if NAmanage and type(NAmanage.centerFrame) == "function" then
+		Defer(function()
+			if frame.Parent and frame.Visible then pcall(NAmanage.centerFrame, frame) end
+		end)
 	end
 	if not openedOnce and frame.SetAttribute and NAmanage and type(NAmanage.SetAttr) == "function" then
 		NAmanage.SetAttr(frame, "NANAChatOpenedOnce", true)

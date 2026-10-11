@@ -652,6 +652,11 @@ do
 		liveWin:select(kind)
 		if value and value ~= "" then live[kind]:add(value) end
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, liveWin.gui) end
+		if NAmanage.centerFrame then
+			Defer(function()
+				if frame.Parent and frame.Visible then pcall(NAmanage.centerFrame, frame) end
+			end)
+		end
 		return true
 	end
 
