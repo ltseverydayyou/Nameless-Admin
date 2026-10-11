@@ -971,6 +971,7 @@ cmd.add({"glue","loopgoto","lgoto"},{"glue <player|npc:filter>","Loop teleport t
 						LocalCharacter = localChar;
 					}
 					glueloop[target] = entry
+					NAlib.connect(connectionName, weld)
 
 					NAlib.connect(connectionName, Services.RunService.Heartbeat:Connect(function()
 						if glueloop[target] ~= entry then

@@ -2591,27 +2591,38 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 		end
 	end
 
-	local Weld = {}
+	local Weld = { Connected = true }
 	local Connection = nil
 	local Destroyed = false
-	local PartState = {}
-	local OriginalPhysicsRepRootPart = nil
-	local HasOriginalPhysicsRepRootPart = false
-	const hiddenGetter = gethiddenproperty or get_hidden_property or gethiddenprop or get_hidden_prop
-	if Root and type(hiddenGetter) == "function" then
-		local ok, value = pcall(hiddenGetter, Root, "PhysicsRepRootPart")
-		if ok then
-			OriginalPhysicsRepRootPart = value
-			HasOriginalPhysicsRepRootPart = true
+	NAStuff.weldState = NAStuff.weldState or setmetatable({}, { __mode = "k" })
+	const states = NAStuff.weldState
+	local state = states[Root]
+	if not state then
+		state = {
+			Users = 0;
+			Parts = {};
+			HasPhysics = false;
+		}
+		const getter = gethiddenproperty or get_hidden_property or gethiddenprop or get_hidden_prop
+		if type(getter) == "function" then
+			local ok, value = pcall(getter, Root, "PhysicsRepRootPart")
+			if ok then
+				state.Physics = value
+				state.HasPhysics = true
+			end
 		end
+		states[Root] = state
 	end
+	state.Users += 1
 
-	for _, v in pairs(Character:GetDescendants()) do
+	for _, v in Character:GetDescendants() do
 		if v:IsA("BasePart") then
-			PartState[v] = {
-				CanCollide = v.CanCollide;
-				Massless = v.Massless;
-			}
+			if not state.Parts[v] then
+				state.Parts[v] = {
+					CanCollide = v.CanCollide;
+					Massless = v.Massless;
+				}
+			end
 			v.CanCollide = false
 			v.Massless = true
 		end
@@ -2636,6 +2647,7 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 	function Weld:Destroy()
 		if Destroyed then return end
 		Destroyed = true
+		Weld.Connected = false
 
 		if Connection then
 			Connection:Disconnect()
@@ -2647,23 +2659,29 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 			AnimTrack = nil
 		end
 
-		if Root and opt and type(opt.hiddenprop) == "function" then
-			if HasOriginalPhysicsRepRootPart then
-				pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", OriginalPhysicsRepRootPart)
-			else
-				pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", Root)
+		state.Users -= 1
+		if state.Users <= 0 then
+			if states[Root] == state then
+				states[Root] = nil
 			end
-		end
+			if Root and opt and type(opt.hiddenprop) == "function" then
+				if state.HasPhysics then
+					pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", state.Physics)
+				else
+					pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", Root)
+				end
+			end
 
-		for part, state in PartState do
-			if part and part.Parent then
-				pcall(function()
-					part.CanCollide = state.CanCollide
-					part.Massless = state.Massless
-				end)
+			for part, props in state.Parts do
+				if part and part.Parent then
+					pcall(function()
+						part.CanCollide = props.CanCollide
+						part.Massless = props.Massless
+					end)
+				end
 			end
+			state.Parts = {}
 		end
-		PartState = {}
 
 		if Root and Root.Parent then
 			Root.AssemblyLinearVelocity = Vector3.zero
@@ -2671,6 +2689,7 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 		end
 	end
 
+	Weld.Disconnect = Weld.Destroy
 	return Weld
 end
 

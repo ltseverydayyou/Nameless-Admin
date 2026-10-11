@@ -2007,7 +2007,9 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 		NAmanage.pruneConnectionValueMap(MultiToolCons)
 	end
 	if type(glueloop) == "table" then
-		NAmanage.pruneConnectionValueMap(glueloop)
+		NAmanage.pruneRecordMap(glueloop, {"TargetCharacter", "TargetRoot", "LocalCharacter"}, function(_, target)
+			NAmanage.StopGlueTarget(target)
+		end)
 	end
 	if type(glueBACKER) == "table" then
 		NAmanage.pruneConnectionValueMap(glueBACKER)
