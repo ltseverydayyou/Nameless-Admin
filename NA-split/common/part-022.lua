@@ -703,10 +703,13 @@ end
 
 NAmanage.Menu_GetView=function(root)
 	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	const gui = root and (root:IsA("ScreenGui") and root or root:FindFirstAncestorWhichIsA("ScreenGui"))
+	const size = gui and gui.AbsoluteSize
+	const vp = size and size.X > 0 and size.Y > 0 and size or (cam and cam.ViewportSize or Vector2.new(1280, 720))
 	const scale = math.max(0.01, NAmanage.GetUIScaleFactor(root))
 	const origin = root and root.AbsolutePosition or Vector2.new()
-	return vp / scale, scale, origin / scale
+	const viewPos = gui and gui.AbsolutePosition or Vector2.new()
+	return vp / scale, scale, origin / scale, viewPos / scale
 end
 
 NAmanage.Menu_WatchScale=function(root, key, refresh)
@@ -798,7 +801,7 @@ end
 
 NAmanage.Topbar_ComputedSize=function()
 	const count = NAmanage.Topbar_ButtonCount()
-	const vp, scale = NAmanage.Menu_GetView(TopBarApp.top)
+	const vp, scale, _, viewPos = NAmanage.Menu_GetView(TopBarApp.top)
 	const maxW = math.max(56, vp.X - 16 / scale)
 	if TopBarApp.mode == "bottom" then
 		const wanted = math.clamp(math.floor((tonumber(NAStuff.TopbarColumns) or 5) + 0.5), 1, 8)
@@ -809,7 +812,7 @@ NAmanage.Topbar_ComputedSize=function()
 		local openDown = (TopBarApp.dock or NATopbarDock or "top") ~= "bottom"
 		const toggle = TopBarApp.toggle
 		if toggle and toggle.AbsoluteSize.Y > 0 then
-			const top = toggle.AbsolutePosition.Y / scale
+			const top = toggle.AbsolutePosition.Y / scale - viewPos.Y
 			const down = vp.Y - top - toggle.AbsoluteSize.Y / scale - 10 - 8 / scale
 			const up = top - 10 - 8 / scale
 			maxH = openDown and down or up
@@ -934,8 +937,8 @@ NAmanage.Topbar_ApplyDock=function(dock, opts)
 end
 
 NAmanage.Topbar_ChooseSide=function()
-	const vp,scale=NAmanage.Menu_GetView(TopBarApp.top)
-	const ap=TopBarApp.toggle.AbsolutePosition / scale
+	const vp,scale,_,viewPos=NAmanage.Menu_GetView(TopBarApp.top)
+	const ap=TopBarApp.toggle.AbsolutePosition / scale - viewPos
 	const sz=TopBarApp.toggle.AbsoluteSize / scale
 	const w=NAmanage.Topbar_ComputedSize()
 	const canRight=(ap.X+sz.X+10+w)<= (vp.X-8 / scale)
@@ -953,7 +956,7 @@ end
 
 NAmanage.Topbar_PositionPanel=function()
 	if not (TopBarApp.top and TopBarApp.panel and TopBarApp.toggle) then return end
-	const vp, scale, origin = NAmanage.Menu_GetView(TopBarApp.top)
+	const vp, scale, origin, viewPos = NAmanage.Menu_GetView(TopBarApp.top)
 	const tap = TopBarApp.toggle.AbsolutePosition / scale - origin
 	const tsz = TopBarApp.toggle.AbsoluteSize / scale
 	const w, h, cols, footer, step, openDown = NAmanage.Topbar_ComputedSize()
@@ -982,10 +985,10 @@ NAmanage.Topbar_PositionPanel=function()
 	end
 	const margin = 8 / scale
 	const gap = 10
-	const minX = margin - origin.X
-	const minY = (gridMode and margin or 0) - origin.Y
-	const maxX = math.max(minX, vp.X - margin - origin.X - w)
-	const maxY = math.max(minY, vp.Y - (gridMode and margin or 0) - origin.Y - h)
+	const minX = viewPos.X + margin - origin.X
+	const minY = viewPos.Y + (gridMode and margin or 0) - origin.Y
+	const maxX = math.max(minX, viewPos.X + vp.X - margin - origin.X - w)
+	const maxY = math.max(minY, viewPos.Y + vp.Y - (gridMode and margin or 0) - origin.Y - h)
 	local x, y, anchor, pos
 	if gridMode then
 		x = math.clamp(tap.X + tsz.X * 0.5 - w * 0.5, minX, maxX)
@@ -995,7 +998,7 @@ NAmanage.Topbar_PositionPanel=function()
 		y = openDown and topY or (topY + h)
 		pos = UDim2.new(0.5, x - tap.X - tsz.X * 0.5, openDown and 1 or 0, y - tap.Y - (openDown and tsz.Y or 0))
 	else
-		const right = vp.X - margin - origin.X - (tap.X + tsz.X + gap)
+		const right = viewPos.X + vp.X - margin - origin.X - (tap.X + tsz.X + gap)
 		const left = tap.X - gap - minX
 		if TopBarApp.sidePref == "right" and right < w and left >= w then
 			TopBarApp.sidePref = "left"
@@ -2056,7 +2059,7 @@ end
 
 NAmanage.SideSwipe_PositionHandles=function()
 	if not (SideSwipeApp.gui and (SideSwipeApp.handles.left or SideSwipeApp.handles.right)) then return end
-	const vp, scale, origin = NAmanage.Menu_GetView(SideSwipeApp.gui)
+	const vp, scale, origin, viewPos = NAmanage.Menu_GetView(SideSwipeApp.gui)
 	const panelW = math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200)
 	const configuredW = math.clamp(math.floor((tonumber(NAStuff.SideSwipeHandleWidth) or 0) + 0.5), 0, 120)
 	const configuredH = math.clamp(math.floor((tonumber(NAStuff.SideSwipeHandleHeight) or 0) + 0.5), 0, 800)
@@ -2066,23 +2069,23 @@ NAmanage.SideSwipe_PositionHandles=function()
 	const inset = math.max(4, math.floor(handleW * 0.4 + 0.5))
 	const vertical = math.clamp(tonumber(NAStuff.SideSwipeHandleVerticalPosition) or 50, 0, 100) / 100
 	const margin = 4 / scale
-	const y = math.clamp(vp.Y * vertical, handleH * 0.5 + margin, math.max(handleH * 0.5 + margin, vp.Y - handleH * 0.5 - margin)) - origin.Y
+	const y = math.clamp(vp.Y * vertical, handleH * 0.5 + margin, math.max(handleH * 0.5 + margin, vp.Y - handleH * 0.5 - margin)) + viewPos.Y - origin.Y
 	const hideHandles = SideSwipeApp.handlesHidden == true or SideSwipeApp.isOpen == true
 	if SideSwipeApp.handles.left then
 		if hideHandles then
-			SideSwipeApp.handles.left.Position = UDim2.new(0, -handleW - 12 - origin.X, 0, y)
+			SideSwipeApp.handles.left.Position = UDim2.new(0, viewPos.X - handleW - 12 - origin.X, 0, y)
 			SideSwipeApp.handles.left.Active = false
 		else
-			SideSwipeApp.handles.left.Position = UDim2.new(0, inset - origin.X, 0, y)
+			SideSwipeApp.handles.left.Position = UDim2.new(0, viewPos.X + inset - origin.X, 0, y)
 		end
 		SideSwipeApp.handles.left.Size = UDim2.new(0, handleW, 0, handleH)
 	end
 	if SideSwipeApp.handles.right then
 		if hideHandles then
-			SideSwipeApp.handles.right.Position = UDim2.new(0, vp.X + handleW + 12 - origin.X, 0, y)
+			SideSwipeApp.handles.right.Position = UDim2.new(0, viewPos.X + vp.X + handleW + 12 - origin.X, 0, y)
 			SideSwipeApp.handles.right.Active = false
 		else
-			SideSwipeApp.handles.right.Position = UDim2.new(0, vp.X - inset - origin.X, 0, y)
+			SideSwipeApp.handles.right.Position = UDim2.new(0, viewPos.X + vp.X - inset - origin.X, 0, y)
 		end
 		SideSwipeApp.handles.right.Size = UDim2.new(0, handleW, 0, handleH)
 	end
@@ -2144,14 +2147,14 @@ NAmanage.SideSwipe_ShouldCloseFrom=function(point)
 end
 
 NAmanage.SideSwipe_GetPlacement=function()
-	const vp, scale, origin = NAmanage.Menu_GetView(SideSwipeApp.gui)
+	const vp, scale, origin, viewPos = NAmanage.Menu_GetView(SideSwipeApp.gui)
 	const size = Vector2.new(SideSwipeApp.panel.Size.X.Offset, SideSwipeApp.panel.Size.Y.Offset)
 	const margin = 10 / scale
 	const right = SideSwipeApp.side == "right"
 	const anchor = Vector2.new(right and 1 or 0, 0.5)
-	const xOn = (right and (vp.X - margin) or margin) - origin.X
-	const xOff = (right and (vp.X + size.X + margin) or (-size.X - margin)) - origin.X
-	const y = NAmanage.SideSwipe_GetPanelY(vp, size, margin) - origin.Y
+	const xOn = (right and (vp.X - margin) or margin) + viewPos.X - origin.X
+	const xOff = (right and (vp.X + size.X + margin) or (-size.X - margin)) + viewPos.X - origin.X
+	const y = NAmanage.SideSwipe_GetPanelY(vp, size, margin) + viewPos.Y - origin.Y
 	return anchor, xOn, xOff, y
 end
 
