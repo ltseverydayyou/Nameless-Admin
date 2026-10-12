@@ -2732,7 +2732,8 @@ cmd.add({"npcaura"},{"npcaura [distance]","Continuously damages nearby NPCs with
 					current = current.Parent
 				end
 			end
-		else
+		end
+		if #out == 0 then
 			for _, npc in getPlr("npc") do
 				addTarget(out, seen, npc, root)
 			end

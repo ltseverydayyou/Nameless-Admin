@@ -3525,7 +3525,7 @@ end
 
 NAmanage.ParseNPCPlayerArg = NAmanage.ParseNPCPlayerArg or function(raw)
 	raw = NAmanage.NPCArgTrim(raw)
-	if raw == "npcs" then
+	if raw == "npc" or raw == "npcs" then
 		return ""
 	end
 	for _, head in { "npc", "npcs" } do
