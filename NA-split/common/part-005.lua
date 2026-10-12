@@ -3364,6 +3364,8 @@ if FileSupport then
 	end
 	NAStuff.SideSwipeWidth = math.clamp(math.floor((tonumber(NAmanage.NASettingsGet("sideSwipeWidth")) or 80) + 0.5), 60, 200)
 	NAStuff.SideSwipePanelHeight = math.clamp(math.floor((tonumber(NAmanage.NASettingsGet("sideSwipePanelHeight")) or 0) + 0.5), 0, 1200)
+	NAStuff.SideSwipeVisibleButtons = NAmanage.NASettingsGet("sideSwipeVisibleButtons")
+	NAStuff.SideSwipeScrollHint = NAmanage.NASettingsGet("sideSwipeScrollHint") ~= false
 	NAStuff.SideSwipeHandleWidth = math.clamp(math.floor((tonumber(NAmanage.NASettingsGet("sideSwipeHandleWidth")) or 0) + 0.5), 0, 120)
 	NAStuff.SideSwipeHandleHeight = math.clamp(math.floor((tonumber(NAmanage.NASettingsGet("sideSwipeHandleHeight")) or 0) + 0.5), 0, 800)
 	NAStuff.SideSwipeHandleVerticalPosition = math.clamp(tonumber(NAmanage.NASettingsGet("sideSwipeHandleVerticalPosition")) or 50, 0, 100)
@@ -3379,6 +3381,10 @@ if FileSupport then
 	NAAssetsLoading.applyMinimizedPreference()
 	NAStuff.TopbarGlassTransparency = clamp01(NAmanage.NASettingsGet("topbarGlassTransparency") or 0.12, 0.12)
 	NAStuff.TopbarButtonShape = NAmanage.NASettingsGet("topbarButtonShape") or "Circle"
+	NAStuff.TopbarColumns = NAmanage.NASettingsGet("topbarColumns")
+	NAStuff.TopbarVisibleRows = NAmanage.NASettingsGet("topbarVisibleRows")
+	NAStuff.TopbarVisibleButtons = NAmanage.NASettingsGet("topbarVisibleButtons")
+	NAStuff.TopbarScrollHint = NAmanage.NASettingsGet("topbarScrollHint") ~= false
 	NAStuff.TopbarStrokeTransparency = clamp01(NAmanage.NASettingsGet("topbarStrokeTransparency") or 0.15, 0.15)
 	NAStuff.TopbarPanelTransparency = clamp01(NAmanage.NASettingsGet("topbarPanelTransparency") or 0.1, 0.1)
 	NAStuff.TopbarButtonTransparency = clamp01(NAmanage.NASettingsGet("topbarButtonTransparency") or 0.18, 0.18)

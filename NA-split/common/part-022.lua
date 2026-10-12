@@ -701,30 +701,98 @@ NAmanage.Topbar_ButtonCount=function()
 	return n
 end
 
-NAmanage.Topbar_ComputedSize=function()
-	const pad=8
-	const count=NAmanage.Topbar_ButtonCount()
-	const cam=Services.Workspace.CurrentCamera
-	const vpX=cam and cam.ViewportSize.X or 1280
-	const margin=8
-	if TopBarApp.mode=="bottom" then
-		const tile=44
-		const cols=math.max(1, math.min(5, count))
-		const rows=math.max(1, math.min(5, math.ceil(count/5)))
-		local w=cols*tile+(cols-1)*pad+12
-		const h=rows*tile+(rows-1)*pad+12
-		w=math.min(w, vpX - margin*2)
-		return w,h
+NAmanage.MenuScroll_Size=function(count, limit, tile, gap, inset, maxH, hints)
+	local shown = math.max(1, math.min(limit, count))
+	shown = math.min(shown, math.max(1, math.floor((maxH - inset + gap) / (tile + gap))))
+	const footer = hints and count > shown and 24 or 0
+	if footer > 0 then
+		shown = math.min(shown, math.max(1, math.floor((maxH - inset - footer + gap) / (tile + gap))))
+	end
+	const height = math.min(maxH, shown * tile + (shown - 1) * gap + inset + footer)
+	return height, footer, shown
+end
+
+NAmanage.MenuScroll_UpdateHint=function(app)
+	const scroll, hint = app.scroll, app.hint
+	if not (scroll and hint) then return end
+	const horiz = app.scrollAxis == "X"
+	const extent = horiz and scroll.CanvasSize.X.Offset or scroll.CanvasSize.Y.Offset
+	const maxPos = math.max(0, extent - (app.scrollView or 0))
+	const pos = horiz and scroll.CanvasPosition.X or scroll.CanvasPosition.Y
+	const visible = (app.hintH or 0) > 0 and maxPos > 1
+	if hint.Visible ~= visible then hint.Visible = visible end
+	if not visible then return end
+	local arrow
+	if pos >= maxPos - 1 then
+		arrow = horiz and "←" or "↑"
+	elseif pos > 1 then
+		arrow = horiz and "↔" or "↕"
 	else
-		const tile = 48
-		const visible = math.max(1, math.min(4, count))
-		local w = visible*tile + (visible-1)*pad + 12
-		const h = tile + 12
-		const maxW = vpX - margin*2
-		if w > maxW then
-			w = maxW
+		arrow = horiz and "→" or "↓"
+	end
+	const text = "Scroll "..arrow
+	if hint.Text ~= text then hint.Text = text end
+end
+
+NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
+	NAlib.disconnect(key)
+	if app.hint then app.hint:Destroy() end
+	const hint = InstanceNew("TextButton", parent)
+	app.hint = hint
+	hint.Name = "ScrollHint"
+	hint.AnchorPoint = Vector2.new(0.5, 1)
+	hint.Position = UDim2.new(0.5, 0, 1, 0)
+	hint.Size = UDim2.new(1, -8, 0, 24)
+	hint.BackgroundTransparency = 1
+	hint.BorderSizePixel = 0
+	hint.AutoButtonColor = false
+	hint.Font = Enum.Font.GothamMedium
+	hint.TextSize = 11
+	hint.TextColor3 = Color3.fromRGB(230, 230, 240)
+	hint.Text = "Scroll ↓"
+	hint.Visible = false
+	hint.ZIndex = z
+	MouseButtonFix(hint, function()
+		const scroll = app.scroll
+		if not (scroll and hint.Visible) then return end
+		const horiz = app.scrollAxis == "X"
+		const extent = horiz and scroll.CanvasSize.X.Offset or scroll.CanvasSize.Y.Offset
+		const maxPos = math.max(0, extent - (app.scrollView or 0))
+		const pos = horiz and scroll.CanvasPosition.X or scroll.CanvasPosition.Y
+		const step = math.max(1, app.scrollStep or app.scrollView or 1)
+		const nextPos = math.clamp(pos + (pos >= maxPos - 1 and -step or step), 0, maxPos)
+		scroll.CanvasPosition = horiz and Vector2.new(nextPos, 0) or Vector2.new(0, nextPos)
+		NAmanage.MenuScroll_UpdateHint(app)
+	end)
+	NAlib.connect(key, app.scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		NAmanage.MenuScroll_UpdateHint(app)
+	end))
+end
+
+NAmanage.Topbar_ComputedSize=function()
+	const count = NAmanage.Topbar_ButtonCount()
+	const cam = Services.Workspace.CurrentCamera
+	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	const maxW = math.max(56, vp.X - 16)
+	if TopBarApp.mode == "bottom" then
+		const wanted = math.clamp(math.floor((tonumber(NAStuff.TopbarColumns) or 5) + 0.5), 1, 8)
+		const fit = math.max(1, math.floor((maxW - 12 + 8) / 52))
+		const cols = math.max(1, math.min(wanted, count, fit))
+		const rows = math.clamp(math.floor((tonumber(NAStuff.TopbarVisibleRows) or 2) + 0.5), 1, 5)
+		local maxH = vp.Y - 80
+		const toggle = TopBarApp.toggle
+		if toggle and toggle.AbsoluteSize.Y > 0 then
+			const dock = TopBarApp.dock or NATopbarDock or "top"
+			maxH = dock == "bottom" and (toggle.AbsolutePosition.Y - 18)
+				or (vp.Y - toggle.AbsolutePosition.Y - toggle.AbsoluteSize.Y - 18)
 		end
-		return w,h
+		const h, footer, shown = NAmanage.MenuScroll_Size(math.ceil(count / cols), rows, 44, 8, 12, math.max(56, maxH), NAStuff.TopbarScrollHint ~= false)
+		return cols * 44 + (cols - 1) * 8 + 12, h, cols, footer, shown * 52
+	else
+		const limit = math.clamp(math.floor((tonumber(NAStuff.TopbarVisibleButtons) or 4) + 0.5), 1, 10)
+		const shown = math.max(1, math.min(limit, count, math.max(1, math.floor((maxW - 12 + 8) / 56))))
+		const footer = NAStuff.TopbarScrollHint ~= false and count > shown and 24 or 0
+		return math.min(maxW, shown * 48 + (shown - 1) * 8 + 12), 60 + footer, shown, footer, shown * 56
 	end
 end
 
@@ -856,7 +924,18 @@ NAmanage.Topbar_PositionPanel=function()
 
 	const vp = cam.ViewportSize
 	const tap, tsz = TopBarApp.toggle.AbsolutePosition, TopBarApp.toggle.AbsoluteSize
-	local w, h = NAmanage.Topbar_ComputedSize()
+	const w, h, cols, footer, step = NAmanage.Topbar_ComputedSize()
+	TopBarApp.hintH = footer
+	TopBarApp.scrollAxis = TopBarApp.mode == "bottom" and "Y" or "X"
+	TopBarApp.scrollView = TopBarApp.mode == "bottom" and (h - footer) or w
+	TopBarApp.scrollStep = step
+	if TopBarApp.scroll then
+		const size = UDim2.new(1, 0, 1, -footer)
+		if TopBarApp.scroll.Size ~= size then TopBarApp.scroll.Size = size end
+	end
+	if TopBarApp.layout and TopBarApp.mode == "bottom" and TopBarApp.layout.FillDirectionMaxCells ~= cols then
+		TopBarApp.layout.FillDirectionMaxCells = cols
+	end
 	const marginX, gap = 8, 10
 	const dock = TopBarApp.dock or NATopbarDock or "top"
 
@@ -923,6 +1002,7 @@ NAmanage.Topbar_PositionPanel=function()
 			TopBarApp.panel.Position = UDim2.new(0, x, 0, y)
 		end
 	end
+	NAmanage.MenuScroll_UpdateHint(TopBarApp)
 end
 
 NAmanage.Topbar_AnimateIcon=function(iconText)
@@ -1259,6 +1339,8 @@ NAmanage.Topbar_Rebuild=function(opts)
 	TopBarApp.childBacks = NAmanage.ensureWeakTable(nil, "k")
 	TopBarApp.childDefs = NAmanage.ensureWeakTable(nil, "k")
 	NAlib.disconnect("tb_button_active")
+	NAlib.disconnect("tb_canvas")
+	NAlib.disconnect("tb_hint")
 	if TopBarApp.scroll then TopBarApp.scroll:Destroy() TopBarApp.scroll=nil end
 	TopBarApp.scroll=InstanceNew("ScrollingFrame",TopBarApp.panel)
 	TopBarApp.scroll.BackgroundTransparency=1
@@ -1266,6 +1348,11 @@ NAmanage.Topbar_Rebuild=function(opts)
 	TopBarApp.scroll.Size=UDim2.new(1,0,1,0)
 	TopBarApp.scroll.ZIndex=202
 	TopBarApp.scroll.ScrollBarThickness=4
+	TopBarApp.scroll.VerticalScrollBarInset=Enum.ScrollBarInset.None
+	TopBarApp.scroll.HorizontalScrollBarInset=Enum.ScrollBarInset.None
+	TopBarApp.scroll.Active=true
+	TopBarApp.scroll.ScrollingEnabled=true
+	NAmanage.MenuScroll_BuildHint(TopBarApp, "tb_hint", TopBarApp.panel, 206)
 	for _,c in TopBarApp.scroll:GetChildren() do c:Destroy() end
 	for btn,_ in TopBarApp.childButtons do TopBarApp.childButtons[btn]=nil end
 	const pad=InstanceNew("UIPadding",TopBarApp.scroll)
@@ -1281,6 +1368,9 @@ NAmanage.Topbar_Rebuild=function(opts)
 		const grid=InstanceNew("UIGridLayout",TopBarApp.scroll)
 		grid.CellSize=UDim2.new(0,tileBottom,0,tileBottom)
 		grid.CellPadding=UDim2.new(0,8,0,8)
+		grid.FillDirection=Enum.FillDirection.Horizontal
+		const _, _, cols=NAmanage.Topbar_ComputedSize()
+		grid.FillDirectionMaxCells=cols
 		grid.HorizontalAlignment=Enum.HorizontalAlignment.Center
 		grid.VerticalAlignment=Enum.VerticalAlignment.Top
 		grid.SortOrder=Enum.SortOrder.LayoutOrder
@@ -1902,6 +1992,7 @@ NAmanage.Topbar_Init=function(opts)
 end
 NAmanage.Topbar_Destroy=function()
 	NAlib.disconnect("tb_canvas")
+	NAlib.disconnect("tb_hint")
 	NAlib.disconnect("tb_repos_frame")
 	NAlib.disconnect("tb_repos_vp")
 	NAlib.disconnect("tb_follow")
@@ -2040,14 +2131,31 @@ NAmanage.SideSwipe_UpdateCanvas=function()
 	const totalH = content.Y + 16
 	const cam = Services.Workspace.CurrentCamera
 	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	const maxH = math.max(120, vp.Y - 40)
+	const maxH = math.max(64, vp.Y - 40)
 	const configuredHeight = math.clamp(math.floor((tonumber(NAStuff.SideSwipePanelHeight) or 0) + 0.5), 0, 1200)
-	const autoHeight = math.min(totalH + 16, maxH)
-	const height = configuredHeight > 0 and math.min(math.max(configuredHeight, 120), maxH) or autoHeight
+	const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
+	const gap = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32)
+	const limit = math.clamp(math.floor((tonumber(NAStuff.SideSwipeVisibleButtons) or 5) + 0.5), 1, 12)
+	const count = #NAmanage.SideSwipe_GetButtons()
+	local height, footer, shown = NAmanage.MenuScroll_Size(count, limit, tile, gap, 16, maxH, NAStuff.SideSwipeScrollHint ~= false)
+	if configuredHeight > 0 then
+		height = math.min(math.max(configuredHeight, 120), maxH)
+		footer = NAStuff.SideSwipeScrollHint ~= false and totalH > height and 24 or 0
+		shown = math.max(1, math.floor((height - footer - 16 + gap) / (tile + gap)))
+	end
 	const width = math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200)
-	SideSwipeApp.panel.Size = UDim2.new(0, width, 0, height)
+	const size = UDim2.new(0, width, 0, height)
+	if SideSwipeApp.panel.Size ~= size then SideSwipeApp.panel.Size = size end
 	SideSwipeApp.underlay.Size = UDim2.new(1, 0, 1, 0)
-	SideSwipeApp.scroll.CanvasSize = UDim2.new(0, 0, 0, totalH)
+	SideSwipeApp.hintH = footer
+	SideSwipeApp.scrollAxis = "Y"
+	SideSwipeApp.scrollView = height - footer
+	SideSwipeApp.scrollStep = shown * (tile + gap)
+	const view = UDim2.new(1, 0, 1, -footer)
+	if SideSwipeApp.scroll.Size ~= view then SideSwipeApp.scroll.Size = view end
+	const canvas = UDim2.new(0, 0, 0, totalH)
+	if SideSwipeApp.scroll.CanvasSize ~= canvas then SideSwipeApp.scroll.CanvasSize = canvas end
+	NAmanage.MenuScroll_UpdateHint(SideSwipeApp)
 	if not SideSwipeApp.animating then
 		NAmanage.SideSwipe_PositionPanel({ state = SideSwipeApp.isOpen })
 	end
@@ -2061,6 +2169,8 @@ NAmanage.SideSwipe_Rebuild=function(opts)
 	SideSwipeApp.childBacks = NAmanage.ensureWeakTable(nil, "k")
 	SideSwipeApp.childDefs = NAmanage.ensureWeakTable(nil, "k")
 	NAlib.disconnect("ss_button_active")
+	NAlib.disconnect("ss_canvas")
+	NAlib.disconnect("ss_hint")
 	if SideSwipeApp.scroll then SideSwipeApp.scroll:Destroy() end
 	for _, c in SideSwipeApp.underlay:GetChildren() do
 		const keep = c:IsA("UIStroke") or c:IsA("UICorner")
@@ -2076,6 +2186,9 @@ NAmanage.SideSwipe_Rebuild=function(opts)
 	SideSwipeApp.scroll.ScrollBarThickness = math.clamp(math.floor((tonumber(NAStuff.SideSwipeScrollBarThickness) or 4) + 0.5), 0, 12)
 	SideSwipeApp.scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 	SideSwipeApp.scroll.Active = true
+	SideSwipeApp.scroll.ScrollingEnabled = true
+	SideSwipeApp.scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	NAmanage.MenuScroll_BuildHint(SideSwipeApp, "ss_hint", SideSwipeApp.underlay, 521)
 	const pad = InstanceNew("UIPadding", SideSwipeApp.scroll)
 	pad.PaddingTop = UDim.new(0, 8)
 	pad.PaddingBottom = UDim.new(0, 8)
@@ -2445,6 +2558,7 @@ end
 
 NAmanage.SideSwipe_Destroy=function()
 	NAlib.disconnect("ss_canvas")
+	NAlib.disconnect("ss_hint")
 	NAlib.disconnect("ss_button_active")
 	NAlib.disconnect("ss_vp")
 	NAlib.disconnect("ss_click")

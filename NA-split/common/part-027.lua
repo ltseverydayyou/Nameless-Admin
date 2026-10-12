@@ -8290,6 +8290,35 @@ NAgui.addToggle("Dropdown Under Toggle", TopBarApp.mode == "bottom", function(st
 	NAmanage.Topbar_SetMode(state and "bottom" or "side")
 end)
 
+NAgui.addInfo("Topbar Scrolling", "The dropdown shows 5 columns and 2 rows by default. Swipe or scroll for more buttons, or tap the Scroll hint.")
+
+NAgui.addSlider("Topbar Dropdown Columns", 1, 8, NAStuff.TopbarColumns or 5, 1, " columns", function(v)
+	NAStuff.TopbarColumns = math.clamp(math.floor((tonumber(v) or 5) + 0.5), 1, 8)
+	NAmanage.NASettingsSet("topbarColumns", NAStuff.TopbarColumns)
+	NAmanage.Topbar_PositionPanel()
+end)
+
+NAgui.addSlider("Topbar Visible Rows", 1, 5, NAStuff.TopbarVisibleRows or 2, 1, " rows", function(v)
+	NAStuff.TopbarVisibleRows = math.clamp(math.floor((tonumber(v) or 2) + 0.5), 1, 5)
+	NAmanage.NASettingsSet("topbarVisibleRows", NAStuff.TopbarVisibleRows)
+	NAmanage.Topbar_PositionPanel()
+end)
+
+NAgui.addSlider("Topbar Horizontal Visible Buttons", 1, 10, NAStuff.TopbarVisibleButtons or 4, 1, " buttons", function(v)
+	NAStuff.TopbarVisibleButtons = math.clamp(math.floor((tonumber(v) or 4) + 0.5), 1, 10)
+	NAmanage.NASettingsSet("topbarVisibleButtons", NAStuff.TopbarVisibleButtons)
+	NAmanage.Topbar_PositionPanel()
+end)
+
+NAgui.addToggle("Topbar Scroll Hint", NAStuff.TopbarScrollHint ~= false, function(v)
+	NAStuff.TopbarScrollHint = v == true
+	NAmanage.NASettingsSet("topbarScrollHint", NAStuff.TopbarScrollHint)
+	NAmanage.Topbar_PositionPanel()
+end)
+NAmanage.RegisterToggleAutoSync("Topbar Scroll Hint", function()
+	return NAStuff.TopbarScrollHint ~= false
+end)
+
 NATopbarDock = NAmanage.topbar_readDock()
 NAgui.addToggle("Topbar on Bottom", NATopbarDock == "bottom", function(state)
 	NAmanage.Topbar_SetDock(state and "bottom" or "top")
@@ -8583,7 +8612,28 @@ NAmanage.RegisterToggleAutoSync("Edge Swipe Gesture Enabled", function()
 end)
 
 NAgui.addSection("Edge Swipe Gesture Styling")
-NAgui.addInfo("Gesture Auto Size", "Set Panel Height, Handle Width, or Handle Height to 0 to use automatic sizing.")
+NAgui.addInfo("Gesture Auto Size", "Panel Height 0 uses the Visible Buttons limit (5 by default). A custom height overrides it. Set Handle Width or Handle Height to 0 for automatic sizing.")
+NAgui.addInfo("Gesture Scrolling", "Swipe up or down for more buttons, or tap the Scroll hint. Choosing Visible Buttons restores automatic panel height.")
+
+NAgui.addSlider("Gesture Visible Buttons", 1, 12, NAStuff.SideSwipeVisibleButtons or 5, 1, " buttons", function(v)
+	NAStuff.SideSwipeVisibleButtons = math.clamp(math.floor((tonumber(v) or 5) + 0.5), 1, 12)
+	NAStuff.SideSwipePanelHeight = 0
+	NAmanage.NASettingsSet("sideSwipeVisibleButtons", NAStuff.SideSwipeVisibleButtons)
+	NAmanage.NASettingsSet("sideSwipePanelHeight", 0)
+	if NAgui.setSliderValue then
+		NAgui.setSliderValue("Gesture Panel Height", 0, { fire = false })
+	end
+	NAmanage.SideSwipe_UpdateCanvas()
+end)
+
+NAgui.addToggle("Gesture Scroll Hint", NAStuff.SideSwipeScrollHint ~= false, function(v)
+	NAStuff.SideSwipeScrollHint = v == true
+	NAmanage.NASettingsSet("sideSwipeScrollHint", NAStuff.SideSwipeScrollHint)
+	NAmanage.SideSwipe_UpdateCanvas()
+end)
+NAmanage.RegisterToggleAutoSync("Gesture Scroll Hint", function()
+	return NAStuff.SideSwipeScrollHint ~= false
+end)
 
 NAgui.addSlider("Gesture Panel Width", 60, 200, math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200), 1, " px", function(v)
 	NAStuff.SideSwipeWidth = math.clamp(math.floor((tonumber(v) or 80) + 0.5), 60, 200)

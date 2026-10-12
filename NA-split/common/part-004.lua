@@ -4577,6 +4577,18 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
+		sideSwipeVisibleButtons = {
+			default = 5;
+			coerce = function(value)
+				return math.clamp(math.floor((tonumber(value) or 5) + 0.5), 1, 12)
+			end;
+		};
+		sideSwipeScrollHint = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
 		sideSwipeWidth = {
 			default = 80;
 			coerce = function(value)
@@ -5497,6 +5509,30 @@ NAmanage.NASettingsGetSchema=function()
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		topbarColumns = {
+			default = 5;
+			coerce = function(value)
+				return math.clamp(math.floor((tonumber(value) or 5) + 0.5), 1, 8)
+			end;
+		};
+		topbarVisibleRows = {
+			default = 2;
+			coerce = function(value)
+				return math.clamp(math.floor((tonumber(value) or 2) + 0.5), 1, 5)
+			end;
+		};
+		topbarVisibleButtons = {
+			default = 4;
+			coerce = function(value)
+				return math.clamp(math.floor((tonumber(value) or 4) + 0.5), 1, 10)
+			end;
+		};
+		topbarScrollHint = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		topbarMode = {
