@@ -958,7 +958,9 @@ NAmanage.Topbar_PositionPanel=function()
 	const tsz = TopBarApp.toggle.AbsoluteSize / scale
 	const w, h, cols, footer, step, openDown = NAmanage.Topbar_ComputedSize()
 	const panel = TopBarApp.panel
-	if panel.Parent ~= TopBarApp.top then panel.Parent = TopBarApp.top end
+	if panel.Parent ~= TopBarApp.toggle then panel.Parent = TopBarApp.toggle end
+	const gridMode = TopBarApp.mode == "bottom"
+	const hintTop = not gridMode and (TopBarApp.dock or NATopbarDock or "top") == "bottom"
 	TopBarApp.hintH = footer
 	TopBarApp.scrollAxis = TopBarApp.mode == "bottom" and "Y" or "X"
 	TopBarApp.scrollView = TopBarApp.mode == "bottom" and (h - footer) or w
@@ -966,22 +968,32 @@ NAmanage.Topbar_PositionPanel=function()
 	if TopBarApp.scroll then
 		const size = UDim2.new(1, 0, 1, -footer)
 		if TopBarApp.scroll.Size ~= size then TopBarApp.scroll.Size = size end
+		const pos = UDim2.fromOffset(0, hintTop and footer or 0)
+		if TopBarApp.scroll.Position ~= pos then TopBarApp.scroll.Position = pos end
+	end
+	if TopBarApp.hint then
+		const anchor = Vector2.new(0.5, hintTop and 0 or 1)
+		const pos = UDim2.new(0.5, 0, hintTop and 0 or 1, 0)
+		if TopBarApp.hint.AnchorPoint ~= anchor then TopBarApp.hint.AnchorPoint = anchor end
+		if TopBarApp.hint.Position ~= pos then TopBarApp.hint.Position = pos end
 	end
 	if TopBarApp.layout and TopBarApp.mode == "bottom" and TopBarApp.layout.FillDirectionMaxCells ~= cols then
 		TopBarApp.layout.FillDirectionMaxCells = cols
 	end
 	const margin = 8 / scale
 	const gap = 10
-	const minX, minY = margin - origin.X, margin - origin.Y
+	const minX = margin - origin.X
+	const minY = (gridMode and margin or 0) - origin.Y
 	const maxX = math.max(minX, vp.X - margin - origin.X - w)
-	const maxY = math.max(minY, vp.Y - margin - origin.Y - h)
-	local x, y, anchor
-	if TopBarApp.mode == "bottom" then
+	const maxY = math.max(minY, vp.Y - (gridMode and margin or 0) - origin.Y - h)
+	local x, y, anchor, pos
+	if gridMode then
 		x = math.clamp(tap.X + tsz.X * 0.5 - w * 0.5, minX, maxX)
 		const wantedY = openDown and (tap.Y + tsz.Y + gap) or (tap.Y - gap - h)
 		const topY = math.clamp(wantedY, minY, maxY)
 		anchor = Vector2.new(0, openDown and 0 or 1)
 		y = openDown and topY or (topY + h)
+		pos = UDim2.new(0.5, x - tap.X - tsz.X * 0.5, openDown and 1 or 0, y - tap.Y - (openDown and tsz.Y or 0))
 	else
 		const right = vp.X - margin - origin.X - (tap.X + tsz.X + gap)
 		const left = tap.X - gap - minX
@@ -996,11 +1008,13 @@ NAmanage.Topbar_PositionPanel=function()
 		const wantedX = onRight and (tap.X + tsz.X + gap) or (tap.X - gap - w)
 		const leftX = math.clamp(wantedX, minX, maxX)
 		x = onRight and leftX or (leftX + w)
-		y = math.clamp(tap.Y + tsz.Y * 0.5 - h * 0.5, minY, maxY) + h * 0.5
+		const rowH = h - footer
+		const topY = tap.Y + tsz.Y * 0.5 - rowH * 0.5 - (hintTop and footer or 0)
+		y = math.clamp(topY, minY, maxY) + h * 0.5
 		anchor = Vector2.new(onRight and 0 or 1, 0.5)
+		pos = UDim2.new(onRight and 1 or 0, x - tap.X - (onRight and tsz.X or 0), 0.5, y - tap.Y - tsz.Y * 0.5)
 	end
 	if panel.AnchorPoint ~= anchor then panel.AnchorPoint = anchor end
-	const pos = UDim2.fromOffset(x, y)
 	if panel.Position ~= pos then panel.Position = pos end
 	if not TopBarApp.animating then
 		const size = UDim2.fromOffset(w, TopBarApp.isOpen and h or 0)
