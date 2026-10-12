@@ -701,10 +701,35 @@ NAmanage.Topbar_ButtonCount=function()
 	return n
 end
 
+NAmanage.Menu_GetView=function(root)
+	const cam = Services.Workspace.CurrentCamera
+	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	const scale = math.max(0.01, NAmanage.GetUIScaleFactor(root))
+	const origin = root and root.AbsolutePosition or Vector2.new()
+	return vp / scale, scale, origin / scale
+end
+
+NAmanage.Menu_WatchScale=function(root, key, refresh)
+	NAlib.disconnect(key)
+	if not root then return end
+	NAlib.connect(key, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh))
+	NAlib.connect(key, root:GetPropertyChangedSignal("AbsolutePosition"):Connect(refresh))
+	local node = root
+	while node do
+		const scaler = node:FindFirstChildOfClass("UIScale")
+		if scaler then
+			NAlib.connect(key, scaler:GetPropertyChangedSignal("Scale"):Connect(function()
+				Defer(refresh)
+			end))
+		end
+		node = node.Parent
+	end
+end
+
 NAmanage.MenuScroll_Size=function(count, limit, tile, gap, inset, maxH, hints)
 	local shown = math.max(1, math.min(limit, count))
 	shown = math.min(shown, math.max(1, math.floor((maxH - inset + gap) / (tile + gap))))
-	const footer = hints and count > shown and 24 or 0
+	const footer = hints and count > shown and maxH >= tile + inset + 24 and 24 or 0
 	if footer > 0 then
 		shown = math.min(shown, math.max(1, math.floor((maxH - inset - footer + gap) / (tile + gap))))
 	end
@@ -718,7 +743,8 @@ NAmanage.MenuScroll_UpdateHint=function(app)
 	const horiz = app.scrollAxis == "X"
 	const extent = horiz and scroll.CanvasSize.X.Offset or scroll.CanvasSize.Y.Offset
 	const maxPos = math.max(0, extent - (app.scrollView or 0))
-	const pos = horiz and scroll.CanvasPosition.X or scroll.CanvasPosition.Y
+	const point = NAmanage.GetLogicalCanvasPosition(scroll)
+	const pos = horiz and point.X or point.Y
 	const visible = (app.hintH or 0) > 0 and maxPos > 1
 	if hint.Visible ~= visible then hint.Visible = visible end
 	if not visible then return end
@@ -758,10 +784,11 @@ NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
 		const horiz = app.scrollAxis == "X"
 		const extent = horiz and scroll.CanvasSize.X.Offset or scroll.CanvasSize.Y.Offset
 		const maxPos = math.max(0, extent - (app.scrollView or 0))
-		const pos = horiz and scroll.CanvasPosition.X or scroll.CanvasPosition.Y
+		const point = NAmanage.GetLogicalCanvasPosition(scroll)
+		const pos = horiz and point.X or point.Y
 		const step = math.max(1, app.scrollStep or app.scrollView or 1)
 		const nextPos = math.clamp(pos + (pos >= maxPos - 1 and -step or step), 0, maxPos)
-		scroll.CanvasPosition = horiz and Vector2.new(nextPos, 0) or Vector2.new(0, nextPos)
+		NAmanage.SetLogicalCanvasPosition(scroll, horiz and nextPos or 0, horiz and 0 or nextPos)
 		NAmanage.MenuScroll_UpdateHint(app)
 	end)
 	NAlib.connect(key, app.scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
@@ -771,28 +798,35 @@ end
 
 NAmanage.Topbar_ComputedSize=function()
 	const count = NAmanage.Topbar_ButtonCount()
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	const maxW = math.max(56, vp.X - 16)
+	const vp, scale = NAmanage.Menu_GetView(TopBarApp.top)
+	const maxW = math.max(56, vp.X - 16 / scale)
 	if TopBarApp.mode == "bottom" then
 		const wanted = math.clamp(math.floor((tonumber(NAStuff.TopbarColumns) or 5) + 0.5), 1, 8)
 		const fit = math.max(1, math.floor((maxW - 12 + 8) / 52))
 		const cols = math.max(1, math.min(wanted, count, fit))
 		const rows = math.clamp(math.floor((tonumber(NAStuff.TopbarVisibleRows) or 2) + 0.5), 1, 5)
-		local maxH = vp.Y - 80
+		local maxH = vp.Y - 80 / scale
+		local openDown = (TopBarApp.dock or NATopbarDock or "top") ~= "bottom"
 		const toggle = TopBarApp.toggle
 		if toggle and toggle.AbsoluteSize.Y > 0 then
-			const dock = TopBarApp.dock or NATopbarDock or "top"
-			maxH = dock == "bottom" and (toggle.AbsolutePosition.Y - 18)
-				or (vp.Y - toggle.AbsolutePosition.Y - toggle.AbsoluteSize.Y - 18)
+			const top = toggle.AbsolutePosition.Y / scale
+			const down = vp.Y - top - toggle.AbsoluteSize.Y / scale - 10 - 8 / scale
+			const up = top - 10 - 8 / scale
+			maxH = openDown and down or up
+			const other = openDown and up or down
+			if maxH < 80 and other > maxH then
+				openDown = not openDown
+				maxH = other
+			end
 		end
 		const h, footer, shown = NAmanage.MenuScroll_Size(math.ceil(count / cols), rows, 44, 8, 12, math.max(56, maxH), NAStuff.TopbarScrollHint ~= false)
-		return cols * 44 + (cols - 1) * 8 + 12, h, cols, footer, shown * 52
+		return cols * 44 + (cols - 1) * 8 + 12, h, cols, footer, shown * 52, openDown
 	else
 		const limit = math.clamp(math.floor((tonumber(NAStuff.TopbarVisibleButtons) or 4) + 0.5), 1, 10)
 		const shown = math.max(1, math.min(limit, count, math.max(1, math.floor((maxW - 12 + 8) / 56))))
-		const footer = NAStuff.TopbarScrollHint ~= false and count > shown and 24 or 0
-		return math.min(maxW, shown * 48 + (shown - 1) * 8 + 12), 60 + footer, shown, footer, shown * 56
+		const maxH = math.max(1, vp.Y - 16 / scale)
+		const footer = NAStuff.TopbarScrollHint ~= false and count > shown and maxH >= 84 and 24 or 0
+		return math.min(maxW, shown * 48 + (shown - 1) * 8 + 12), math.min(maxH, 60 + footer), shown, footer, shown * 56
 	end
 end
 
@@ -800,8 +834,9 @@ function Topbar_GetMaxOffset()
 	if not (TopBarApp and TopBarApp.frame and TopBarApp.toggle) then
 		return nil
 	end
-	const fw = TopBarApp.frame.AbsoluteSize.X
-	const bw = TopBarApp.toggle.AbsoluteSize.X
+	const scale = math.max(0.01, NAmanage.GetUIScaleFactor(TopBarApp.toggle.Parent))
+	const fw = TopBarApp.frame.AbsoluteSize.X / scale
+	const bw = TopBarApp.toggle.AbsoluteSize.X / scale
 	if fw <= 0 then
 		return nil
 	end
@@ -860,7 +895,8 @@ NAmanage.Topbar_ApplySavedPosition=function()
 	const offset = ratio * maxOffset
 	if TopBarApp and TopBarApp.toggle then
 		const pos = TopBarApp.toggle.Position
-		TopBarApp.toggle.Position = UDim2.new(0.5, offset, pos.Y.Scale, pos.Y.Offset)
+		const target = UDim2.new(0.5, offset, pos.Y.Scale, pos.Y.Offset)
+		if TopBarApp.toggle.Position ~= target then TopBarApp.toggle.Position = target end
 		if TopBarApp.isOpen then
 			NAmanage.Topbar_PositionPanel()
 		end
@@ -898,13 +934,12 @@ NAmanage.Topbar_ApplyDock=function(dock, opts)
 end
 
 NAmanage.Topbar_ChooseSide=function()
-	const cam=Services.Workspace.CurrentCamera
-	if not cam then return end
-	const vp=cam.ViewportSize
-	const ap,sz=TopBarApp.toggle.AbsolutePosition,TopBarApp.toggle.AbsoluteSize
+	const vp,scale=NAmanage.Menu_GetView(TopBarApp.top)
+	const ap=TopBarApp.toggle.AbsolutePosition / scale
+	const sz=TopBarApp.toggle.AbsoluteSize / scale
 	const w=NAmanage.Topbar_ComputedSize()
-	const canRight=(ap.X+sz.X+8+w)<= (vp.X-8)
-	const canLeft=(ap.X-8-w)>=8
+	const canRight=(ap.X+sz.X+10+w)<= (vp.X-8 / scale)
+	const canLeft=(ap.X-10-w)>=8 / scale
 	if TopBarApp.sidePref=="right" and not canRight and canLeft then
 		TopBarApp.sidePref="left"
 	elseif TopBarApp.sidePref=="left" and not canLeft and canRight then
@@ -917,14 +952,13 @@ NAmanage.Topbar_ChooseSide=function()
 end
 
 NAmanage.Topbar_PositionPanel=function()
-	if not (TopBarApp.panel and TopBarApp.toggle) then return end
-
-	const cam = Services.Workspace.CurrentCamera
-	if not cam then return end
-
-	const vp = cam.ViewportSize
-	const tap, tsz = TopBarApp.toggle.AbsolutePosition, TopBarApp.toggle.AbsoluteSize
-	const w, h, cols, footer, step = NAmanage.Topbar_ComputedSize()
+	if not (TopBarApp.top and TopBarApp.panel and TopBarApp.toggle) then return end
+	const vp, scale, origin = NAmanage.Menu_GetView(TopBarApp.top)
+	const tap = TopBarApp.toggle.AbsolutePosition / scale - origin
+	const tsz = TopBarApp.toggle.AbsoluteSize / scale
+	const w, h, cols, footer, step, openDown = NAmanage.Topbar_ComputedSize()
+	const panel = TopBarApp.panel
+	if panel.Parent ~= TopBarApp.top then panel.Parent = TopBarApp.top end
 	TopBarApp.hintH = footer
 	TopBarApp.scrollAxis = TopBarApp.mode == "bottom" and "Y" or "X"
 	TopBarApp.scrollView = TopBarApp.mode == "bottom" and (h - footer) or w
@@ -936,71 +970,41 @@ NAmanage.Topbar_PositionPanel=function()
 	if TopBarApp.layout and TopBarApp.mode == "bottom" and TopBarApp.layout.FillDirectionMaxCells ~= cols then
 		TopBarApp.layout.FillDirectionMaxCells = cols
 	end
-	const marginX, gap = 8, 10
-	const dock = TopBarApp.dock or NATopbarDock or "top"
-
+	const margin = 8 / scale
+	const gap = 10
+	const minX, minY = margin - origin.X, margin - origin.Y
+	const maxX = math.max(minX, vp.X - margin - origin.X - w)
+	const maxY = math.max(minY, vp.Y - margin - origin.Y - h)
+	local x, y, anchor
 	if TopBarApp.mode == "bottom" then
-		TopBarApp.panel.Parent = TopBarApp.toggle
-		TopBarApp.panel.Size = UDim2.new(0, w, 0, TopBarApp.isOpen and h or 0)
-
-		const openDown = dock ~= "bottom"
-		TopBarApp.panel.AnchorPoint = openDown and Vector2.new(0.5, 0) or Vector2.new(0.5, 1)
-		TopBarApp.panel.Position = openDown
-			and UDim2.new(0.5, 0, 1, gap)
-			or  UDim2.new(0.5, 0, 0, -gap)
-
-		const ap = TopBarApp.panel.AbsolutePosition
-		const aw = TopBarApp.panel.AbsoluteSize.X
-		local dx = 0
-
-		if ap.X < marginX then
-			dx = marginX - ap.X
-		end
-		if ap.X + aw > vp.X - marginX then
-			dx = (vp.X - marginX) - (ap.X + aw)
-		end
-
-		if dx ~= 0 then
-			if openDown then
-				TopBarApp.panel.Position = UDim2.new(0.5, dx, 1, gap)
-			else
-				TopBarApp.panel.Position = UDim2.new(0.5, dx, 0, -gap)
-			end
-		end
+		x = math.clamp(tap.X + tsz.X * 0.5 - w * 0.5, minX, maxX)
+		const wantedY = openDown and (tap.Y + tsz.Y + gap) or (tap.Y - gap - h)
+		const topY = math.clamp(wantedY, minY, maxY)
+		anchor = Vector2.new(0, openDown and 0 or 1)
+		y = openDown and topY or (topY + h)
 	else
-		TopBarApp.panel.Parent = TopBarApp.top
-		TopBarApp.panel.Size = UDim2.new(0, w, 0, TopBarApp.isOpen and h or 0)
-
-		const canRight = (tap.X + tsz.X + gap + w) <= vp.X - marginX
-		const canLeft  = (tap.X - gap - w) >= marginX
-
-		if TopBarApp.sidePref == "right" and not canRight and canLeft then
+		const right = vp.X - margin - origin.X - (tap.X + tsz.X + gap)
+		const left = tap.X - gap - minX
+		if TopBarApp.sidePref == "right" and right < w and left >= w then
 			TopBarApp.sidePref = "left"
-		elseif TopBarApp.sidePref == "left" and not canLeft and canRight then
+		elseif TopBarApp.sidePref == "left" and left < w and right >= w then
 			TopBarApp.sidePref = "right"
-		elseif not canRight and not canLeft then
-			TopBarApp.sidePref = ((vp.X - (tap.X + tsz.X)) >= tap.X) and "right" or "left"
+		elseif right < w and left < w then
+			TopBarApp.sidePref = right >= left and "right" or "left"
 		end
-
-		const dock  = TopBarApp.dock or NATopbarDock or "top"
-		const baseY = tap.Y + tsz.Y*0.5
-		local y
-
-		if dock == "bottom" then
-			y = math.max(baseY + 55, h*0.5 + 4)
-		else
-			y = math.clamp(baseY, h*0.5 + 8, vp.Y - h*0.5 - 8)
-		end
-
-		if TopBarApp.sidePref == "right" then
-			TopBarApp.panel.AnchorPoint = Vector2.new(0, 0.5)
-			const x = math.min(tap.X + tsz.X + gap, vp.X - marginX - w)
-			TopBarApp.panel.Position = UDim2.new(0, x, 0, y)
-		else
-			TopBarApp.panel.AnchorPoint = Vector2.new(1, 0.5)
-			const x = math.max(tap.X - gap, marginX + w)
-			TopBarApp.panel.Position = UDim2.new(0, x, 0, y)
-		end
+		const onRight = TopBarApp.sidePref ~= "left"
+		const wantedX = onRight and (tap.X + tsz.X + gap) or (tap.X - gap - w)
+		const leftX = math.clamp(wantedX, minX, maxX)
+		x = onRight and leftX or (leftX + w)
+		y = math.clamp(tap.Y + tsz.Y * 0.5 - h * 0.5, minY, maxY) + h * 0.5
+		anchor = Vector2.new(onRight and 0 or 1, 0.5)
+	end
+	if panel.AnchorPoint ~= anchor then panel.AnchorPoint = anchor end
+	const pos = UDim2.fromOffset(x, y)
+	if panel.Position ~= pos then panel.Position = pos end
+	if not TopBarApp.animating then
+		const size = UDim2.fromOffset(w, TopBarApp.isOpen and h or 0)
+		if panel.Size ~= size then panel.Size = size end
 	end
 	NAmanage.MenuScroll_UpdateHint(TopBarApp)
 end
@@ -1064,6 +1068,11 @@ NAmanage.Topbar_SetOpen=function(state, opts)
 		NAmanage.MarkExternalLagProbe("topbar_open_missing_scroll")
 		return false
 	end
+	NAlib.disconnect("tb_anim")
+	if NAmanage._tweens and NAmanage._tweens.tb_panel then
+		NAmanage._tweens.tb_panel:Cancel()
+		NAmanage._tweens.tb_panel = nil
+	end
 	TopBarApp.isOpen=state
 	local w,h=NAmanage.Topbar_ComputedSize()
 	TopBarApp.panel.Visible=true
@@ -1082,32 +1091,37 @@ NAmanage.Topbar_SetOpen=function(state, opts)
 		TopBarApp.panel.Size = UDim2.new(0, w, 0, state and h or 0)
 		TopBarApp.panel.Visible = state == true
 		TopBarApp.animating = false
+		NAmanage.Topbar_PositionPanel()
 		NAmanage.Topbar_UpdateToggleVisual(state, { instant = true, skipIcon = opts.skipIcon == true })
 		if NAmanage.Topbar_UpdateButtonVisuals and opts.skipVisual ~= true then
 			NAmanage.Topbar_UpdateButtonVisuals()
 		end
 		return
 	end
-	const ts=Services.TweenService
 	const dur=0.18
 	const ease=TweenInfo.new(dur,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
+	const panel=TopBarApp.panel
 	if state then
 		TopBarApp.panel.Size=UDim2.new(0,w,0,0)
-		const tween=ts:Create(TopBarApp.panel,ease,{Size=UDim2.new(0,w,0,h)})
-		tween:Play()
-		tween.Completed:Connect(function()
+		const tween=NAmanage.Topbar_PlayTween("tb_panel",panel,ease,{Size=UDim2.new(0,w,0,h)})
+		NAlib.connect("tb_anim",tween.Completed:Connect(function()
+			NAlib.disconnect("tb_anim")
+			if TopBarApp.panel ~= panel then return end
 			TopBarApp.animating=false
-		end)
+			NAmanage.Topbar_PositionPanel()
+		end))
 		NAlib.connect("tb_follow",Services.RunService.RenderStepped:Connect(function()
 			NAmanage.Topbar_PositionPanel()
 		end))
 	else
-		const tween=ts:Create(TopBarApp.panel,ease,{Size=UDim2.new(0,w,0,0)})
-		tween:Play()
-		tween.Completed:Connect(function()
+		const tween=NAmanage.Topbar_PlayTween("tb_panel",panel,ease,{Size=UDim2.new(0,w,0,0)})
+		NAlib.connect("tb_anim",tween.Completed:Connect(function()
+			NAlib.disconnect("tb_anim")
+			if TopBarApp.panel ~= panel then return end
 			if not TopBarApp.isOpen then TopBarApp.panel.Visible=false end
 			TopBarApp.animating=false
-		end)
+			NAmanage.Topbar_PositionPanel()
+		end))
 	end
 	NAmanage.Topbar_UpdateToggleVisual(state)
 	if NAmanage.Topbar_UpdateButtonVisuals then
@@ -1451,10 +1465,11 @@ NAmanage.Topbar_Rebuild=function(opts)
 		MouseButtonFix(btn,fireTopbarButton)
 	end
 	const function updateCanvas()
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor(TopBarApp.scroll))
 		if TopBarApp.mode == "bottom" then
-			TopBarApp.scroll.CanvasSize = UDim2.new(0,0,0,TopBarApp.layout.AbsoluteContentSize.Y+12)
+			TopBarApp.scroll.CanvasSize = UDim2.new(0,0,0,TopBarApp.layout.AbsoluteContentSize.Y / scale + 12)
 		else
-			TopBarApp.scroll.CanvasSize = UDim2.new(0,TopBarApp.layout.AbsoluteContentSize.X+12,0,0)
+			TopBarApp.scroll.CanvasSize = UDim2.new(0,TopBarApp.layout.AbsoluteContentSize.X / scale + 12,0,0)
 		end
 		if not TopBarApp.animating then
 			NAmanage.Topbar_PositionPanel()
@@ -1462,6 +1477,7 @@ NAmanage.Topbar_Rebuild=function(opts)
 	end
 	NAlib.disconnect("tb_canvas")
 	NAlib.connect("tb_canvas",TopBarApp.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas))
+	TopBarApp.updateCanvas = updateCanvas
 	updateCanvas()
 	if opts.skipVisual ~= true then
 		NAmanage.Topbar_UpdateButtonVisuals()
@@ -1509,12 +1525,11 @@ NAmanage.Topbar_ClampToggle=function()
 		NAmanage.Topbar_ApplySavedPosition()
 		return
 	end
-	const fw=TopBarApp.frame.AbsoluteSize.X
-	const bw=TopBarApp.toggle.AbsoluteSize.X
-	const maxOffset=math.max((fw-bw)*0.5,0)
+	const maxOffset=Topbar_GetMaxOffset() or 0
 	const off=math.clamp(TopBarApp.toggle.Position.X.Offset,-maxOffset,maxOffset)
 	const pos=TopBarApp.toggle.Position
-	TopBarApp.toggle.Position=UDim2.new(0.5,off,pos.Y.Scale,pos.Y.Offset)
+	const target=UDim2.new(0.5,off,pos.Y.Scale,pos.Y.Offset)
+	if TopBarApp.toggle.Position ~= target then TopBarApp.toggle.Position=target end
 	if TopBarApp.isOpen then
 		NAmanage.Topbar_PositionPanel()
 	end
@@ -1564,10 +1579,10 @@ NAmanage.Topbar_MakeDraggableHorizontal=function(ui)
 			if now-lastStep<(1/60) then return end
 			lastStep=now
 			const delta=input.Position-dragStart
-			const fw=TopBarApp.frame.AbsoluteSize.X
-			const bw=ui.AbsoluteSize.X
+			const scale=math.max(0.01, NAmanage.GetUIScaleFactor(ui.Parent))
+			const limit=Topbar_GetMaxOffset() or 0
 			const base=startPos.X.Offset
-			const newX=math.clamp(base+delta.X,-(fw-bw)/2,(fw-bw)/2)
+			const newX=math.clamp(base+delta.X / scale,-limit,limit)
 			ui.Position=UDim2.new(0.5,newX,startPos.Y.Scale,startPos.Y.Offset)
 			if TopBarApp.isOpen then
 				NAmanage.Topbar_PositionPanel()
@@ -1867,6 +1882,13 @@ NAmanage.GetManagedUIRoot = NAmanage.GetManagedUIRoot or function(key, visible, 
 	return root
 end
 
+NAmanage.Topbar_RefreshLayout=function()
+	if not TopBarApp.top then return end
+	NAmanage.Topbar_ClampToggle()
+	if TopBarApp.updateCanvas then TopBarApp.updateCanvas() end
+	NAmanage.Topbar_PositionPanel()
+end
+
 NAmanage.Topbar_Init=function(opts)
 	opts = opts or {}
 	NAmanage.MarkExternalLagProbe("topbar_init_start")
@@ -1968,6 +1990,9 @@ NAmanage.Topbar_Init=function(opts)
 		NAmanage.Topbar_MakeDraggableHorizontal(TopBarApp.toggle)
 		NAmanage.MarkExternalLagProbe("topbar_drag_done")
 		NAmanage.Topbar_ClampToggle()
+		NAmanage.Menu_WatchScale(TopBarApp.top, "tb_scale", NAmanage.Topbar_RefreshLayout)
+		NAlib.connect("tb_scale", TopBarApp.toggle:GetPropertyChangedSignal("AbsolutePosition"):Connect(NAmanage.Topbar_PositionPanel))
+		NAlib.connect("tb_scale", TopBarApp.toggle:GetPropertyChangedSignal("AbsoluteSize"):Connect(NAmanage.Topbar_PositionPanel))
 		NAlib.connect("tb_repos_frame",TopBarApp.frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			NAmanage.Topbar_ClampToggle()
 			if TopBarApp.isOpen then NAmanage.Topbar_PositionPanel() end
@@ -1991,6 +2016,12 @@ NAmanage.Topbar_Init=function(opts)
 	return result
 end
 NAmanage.Topbar_Destroy=function()
+	NAlib.disconnect("tb_anim")
+	NAlib.disconnect("tb_scale")
+	if NAmanage._tweens and NAmanage._tweens.tb_panel then
+		NAmanage._tweens.tb_panel:Cancel()
+		NAmanage._tweens.tb_panel = nil
+	end
 	NAlib.disconnect("tb_canvas")
 	NAlib.disconnect("tb_hint")
 	NAlib.disconnect("tb_repos_frame")
@@ -2011,32 +2042,33 @@ end
 
 NAmanage.SideSwipe_PositionHandles=function()
 	if not (SideSwipeApp.gui and (SideSwipeApp.handles.left or SideSwipeApp.handles.right)) then return end
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	const vp, scale, origin = NAmanage.Menu_GetView(SideSwipeApp.gui)
 	const panelW = math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200)
 	const configuredW = math.clamp(math.floor((tonumber(NAStuff.SideSwipeHandleWidth) or 0) + 0.5), 0, 120)
 	const configuredH = math.clamp(math.floor((tonumber(NAStuff.SideSwipeHandleHeight) or 0) + 0.5), 0, 800)
 	const handleW = configuredW > 0 and math.clamp(configuredW, 8, math.max(8, math.floor(vp.X * 0.35))) or math.clamp(math.floor(panelW * 0.22 + 0.5), 16, 44)
-	const handleH = configuredH > 0 and math.clamp(configuredH, 24, math.max(24, vp.Y - 8)) or math.clamp(vp.Y * 0.22, 90, 180)
+	const maxH = math.max(24, vp.Y - 8 / scale)
+	const handleH = configuredH > 0 and math.clamp(configuredH, 24, maxH) or math.clamp(vp.Y * 0.22, math.min(90, maxH), math.min(180, maxH))
 	const inset = math.max(4, math.floor(handleW * 0.4 + 0.5))
 	const vertical = math.clamp(tonumber(NAStuff.SideSwipeHandleVerticalPosition) or 50, 0, 100) / 100
-	const y = math.clamp(vp.Y * vertical, handleH * 0.5 + 4, math.max(handleH * 0.5 + 4, vp.Y - handleH * 0.5 - 4))
+	const margin = 4 / scale
+	const y = math.clamp(vp.Y * vertical, handleH * 0.5 + margin, math.max(handleH * 0.5 + margin, vp.Y - handleH * 0.5 - margin)) - origin.Y
 	const hideHandles = SideSwipeApp.handlesHidden == true or SideSwipeApp.isOpen == true
 	if SideSwipeApp.handles.left then
 		if hideHandles then
-			SideSwipeApp.handles.left.Position = UDim2.new(0, -handleW - 12, 0, y)
+			SideSwipeApp.handles.left.Position = UDim2.new(0, -handleW - 12 - origin.X, 0, y)
 			SideSwipeApp.handles.left.Active = false
 		else
-			SideSwipeApp.handles.left.Position = UDim2.new(0, inset, 0, y)
+			SideSwipeApp.handles.left.Position = UDim2.new(0, inset - origin.X, 0, y)
 		end
 		SideSwipeApp.handles.left.Size = UDim2.new(0, handleW, 0, handleH)
 	end
 	if SideSwipeApp.handles.right then
 		if hideHandles then
-			SideSwipeApp.handles.right.Position = UDim2.new(1, handleW + 12, 0, y)
+			SideSwipeApp.handles.right.Position = UDim2.new(0, vp.X + handleW + 12 - origin.X, 0, y)
 			SideSwipeApp.handles.right.Active = false
 		else
-			SideSwipeApp.handles.right.Position = UDim2.new(1, -inset, 0, y)
+			SideSwipeApp.handles.right.Position = UDim2.new(0, vp.X - inset - origin.X, 0, y)
 		end
 		SideSwipeApp.handles.right.Size = UDim2.new(0, handleW, 0, handleH)
 	end
@@ -2097,41 +2129,33 @@ NAmanage.SideSwipe_ShouldCloseFrom=function(point)
 	return true
 end
 
+NAmanage.SideSwipe_GetPlacement=function()
+	const vp, scale, origin = NAmanage.Menu_GetView(SideSwipeApp.gui)
+	const size = Vector2.new(SideSwipeApp.panel.Size.X.Offset, SideSwipeApp.panel.Size.Y.Offset)
+	const margin = 10 / scale
+	const right = SideSwipeApp.side == "right"
+	const anchor = Vector2.new(right and 1 or 0, 0.5)
+	const xOn = (right and (vp.X - margin) or margin) - origin.X
+	const xOff = (right and (vp.X + size.X + margin) or (-size.X - margin)) - origin.X
+	const y = NAmanage.SideSwipe_GetPanelY(vp, size, margin) - origin.Y
+	return anchor, xOn, xOff, y
+end
+
 NAmanage.SideSwipe_PositionPanel=function(opts)
 	opts = opts or {}
 	if not SideSwipeApp.panel then return end
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	const size = SideSwipeApp.panel.AbsoluteSize
-	const margin = 10
-	local xOn, xOff
-	const side = SideSwipeApp.side or "left"
-	local anchor = Vector2.new(0, 0.5)
-	if side == "right" then
-		anchor = Vector2.new(1, 0.5)
-		xOn = vp.X - margin
-		xOff = vp.X + size.X + margin
-	else
-		xOn = margin
-		xOff = -size.X - margin
-	end
-	const targetY = NAmanage.SideSwipe_GetPanelY(vp, size, margin)
-	if opts.state == false then
-		SideSwipeApp.panel.AnchorPoint = anchor
-		SideSwipeApp.panel.Position = UDim2.new(0, xOff, 0, targetY)
-	else
-		SideSwipeApp.panel.AnchorPoint = anchor
-		SideSwipeApp.panel.Position = UDim2.new(0, xOn, 0, targetY)
-	end
+	const anchor, xOn, xOff, y = NAmanage.SideSwipe_GetPlacement()
+	if SideSwipeApp.panel.AnchorPoint ~= anchor then SideSwipeApp.panel.AnchorPoint = anchor end
+	const pos = UDim2.fromOffset(opts.state == false and xOff or xOn, y)
+	if SideSwipeApp.panel.Position ~= pos then SideSwipeApp.panel.Position = pos end
 end
 
 NAmanage.SideSwipe_UpdateCanvas=function()
 	if not (SideSwipeApp.scroll and SideSwipeApp.layout and SideSwipeApp.panel and SideSwipeApp.underlay) then return end
 	const content = SideSwipeApp.layout.AbsoluteContentSize
-	const totalH = content.Y + 16
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	const maxH = math.max(64, vp.Y - 40)
+	const vp, scale = NAmanage.Menu_GetView(SideSwipeApp.gui)
+	const totalH = content.Y / math.max(0.01, NAmanage.GetUIScaleFactor(SideSwipeApp.scroll)) + 16
+	const maxH = math.max(64, vp.Y - 40 / scale)
 	const configuredHeight = math.clamp(math.floor((tonumber(NAStuff.SideSwipePanelHeight) or 0) + 0.5), 0, 1200)
 	const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
 	const gap = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32)
@@ -2140,10 +2164,10 @@ NAmanage.SideSwipe_UpdateCanvas=function()
 	local height, footer, shown = NAmanage.MenuScroll_Size(count, limit, tile, gap, 16, maxH, NAStuff.SideSwipeScrollHint ~= false)
 	if configuredHeight > 0 then
 		height = math.min(math.max(configuredHeight, 120), maxH)
-		footer = NAStuff.SideSwipeScrollHint ~= false and totalH > height and 24 or 0
+		footer = NAStuff.SideSwipeScrollHint ~= false and totalH > height and height >= tile + 40 and 24 or 0
 		shown = math.max(1, math.floor((height - footer - 16 + gap) / (tile + gap)))
 	end
-	const width = math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200)
+	const width = math.min(math.clamp(tonumber(NAStuff.SideSwipeWidth) or 80, 60, 200), math.max(32, vp.X - 20 / scale))
 	const size = UDim2.new(0, width, 0, height)
 	if SideSwipeApp.panel.Size ~= size then SideSwipeApp.panel.Size = size end
 	SideSwipeApp.underlay.Size = UDim2.new(1, 0, 1, 0)
@@ -2328,15 +2352,7 @@ NAmanage.SideSwipe_SetOpen=function(state)
 	SideSwipeApp.animating = true
 	SideSwipeApp.panel.Visible = true
 	NAmanage.SideSwipe_UpdateCanvas()
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	const size = SideSwipeApp.panel.AbsoluteSize
-	const margin = 10
-	const side = SideSwipeApp.side or "left"
-	const anchor = side == "right" and Vector2.new(1, 0.5) or Vector2.new(0, 0.5)
-	const xOn = side == "right" and (vp.X - margin) or margin
-	const xOff = side == "right" and (vp.X + size.X + margin) or (-size.X - margin)
-	const y = NAmanage.SideSwipe_GetPanelY(vp, size, margin)
+	const anchor, xOn, xOff, y = NAmanage.SideSwipe_GetPlacement()
 	local startX = SideSwipeApp.isOpen and xOff or xOn
 	if wasOpen == SideSwipeApp.isOpen then
 		startX = SideSwipeApp.panel.Position.X.Offset
@@ -2367,6 +2383,7 @@ NAmanage.SideSwipe_SetOpen=function(state)
 			NAmanage.SideSwipe_PositionHandles()
 		end
 		SideSwipeApp.animating = false
+		NAmanage.SideSwipe_UpdateCanvas()
 	end)
 end
 
@@ -2459,6 +2476,12 @@ NAmanage.SideSwipe_WireHandle=function(btn, side)
 	end))
 end
 
+NAmanage.SideSwipe_RefreshLayout=function()
+	if not SideSwipeApp.gui then return end
+	NAmanage.SideSwipe_UpdateCanvas()
+	NAmanage.SideSwipe_PositionHandles()
+end
+
 NAmanage.SideSwipe_Init=function(opts)
 	opts = opts or {}
 	NAmanage.MarkExternalLagProbe("sideswipe_init_start")
@@ -2521,6 +2544,7 @@ NAmanage.SideSwipe_Init=function(opts)
 	SideSwipeApp.side = NASideSwipeSide or SideSwipeApp.side
 	NAmanage.SideSwipe_SetSide(SideSwipeApp.side, { skipAnimate = true, force = true })
 	NAmanage.SideSwipe_PositionHandles()
+	NAmanage.Menu_WatchScale(SideSwipeApp.gui, "ss_scale", NAmanage.SideSwipe_RefreshLayout)
 	if Services.Workspace.CurrentCamera then
 		NAlib.connect("ss_vp", Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 			NAmanage.SideSwipe_PositionHandles()
@@ -2557,6 +2581,7 @@ NAmanage.SideSwipe_Init=function(opts)
 end
 
 NAmanage.SideSwipe_Destroy=function()
+	NAlib.disconnect("ss_scale")
 	NAlib.disconnect("ss_canvas")
 	NAlib.disconnect("ss_hint")
 	NAlib.disconnect("ss_button_active")
