@@ -5937,15 +5937,14 @@ NAmanage.ScriptHub_CopyEntry = function(data)
 		DoNotif("Clipboard API unavailable.", 3, "Script Hub")
 		return
 	end
-	SpawnCall(function()
-		local okSource, source, sourceErr = NAmanage.ScriptHub_ResolveSource(data)
-		if not okSource then
-			DoNotif(tostring(sourceErr or "Script source unavailable."), 3, "Script Hub")
-			return
-		end
-		local okCopy = pcall(setclipboard, source)
-		DoNotif(okCopy and "Script copied." or "Failed to copy script.", 2, "Script Hub")
-	end)
+	local source, isUrl = NAmanage.ScriptHub_GetSourceInfo(data)
+	if not isUrl then
+		DoNotif("No script URL available to copy as a loadstring.", 3, "Script Hub")
+		return
+	end
+	local loader = "loadstring(game:HttpGet("..string.format("%q", source).."))()"
+	local okCopy = pcall(setclipboard, loader)
+	DoNotif(okCopy and "Loadstring copied." or "Failed to copy loadstring.", 2, "Script Hub")
 end
 
 NAmanage.ScriptHub_JoinEntry = function(data)
