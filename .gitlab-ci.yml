@@ -1,0 +1,8 @@
+stages:
+  - verify
+
+split-metadata:
+  stage: verify
+  image: python:3.12-alpine
+  script:
+    - python tools/build_split_na.py --check-metadata

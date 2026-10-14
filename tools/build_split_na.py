@@ -290,7 +290,7 @@ def _git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(header + data).hexdigest()
 
 
-def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
+def render_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> bytes:
     digest = hashlib.sha256(b"adler32-v1\0")
     fingerprints: dict[str, str] = {}
     for name, data in parts:
@@ -311,7 +311,11 @@ def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
     for name, data in parts:
         manifest.append(f'\t\t["{name}"] = {{{len(data)}, {zlib.adler32(data)}}};')
     manifest.extend(["\t};", "}", "", "return meta", ""])
-    (COMMON / "manifest.lua").write_bytes("\r\n".join(manifest).encode("utf-8"))
+    return "\r\n".join(manifest).encode("utf-8")
+
+
+def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
+    (COMMON / "manifest.lua").write_bytes(render_manifest(parts, loader_version))
 
 
 def loader_digest() -> str:
@@ -323,11 +327,16 @@ def loader_digest() -> str:
     return "loader-" + digest.hexdigest()[:16]
 
 
-def refresh_metadata() -> None:
+def refresh_metadata(check: bool = False) -> bool:
     paths = sorted(COMMON.glob("part-*.lua"))
     if not paths or [path.name for path in paths] != [f"part-{i:03d}.lua" for i in range(1, len(paths) + 1)]:
         raise ValueError("split chunks must be nonempty and numbered consecutively")
-    write_manifest([(path.name, path.read_bytes()) for path in paths], loader_digest())
+    expected = render_manifest([(path.name, path.read_bytes()) for path in paths], loader_digest())
+    manifest = COMMON / "manifest.lua"
+    if check:
+        return manifest.is_file() and manifest.read_bytes() == expected
+    manifest.write_bytes(expected)
+    return True
 
 
 def write_chunks(chunks: list[list[str]], loader_version: str) -> None:
@@ -1217,7 +1226,13 @@ def main() -> None:
         help="monolithic source file to split (default: Source.lua)",
     )
     parser.add_argument("--refresh-metadata", action="store_true", help="refresh fingerprints after editing split chunks")
+    parser.add_argument("--check-metadata", action="store_true", help="verify the split manifest matches all chunks and loaders")
     args = parser.parse_args()
+    if args.check_metadata:
+        if refresh_metadata(check=True):
+            print("split manifest matches all chunks and loader versions")
+            return
+        raise SystemExit("split manifest is outdated; run python tools/build_split_na.py --refresh-metadata")
     if args.refresh_metadata:
         refresh_metadata()
         print(f"refreshed metadata for {len(list(COMMON.glob('part-*.lua')))} chunks")
