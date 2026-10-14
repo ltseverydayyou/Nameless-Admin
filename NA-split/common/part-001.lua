@@ -997,6 +997,9 @@ _na_env._NARuntimeState = NAmanage._runtimeState
 NAmanage._runtimeState.runSeq = (tonumber(NAmanage._runtimeState.runSeq) or 0) + 1
 NAmanage._runtimeState.spawnActive = type(NAmanage._runtimeState.spawnActive) == "table" and NAmanage._runtimeState.spawnActive or {}
 NAmanage._runtimeState.waitingThreads = type(NAmanage._runtimeState.waitingThreads) == "table" and NAmanage._runtimeState.waitingThreads or {}
+NAmanage._runtimeState.ioActive = setmetatable({}, { __mode = "k" })
+NAmanage._runtimeState.cancelled = setmetatable({}, { __mode = "k" })
+NAmanage._runtimeState.stopError = {}
 NAmanage._runtimeState.unloadThread = nil
 NAmanage._runToken = {}
 NAmanage._runtimeState.runToken = NAmanage._runToken
@@ -1036,15 +1039,19 @@ NAmanage._runtimeState.spawnActive = setmetatable(NAmanage._runtimeState.spawnAc
 NAmanage._runtimeState.waitingThreads = setmetatable(NAmanage._runtimeState.waitingThreads, { __mode = "k" })
 
 function runTrackedTask(token, callback, args)
+	const manage = NAmanage
+	const state = manage._runtimeState
+	const env = _na_env
 	const running = coroutine.running()
-	if rawget(_na_env, "_NARunToken") ~= token or NAmanage._runtimeState.unloading == true then
-		NAmanage._runtimeState.spawnActive[running] = nil
+	if rawget(env, "_NARunToken") ~= token or state.unloading == true then
+		state.spawnActive[running] = nil
 		return
 	end
 	local rawTaskError
 	const results = table.pack(xpcall(function()
 		return callback(table.unpack(args, 1, args.n))
 	end, function(message)
+		if message == state.stopError then return message end
 		rawTaskError = tostring(message or "Unknown error")
 		if type(debug) == "table" and type(debug.traceback) == "function" then
 			local ok, trace = pcall(debug.traceback, rawTaskError, 2)
@@ -1052,16 +1059,35 @@ function runTrackedTask(token, callback, args)
 		end
 		return rawTaskError
 	end))
-	NAmanage._runtimeState.spawnActive[running] = nil
-	if not results[1] and rawget(_na_env, "_NARunToken") == token and NAmanage._runtimeState.unloading ~= true then
+	state.spawnActive[running] = nil
+	state.cancelled[running] = nil
+	if not results[1] and results[2] ~= state.stopError and rawget(env, "_NARunToken") == token and state.unloading ~= true then
 		const trace = tostring(results[2] or rawTaskError or "Unknown error")
-		if type(NAmanage.NACallerReportExternalError) == "function" then
-			pcall(NAmanage.NACallerReportExternalError, rawTaskError or trace, trace, callback, { context = "NA Tracked Task"; severity = "error" })
+		if type(manage.NACallerReportExternalError) == "function" then
+			pcall(manage.NACallerReportExternalError, rawTaskError or trace, trace, callback, { context = "NA Tracked Task"; severity = "error" })
 		else
 			__NARootReportError(rawTaskError or trace, trace, "NA Tracked Task", callback, { severity = "error" })
 		end
 	end
 	return table.unpack(results, 2, results.n)
+end
+
+NAmanage.IOCall = function(callback, ...)
+	const state = NAmanage._runtimeState
+	const env = _na_env
+	const token = NAmanage._runToken
+	const running = coroutine.running()
+	const function stopped()
+		return running ~= state.unloadThread and (state.cancelled[running] == true
+			or state.unloading == true or rawget(env, "_NARunToken") ~= token)
+	end
+	if stopped() then error(state.stopError, 0) end
+	state.ioActive[running] = (state.ioActive[running] or 0) + 1
+	const results = table.pack(pcall(callback, ...))
+	const depth = state.ioActive[running] or 1
+	state.ioActive[running] = if depth > 1 then depth - 1 else nil
+	if stopped() then error(state.stopError, 0) end
+	return table.unpack(results, 1, results.n)
 end
 
 Spawn = function(callback, ...)
@@ -1101,14 +1127,17 @@ end
 
 Wait = function(...)
 	const token = NAmanage._runToken
+	const state = NAmanage._runtimeState
 	const running = coroutine.running()
+	if state.cancelled[running] == true then error(state.stopError, 0) end
 	if type(running) == "thread" then
-		NAmanage._runtimeState.waitingThreads[running] = true
+		state.waitingThreads[running] = true
 	end
 	const elapsed = _naRawTaskWait(...)
 	if type(running) == "thread" then
-		NAmanage._runtimeState.waitingThreads[running] = nil
+		state.waitingThreads[running] = nil
 	end
+	if state.cancelled[running] == true then error(state.stopError, 0) end
 	if rawget(_na_env, "_NARunToken") ~= token or NAmanage._runtimeState.unloading == true then
 		if running == NAmanage._runtimeState.unloadThread then
 			return elapsed
@@ -1140,15 +1169,20 @@ NAmanage.WorkBudgetStep = function(state, batch, budget, delayTime)
 	return true
 end
 
-NAmanage.CancelRuntimeTask = function(thread)
+NAmanage.CancelRuntimeTask = function(thread, runtime)
 	if type(thread) ~= "thread" or thread == coroutine.running() then return false end
+	const state = runtime or NAmanage._runtimeState
+	if coroutine.status(thread) ~= "dead" and type(state) == "table"
+		and type(state.ioActive) == "table" and state.ioActive[thread] then
+		state.cancelled[thread] = true
+		return true
+	end
 	const ok = coroutine.status(thread) == "dead" or pcall(task.cancel, thread)
-	if ok then
-		const state = NAmanage._runtimeState
-		if type(state) == "table" then
-			if type(state.spawnActive) == "table" then state.spawnActive[thread] = nil end
-			if type(state.waitingThreads) == "table" then state.waitingThreads[thread] = nil end
-		end
+	if ok and type(state) == "table" then
+		if type(state.spawnActive) == "table" then state.spawnActive[thread] = nil end
+		if type(state.waitingThreads) == "table" then state.waitingThreads[thread] = nil end
+		if type(state.cancelled) == "table" then state.cancelled[thread] = nil end
+		if type(state.ioActive) == "table" then state.ioActive[thread] = nil end
 	end
 	return ok
 end
@@ -1158,14 +1192,23 @@ NAmanage.Wrap = function(callback)
 		return function() end
 	end
 	const token = NAmanage._runToken
+	const state = NAmanage._runtimeState
 	const thread = coroutine.create(function(...)
-		return callback(...)
+		const running = coroutine.running()
+		const results = table.pack(pcall(callback, ...))
+		state.spawnActive[running] = nil
+		state.cancelled[running] = nil
+		if not results[1] then
+			if results[2] == state.stopError then return end
+			error(results[2], 0)
+		end
+		return table.unpack(results, 2, results.n)
 	end)
 	NAmanage._runtimeState.spawnActive[thread] = true
 	return function(...)
-		if rawget(_na_env, "_NARunToken") ~= token or NAmanage._runtimeState.unloading == true then
-			pcall(task.cancel, thread)
-			NAmanage._runtimeState.spawnActive[thread] = nil
+		if rawget(_na_env, "_NARunToken") ~= token or state.unloading == true then
+			NAmanage.CancelRuntimeTask(thread, state)
+			state.spawnActive[thread] = nil
 			return
 		end
 		const results = table.pack(coroutine.resume(thread, ...))

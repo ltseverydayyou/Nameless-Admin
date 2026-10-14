@@ -1690,7 +1690,7 @@ NAAssetsLoading.runWithTimeout = function(timeoutSeconds, callback)
 	local finished = false
 	local ok, a, b, c
 	const thread = Spawn(function()
-		ok, a, b, c = pcall(callback)
+		ok, a, b, c = NAmanage.IOCall(callback)
 		finished = true
 	end)
 	const deadline = os.clock() + timeoutSeconds
@@ -1728,7 +1728,7 @@ NAAssetsLoading.runWithTimeoutNoSkip = function(timeoutSeconds, callback)
 	local finished = false
 	local ok, a, b, c
 	const thread = Spawn(function()
-		ok, a, b, c = pcall(callback)
+		ok, a, b, c = NAmanage.IOCall(callback)
 		finished = true
 	end)
 	const deadline = os.clock() + timeoutSeconds

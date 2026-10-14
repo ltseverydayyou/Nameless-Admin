@@ -958,6 +958,13 @@ local function __NA_SPLIT_ABORT()
 	end
 	local seen = {}
 	local current = coroutine.running()
+	local function cancel(thread)
+		if type(manage) == "table" and type(manage.CancelRuntimeTask) == "function" then
+			pcall(manage.CancelRuntimeTask, thread)
+		elseif type(task) == "table" then
+			pcall(task.cancel, thread)
+		end
+	end
 	local function clean(value)
 		if type(value) ~= "table" or seen[value] then return end
 		if type(boot) == "table" and (value == boot or value == boot.hostEnv
@@ -970,11 +977,11 @@ local function __NA_SPLIT_ABORT()
 			if typeof(child) == "RBXScriptConnection" then
 				pcall(function() child:Disconnect() end)
 			elseif type(child) == "thread" and child ~= current and coroutine.status(child) ~= "dead" and type(task) == "table" then
-				pcall(task.cancel, child)
+				cancel(child)
 			elseif type(child) == "table" then
 				clean(child)
 			end
-			if type(key) == "thread" and key ~= current and coroutine.status(key) ~= "dead" and type(task) == "table" then pcall(task.cancel, key) end
+			if type(key) == "thread" and key ~= current and coroutine.status(key) ~= "dead" and type(task) == "table" then cancel(key) end
 		end
 	end
 	for _, name in { "NAmanage", "NAStuff", "NAjobs", "NAgui", "NAUIMANAGER", "NAindex", "NAAssetsLoading" } do clean(rawget(runtime, name)) end

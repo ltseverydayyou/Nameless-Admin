@@ -2522,7 +2522,7 @@ NAmanage.HttpRequestRaw = NAmanage.HttpRequestRaw or function(requestData)
 		end
 	end
 	if type(requestFn) == "function" then
-		local ok, response = pcall(requestFn, requestData)
+		local ok, response = NAmanage.IOCall(requestFn, requestData)
 		if ok and response ~= nil then
 			return true, response
 		end
@@ -2542,7 +2542,7 @@ NAmanage.HttpRequestRaw = NAmanage.HttpRequestRaw or function(requestData)
 				requestAsyncData[key] = value
 			end
 		end
-		return pcall(Services.HttpService.RequestAsync, Services.HttpService, requestAsyncData)
+		return NAmanage.IOCall(Services.HttpService.RequestAsync, Services.HttpService, requestAsyncData)
 	end
 	return false, "HTTP request unavailable"
 end
@@ -2615,7 +2615,7 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	const maxAttempts = math.clamp(math.floor(tonumber(opts.maxAttempts or opts.retries) or NAmanage.HttpDefaults.maxAttempts), 1, 10)
 	local lastErr = requestErr
 	for attempt = 1, maxAttempts do
-		local okGet, body = pcall(function()
+		local okGet, body = NAmanage.IOCall(function()
 			if opts.noCache ~= nil then
 				return game:HttpGet(url, opts.noCache)
 			end
@@ -3562,7 +3562,7 @@ NAmanage.loadCmdIntegration=function(opts)
 		end
 		const request = opt and opt.NAREQUEST
 		if type(request) == "function" then
-			local ok, response = pcall(request, {
+			local ok, response = NAmanage.IOCall(request, {
 				Url = url;
 				Method = "GET";
 				Timeout = 10;
@@ -4458,7 +4458,7 @@ NAmanage.loadIYIntegration = function(opts)
 		if type(url) ~= "string" or url == "" then return nil, "invalid url" end
 		const request = opt and opt.NAREQUEST
 		if type(request) == "function" then
-			local ok, response = pcall(request, { Url = url; Method = "GET"; Timeout = 15; FollowRedirects = true; SslVerify = false; })
+			local ok, response = NAmanage.IOCall(request, { Url = url; Method = "GET"; Timeout = 15; FollowRedirects = true; SslVerify = false; })
 			if ok and response then
 				const body = response.Body or response.body or response.Data or response.data or response.Text or response.text or response.Content or response.content or response[1]
 				if type(body) == "string" and body ~= "" then return body end

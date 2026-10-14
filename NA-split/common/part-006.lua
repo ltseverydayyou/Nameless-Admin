@@ -26,13 +26,14 @@ NAmanage.RunUnloadCleanups = function(summary)
 	table.clear(NAmanage._unloadCleanups)
 end
 
-NAmanage.UnloadDisconnectTree = function(root, summary, shallow)
+NAmanage.UnloadDisconnectTree = function(root, summary, shallow, runtime)
 	if type(root) ~= "table" then
 		return
 	end
 	const seen = {}
 	const currentThread = coroutine.running()
-	const unloadThread = NAmanage._runtimeState and NAmanage._runtimeState.unloadThread
+	const state = runtime or rawget(root, "_runtimeState") or NAmanage._runtimeState
+	const unloadThread = state and state.unloadThread
 	const function walk(value)
 		if type(value) ~= "table" or seen[value] then
 			return
@@ -76,8 +77,8 @@ NAmanage.UnloadDisconnectTree = function(root, summary, shallow)
 				end)
 			elseif kind == "thread" and child ~= currentThread and child ~= unloadThread and task and type(task.cancel) == "function" then
 				if coroutine.status(child) ~= "dead" then
-					const ok = pcall(task.cancel, child)
-					if ok then summary.threads += 1 end
+					const ok, done = pcall(NAmanage.CancelRuntimeTask, child, state)
+					if ok and done then summary.threads += 1 end
 				end
 				pcall(function()
 					value[key] = nil
@@ -115,8 +116,8 @@ NAmanage.UnloadCancelRuntimeTasks = function(runtimeState, summary)
 	for i = 1, #pending do
 		const thread = pending[i]
 		if thread ~= currentThread and thread ~= unloadThread and coroutine.status(thread) ~= "dead" then
-			const ok = pcall(task.cancel, thread)
-			if ok and summary then
+			const ok, done = pcall(NAmanage.CancelRuntimeTask, thread, runtimeState)
+			if ok and done and summary then
 				summary.threads += 1
 			end
 		end
@@ -866,8 +867,8 @@ NAmanage.Unload = function(opts)
 						runStuff.conns[name] = nil
 					end
 				end
-				NAmanage.UnloadDisconnectTree(runStuff, summary)
-				NAmanage.UnloadDisconnectTree(record.manage, summary)
+				NAmanage.UnloadDisconnectTree(runStuff, summary, false, record.runtimeState)
+				NAmanage.UnloadDisconnectTree(record.manage, summary, false, record.runtimeState)
 			end
 		end
 	else
