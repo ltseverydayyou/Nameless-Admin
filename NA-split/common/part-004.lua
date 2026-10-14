@@ -1427,8 +1427,8 @@ NAAssetsLoading._maxPrefetchedRemotes = math.max(16, math.floor(tonumber(NAAsset
 NAAssetsLoading.httpTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.httpTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.githubTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.githubTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.knownRemotes = {
-	{url="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?path=NA%20testing.lua"; skip=true};
-	{url="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?path=Source.lua"; skip=true};
+	{url="https://gitlab.com/api/v4/projects/87648986/repository/commits?path=NA%20testing.lua"; skip=true};
+	{url="https://gitlab.com/api/v4/projects/87648986/repository/commits?path=Source.lua"; skip=true};
 }
 NAAssetsLoading._knownRemoteIndex = {}
 for _, entry in NAAssetsLoading.knownRemotes do
@@ -2386,7 +2386,7 @@ SpawnCall(function()
 	local decodeOk, decoded = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
 	if decodeOk and type(decoded) == "table" then
 		const top = decoded[1]
-		const date = top and top.commit and top.commit.author and top.commit.author.date
+		const date = top and (top.authored_date or top.created_at)
 		if type(date) == "string" then
 			local year, month, day = date:match("(%d+)-(%d+)-(%d+)")
 			if year and month and day then

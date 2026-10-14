@@ -963,7 +963,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		[".eot"] = true,
 	}
 	const NAFontSrc = {
-		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAfonts?ref=main",
+		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAfonts&ref=main&per_page=100",
 		raw = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NAfonts/",
 	}
 
@@ -3070,7 +3070,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 	}
 
 	NAStuff.IconSrc = NAStuff.IconSrc or {
-		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAicons?ref=main";
+		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAicons&ref=main&per_page=100";
 		raw = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NAicons/";
 	}
 
@@ -3137,7 +3137,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		end
 		const icons = {}
 		for _, e in items do
-			if type(e) == "table" and type(e.name) == "string" and e.type == "file" then
+			if type(e) == "table" and type(e.name) == "string" and (e.type == "file" or e.type == "blob") then
 				const url = e.download_url or (src.raw and (src.raw..e.name))
 				if type(url) == "string" and url ~= "" then
 					icons[#icons + 1] = {
@@ -4805,12 +4805,12 @@ end
 
 if _na_env.NATestingVer then
 	opt.loaderUrl="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NA%20testing.lua"
-	opt.githubUrl="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?per_page=10"
+	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
 	local __NAUIHost = _na_boot.hostEnv
 	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUITEST.lua"
 else
 	opt.loaderUrl="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/Source.lua"
-	opt.githubUrl="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?per_page=10"
+	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
 	opt.NAUILOADER="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUI.lua"
 end
 
