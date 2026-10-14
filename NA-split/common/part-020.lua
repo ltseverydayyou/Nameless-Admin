@@ -177,7 +177,7 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const flags = type(data.flags) == "table" and data.flags or {}
 	const views = tostring(data.views or data.viewCount or stats.views or 0)
 	const likes = tostring(data.likes or data.likeCount or stats.likes or 0)
-	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true)
+	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true) or type(data.owner) == "table" and data.owner.verified == true
 	const universal = NAmanage.ScriptHub_IsUniversal(data)
 	const catalogEntry = data.naCatalog == true
 	const savedEntry = data.naSaved == true
@@ -188,7 +188,7 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	if not imageUrl and placeId then
 		imageUrl = NAmanage.ScriptHub_BuildPlaceThumbnail(placeId)
 	end
-	local status = savedEntry and "Saved" or catalogEntry and "Supported" or hub.engine == "RobloxScripts" and "Published" or (data.isPatched == true or flags.patched == true) and "Patched" or "Working"
+	local status = savedEntry and "Saved" or catalogEntry and "Supported" or hub.engine == "RobloxScripts" and "Published" or (data.isPatched == true or data.patched == true or flags.patched == true) and "Patched" or "Working"
 	local description = type(data.description) == "string" and GSub(data.description, "%c", " ") or ""
 	const descriptionLimit = hub.phone and 105 or hub.compact and 130 or 150
 	if #description > descriptionLimit then
@@ -222,6 +222,9 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	if not catalogEntry and not savedEntry then
 		lines[#lines + 1] = Format("Status: %s | Key: %s | %s", status, requiresKey and "Required" or "No Key", verified and "Verified" or "Unverified")
 		lines[#lines + 1] = Format("Views: %s | Likes: %s", views, likes)
+		if hub.engine == "RoScripts" and data.scriptType == "paid" then
+			lines[#lines + 1] = "Access: Paid"
+		end
 		if hub.engine == "RScripts" then
 			lines[#lines + 1] = data.mobileReady == true and "Platform: Mobile Ready" or data.mobileReady == false and "Platform: PC Only" or "Platform: Unknown"
 		elseif hub.engine == "HaxHell" then
@@ -371,10 +374,11 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 			NAmanage.ScriptHub_DeleteSavedEntry(data, delete)
 		end))
 	end
-	if type(data.discord) == "string" and data.discord ~= "" and type(setclipboard) == "function" then
+	const discordLink = type(data.discord) == "string" and data.discord ~= "" and data.discord or data.discordUrl
+	if type(discordLink) == "string" and discordLink ~= "" and type(setclipboard) == "function" then
 		const discord = NAmanage.ScriptHub_CreateActionButton(actions, "Discord", 84, Color3.fromRGB(52, 90, 155), "discord")
 		NAlib.connect("NAScriptHubCards", discord.MouseButton1Click:Connect(function()
-			local okCopy = pcall(setclipboard, data.discord)
+			local okCopy = pcall(setclipboard, discordLink)
 			DoNotif(okCopy and "Discord link copied." or "Failed to copy Discord link.", 2, "Script Hub")
 		end))
 	end
@@ -748,6 +752,11 @@ NAmanage.ScriptHub_BuildURL = function(query, page)
 			url ..= "&q="..encoded
 		end
 		return url
+	elseif hub.engine == "RoScripts" then
+		if query == "" then
+			return Format("https://api.roscripts.io/v1/scripts?page=%d&max=20&sortBy=updatedAt&order=desc", page)
+		end
+		return Format("https://api.roscripts.io/v1/scripts/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
 	elseif hub.engine == "RobloxScripts" then
 		if #query > 100 then
 			query = Sub(query, 1, 100)
@@ -777,6 +786,12 @@ NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage)
 	if hub.engine == "RScripts" then
 		entries = type(decoded.scripts) == "table" and decoded.scripts or type(decoded.data) == "table" and decoded.data or {}
 		totalPages = tonumber(type(decoded.info) == "table" and decoded.info.maxPages) or tonumber(decoded.totalPages) or 1
+	elseif hub.engine == "RoScripts" then
+		const result = type(decoded.result) == "table" and decoded.result or {}
+		const meta = type(decoded.meta) == "table" and decoded.meta or {}
+		entries = type(result.scripts) == "table" and result.scripts or {}
+		totalPages = tonumber(meta.totalPages or result.totalPages) or 1
+		currentPage = tonumber(meta.page or result.page) or requestedPage
 	elseif hub.engine == "RobloxScripts" then
 		entries = type(decoded.data) == "table" and decoded.data or type(decoded.scripts) == "table" and decoded.scripts or {}
 		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
@@ -790,8 +805,8 @@ NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage)
 	elseif hub.engine == "HaxHell" then
 		entries = type(decoded.data) == "table" and decoded.data or {}
 		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
-		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage) or 1
 		currentPage = tonumber(pagination.page or pagination.currentPage) or requestedPage
+		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage) or math.max(currentPage + (pagination.hasMore == true and 1 or 0), 1)
 	else
 		const result = type(decoded.result) == "table" and decoded.result or {}
 		entries = type(result.scripts) == "table" and result.scripts or type(decoded.scripts) == "table" and decoded.scripts or {}
@@ -846,6 +861,13 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 		if not okDecode or type(decoded) ~= "table" then
 			hub.searching = false
 			NAmanage.ScriptHub_Message("Invalid API response", Color3.fromRGB(120, 55, 65))
+			NAmanage.ScriptHub_UpdateControls()
+			return
+		end
+		if decoded.error ~= nil or decoded.success == false then
+			hub.searching = false
+			local message = type(decoded.error) == "table" and decoded.error.message or decoded.error or "unknown error"
+			NAmanage.ScriptHub_Message("API error: "..tostring(message), Color3.fromRGB(120, 55, 65))
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end

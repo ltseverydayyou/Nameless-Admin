@@ -5192,7 +5192,7 @@ if NAUIMANAGER.NAchatFrame then
 end
 NAmanage.NAChatNormalizeZIndex()
 NAmanage.ScriptHub = type(NAmanage.ScriptHub) == "table" and NAmanage.ScriptHub or {}
-NAmanage.ScriptHub.engines = { "RScripts", "RobloxScripts", "HaxHell", "ScriptBlox" }
+NAmanage.ScriptHub.engines = { "RScripts", "RoScripts", "RobloxScripts", "HaxHell", "ScriptBlox" }
 NAmanage.ScriptHub.filterModes = { "all", "keyless", "key" }
 NAmanage.ScriptHub.catalogModes = { "all", "games", "other" }
 NAmanage.ScriptHub.tabModes = { "public", "supported", "saved" }
@@ -5597,6 +5597,8 @@ NAmanage.ScriptHub_UpdateHeader = function()
 			ui.searchBox.PlaceholderText = "Search saved scripts"
 		elseif hub.engine == "RScripts" then
 			ui.searchBox.PlaceholderText = "Search for scripts (rscripts.net)"
+		elseif hub.engine == "RoScripts" then
+			ui.searchBox.PlaceholderText = "Search for scripts (roscripts.io)"
 		elseif hub.engine == "RobloxScripts" then
 			ui.searchBox.PlaceholderText = "Search for scripts (robloxscripts.com)"
 		elseif hub.engine == "HaxHell" then
@@ -5861,6 +5863,8 @@ NAmanage.ScriptHub_GetSourceInfo = function(data)
 		source = data.scriptUrl
 	elseif hub.engine == "RScripts" then
 		source = data.rawScript or data.scriptLink or data.raw or data.script
+	elseif hub.engine == "RoScripts" then
+		source = data.loadstring or data.rawUrl
 	elseif hub.engine == "HaxHell" then
 		const links = type(data.links) == "table" and data.links or {}
 		const sourceData = type(data.source) == "table" and data.source or {}
@@ -6119,6 +6123,11 @@ NAmanage.ScriptHub_ResolveImageURL = function(data)
 			gameData.banner,
 			gameData.gameLogo,
 		}, "https://rscripts.net")
+	elseif hub.engine == "RoScripts" then
+		return NAmanage.ScriptHub_PickImageURL({
+			data.image,
+			gameData.image,
+		}, "https://roscripts.io")
 	elseif hub.engine == "RobloxScripts" then
 		return NAmanage.ScriptHub_PickImageURL({
 			data.image,
@@ -6369,7 +6378,7 @@ NAmanage.ScriptHub_SaveEntry = function(data, button)
 	const requiresKey = NAmanage.ScriptHub_RequiresKey(data)
 	const universal = NAmanage.ScriptHub_IsUniversal(data)
 	const flags = type(data.flags) == "table" and data.flags or {}
-	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true)
+	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true) or type(data.owner) == "table" and data.owner.verified == true
 	local description = type(data.description) == "string" and GSub(data.description, "%c", " ") or ""
 	if #description > 500 then
 		description = Sub(description, 1, 497).."..."
@@ -6519,6 +6528,8 @@ NAmanage.ScriptHub_GetImageHeaders = function(url)
 	}
 	if Find(host, "rscripts.net", 1, true) then
 		headers.Referer = "https://rscripts.net"
+	elseif Find(host, "roscripts.io", 1, true) then
+		headers.Referer = "https://roscripts.io"
 	elseif Find(host, "robloxscripts.com", 1, true) then
 		headers.Referer = "https://robloxscripts.com"
 	elseif Find(host, "rbxcdn.com", 1, true) or Find(host, "roblox.com", 1, true) or Find(host, "roproxy.com", 1, true) or Find(host, "rotunnel.com", 1, true) then
