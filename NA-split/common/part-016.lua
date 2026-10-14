@@ -393,12 +393,19 @@ carpetLoop = nil
 carpetDied = nil
 carpetCollisionState = {}
 carpetHumanoidState = nil
+carpetReplicationRoot = nil
+carpetReplicationState = nil
 
 originalIO.stopCarpet=function()
 	if carpetLoop then carpetLoop:Disconnect() carpetLoop = nil end
 	NAlib.disconnect("carpet_loop")
 	NAlib.disconnect("carpet_noclip")
 	if carpetDied then carpetDied:Disconnect() carpetDied = nil end
+	if carpetReplicationState then
+		NAmanage.ReleaseWeldReplicationRoot(carpetReplicationRoot, carpetReplicationState)
+		carpetReplicationRoot = nil
+		carpetReplicationState = nil
+	end
 
 	const char = getChar()
 	const root = char and getRoot(char)
@@ -451,6 +458,8 @@ cmd.add({"carpet"}, {"carpet <player>", "Be someone's carpet"}, function(usernam
 	const humanoid = character and getHum(character)
 	const root = character and getRoot(character)
 	if not (targetPlayer and targetChar and targetRoot and character and humanoid and root) then return end
+	carpetReplicationRoot = root
+	carpetReplicationState = NAmanage.AcquireWeldReplicationRoot(root)
 
 	carpetHumanoidState = {
 		humanoid = humanoid;
@@ -515,7 +524,7 @@ cmd.add({"carpet"}, {"carpet <player>", "Be someone's carpet"}, function(usernam
 			const tgtHum = tgtChar and getHum(tgtChar)
 			const localChar = getChar()
 			const localRoot = localChar and getRoot(localChar)
-			if not (target and tgtChar and tgtRoot and tgtHum and localChar == character and localRoot) then
+			if not (target and tgtChar and tgtRoot and tgtHum and localChar == character and localRoot == root) then
 				return originalIO.stopCarpet()
 			end
 
@@ -535,9 +544,7 @@ cmd.add({"carpet"}, {"carpet <player>", "Be someone's carpet"}, function(usernam
 			localRoot.CFrame = tgtRoot.CFrame * offset
 			localRoot.AssemblyLinearVelocity = Vector3.zero
 			localRoot.AssemblyAngularVelocity = Vector3.zero
-			if opt and type(opt.hiddenprop) == "function" then
-				pcall(opt.hiddenprop, localRoot, "PhysicsRepRootPart", tgtRoot)
-			end
+			NAmanage.SetWeldReplicationRoot(localRoot, tgtRoot)
 		end)
 	end))
 

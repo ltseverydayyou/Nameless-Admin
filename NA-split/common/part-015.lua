@@ -960,6 +960,72 @@ if IsOnPC then
 end
 
 
+NAmanage.SetWeldReplicationRoot = function(Root, TargetPart)
+	local setter = (opt and opt.hiddenprop) or sethiddenproperty or set_hidden_property or set_hidden_prop
+	if type(setter) ~= "function" then return end
+
+	pcall(setter, Root, "PhysicsRepRootPart", TargetPart)
+	if not InstanceHandle then return end
+	local ok, reference = pcall(function()
+		return InstanceHandle.new(TargetPart)
+	end)
+	if ok then
+		pcall(setter, Root, "PhysicsRepRootRef", reference)
+	end
+end
+
+NAmanage.AcquireWeldReplicationRoot = function(Root)
+	NAStuff.weldReplicationState = NAStuff.weldReplicationState or setmetatable({}, { __mode = "k" })
+	local states = NAStuff.weldReplicationState
+	local state = states[Root]
+	if not state then
+		state = { Users = 0 }
+		local getter = gethiddenproperty or get_hidden_property or gethiddenprop or get_hidden_prop
+		if type(getter) == "function" then
+			local ok, value = pcall(getter, Root, "PhysicsRepRootPart")
+			if ok then
+				state.Part = value
+				state.HasPart = true
+			end
+			ok, value = pcall(getter, Root, "PhysicsRepRootRef")
+			if ok then
+				state.Reference = value
+				state.HasReference = true
+			end
+		end
+		states[Root] = state
+	end
+	state.Users += 1
+	return state
+end
+
+NAmanage.ReleaseWeldReplicationRoot = function(Root, state)
+	if not state or state.Users <= 0 then return end
+	state.Users -= 1
+	if state.Users > 0 then return end
+	local states = NAStuff.weldReplicationState
+	if not states or states[Root] ~= state then return end
+	states[Root] = nil
+
+	local setter = (opt and opt.hiddenprop) or sethiddenproperty or set_hidden_property or set_hidden_prop
+	if type(setter) ~= "function" then return end
+	if state.HasPart then
+		pcall(setter, Root, "PhysicsRepRootPart", state.Part)
+	else
+		pcall(setter, Root, "PhysicsRepRootPart", Root)
+	end
+	if state.HasReference then
+		pcall(setter, Root, "PhysicsRepRootRef", state.Reference)
+	elseif InstanceHandle then
+		local ok, reference = pcall(function()
+			return InstanceHandle.new(Root)
+		end)
+		if ok then
+			pcall(setter, Root, "PhysicsRepRootRef", reference)
+		end
+	end
+end
+
 NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Offset, Speaker, AnimationId)
 	local Character = Speaker == LocalPlayer and getChar() or getPlrChar(Speaker)
 	if not Character then return nil end
@@ -982,6 +1048,7 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 	local Weld = { Connected = true }
 	local Connection = nil
 	local Destroyed = false
+	local replicationState = NAmanage.AcquireWeldReplicationRoot(Root)
 	NAStuff.weldState = NAStuff.weldState or setmetatable({}, { __mode = "k" })
 	const states = NAStuff.weldState
 	local state = states[Root]
@@ -989,16 +1056,7 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 		state = {
 			Users = 0;
 			Parts = {};
-			HasPhysics = false;
 		}
-		const getter = gethiddenproperty or get_hidden_property or gethiddenprop or get_hidden_prop
-		if type(getter) == "function" then
-			local ok, value = pcall(getter, Root, "PhysicsRepRootPart")
-			if ok then
-				state.Physics = value
-				state.HasPhysics = true
-			end
-		end
 		states[Root] = state
 	end
 	state.Users += 1
@@ -1027,9 +1085,7 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 		Root.AssemblyLinearVelocity = Vector3.zero
 		Root.AssemblyAngularVelocity = Vector3.zero
 
-		if opt and type(opt.hiddenprop) == "function" then
-			pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", TargetPart)
-		end
+		NAmanage.SetWeldReplicationRoot(Root, TargetPart)
 	end)
 
 	function Weld:Destroy()
@@ -1047,19 +1103,12 @@ NAmanage.WeldToPlayerPart = NAmanage.WeldToPlayerPart or function(TargetPart, Of
 			AnimTrack = nil
 		end
 
+		NAmanage.ReleaseWeldReplicationRoot(Root, replicationState)
 		state.Users -= 1
 		if state.Users <= 0 then
 			if states[Root] == state then
 				states[Root] = nil
 			end
-			if Root and opt and type(opt.hiddenprop) == "function" then
-				if state.HasPhysics then
-					pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", state.Physics)
-				else
-					pcall(opt.hiddenprop, Root, "PhysicsRepRootPart", Root)
-				end
-			end
-
 			for part, props in state.Parts do
 				if part and part.Parent then
 					pcall(function()
