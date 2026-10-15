@@ -882,13 +882,13 @@ _na_boot.prefetchBootstrapRemotes = function()
 		local ok, source = pcall(cfg.moduleRead, key, url)
 		return not ok or type(source) ~= "string"
 	end
-	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/ServiceResolver.luau") then
-		targets.serviceResolver = "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/ServiceResolver.luau"
+	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau") then
+		targets.serviceResolver = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"
 	end
 	const uiProtectorBuild = "session_name_cursed_null_v1"
 	const cachedProtector = rawget(_na_boot.privateRoot, "uiProtector")
-	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/UIprotector.luau") then
-		targets.uiProtector = "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/UIprotector.luau"
+	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau") then
+		targets.uiProtector = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau"
 	end
 
 	local pending = 0
@@ -915,14 +915,14 @@ _na_boot.prefetchBootstrapRemotes()
 __lt = (function()
 	const cached = rawget(_na_boot.privateRoot, "serviceResolver");
 	if type(cached) == "table" then
-		_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
+		_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
 		return cached;
 	end;
 	const loader = loadstring or load;
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/ServiceResolver.luau");
+	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau");
 	const resolver = loader(source, "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
@@ -932,7 +932,7 @@ __lt = (function()
 		error("Service resolver failed to load");
 	end;
 	_na_boot.privateRoot.serviceResolver = loaded;
-	_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/ServiceResolver.luau", source);
+	_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau", source);
 	return loaded;
 end)();
 
@@ -940,7 +940,7 @@ __NAUIProtector = (function()
 	const uiProtectorBuild = "session_name_cursed_null_v1";
 	const cached = rawget(_na_boot.privateRoot, "uiProtector");
 	if type(cached) == "table" and rawget(cached, "ready") == true and rawget(cached, "build") == uiProtectorBuild then
-		_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
+		_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
 		return cached;
 	end;
 	if type(cached) == "table" then
@@ -959,7 +959,7 @@ __NAUIProtector = (function()
 	if type(loader) ~= "function" then
 		error("UI protector loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/UIprotector.luau");
+	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau");
 	const protector = loader(source, "@UIprotector.luau");
 	if type(protector) ~= "function" then
 		error("UI protector failed to compile");
@@ -969,7 +969,7 @@ __NAUIProtector = (function()
 		error("UI protector failed to load");
 	end;
 	_na_boot.privateRoot.uiProtector = loaded;
-	_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/UIprotector.luau", source);
+	_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau", source);
 	return loaded;
 end)();
 

@@ -132,7 +132,7 @@ ctx:run("to", "random")
 ctx:run({"noclip"})
 ```
 
-Full docs: **https://ltseverydayyou.github.io/NA-docs/**
+Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 
 ---
 

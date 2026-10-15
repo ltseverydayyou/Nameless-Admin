@@ -2388,7 +2388,7 @@ NAmanage.RunLoopSource = function(src, chunkName, ...)
 	return true
 end
 
-NAStuff.ScriptCatalogUrl = "https://ltseverydayyou.github.io/scripts/catalog.json"
+NAStuff.ScriptCatalogUrl = "https://ltseverydayyou.gitlab.io/scripts/catalog.json"
 NAStuff.ScriptCatalogState = type(NAStuff.ScriptCatalogState) == "table" and NAStuff.ScriptCatalogState or {
 	entries = nil;
 	notified = {};

@@ -9575,7 +9575,7 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				originalText = {},
 				refreshQueued = false,
 				reapplyQueued = false,
-				catalogUrl = "https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/.well-known/buildericons/icons.json",
+				catalogUrl = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/buildericons/icons.json",
 				catalogPlaceholder = "Select BuilderIcon",
 				catalogLoadingLabel = "Loading BuilderIcons...",
 				catalogEntries = {},
@@ -14050,9 +14050,9 @@ elseif _na_env and rawget(_na_env, "GITHUB_AUTH") then
 end
 
 NAStuff.RobloxVersionEndpoints = {
-	"https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/.well-known/weao/versions.json";
-	"https://gitlab.com/ltseverydayyou/ltseverydayyou.github.io/-/raw/main/.well-known/weao/versions.json";
-	"https://ltseverydayyou.github.io/.well-known/weao/versions.json";
+	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
+	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
+	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
 	"https://cdn.jsdelivr.net/gh/ltseverydayyou/ltseverydayyou.github.io@main/.well-known/weao/versions.json";
 }
 
