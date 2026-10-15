@@ -567,9 +567,9 @@ if __NA_SPLIT_REMOTE_ROOT:sub(-1) ~= "/" then
 end
 
 local __NA_SPLIT_LOCAL_ROOTS = {{
-	"NA-split/common/";
-	"Nameless-Admin/NA-split/common/";
-	"Nameless Admin/NA-split/common/";
+	"NA-split-gitlab/common/";
+	"Nameless-Admin/NA-split-gitlab/common/";
+	"Nameless Admin/NA-split-gitlab/common/";
 }}
 local __NA_SPLIT_REMOTE_QUERY = ""
 
@@ -853,9 +853,9 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 	end
 
 	local roots = {{
-		"NA-split/";
-		"Nameless-Admin/NA-split/";
-		"Nameless Admin/NA-split/";
+		"NA-split-gitlab/";
+		"Nameless-Admin/NA-split-gitlab/";
+		"Nameless Admin/NA-split-gitlab/";
 	}}
 	local root = roots[1]
 	if type(isfile) == "function" then
@@ -934,6 +934,43 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 	end
 end
 
+
+local function __NA_SPLIT_CLEAR_LEGACY()
+	if type(isfolder) ~= "function" or type(delfolder) ~= "function" then return 0 end
+	local function clean(root, path, depth)
+		if depth > 16 then return end
+		local ok, exists = pcall(isfolder, path)
+		if not ok or not exists then return end
+		if type(listfiles) == "function" then
+			local listed, items = pcall(listfiles, path)
+			if listed and type(items) == "table" then
+				for _, entry in items do
+					local name = tostring(entry):gsub("\\", "/"):gsub("^%./", ""):gsub("/+$", "")
+					if name:sub(1, #root + 1) == root.."/"
+						and not name:find("/../", 1, true) and name:sub(-3) ~= "/.." then
+						local valid, isDir = pcall(isfolder, name)
+						if valid and isDir then
+							clean(root, name, depth + 1)
+						elseif type(delfile) == "function" then
+							pcall(delfile, name)
+						end
+					end
+				end
+			end
+		end
+		pcall(delfolder, path)
+	end
+	local removed = 0
+	for _, root in {{ "NA-split", "Nameless-Admin/NA-split", "Nameless Admin/NA-split" }} do
+		local ok, exists = pcall(isfolder, root)
+		if ok and exists then
+			clean(root, root, 0)
+			local checked, remains = pcall(isfolder, root)
+			if checked and not remains then removed += 1 end
+		end
+	end
+	return removed
+end
 
 local function __NA_SPLIT_MODULE_PATH(key)
 	if type(key) ~= "string" or not key:match("^[%w_-]+$") then return nil end
@@ -1081,6 +1118,11 @@ local function __NA_SPLIT_RUN()
 	__NA_GLOBAL_STATE.details.stage = "cache"
 	__NA_SPLIT_CACHE_REMOTE()
 	pcall(__NA_SPLIT_CACHE_LOADER, __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META)
+	local saved = __NA_SPLIT_LOAD_MANIFEST(__NA_SPLIT_READ_LOCAL(__NA_SPLIT_CACHE_ROOT, "manifest.lua"), __NA_SPLIT_CACHE_ROOT.."manifest.lua")
+	local expected = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+	if __NA_SPLIT_CACHE_OK and saved and expected and saved.version == expected.version then
+		pcall(__NA_SPLIT_CLEAR_LEGACY)
+	end
 end
 
 local function __NA_SPLIT_ABORT()

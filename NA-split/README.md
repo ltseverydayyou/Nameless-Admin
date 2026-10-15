@@ -16,12 +16,12 @@ a compile-checked copy of the selected loader and its version marker.
 
 The bootstrap checks these local chunk paths first:
 
-- `NA-split/common/`
-- `Nameless-Admin/NA-split/common/`
-- `Nameless Admin/NA-split/common/`
+- `NA-split-gitlab/common/`
+- `Nameless-Admin/NA-split-gitlab/common/`
+- `Nameless Admin/NA-split-gitlab/common/`
 
 The matching loader is cached one directory above `common/`, for example
-`NA-split/Source.lua` or `NA-split/NA testing.lua`. The loader cache has its own
+`NA-split-gitlab/Source.lua` or `NA-split-gitlab/NA testing.lua`. The loader cache has its own
 version marker, so it does not need to redownload the loader every run.
 
 The bootstrap also stores notification and UI source files in
@@ -38,8 +38,18 @@ A custom UI URL has its own cache. Executors need working filesystem APIs, and
 at least one successful online load is needed to create the cached files.
 
 If the files are not present, it downloads them from the repository's raw
-GitHub URL. An executor can override the chunk URL with
+GitLab URL. An executor can override the chunk URL with
 `getgenv().__NA_SPLIT_BASE_URL` before loading Nameless Admin.
+
+
+The GitLab repository distribution remains at `NA-split/common/`; only executor
+cache paths change. After the new cache has been verified, the loader deletes
+legacy `NA-split` cache directories, including the old prefixed variants. Other
+Nameless Admin settings remain intact. If filesystem APIs are unavailable,
+cleanup is skipped.
+
+To run cleanup manually, execute `NA-split/CleanLegacyCache.luau` from the
+GitLab repository in the executor.
 
 The loader yields between chunks when `task.wait` is available. This spreads
 compilation and top-level startup work across frames instead of presenting the
