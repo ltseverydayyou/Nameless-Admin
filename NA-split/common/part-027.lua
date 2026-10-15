@@ -14053,7 +14053,6 @@ NAStuff.RobloxVersionEndpoints = {
 	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
 	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
 	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
-	"https://cdn.jsdelivr.net/gh/ltseverydayyou/ltseverydayyou.github.io@main/.well-known/weao/versions.json";
 }
 
 NAStuff.RobloxVersionSource = NAStuff.RobloxVersionEndpoints[1]
@@ -14629,7 +14628,7 @@ if not NAStuff.ContributorsTabInitialized then
 				name = { 104, 140, 132, 122, 136, 128, 114 };
 				handle = { 82, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135 };
 				role = { 97, 138, 130, 122, 136 };
-				link = { 122, 135, 136, 133, 137, 81, 64, 65, 122, 125, 137, 126, 140, 115, 64, 118, 131, 130, 69, 131, 133, 133, 120, 138, 122, 136, 144, 117, 115, 140, 141, 132, 139 };
+				link = { 122, 135, 136, 133, 137, 81, 64, 65, 122, 125, 137, 130, 120, 115, 64, 118, 131, 130, 69, 131, 133, 133, 120, 138, 122, 136, 144, 117, 115, 140, 141, 132, 139 };
 			};
 			{
 				name = { 104, 124, 132, 122, 136 };
