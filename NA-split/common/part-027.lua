@@ -14033,21 +14033,8 @@ NAStuff.GitHubCommitDateField = nil
 NAStuff.GitHubCommitsLastFetch = 0
 NAStuff.GitHubTabInitialized = false
 NAStuff.GitHubCommitHeaders = {
-	["Accept"] = "application/vnd.github+json";
-	["X-GitHub-Api-Version"] = "2022-11-28";
+	["Accept"] = "application/json";
 }
-
-if _na_env and rawget(_na_env, "GITHUB_TOKEN") then
-	const token = tostring(_na_env.GITHUB_TOKEN)
-	if token ~= "" then
-		NAStuff.GitHubCommitHeaders["Authorization"] = "Bearer "..token
-	end
-elseif _na_env and rawget(_na_env, "GITHUB_AUTH") then
-	const auth = tostring(_na_env.GITHUB_AUTH)
-	if auth ~= "" then
-		NAStuff.GitHubCommitHeaders["Authorization"] = auth
-	end
-end
 
 NAStuff.RobloxVersionEndpoints = {
 	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
@@ -14160,7 +14147,7 @@ originalIO.fetchGitHubCommits = function(forceRefresh)
 
 	const baseUrl = opt and opt.githubUrl
 	if type(baseUrl) ~= "string" or baseUrl == "" then
-		return false, "GitHub URL is not configured"
+		return false, "GitLab URL is not configured"
 	end
 
 	const endpoints = {}
@@ -14218,7 +14205,7 @@ originalIO.fetchGitHubCommits = function(forceRefresh)
 				return true, cached
 			else
 				const statusText = status and tostring(status) or "unknown"
-				lastError = Format("GitHub request failed (HTTP %s)", statusText)
+				lastError = Format("GitLab request failed (HTTP %s)", statusText)
 			end
 		else
 			const err = okRequest and "Unknown response error" or tostring(response)
@@ -14288,7 +14275,7 @@ originalIO.formatCommitAuthor = function(commit)
 	const commitInfo = commit.commit or {}
 	const authorInfo = commitInfo.author or {}
 	const fallbackAuthor = commit.author or {}
-	const nickname = authorInfo.name
+	const nickname = commit.author_name or authorInfo.name or commit.committer_name
 	const username = fallbackAuthor.login
 	if nickname and username then
 		if nickname == username then
@@ -14310,7 +14297,9 @@ originalIO.formatCommitDate = function(isoDate)
 	end
 	local year, month, day, hour, minute = isoDate:match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+)")
 	if year and month and day and hour and minute then
-		const display = Format("%02d/%02d/%s %s:%s UTC", tonumber(month), tonumber(day), year, hour, minute)
+		const zone = isoDate:match("([%+%-]%d%d:%d%d)$")
+		const suffix = zone and (" UTC"..zone) or (isoDate:sub(-1) == "Z" and " UTC" or "")
+		const display = Format("%02d/%02d/%s %s:%s%s", tonumber(month), tonumber(day), year, hour, minute, suffix)
 		const shortDate = Format("%02d/%02d/%s", tonumber(month), tonumber(day), year)
 		return display, shortDate
 	end
@@ -14321,9 +14310,9 @@ NAmanage.FormatGitHubCommitSummary = function(commit)
 	if type(commit) ~= "table" then
 		return NAStuff.GitHubFailureText
 	end
-	const sha = commit.sha and tostring(commit.sha):sub(1, 7) or "unknown"
+	const sha = tostring(commit.short_id or commit.id or commit.sha or "unknown"):sub(1, 7)
 	const commitInfo = commit.commit or {}
-	const message = originalIO.sanitizeCommitMessage(commitInfo.message)
+	const message = originalIO.sanitizeCommitMessage(commit.message or commitInfo.message or commit.title)
 	return Format("%s (%s)", message, sha)
 end
 
@@ -14344,9 +14333,9 @@ NAmanage.UpdateGitHubCommitUI = function(commits, statusMessage)
 		const message = NAmanage.FormatGitHubCommitSummary(commit)
 		const authorDisplay = originalIO.formatCommitAuthor(commit)
 		const commitInfo = commit.commit or {}
-		const description = originalIO.sanitizeCommitDescription(commitInfo.message)
+		const description = originalIO.sanitizeCommitDescription(commit.message or commitInfo.message or commit.title)
 		const authorInfo = commitInfo.author or commitInfo.committer or {}
-		local dateDisplay, shortDate = originalIO.formatCommitDate(authorInfo.date)
+		local dateDisplay, shortDate = originalIO.formatCommitDate(commit.authored_date or commit.committed_date or commit.created_at or authorInfo.date)
 
 		if messageField then
 			messageField.Text = message or NAStuff.GitHubEmptyText
@@ -14390,7 +14379,7 @@ NAmanage.RefreshGitHubCommits = function(forceRefresh)
 		if type(message) == "string" and #message > 128 then
 			message = message:sub(1, 125).."..."
 		end
-		warn("[NA] GitHub commit fetch failed:", message)
+		warn("[NA] GitLab commit fetch failed:", message)
 		NAmanage.UpdateGitHubCommitUI(nil, "Error: "..message)
 	end
 	return ok
@@ -14699,7 +14688,8 @@ if not NAStuff.ContributorsTabInitialized then
 			autoShrink = true;
 		})
 		if link ~= "" then
-			NAgui.addButton("Copy "..name.." GitHub", function()
+			const host = link:lower():find("gitlab.com", 1, true) and "GitLab" or "GitHub"
+			NAgui.addButton("Copy "..name.." "..host, function()
 				copyContributorLink(name, link)
 			end)
 		end
@@ -14721,7 +14711,7 @@ if not NAStuff.ContributorsTabInitialized then
 	NAStuff.ContributorsTabInitialized = true
 end
 
-NAgui.addTab(NA_TABS.TAB_ADMIN_INFO, { order = 15, textIcon = "github" })
+NAgui.addTab(NA_TABS.TAB_ADMIN_INFO, { order = 15, textIcon = "code" })
 NAgui.setTab(NA_TABS.TAB_ADMIN_INFO)
 
 if not NAStuff.GitHubTabInitialized then
@@ -14750,17 +14740,17 @@ if not NAStuff.GitHubTabInitialized then
 			if ok then
 				NAmanage.UpdateGitHubCommitUI(result)
 				if DoNotif then
-					DoNotif("GitHub commits updated.", 2)
+					DoNotif("GitLab commits updated.", 2)
 				end
 			else
 				local message = result or NAStuff.GitHubFailureText
 				if type(message) == "string" and #message > 128 then
 					message = message:sub(1, 125).."..."
 				end
-				warn("[NA] GitHub commit refresh failed:", message)
+				warn("[NA] GitLab commit refresh failed:", message)
 				NAmanage.UpdateGitHubCommitUI(nil, "Error: "..tostring(message))
 				if DoNotif then
-					DoNotif("Failed to refresh GitHub commits.", 3)
+					DoNotif("Failed to refresh GitLab commits.", 3)
 				end
 			end
 		end)
@@ -14786,7 +14776,7 @@ SpawnCall(function()
 	Wait()
 	local callOk, refreshResult = pcall(NAmanage.RefreshGitHubCommits, false)
 	if not callOk then
-		warn("[NA] GitHub commit refresh crashed:", refreshResult)
+		warn("[NA] GitLab commit refresh crashed:", refreshResult)
 		NAmanage.UpdateGitHubCommitUI(nil, NAStuff.GitHubFailureText)
 	end
 end)
