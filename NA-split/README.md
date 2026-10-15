@@ -86,20 +86,22 @@ See [the audit notes](../docs/na-split-performance-audit.md) for coverage and
 [client results](../docs/na-split-client-results.md) for pinned captures,
 measurement limits, and instructions for the optional client probe.
 
-## Solara startup
+## Executors with limited APIs
 
-The loader selects `solara/` automatically on Solara. Its smaller chunks keep
-startup code and functions that capture local variables intact. Independent
-function bodies compile on first use, from byte ranges in the verified common
-chunks. A bounded cache retains at most four common source chunks, and each
-compiled callback is reused for later calls. Command names and aliases are
-registered during startup.
+Every executor uses the same `common/` distribution and
+`NA-split-gitlab/common/` cache. The loader checks whether `hookfunction` and
+`getconnections` are available. When either is missing, it reads the verified
+`common/deferred.lua` index and compiles independent functions on first use.
+Executors with both APIs keep the regular compilation path and do not load that
+index. No executor name or brand determines this behavior.
 
-Solara uses its own `NA-split-gitlab/solara/` cache. Existing verified common
-chunks are reused for deferred bodies. Cached helper and UI modules start
-immediately, with downloads for the next run scheduled after startup.
+Functions that capture local variables remain intact. Deferred functions reuse
+the verified common source chunks, with at most four retained in memory. All
+common chunks are cached by the normal loader, so offline loading is preserved.
+Missing optional deferred metadata falls back to regular compilation.
 
-`--refresh-metadata` and `--check-metadata` also rebuild or verify the Solara
-distribution. They need `luau-ast` on PATH, `LUAU_AST` set to its executable, or
-the sibling `Documents/luau-windows/luau-ast.exe` installation. To build it
-separately, run `python tools/build_solara_na.py --ast /path/to/luau-ast`.
+Cached helper and UI modules start immediately on executors with limited APIs;
+updates are fetched after startup. `--refresh-metadata` and `--check-metadata`
+also generate or verify the deferred index. They need `luau-ast` on PATH,
+`LUAU_AST` set to its executable, or the sibling
+`Documents/luau-windows/luau-ast.exe` installation.

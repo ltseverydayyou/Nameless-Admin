@@ -422,26 +422,13 @@ if __NA_SPLIT_REMOTE_ROOT:sub(-1) ~= "/" then
 	__NA_SPLIT_REMOTE_ROOT ..= "/"
 end
 
-local __NA_SPLIT_FAST = false
-if type(identifyexecutor) == "function" then
-	local ok, name = pcall(identifyexecutor)
-	__NA_SPLIT_FAST = ok and tostring(name):lower():find("solara", 1, true) ~= nil
-end
-if __NA_SPLIT_FAST and __NA_SPLIT_REMOTE_ROOT:match("/NA%-split/common/$") then
-	__NA_SPLIT_REMOTE_ROOT = __NA_SPLIT_REMOTE_ROOT:gsub("common/$", "solara/")
-end
+local __NA_SPLIT_LIMITED = type(hookfunction) ~= "function" or type(getconnections) ~= "function"
 
 local __NA_SPLIT_LOCAL_ROOTS = {
 	"NA-split-gitlab/common/";
 	"Nameless-Admin/NA-split-gitlab/common/";
 	"Nameless Admin/NA-split-gitlab/common/";
 }
-if __NA_SPLIT_FAST then
-	local roots = {}
-	for _, root in __NA_SPLIT_LOCAL_ROOTS do roots[#roots + 1] = root:gsub("common/$", "solara/") end
-	for _, root in __NA_SPLIT_LOCAL_ROOTS do roots[#roots + 1] = root end
-	__NA_SPLIT_LOCAL_ROOTS = roots
-end
 
 local __NA_SPLIT_REMOTE_QUERY = ""
 
@@ -733,7 +720,6 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 	if type(isfile) == "function" then
 		for _, candidate in roots do
 			local ok, exists = pcall(isfile, candidate.."common/manifest.lua")
-			if not (ok and exists) then ok, exists = pcall(isfile, candidate.."solara/manifest.lua") end
 			if ok and exists then
 				root = candidate
 				break
@@ -866,13 +852,6 @@ local function __NA_SPLIT_READ_MODULE(key, url)
 	local path = __NA_SPLIT_MODULE_PATH(key)
 	if not path or type(readfile) ~= "function" then return nil end
 	local paths = {path, path..".backup"}
-	if __NA_SPLIT_FAST then
-		local fallback = path:gsub("/solara/", "/common/", 1)
-		if fallback ~= path then
-			paths[#paths + 1] = fallback
-			paths[#paths + 1] = fallback..".backup"
-		end
-	end
 	for _, name in paths do
 		local ok, data = pcall(readfile, name)
 		local source = ok and __NA_SPLIT_MODULE_SOURCE(data, url)
@@ -911,41 +890,62 @@ local __NA_LAZY_FILES = {}
 local __NA_LAZY_ORDER = {}
 local __NA_MODULE_REFRESH = {}
 
-local function __NA_SPLIT_LAZY_SOURCE(name)
-	if __NA_LAZY_FILES[name] then return __NA_LAZY_FILES[name] end
-	local meta = (__NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META or {}).sources
-	if type(meta) ~= "table" then error("Missing Solara source manifest", 0) end
-	local source
-	local root = __NA_SPLIT_CACHE_ROOT:gsub("solara/$", "common/")
-	for _, path in { root, "NA-split-gitlab/common/", "Nameless-Admin/NA-split-gitlab/common/", "Nameless Admin/NA-split-gitlab/common/" } do
-		source = __NA_SPLIT_LOCAL_PART(path, meta, name)
-		if source then break end
-	end
-	if not source then
-		local base = __NA_SPLIT_REMOTE_ROOT:gsub("solara/$", "common/")
-		for attempt = 1, 2 do
-			local data = __NA_SPLIT_READ_REMOTE(name, attempt == 2, base)
-			if __NA_SPLIT_PART_VALID(data, meta, name) then source = data; break end
-		end
-		if not source then error("Nameless Admin source unavailable or invalid: "..name, 0) end
-		if type(writefile) == "function" then
-			if type(makefolder) == "function" then
-				local path = ""
-				for part in (root..".parts"):gmatch("[^/]+") do
-					path = path == "" and part or path.."/"..part
-					pcall(makefolder, path)
-				end
-			end
-			local hash = __NA_SPLIT_PART_FINGERPRINT(meta, name)
-			if hash then pcall(writefile, root..".parts/"..hash..".lua", source) end
-		end
-	end
+local __NA_SPLIT_DEFER
+
+local function __NA_SPLIT_REMEMBER(name, source)
+	if __NA_LAZY_FILES[name] then return end
 	__NA_LAZY_FILES[name] = source
 	__NA_LAZY_ORDER[#__NA_LAZY_ORDER + 1] = name
 	while #__NA_LAZY_ORDER > 4 do
 		__NA_LAZY_FILES[table.remove(__NA_LAZY_ORDER, 1)] = nil
 	end
+end
+
+local function __NA_SPLIT_LAZY_SOURCE(name)
+	if __NA_LAZY_FILES[name] then return __NA_LAZY_FILES[name] end
+	local source = __NA_SPLIT_PENDING_CACHE[name]
+	if not source then
+		local meta = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+		if type(meta) ~= "table" then error("Missing common source manifest", 0) end
+		source = __NA_SPLIT_READ_PART(name)
+	end
+	__NA_SPLIT_REMEMBER(name, source)
 	return source
+end
+
+local function __NA_SPLIT_READ_DEFER()
+	local meta = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+	if not __NA_SPLIT_LIMITED or not __NA_SPLIT_PART_FINGERPRINT(meta, "deferred.lua") then return end
+	local ok, source = pcall(__NA_SPLIT_READ_PART, "deferred.lua")
+	if not ok then return end
+	local valid, chunk = pcall(__NA_SPLIT_LOAD_PART, source, "NA-split/common/deferred.lua", {})
+	if not valid then return end
+	local ran, data = pcall(chunk)
+	if ran and type(data) == "table" then
+		__NA_SPLIT_DEFER = data
+		__NA_SPLIT_CACHE_PART("deferred.lua")
+	end
+end
+
+local function __NA_SPLIT_PREPARE(source, name)
+	local rows = __NA_SPLIT_DEFER and __NA_SPLIT_DEFER[name]
+	if type(rows) ~= "table" or #rows == 0 then return source end
+	local out, pos = {}, 1
+	for _, row in rows do
+		if type(row) ~= "table" then return source end
+		local first, last, cut, line, prefix = table.unpack(row, 1, 5)
+		if type(first) ~= "number" or type(last) ~= "number" or type(cut) ~= "number"
+			or type(line) ~= "number" or type(prefix) ~= "string" or first < pos or last < first or last > #source
+			or first % 1 ~= 0 or last % 1 ~= 0 or cut % 1 ~= 0 or line % 1 ~= 0
+			or (cut ~= 0 and (cut < first or cut > last)) then return source end
+		out[#out + 1] = source:sub(pos, first - 1)
+		local label = "NA-split/common/"..name..":"..tostring(line)
+		out[#out + 1] = prefix.."__NA_SPLIT_LAZY("..string.format("%q, %d, %d, %d, %q", name, first, last, cut, label)..")"
+		pos = last + 1
+	end
+	out[#out + 1] = source:sub(pos)
+	__NA_SPLIT_REMEMBER(name, source)
+	return table.concat(out)
 end
 
 local function __NA_SPLIT_LAZY(name, first, last, cut, label)
@@ -980,17 +980,7 @@ local function __NA_SPLIT_QUEUE_REFRESH(key, url, fetch)
 end
 
 local function __NA_SPLIT_REFRESH_MODULES()
-	if not __NA_SPLIT_FAST or not __NA_SPLIT_REMOTE_META or type(task.spawn) ~= "function" then return end
-	task.spawn(function()
-		local meta = __NA_SPLIT_REMOTE_META.sources
-		if type(meta) == "table" then
-			for index = 1, meta.count do
-				if not __NA_SPLIT_OWNS() then break end
-				pcall(__NA_SPLIT_LAZY_SOURCE, string.format("part-%03d.lua", index))
-				task.wait()
-			end
-		end
-	end)
+	if not __NA_SPLIT_LIMITED or not __NA_SPLIT_REMOTE_META or type(task.spawn) ~= "function" then return end
 	task.spawn(function()
 		for key, record in __NA_MODULE_REFRESH do
 			if not __NA_SPLIT_OWNS() then break end
@@ -1006,12 +996,13 @@ local function __NA_SPLIT_REFRESH_MODULES()
 end
 
 local function __NA_SPLIT_RUN()
+	__NA_SPLIT_READ_DEFER()
 	__NA_SPLIT_CONFIG.state = __NA_GLOBAL_STATE
 	__NA_SPLIT_CONFIG.privateRoot = __NA_GLOBAL_ENV
 	__NA_SPLIT_CONFIG.privateRegistry = __NA_SPLIT_REG
 	__NA_SPLIT_CONFIG.cacheRoot = __NA_SPLIT_CACHE_ROOT
 	__NA_SPLIT_CONFIG.offline = __NA_SPLIT_REMOTE_META == nil
-	__NA_SPLIT_CONFIG.fastStart = __NA_SPLIT_FAST
+	__NA_SPLIT_CONFIG.fastStart = __NA_SPLIT_LIMITED
 	__NA_SPLIT_CONFIG.moduleRefresh = __NA_SPLIT_QUEUE_REFRESH
 	__NA_SPLIT_CONFIG.moduleRead = __NA_SPLIT_READ_MODULE
 	__NA_SPLIT_CONFIG.moduleWrite = __NA_SPLIT_SAVE_MODULE
@@ -1060,7 +1051,7 @@ local function __NA_SPLIT_RUN()
 		__NA_SPLIT_SET_STAGE(partName)
 		local source = __NA_SPLIT_READ_PART(partName)
 		if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
-		local chunk = __NA_SPLIT_LOAD_PART(source, "NA-split/common/"..partName, environment)
+		local chunk = __NA_SPLIT_LOAD_PART(__NA_SPLIT_PREPARE(source, partName), "NA-split/common/"..partName, environment)
 		local okRun, runError = xpcall(chunk, __NA_SPLIT_FORMAT_ERROR)
 		chunk = nil
 		source = nil

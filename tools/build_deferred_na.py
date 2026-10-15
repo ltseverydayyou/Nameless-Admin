@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -30,10 +29,10 @@ def walk(node):
             yield from walk(value)
 
 
-def transform(path: Path, ast: str) -> tuple[bytes, int, int]:
+def plan(path: Path, ast: str) -> list[list]:
     src = path.read_bytes()
     if path.name == "part-001.lua":
-        return src, 0, 0
+        return []
     lines = src.splitlines(keepends=True)
     starts = [0]
     for line in lines:
@@ -46,14 +45,13 @@ def transform(path: Path, ast: str) -> tuple[bytes, int, int]:
         if token.value == "const":
             at = starts[token.line - 1] + len(text[token.line - 1][:token.column - 1].encode("utf-8"))
             parsed[at:at + 5] = b"local"
-    with tempfile.TemporaryDirectory(prefix="na-solara-") as temp:
+    with tempfile.TemporaryDirectory(prefix="na-deferred-") as temp:
         copy = Path(temp) / path.name
         copy.write_bytes(parsed)
         proc = subprocess.run([ast, str(copy)], capture_output=True)
     if proc.returncode or proc.stderr:
         raise ValueError(f"{path}: " + proc.stderr.decode("utf-8", errors="replace"))
     tree = json.loads(proc.stdout)
-    moved = 0
     named = {id(node["func"]): node for node in walk(tree["root"])
              if node.get("type") == "AstStatFunction"}
     allowed = set(named)
@@ -74,7 +72,7 @@ def transform(path: Path, ast: str) -> tuple[bytes, int, int]:
         if cb.get("type") != "AstExprFunction" or cb.get("functionDepth") != 1 or id(cb) not in allowed:
             continue
         start, end = span(cb, starts)
-        if end - start < 512 or any(a <= start < b for a, b, _ in chosen):
+        if end - start < 512 or any(row[0] <= start + 1 <= row[1] for row in chosen):
             continue
         captures = [ref for ref in walk(cb) if ref.get("type") == "AstExprLocal"
                     and not start <= span(ref["local"], starts)[0] < end]
@@ -95,54 +93,53 @@ def transform(path: Path, ast: str) -> tuple[bytes, int, int]:
         if not body.startswith("function") or not body.rstrip().endswith("end"):
             raise ValueError(f"invalid callback boundary in {path}:{cb['location']}")
         line = int(cb["location"].split(",", 1)[0]) + 1
-        label = f"NA-split/common/{path.name}:{line}"
         cut = span(target["name"], starts)[1] + 1 if target else 0
-        replacement = prefix + "__NA_SPLIT_LAZY(" + json.dumps(path.name) + f", {start + 1}, {end}, {cut}, " + json.dumps(label) + ")"
-        chosen.append((start, end, replacement.encode("utf-8")))
-        moved += end - start
-    for start, end, replacement in sorted(chosen, reverse=True):
-        src = src[:start] + replacement + src[end:]
-    return src, len(chosen), moved
+        chosen.append([start + 1, end, cut, line, prefix])
+    return sorted(chosen)
+
+
+def apply_rows(source: bytes, name: str, rows: list[list]) -> bytes:
+    for first, last, cut, line, prefix in reversed(rows):
+        label = f"NA-split/common/{name}:{line}"
+        code = prefix + "__NA_SPLIT_LAZY(" + json.dumps(name) + f", {first}, {last}, {cut}, " + json.dumps(label) + ")"
+        source = source[:first - 1] + code.encode("utf-8") + source[last:]
+    return source
+
+
+def transform(path: Path, ast: str) -> tuple[bytes, int, int]:
+    rows = plan(path, ast)
+    return apply_rows(path.read_bytes(), path.name, rows), len(rows), sum(row[1] - row[0] + 1 for row in rows)
 
 
 def build(ast: str | None = None, check: bool = False) -> dict:
-    from build_split_na import loader_digest, render_manifest
-
     ast = ast or os.environ.get("LUAU_AST") or shutil.which("luau-ast") or shutil.which("luau-ast.exe")
     nearby = ROOT.parent.parent / "luau-windows" / "luau-ast.exe"
     if not ast and nearby.is_file():
         ast = str(nearby)
     if not ast:
         raise RuntimeError("luau-ast is required; set LUAU_AST or pass --ast")
-    out = ROOT / "NA-split" / "solara"
-    parts = []
+    out = ROOT / "NA-split" / "common" / "deferred.lua"
+    lines = ["return {"]
     total = moved = 0
-    for path in sorted((ROOT / "NA-split" / "common").glob("part-*.lua")):
-        data, count, size = transform(path, ast)
-        parts.append((path.name, data))
-        total += count
-        moved += size
-    manifest = render_manifest(parts, loader_digest()).replace(b'directory = "common"', b'directory = "solara"')
-    source = (ROOT / "NA-split" / "common" / "manifest.lua").read_bytes()
-    version = hashlib.sha256(manifest + source).hexdigest()[:16].encode("ascii")
-    manifest = re.sub(rb'version = "[^"]+"', b'version = "' + version + b'"', manifest, count=1)
-    source = source[source.index(b"local meta = {") + len(b"local meta = "):source.rindex(b"return meta")].strip()
-    manifest = manifest.replace(b"\r\nreturn meta", b"\r\nmeta.sources = " + source + b"\r\n\r\nreturn meta")
-    expected = dict(parts)
-    expected["manifest.lua"] = manifest
+    for path in sorted(out.parent.glob("part-*.lua")):
+        rows = plan(path, ast)
+        if not rows:
+            continue
+        lines.append("\t[" + json.dumps(path.name) + "] = {")
+        for row in rows:
+            values = [json.dumps(value, ensure_ascii=False) for value in row]
+            lines.append("\t\t{" + ", ".join(values) + "};")
+        lines.append("\t};")
+        total += len(rows)
+        moved += sum(row[1] - row[0] + 1 for row in rows)
+    lines.extend(["}", ""])
+    data = "\r\n".join(lines).encode("utf-8")
     if check:
-        valid = out.is_dir() and {p.name for p in out.glob("*.lua")} == set(expected)
-        valid = valid and all((out / name).read_bytes() == data for name, data in expected.items())
-        if not valid:
-            raise RuntimeError("Solara files are outdated; rebuild with tools/build_solara_na.py")
+        if not out.is_file() or out.read_bytes() != data:
+            raise RuntimeError("Deferred metadata is outdated; refresh the split metadata")
     else:
-        out.mkdir(parents=True, exist_ok=True)
-        for name, data in expected.items():
-            (out / name).write_bytes(data)
-        for path in out.glob("*.lua"):
-            if path.name not in expected:
-                path.unlink()
-    return {"files": len(parts), "callbacks": total, "deferred_bytes": moved}
+        out.write_bytes(data)
+    return {"callbacks": total, "deferred_bytes": moved, "data": data}
 
 
 if __name__ == "__main__":
@@ -150,4 +147,5 @@ if __name__ == "__main__":
     parser.add_argument("--ast")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(build(args.ast, args.check)))
+    result = build(args.ast, args.check)
+    print(json.dumps({k: v for k, v in result.items() if k != "data"}))

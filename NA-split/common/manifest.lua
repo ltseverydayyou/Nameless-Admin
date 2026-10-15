@@ -1,8 +1,8 @@
 local meta = {
-	version = "1985538140eaa6b4";
+	version = "b72ebb239fac65e3";
 	count = 29;
 	directory = "common";
-	loader_version = "loader-24d946c4ed8b548f";
+	loader_version = "loader-568f7c4e3917f73d";
 	parts = {
 		["part-001.lua"] = "5e4e08f564b9980fb6b39063da8d73c8e5485d08";
 		["part-002.lua"] = "a30b5bf4d5cd7c20a5d95a59ffe1e818b349268c";
@@ -33,6 +33,7 @@ local meta = {
 		["part-027.lua"] = "612877ddcf263d6c421e96a000befcbc65f39d26";
 		["part-028.lua"] = "95c53ef60f846a1dffe3141df4b2f4cc81bea883";
 		["part-029.lua"] = "0dfda590c7d6936fe888f016efe0522c19830506";
+		["deferred.lua"] = "a34497e3dba5f73f680c77ad00daddfb68101288";
 	};
 	integrity = {
 		["part-001.lua"] = {194613, 3473715841};
@@ -64,6 +65,7 @@ local meta = {
 		["part-027.lua"] = {560242, 798397875};
 		["part-028.lua"] = {13126, 3382143209};
 		["part-029.lua"] = {251025, 4044438812};
+		["deferred.lua"] = {56047, 133392228};
 	};
 }
 
