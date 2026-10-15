@@ -1,0 +1,30 @@
+stages:
+  - sync
+
+extract-commands:
+  stage: sync
+  image: python:3.12-alpine
+  before_script:
+    - apk add --no-cache git
+  resource_group: command-catalog
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - Source.lua
+        - NA-split/common/**/*
+        - extract_commands.py
+        - .gitlab-ci.yml
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
+  script:
+    - python extract_commands.py --source NA-split/common --output commands.json
+    - |
+      if git diff --quiet -- commands.json; then
+        echo "commands.json is current"
+        exit 0
+      fi
+      git config user.name "GitLab CI"
+      git config user.email "gitlab-ci@users.noreply.gitlab.com"
+      git add -- commands.json
+      git commit -m "chore: refresh commands.json [skip ci]"
+      git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      git push origin "HEAD:${CI_DEFAULT_BRANCH}"
