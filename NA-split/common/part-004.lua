@@ -1801,7 +1801,13 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 	if type(url) ~= "string" or url == "" then return false, nil, "missing module url" end
 	const cached = NAAssetsLoading.readCachedScript(key, url)
 	const cfg = _na_boot.splitConfig or {}
-	if cached and cfg.offline == true and force ~= true then
+	if cached and (cfg.offline == true or cfg.fastStart == true) and force ~= true then
+		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
+			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
+				local ok, body = NAAssetsLoading.httpGetNoSkipWithTimeout(url, NAAssetsLoading.githubTimeoutSeconds or 5)
+				return ok and body or nil
+			end)
+		end
 		NAAssetsLoading.moduleModes[url] = "cache"
 		return true, cached, "cache"
 	end

@@ -854,7 +854,12 @@ _na_boot.getBootstrapRemoteSource = function(key, url)
 		local ok, source = pcall(cfg.moduleRead, key, url)
 		if ok then cached = source end
 	end
-	if type(cached) == "string" and cfg.offline == true then
+	if type(cached) == "string" and (cfg.offline == true or cfg.fastStart == true) then
+		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
+			cfg.moduleRefresh(key, url, function()
+				return _na_boot.httpGet(url, { maxAttempts = 2; timeout = 5; })
+			end)
+		end
 		return cached
 	end
 	local ok, source = pcall(_na_boot.httpGet, url, { maxAttempts = 2; timeout = 5; })

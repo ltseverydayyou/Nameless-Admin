@@ -694,7 +694,7 @@ NAmanage.UnloadRuntimeFlags = function()
 			if type(key) == "string" and type(value) == "boolean" then
 				const lower = string.lower(key)
 				if lower:find("enabled", 1, true) or lower:find("active", 1, true) or lower:find("running", 1, true) or lower:find("looping", 1, true) or lower:find("following", 1, true) then
-					tbl[key] = false
+					pcall(rawset, tbl, key, false)
 				end
 			elseif type(value) == "table" then
 				walk(value, depth + 1)
@@ -725,7 +725,11 @@ NAmanage.Unload = function(opts)
 		or (type(_na_boot.hostEnv) == "table" and rawget(_na_boot.hostEnv, "__NamelessAdminRuntimeState"))
 	const oldBridge = NAmanage.MCP
 	const oldBridgeRun = type(oldBridge) == "table" and oldBridge.run or nil
-	const oldUI = NAmanage.getUI and NAmanage.getUI() or nil
+	local oldUI
+	if type(NAmanage.getUI) == "function" then
+		local ok, ui = pcall(NAmanage.getUI)
+		if ok then oldUI = ui end
+	end
 	const deadToken = {}
 	pcall(function()
 		_na_env._NARunToken = deadToken
@@ -788,10 +792,10 @@ NAmanage.Unload = function(opts)
 		end
 	end)
 	invoke("AntiBreakRestoreAll")
-	NAmanage.UnloadLegacySharedStates(summary)
-	NAmanage.UnloadRuntimeFlags()
-	NAmanage.UnloadLegacySignalConnections(summary)
-	NAmanage.UnloadLegacyEditorConnections(summary)
+	invoke("UnloadLegacySharedStates", summary)
+	invoke("UnloadRuntimeFlags")
+	invoke("UnloadLegacySignalConnections", summary)
+	invoke("UnloadLegacyEditorConnections", summary)
 	invoke("RobloxTopbar_SetEnabled", false)
 	invoke("CmdSoftInputStop")
 	invoke("Topbar_Destroy")
@@ -989,7 +993,7 @@ NAmanage.Unload = function(opts)
 			pcall(protector.destroy)
 		end
 	end
-	NAmanage.RemovePlexityGradients()
+	invoke("RemovePlexityGradients")
 	const rawDelay = NAmanage._rawTaskDelay or task.delay
 	const rawSpawn = NAmanage._rawTaskSpawn or task.spawn
 	const function ownsCleanup()
@@ -999,7 +1003,7 @@ NAmanage.Unload = function(opts)
 		return root == _na_boot.privateRoot and (current == nil or current == bootState) and (state == nil or state == bootState)
 	end
 	const function cleanGradients()
-		if ownsCleanup() then NAmanage.RemovePlexityGradients() end
+		if ownsCleanup() then pcall(NAmanage.RemovePlexityGradients) end
 	end
 	pcall(rawDelay, 0.1, cleanGradients)
 	pcall(rawDelay, 0.5, cleanGradients)
@@ -1007,7 +1011,7 @@ NAmanage.Unload = function(opts)
 		const deadline = os.clock() + 4
 		repeat
 			if not ownsCleanup() then return end
-			NAmanage.RemovePlexityGradients()
+			pcall(NAmanage.RemovePlexityGradients)
 			task.wait(0.2)
 		until os.clock() >= deadline
 		cleanGradients()

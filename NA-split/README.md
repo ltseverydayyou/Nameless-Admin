@@ -85,3 +85,21 @@ be available in the local Git history. `--baseline` can select another baseline.
 See [the audit notes](../docs/na-split-performance-audit.md) for coverage and
 [client results](../docs/na-split-client-results.md) for pinned captures,
 measurement limits, and instructions for the optional client probe.
+
+## Solara startup
+
+The loader selects `solara/` automatically on Solara. Its smaller chunks keep
+startup code and functions that capture local variables intact. Independent
+function bodies compile on first use, from byte ranges in the verified common
+chunks. A bounded cache retains at most four common source chunks, and each
+compiled callback is reused for later calls. Command names and aliases are
+registered during startup.
+
+Solara uses its own `NA-split-gitlab/solara/` cache. Existing verified common
+chunks are reused for deferred bodies. Cached helper and UI modules start
+immediately, with downloads for the next run scheduled after startup.
+
+`--refresh-metadata` and `--check-metadata` also rebuild or verify the Solara
+distribution. They need `luau-ast` on PATH, `LUAU_AST` set to its executable, or
+the sibling `Documents/luau-windows/luau-ast.exe` installation. To build it
+separately, run `python tools/build_solara_na.py --ast /path/to/luau-ast`.
