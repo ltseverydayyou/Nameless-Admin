@@ -92,7 +92,7 @@ NAStuff.ppWalls = {
 
 NAmanage.PromptWallsTrack = function(pp)
 	const state = NAStuff.ppWalls
-	if state.active ~= true or typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt") or state.prompts[pp] then
+	if state.active ~= true or typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt") or not pp:IsDescendantOf(Services.Workspace) or state.prompts[pp] then
 		return
 	end
 	local ok, value = pcall(function()
@@ -150,6 +150,7 @@ end
 NAmanage.PromptWallsDisable = function()
 	const state = NAStuff.ppWalls
 	state.active = false
+	NAlib.disconnect("ppwalls")
 	NAmanage.clrWsH("ppwalls")
 	const prompts = {}
 	for pp in state.prompts do
@@ -162,27 +163,22 @@ end
 
 NAmanage.RegisterUnloadCleanup("promptwalls_restore", NAmanage.PromptWallsDisable)
 
-cmd.add({"promptwalls","proximitypromptwalls","ppwalls"},{"promptwalls (proximitypromptwalls,ppwalls)","Allows proximity prompts to be used through walls"},function()
+cmd.add({"promptwalls","proximitypromptwalls","ppwalls"},{"promptwalls (proximitypromptwalls,ppwalls)","Allows proximity prompts to be used through walls within their normal interaction range"},function()
 	const state = NAStuff.ppWalls
+	if state.active ~= true then
+		state.active = true
+		NAlib.connect("ppwalls", NAmanage.wsSub({
+			added = NAmanage.PromptWallsTrack;
+			removing = function(pp)
+				NAmanage.PromptWallsUntrack(pp, true)
+			end;
+			classNames = { "ProximityPrompt" };
+		}))
+	end
+	NAmanage.ForEachWorkspaceYield(NAmanage.PromptWallsTrack)
 	if state.active == true then
-		return
+		DebugNotif("Prompts can be used through walls within their normal interaction range",2)
 	end
-	state.active = true
-	NAmanage.setWsH("ppwalls", {
-		added = NAmanage.PromptWallsTrack;
-		removing = function(pp)
-			NAmanage.PromptWallsUntrack(pp, true)
-		end;
-		classNames = { "ProximityPrompt" };
-		enabled = function()
-			return state.active == true
-		end;
-	})
-	NAindex.init()
-	for _, pp in InstancesTbl.proxy do
-		NAmanage.PromptWallsTrack(pp)
-	end
-	DebugNotif("Prompts can now be used through walls",2)
 end)
 
 cmd.add({"unpromptwalls","unproximitypromptwalls","unppwalls"},{"unpromptwalls (unproximitypromptwalls,unppwalls)","Restores the original proximity prompt wall checks"},function()

@@ -7105,7 +7105,7 @@
       ],
       "usage": "promptwalls (proximitypromptwalls,ppwalls)",
       "args": "",
-      "desc": "Allows proximity prompts to be used through walls"
+      "desc": "Allows proximity prompts to be used through walls within their normal interaction range"
     },
     {
       "name": "unpromptwalls",
