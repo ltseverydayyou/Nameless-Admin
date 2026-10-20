@@ -347,160 +347,167 @@ cmd.add({"unloopnight","unloopn","unln"},{"unloopnight","No more moonlight."},fu
 	end
 end)
 
-cmd.add({"loopnoeffect","lnoeffect","loopne","lne"},{"loopnoeffect","Keeps Lighting and CurrentCamera effects disabled"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const w = Services.Workspace
-	st.ne = st.ne or {init=false,enabled=false,cache=NAmanage.ensureWeakKeyTable(nil),sticky=false}
-	const ne = st.ne
-	ne.cache = NAmanage.ensureWeakKeyTable(ne.cache)
-	const function cacheProperty(inst,prop,value)
-		if not inst then return end
-		local saved = ne.cache[inst]
-		if not saved then
-			saved={}
-			ne.cache[inst]=saved
-		end
-		if saved[prop]==nil then
-			local v=value
-			if v==nil then v=st.safeGet(inst,prop) end
-			if v~=nil then saved[prop]=v end
-		end
+NAmanage.NoEffects = {}
+
+do
+	const post = {Enabled = false}
+	const atmo = {Density = 0, Haze = 0, Glare = 0}
+	const fog = {FogStart = 0, FogEnd = 786543}
+	NAmanage.NoEffects.Props = function(inst)
+		if inst:IsA("PostEffect") then return post end
+		if inst:IsA("Atmosphere") then return atmo end
+		if inst == Services.Lighting then return fog end
+		return nil
 	end
-	const function disableEffect(inst)
-		if not inst or not inst.Parent then return end
-		if inst:IsA("PostEffect") then
-			const enabled=st.safeGet(inst,"Enabled")
-			if enabled~=nil then
-				cacheProperty(inst,"Enabled",enabled)
-				if enabled~=false then st.safeSet(inst,"Enabled",false) end
+end
+
+NAmanage.NoEffects.Stop = function()
+	const st = _na_env._LState
+	const ne = st and st.ne
+	if not ne or not ne.stop then return false end
+	ne.stop()
+	return true
+end
+
+NAmanage.NoEffects.Start = function()
+	const light, world = Services.Lighting, Services.Workspace
+	if not (light and world) then return false end
+	const st = NAmanage._ensureL()
+	if st.ne and st.ne.enabled then
+		if st.ne.scan then st.ne.scan() end
+		return true
+	end
+	st.cancelFor("ne")
+	if st.disableNM then st.disableNM() end
+	const ne = {enabled = true, cache = {}, conns = {}, camConns = {}}
+	st.ne = ne
+	const function scope(inst)
+		return inst == light or inst:IsDescendantOf(light)
+			or (ne.camera ~= nil and inst:IsDescendantOf(ne.camera))
+	end
+	const function drop(inst, restore)
+		const rec = ne.cache[inst]
+		if not rec then return end
+		ne.cache[inst] = nil
+		for _, conn in rec.conns do conn:Disconnect() end
+		table.clear(rec.conns)
+		if restore then
+			for prop, value in rec.saved do
+				if st.safeGet(inst, prop) ~= value then
+					st.safeSet(inst, prop, value)
+				end
 			end
 		end
-		if inst:IsA("Atmosphere") then
-			const density=st.safeGet(inst,"Density")
-			if density~=nil then cacheProperty(inst,"Density",density); if density~=0 then st.safeSet(inst,"Density",0) end end
-			const haze=st.safeGet(inst,"Haze")
-			if haze~=nil then cacheProperty(inst,"Haze",haze); if haze~=0 then st.safeSet(inst,"Haze",0) end end
-			const glare=st.safeGet(inst,"Glare")
-			if glare~=nil then cacheProperty(inst,"Glare",glare); if glare~=0 then st.safeSet(inst,"Glare",0) end end
-		end
 	end
-	const function processLighting()
-		for _,inst in NAmanage.QueryDescendants(Services.Lighting, "Instance") do disableEffect(inst) end
-	end
-	const function processCamera()
-		const cam = w.CurrentCamera
-		if not cam then
-			ne.lastCamera=nil
-			return
-		end
-		if ne.lastCamera~=cam then
-			ne.lastCamera=cam
-		end
-		for _,inst in NAmanage.QueryDescendants(cam, "Instance") do disableEffect(inst) end
-	end
-	const function attachCameraWatcher()
-		if ne.camDescConn then
-			pcall(function() ne.camDescConn:Disconnect() end)
-			ne.camDescConn=nil
-		end
-		const cam = w.CurrentCamera
-		if not cam then
-			ne.lastCamera=nil
-			return
-		end
-		ne.lastCamera = cam
-		processCamera()
-		local ok,conn=pcall(function()
-			return NAmanage.descAdd(cam, function(child)
-				if not (st.ne and st.ne.enabled) then return end
-				if not ne.lastCamera or (child and not child:IsDescendantOf(ne.lastCamera)) then return end
-				disableEffect(child)
-			end)
-		end)
-		if ok and conn then
-			ne.camDescConn=conn
-		end
-	end
-	if not ne.init then
-		ne.init=true
-		st.hook("ne_camera_changed", function() return w:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-				if not (st.ne and st.ne.enabled) then return end
-				attachCameraWatcher()
-			end) end)
-		st.hook("ne_lighting_added", function() return NAmanage.descSub(Services.Lighting, {
-				classNames = {"PostEffect", "Atmosphere"};
-				added = function(inst) if st.ne and st.ne.enabled then disableEffect(inst) end end;
-			}) end)
-		local elapsed = 0
-		st.hook("ne_loop", function() return Services.RunService.Heartbeat:Connect(function(dt)
-				if not (st.ne and st.ne.enabled) then return end
-				elapsed += dt
-				if elapsed < 0.1 then return end
-				elapsed = 0
-				for inst in ne.cache do
-					if inst.Parent and (inst:IsDescendantOf(Services.Lighting)
-						or (ne.lastCamera and inst:IsDescendantOf(ne.lastCamera))) then disableEffect(inst) end
-				end
-			end) end)
-	end
-	ne.enabled=true
-	ne.sticky=true
-	processLighting()
-	attachCameraWatcher()
-end)
-
-cmd.add({"unloopnoeffect","unlnoeffect","unloopne","unlne"},{"unloopnoeffect","Restores Lighting and CurrentCamera effects"},function()
-	if not Services.Lighting then return end
-	const st = _na_env._LState
-	if not st or not st.ne then return end
-	const ne = st.ne
-	ne.sticky=false
-	ne.enabled=false
-	if ne.camDescConn then
-		pcall(function() ne.camDescConn:Disconnect() end)
-		ne.camDescConn=nil
-	end
-	const cache = ne.cache
-	if cache then
-		for inst,saved in cache do
-			if inst and inst.Parent and saved then
-				for prop,value in saved do
-					if st.safeSet then
-						st.safeSet(inst,prop,value)
-					else
-						pcall(function() inst[prop]=value end)
+	const function watch(inst)
+		if not ne.enabled or ne.cache[inst] or not scope(inst) then return end
+		const props = NAmanage.NoEffects.Props(inst)
+		if not props then return end
+		const rec = {saved = {}, conns = {}}
+		ne.cache[inst] = rec
+		for prop, target in props do
+			const value = st.safeGet(inst, prop)
+			if value ~= nil then
+				rec.saved[prop] = value
+				const function enforce()
+					if not ne.enabled or ne.cache[inst] ~= rec then return end
+					if not scope(inst) then
+						drop(inst, true)
+						return
+					end
+					if st.safeGet(inst, prop) ~= target then
+						st.safeSet(inst, prop, target)
 					end
 				end
+				rec.conns[#rec.conns + 1] = inst:GetPropertyChangedSignal(prop):Connect(enforce)
+				enforce()
 			end
-			cache[inst] = nil
 		end
 	end
-end)
+	const function removed(inst)
+		if not ne.cache[inst] then return end
+		task.defer(function()
+			if ne.enabled and ne.cache[inst] and not scope(inst) then
+				drop(inst, true)
+			end
+		end)
+	end
+	const function scan(root)
+		if not root then return end
+		watch(root)
+		for _, inst in root:GetDescendants() do watch(inst) end
+	end
+	const function camera()
+		if not ne.enabled then return end
+		const cam = world.CurrentCamera
+		if ne.camera ~= cam then
+			for _, conn in ne.camConns do conn:Disconnect() end
+			table.clear(ne.camConns)
+			ne.camera = cam
+			for inst in ne.cache do
+				if not scope(inst) then drop(inst, true) end
+			end
+			if cam then
+				ne.camConns[1] = cam.DescendantAdded:Connect(watch)
+				ne.camConns[2] = cam.DescendantRemoving:Connect(removed)
+			end
+		end
+		scan(cam)
+	end
+	ne.scan = function()
+		if not ne.enabled then return end
+		scan(light)
+		camera()
+	end
+	ne.stop = function()
+		ne.enabled = false
+		for _, conn in ne.conns do conn:Disconnect() end
+		for _, conn in ne.camConns do conn:Disconnect() end
+		table.clear(ne.conns)
+		table.clear(ne.camConns)
+		for inst in ne.cache do drop(inst, true) end
+		ne.camera, ne.scan, ne.stop = nil, nil, nil
+		if st.ne == ne then st.ne = nil end
+	end
+	ne.conns[1] = light.DescendantAdded:Connect(watch)
+	ne.conns[2] = light.DescendantRemoving:Connect(removed)
+	ne.conns[3] = world:GetPropertyChangedSignal("CurrentCamera"):Connect(camera)
+	ne.scan()
+	return true
+end
 
-cmd.add({"noeffect","cleareffects","disableeffects"},{"noeffect","Disables Lighting and CurrentCamera effects"},function()
+NAmanage.NoEffects.Clear = function()
 	if not Services.Lighting then return end
 	const st = NAmanage._ensureL()
-	const function disableEffect(inst)
-		if not inst then return end
-		if inst:IsA("PostEffect") then
-			const enabled=st.safeGet(inst,"Enabled")
-			if enabled~=nil and enabled~=false then st.safeSet(inst,"Enabled",false) end
-		end
-		if inst:IsA("Atmosphere") then
-			const density=st.safeGet(inst,"Density")
-			if density~=nil and density~=0 then st.safeSet(inst,"Density",0) end
-			const haze=st.safeGet(inst,"Haze")
-			if haze~=nil and haze~=0 then st.safeSet(inst,"Haze",0) end
-			const glare=st.safeGet(inst,"Glare")
-			if glare~=nil and glare~=0 then st.safeSet(inst,"Glare",0) end
+	const function clear(inst)
+		for prop, target in NAmanage.NoEffects.Props(inst) or {} do
+			if st.safeGet(inst, prop) ~= target then
+				st.safeSet(inst, prop, target)
+			end
 		end
 	end
-	for _,inst in NAmanage.QueryDescendants(Services.Lighting, "Instance") do disableEffect(inst) end
-	const cam = Services.Workspace.CurrentCamera
-	if cam then
-		for _,inst in NAmanage.QueryDescendants(cam, "Instance") do disableEffect(inst) end
+	for _, root in {Services.Lighting, Services.Workspace.CurrentCamera} do
+		if root then
+			clear(root)
+			for _, inst in root:GetDescendants() do clear(inst) end
+		end
 	end
+end
+
+NAmanage.RegisterUnloadCleanup("noeffects_restore", function()
+	NAmanage.NoEffects.Stop()
+end, 120)
+
+cmd.add({"loopnoeffect","loopnoeffects","lnoeffect","loopne","lne"},{"loopnoeffect","Keeps effects and fog disabled until unloopnoeffect"},function()
+	NAmanage.NoEffects.Start()
+end)
+
+cmd.add({"unloopnoeffect","unloopnoeffects","unlnoeffect","unloopne","unlne"},{"unloopnoeffect","Stops disabling effects and restores their previous settings"},function()
+	NAmanage.NoEffects.Stop()
+end)
+
+cmd.add({"noeffect","noeffects","cleareffects","disableeffects"},{"noeffect","Disables Lighting and CurrentCamera effects and fog once"},function()
+	NAmanage.NoEffects.Clear()
 end)
 
 cmd.add({"loopnofog","lnofog","lnf","loopnf"},{"loopnofog","See clearly forever!"},function()

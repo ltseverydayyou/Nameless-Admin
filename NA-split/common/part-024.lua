@@ -5632,6 +5632,177 @@ NAgui.sanitizeCommandInfo=function(info)
 	return searchableInfo
 end
 
+NAmanage.Commands_InitCategories = function()
+	const frame = NAUIMANAGER and NAUIMANAGER.commandsFrame
+	const filter = NAUIMANAGER and NAUIMANAGER.commandsFilter
+	const list = NAUIMANAGER and NAUIMANAGER.commandsList
+	const cont = frame and frame:FindFirstChild("Container")
+	if not (cont and filter and list) then return nil end
+	local ui = NAStuff.CommandCategoriesUI
+	if ui and ui.button.Parent == cont then return ui end
+	NAlib.disconnect("NA_CommandCategories")
+	if ui then
+		for _, obj in {ui.button, ui.menu, ui.empty} do
+			pcall(function() obj:Destroy() end)
+		end
+	end
+	ui = {rows = {}; counts = {}}
+	const button = InstanceNew("TextButton")
+	button.Name = "CategoryFilter"
+	button.BackgroundColor3 = filter.BackgroundColor3
+	button.BackgroundTransparency = filter.BackgroundTransparency
+	button.BorderSizePixel = 0
+	button.TextColor3 = filter.TextColor3
+	button.FontFace = filter.FontFace
+	button.TextSize = 14
+	button.Text = "All categories"
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	button.ZIndex = math.max(filter.ZIndex, list.ZIndex) + 20
+	button.Parent = cont
+	const corner = InstanceNew("UICorner", button)
+	corner.CornerRadius = UDim.new(0, 6)
+	const pad = InstanceNew("UIPadding", button)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 24)
+	const arrow = InstanceNew("TextLabel", button)
+	arrow.BackgroundTransparency = 1
+	arrow.Text = "v"
+	arrow.TextColor3 = filter.PlaceholderColor3
+	arrow.FontFace = filter.FontFace
+	arrow.TextSize = 13
+	arrow.Position = UDim2.new(1, 8, 0, 0)
+	arrow.Size = UDim2.new(0, 16, 1, 0)
+	arrow.ZIndex = button.ZIndex + 1
+	const menu = InstanceNew("ScrollingFrame")
+	menu.Name = "CategoryMenu"
+	menu.BackgroundColor3 = filter.BackgroundColor3
+	menu.BackgroundTransparency = 0
+	menu.BorderSizePixel = 0
+	menu.ScrollBarThickness = 4
+	menu.ScrollBarImageColor3 = filter.PlaceholderColor3
+	menu.ScrollingDirection = Enum.ScrollingDirection.Y
+	menu.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	menu.CanvasSize = UDim2.new(0, 0, 0, 0)
+	menu.Visible = false
+	menu.ZIndex = button.ZIndex + 2
+	menu.Parent = cont
+	const menuRound = InstanceNew("UICorner", menu)
+	menuRound.CornerRadius = UDim.new(0, 6)
+	const layout = InstanceNew("UIListLayout", menu)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	const empty = InstanceNew("TextLabel")
+	empty.Name = "NoCommands"
+	empty.BackgroundTransparency = 1
+	empty.Text = "No matching commands"
+	empty.TextColor3 = filter.PlaceholderColor3
+	empty.FontFace = filter.FontFace
+	empty.TextSize = 14
+	empty.TextWrapped = true
+	empty.Visible = false
+	empty.ZIndex = list.ZIndex + 1
+	empty.Parent = cont
+	ui.button, ui.menu, ui.empty = button, menu, empty
+	const bar = cont:FindFirstChild("CustomScrollBar")
+	NAlib.connect("NA_CommandCategories", menu:GetPropertyChangedSignal("Visible"):Connect(function()
+		if menu.Visible then
+			ui.listShown = list.Visible
+			ui.barShown = bar and bar.Visible
+			list.Visible = false
+			if bar then bar.Visible = false end
+		else
+			list.Visible = ui.listShown ~= false
+			if bar then bar.Visible = ui.barShown == true end
+		end
+		empty.Visible = ui.noMatch == true and not menu.Visible
+	end))
+	NAStuff.CommandCategoriesUI = ui
+	NAStuff.CommandCategory = NAStuff.CommandCategory or "All"
+	for idx, cat in NAmanage.CommandCategories do
+		const row = InstanceNew("TextButton")
+		row.Name = cat
+		row.LayoutOrder = idx
+		row.Size = UDim2.new(1, -6, 0, 28)
+		row.BackgroundColor3 = filter.TextColor3
+		row.BackgroundTransparency = 1
+		row.BorderSizePixel = 0
+		row.Text = cat == "All" and "All categories" or cat
+		row.TextColor3 = filter.TextColor3
+		row.FontFace = filter.FontFace
+		row.TextSize = 14
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.ZIndex = menu.ZIndex + 1
+		row.Parent = menu
+		const rowPad = InstanceNew("UIPadding", row)
+		rowPad.PaddingLeft = UDim.new(0, 8)
+		ui.rows[cat] = row
+		NAlib.connect("NA_CommandCategories", row.Activated:Connect(function()
+			NAStuff.CommandCategory = cat
+			menu.Visible = false
+			NAgui.filterCommandList(filter.Text)
+		end))
+	end
+	NAlib.connect("NA_CommandCategories", button.Activated:Connect(function()
+		menu.Visible = not menu.Visible
+	end))
+	NAlib.connect("NA_CommandCategories", filter.Focused:Connect(function()
+		menu.Visible = false
+	end))
+	for _, obj in {frame, cont} do
+		NAlib.connect("NA_CommandCategories", obj:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not obj.Visible then menu.Visible = false end
+		end))
+	end
+	NAlib.connect("NA_CommandCategories", Services.UserInputService.InputBegan:Connect(function(input)
+		if not menu.Visible then return end
+		if input.KeyCode == Enum.KeyCode.Escape then
+			menu.Visible = false
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			const point = input.Position
+			for _, obj in {button, menu} do
+				const pos, size = obj.AbsolutePosition, obj.AbsoluteSize
+				if point.X >= pos.X and point.X <= pos.X + size.X and point.Y >= pos.Y and point.Y <= pos.Y + size.Y then
+					return
+				end
+			end
+			menu.Visible = false
+		end
+	end))
+	NAlib.connect("NA_CommandCategories", cont.Destroying:Connect(function()
+		if NAStuff.CommandCategoriesUI == ui then
+			NAStuff.CommandCategoriesUI = nil
+			NAlib.disconnect("NA_CommandCategories")
+		end
+	end))
+	if NAmanage.cmdResp then NAmanage.cmdResp(false) end
+	return ui
+end
+
+NAmanage.Commands_UpdateCategories = function(entries, count)
+	const ui = NAmanage.Commands_InitCategories()
+	if not ui then return end
+	if ui.entries ~= entries then
+		ui.entries = entries
+		const counts = {All = #entries}
+		for _, entry in entries do
+			const cat = entry.meta and entry.meta.category or "Utility"
+			counts[cat] = (counts[cat] or 0) + 1
+		end
+		ui.counts = counts
+	end
+	local cat = NAStuff.CommandCategory or "All"
+	if not ui.rows[cat] then
+		cat = "All"
+		NAStuff.CommandCategory = cat
+	end
+	ui.button.Text = (cat == "All" and "All categories" or cat).." ("..tostring(ui.counts[cat] or 0)..")"
+	for key, row in ui.rows do
+		row.Text = (key == "All" and "All categories" or key).." ("..tostring(ui.counts[key] or 0)..")"
+		row.BackgroundTransparency = key == cat and 0.9 or 1
+	end
+	ui.noMatch = count == 0
+	ui.empty.Visible = ui.noMatch and not ui.menu.Visible
+end
+
 NAgui.filterCommandList = function(rawText)
 	const state = NAmanage.ensureCommandListState and NAmanage.ensureCommandListState()
 	if not (state and NAUIMANAGER.commandsList) then return end
@@ -5643,10 +5814,13 @@ NAgui.filterCommandList = function(rawText)
 		return
 	end
 
+	NAmanage.Commands_UpdateCategories(entries)
+	const category = NAStuff.CommandCategory or "All"
 	const lowImpact = (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI()) or IsOnMobile == true
 	const yieldEvery = lowImpact and 60 or 180
-	if searchText == "" and state.staticMode ~= true then
+	if searchText == "" and category == "All" and state.staticMode ~= true then
 		state.filteredEntries = entries
+		NAmanage.Commands_UpdateCategories(entries, #entries)
 		NAUIMANAGER.commandsList.CanvasPosition = Vector2.new(0, 0)
 		NAmanage.syncVisibleCommandRows(state)
 		return
@@ -5688,13 +5862,15 @@ NAgui.filterCommandList = function(rawText)
 					end
 				end
 			end
-			if matches then
+			if matches and (category == "All" or meta.category == category) then
 				filtered[#filtered + 1] = entry
 			end
 		end
 	end
 
+	if state.filterGen ~= rev or NAStuff.CommandListState ~= state then return end
 	state.filteredEntries = filtered
+	NAmanage.Commands_UpdateCategories(entries, #filtered)
 	NAUIMANAGER.commandsList.CanvasPosition = Vector2.new(0, 0)
 	if state.staticMode then
 		const labels = state.staticLabels or {}
@@ -5710,7 +5886,7 @@ NAgui.filterCommandList = function(rawText)
 			const label = labels[i]
 			const entry = entries[i]
 			if label and entry then
-				const visible = searchText == "" or filteredMap[entry] == true
+				const visible = filteredMap[entry] == true
 				if visible then
 					if label.Parent ~= NAUIMANAGER.commandsList then
 						label.Parent = NAUIMANAGER.commandsList

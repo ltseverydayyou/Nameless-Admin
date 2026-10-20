@@ -5553,6 +5553,71 @@ NAmanage.isCommandDataStale = NAmanage.isCommandDataStale or function()
 	return currentSignature ~= (NAStuff.CommandBuildSignatureApplied or nil)
 end
 
+NAmanage.CommandCategories = {"All", "Movement", "Teleport", "Character", "Combat", "Visuals", "Camera", "World", "Tools", "Audio", "Chat", "Players", "Scripting", "Utility", "Plugins"}
+
+do
+	const groups = {
+		{"Movement", "fly vfly cframefly tfly tpfly ws jp jump flyjump infjump jumpboost trussjump edgejump wallhop wallwalk airwalk airmomentum tpwalk tpjump offsetwalk loopwalkspeed loopjumppower bypassspeed loopbypassspeed noclip clip vehiclenoclip vehicleclip vehiclespeed maxslopeangle loopmaxslopeangle climb carpet swim sit antisit lay trip permtrip antitrip antivoid antivoid2 nofall antianchor antivelocity antivelocityinstances antiknockback freeze controllock uncontrollock lockws unlockws lockmouse unlockmouse lockmouse2 unlockmouse2 shiftlock alignmentkeys disablealignmentkeys follow autofollow pathfind orbit uporbit somersault freezeunanchored thawunanchored walltp"};
+		{"Teleport", "goto torandom tweento tpup tpdown thru tptool clickteleport clicktptool gotocampos tweengotocampos teleportgui teleporttoplace tpua setspawn disablespawn tospawn flashback flashbackalt autoflashback autoflashbackalt rewind rewindspeed rewindtime rjre rejoin cancelteleport cancelteleportloop joinjobid jobid serverhop smallserverhop pingserverhop oldserverhop newserverhop versionhop oldversionhop regionhop autorejoin serverlist waypoints setwaypoint setwaypointpos gotowaypoint removewaypoint showwaypoints hidewaypoints showpathwaypoint hidepathwaypoint pathfindwaypoint looppath looptweenpath loopteleportpath loopwalkpath looppathtweenspeed looppathteleportdelay settweenspeed proximitypromptgoto clickdetectorgoto touchinterestgoto gotopartnext gotomodelnext gotofoldernext gotobreak gotopart tweengotopart gotopartfind tweengotopartfind gotopartclass gotomodel gotomodelfind gotofolder gotonpcs creep copyteleport copytween copymoveto copylerp copytptogame copytptoserver copyposition"};
+		{"Character", "reset respawn instantrespawn autorespawn resetlock resetbtn noreset commitoof loopoof gethealth antibreakjoints breakjoints disablehumanoidstate enablehumanoidstate r6 r15 char reselectchar nilchar antinil height strengthen weaken unweaken setmass getmass deletevelocity breakvelocity showcom hidecom predict hide hideacc hidehats nohats invisible visible invisbind bodytransparency material partsize partsizefind offset upsidedown desync raknetdesync netless netbypass fakelag fakeout split naked boobs ass penis tail tailsway hatresize grippos seizure hamster cig cigar pipe smoke spook dance runanim animbuilder animationplayer animationassetdata animdata setkiller setpsycho resetanims animcopycore syncanim syncstop animresetcore syncreset mimic mstop animspoofer animationspeed stopanimations refreshanimations disableanimations loopwaveat waveat headbang headstand oganims spooftransform spoofwalk spoofvelocity spoofpart posesplit humspoof spoofstatus unloadspoofs chardebug chardelete chardeletefind chardeleteclass spin ownerid userid username"};
+		{"Combat", "fling verticalfling horizontalfling loopfling loopverticalfling loophorizontalfling flyfling walkfling touchfling clickfling invisfling cartornado anticframeteleport antiteleport antifling antiflingparts antibang reach boxreach resetreach aura npcaura aimbot triggerbot handlekill hitbox hitboxes godmode killnpcs clickkillnpc voidnpcs clickvoidnpc flingnpcs punch swordfighter annoy bang inversebang suslay jerk jerkuser suck hug glue glueback headsit piggyback cbring clickscare"};
+		{"Visuals", "esp espall espenemies espallies espteam chams chamsenemies chamsallies chamsteam locate npcesp npcchams touchesp proximityesp clickesp itemesp sitesp vehiclesitesp pesp pespfind unanchored collisionesp nocollisionesp propertyesp shapeesp esplocator folderesp modelesp modelespfind minimap xray echolocation echoping shaders day night time fullbright loopday loopnight loopfullbright loopnoeffect noeffect loopnofog nofog nightmare brightness loopbrightness globalshadows gamma loopgamma flashlight light lighting deletelighting lightingdisable improvetextures oldroblox 2012 2013 2014 2015 2016 invisibleparts deleteinvisparts hovername hoverinventory perfstats stats fps ping fpsping speedometer closespeedometer hideguis hidecurrentguis showguis hidetargetgui showtargetgui toolinvisible renderstreamedregions joinbreakdown streamquota animationassetdata randomizejoinorder physallowsleep physanchors physassemblies physbodytypes collisioncosts jointcoords physowners physregions awakeparts contactpoints mechanismsshown unalignedparts receiveage interpolationthrottle phystree decompositiongeometry drawcontactsforce drawconstraintsforce drawtotalforce forceinstancenames renderboundingboxes rendercsgtriangles renderfrm eagerbulkexecution exportmergebymaterial soundwarnings videocapture forcedrawscale torquedrawscale fluidforcedrawscale forcesmoothingsteps throttleadjusttime renderautofrm meshcachesize undotextures removeads firework"};
+		{"Camera", "cam forcecam freecam freecamgoto freecamgotopart fixcam watch watch2 lookat starenear viewpart viewpartfind firstp thirdp backview frontview worldmodelfp maxzoom minzoom loopmaxzoom loopminzoom cameranoclip fov loopfov sensitivity freemouse cursorvisible cursorfree cursorreset cursorrestore screenorientation sensorrotationscreen landscaperotationscreen portraitrotationscreen defaultrotationscreen"};
+		{"World", "gravity removeterrain delete deletefind deleteclass autodelete autodeletefind autodeleteclass bringpart bringpartfind bringmodel bringmodelfind bringfolder blackhole blackholefollow noblackholefollow breakcars netclaim setsimradius timestop seat vehicleseat clickdelete guidelete npcwalkspeed npcjumppower npcfollow loopnpcfollow sitnpcs unsitnpcs bringnpcs loopbringnpcs actnpc clicknpcws clicknpcjp noprompt prompt antitouch loopantitouch clicktouch fireclickdetectors fireclickdetectorsfind fireproximityprompts fireproximitypromptsfind firetouchinterests firetouchinterestsfind autofireproxi autofireproxifind autofireclick autofireclickfind autotouch autotouchfind noclickdetectorlimits noproximitypromptlimits instantproximityprompts fastprompts promptwalls enableproximitypromptservice disableproximitypromptservice enableproximityprompts disableproximityprompts loopenableproximityprompts"};
+		{"Tools", "tools toolview toolview2 equiptools unequiptools equiptool loopequiptool multitool usetools droptool droptools loopdroptools notools copytools grabtools grabtoolsfind loopgrabtools savetools loadtools preventtools gear backpack unloadbackpack deleteselectedtool removespecifictool clearremovespecifictool nocooldown waitcap notween autopatchtool patchtool ibtools f3x telekinesis gravitygun toolinvisible"};
+		{"Audio", "music audiologger volume reverb forcereverb stealaudio listen vcworld joinvoice mute loopmute oofspam"};
+		{"Chat", "chat privatemessage fakechat chatlogs bubblechat chattranslate uwuify autouwuify uwustutter uwuaffix mimicchat stopmimicchat errorchat clearerror antierror nachat nadisguise rename unname resetfilter"};
+		{"Utility", "unload admin unadmin"};
+		{"Players", "inspectoutfit avatarpreview clearavatarpreview userpreview inspect accountage getidfromusername getuserfromid copyname copydisplay copyid rolewatch rolewatchstop rolewatchleave joingroup trackstaff stoptrackstaff antistaff friend unfriend block unblock invitefriends friendweb massfollowedinto team"};
+		{"Scripting", "url loadstring gcsearch scriptlogger scriptload scripthub gamescripts serverremotespy olddex dex synapsedex decompiler saveinstance partname functionspy rc7 scriptviewer moduleeditor upvalueeditor hydroxide remotespy cobaltspy turtlespy autofireremote autofireremotefind fireremote fireremotes blockremote unblockremote httpspy console oldconsole exportconsole unctest vulnerabilitytest propertychanged"};
+		{"Plugins", "pluginmaker addallplugins addplugin reloadplugin removeplugin removeallplugins"};
+	}
+	const lookup = {}
+	const valid = {}
+	for _, cat in NAmanage.CommandCategories do
+		valid[Lower(cat)] = cat
+	end
+	for _, row in groups do
+		for name in row[2]:gmatch("%S+") do
+			lookup[name] = row[1]
+		end
+	end
+	const function resolve(name)
+		name = Lower(tostring(name or "")):match("[^:]+$") or ""
+		for _ = 1, 4 do
+			if lookup[name] then
+				return lookup[name]
+			end
+			if Sub(name, 1, 2) == "un" then
+				name = Sub(name, 3)
+			elseif Sub(name, 1, 4) == "loop" or Sub(name, 1, 4) == "stop" then
+				name = Sub(name, 5)
+			else
+				break
+			end
+		end
+		return nil
+	end
+	NAmanage.Commands_GetCategory = function(name, meta)
+		meta = type(meta) == "table" and meta or {}
+		if meta.pluginType then
+			return "Plugins"
+		end
+		const chosen = valid[Lower(tostring(meta.category or ""))]
+		if chosen and chosen ~= "All" then
+			return chosen
+		end
+		local cat = resolve(meta.sourceName or name)
+		if not cat then
+			for _, alias in meta.aliases or {} do
+				cat = resolve(alias)
+				if cat then break end
+			end
+		end
+		return cat or "Utility"
+	end
+end
+
 NAmanage.buildCommandDataPackage = function()
 	if type(NAmanage.resetCommandWorkBudget) == "function" then
 		NAmanage.resetCommandWorkBudget()
@@ -5698,6 +5763,7 @@ NAmanage.buildCommandDataPackage = function()
 			searchable = searchable;
 			aliases = aliasList;
 			pluginType = pluginTag;
+			category = commandMeta.category;
 			desc = desc;
 			requiresArguments = type(data) == "table" and data[3] == true or false;
 			patched = isPatched;
@@ -5895,6 +5961,7 @@ NAmanage.buildCommandDataPackage = function()
 		const cmdName = entry and entry.name
 		if cmdName then
 			const meta = entry.meta or metaByName[cmdName] or {}
+			meta.category = NAmanage.Commands_GetCategory(cmdName, meta)
 			const lowerName = Lower(tostring(cmdName))
 			const extraAliases = {}
 			if type(meta.aliases) == "table" then
@@ -6076,10 +6143,25 @@ NAmanage.cmdResp = function(center)
 			end
 		end
 
-		const list = container:FindFirstChild("List")
+		const cats = NAStuff.CommandCategoriesUI
+		const hasCats = cats and cats.button.Parent == container
+		const listTop = hasCats and (compact and 55 or 62) or (compact and 27 or 30)
+		const list = NAUIMANAGER.commandsList or container:FindFirstChild("List")
 		if list and list:IsA("GuiObject") then
-			list.Position = compact and UDim2.new(0, 4, 0, 27) or UDim2.new(0, 5, 0, 30)
-			list.Size = compact and UDim2.new(1, -24, 1, -31) or UDim2.new(1, -28, 1, -35)
+			list.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
+			list.Size = UDim2.new(1, compact and -24 or -28, 1, -(listTop + (compact and 4 or 5)))
+		end
+		if hasCats then
+			cats.button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)
+			cats.button.Size = UDim2.new(1, compact and -8 or -10, 0, compact and 22 or 24)
+			cats.button.TextSize = compact and 12 or 14
+			cats.menu.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
+			const avail = nextH + container.Size.Y.Offset - listTop - 4
+			cats.menu.Size = UDim2.new(1, compact and -8 or -10, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
+			if list then
+				cats.empty.Position = list.Position
+				cats.empty.Size = list.Size
+			end
 		end
 
 		const scrollBar = container:FindFirstChild("CustomScrollBar")
