@@ -8567,36 +8567,39 @@
       "name": "loopnoeffect",
       "aliases": [
         "loopnoeffect",
+        "loopnoeffects",
         "lnoeffect",
         "loopne",
         "lne"
       ],
       "usage": "loopnoeffect",
       "args": "",
-      "desc": "Keeps Lighting and CurrentCamera effects disabled"
+      "desc": "Keeps effects and fog disabled until unloopnoeffect"
     },
     {
       "name": "unloopnoeffect",
       "aliases": [
         "unloopnoeffect",
+        "unloopnoeffects",
         "unlnoeffect",
         "unloopne",
         "unlne"
       ],
       "usage": "unloopnoeffect",
       "args": "",
-      "desc": "Restores Lighting and CurrentCamera effects"
+      "desc": "Stops disabling effects and restores their previous settings"
     },
     {
       "name": "noeffect",
       "aliases": [
         "noeffect",
+        "noeffects",
         "cleareffects",
         "disableeffects"
       ],
       "usage": "noeffect",
       "args": "",
-      "desc": "Disables Lighting and CurrentCamera effects"
+      "desc": "Disables Lighting and CurrentCamera effects and fog once"
     },
     {
       "name": "loopnofog",
