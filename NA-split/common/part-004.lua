@@ -3911,7 +3911,7 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.CmdBar2ClampValue(value, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight)
 			end;
 		};
-		deltaPrompted = {
+		deltaReminderDisabledV2 = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)

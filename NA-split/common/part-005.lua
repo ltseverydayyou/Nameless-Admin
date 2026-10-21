@@ -782,7 +782,7 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 	return true
 end
 
-NAStuff.deltaPrompted = NAmanage.NASettingsGet("deltaPrompted") == true
+NAStuff.deltaReminderDisabled = NAmanage.NASettingsGet("deltaReminderDisabledV2") == true
 NAStuff.deltaScriptSource = "loadstring(game:HttpGet(\"https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/DeltaCustomizationModule.luau\"))();"
 NAStuff.deltaExecutor = typeof(NAStuff.deltaExecutor) == "boolean" and NAStuff.deltaExecutor or nil
 
@@ -818,17 +818,26 @@ function NAmanage.deltaRun()
 	end
 end
 
+function NAmanage.deltaCopy()
+	if type(setclipboard) ~= "function" then
+		DoNotif("Clipboard is unavailable in this executor.", 4)
+		return false
+	end
+	local ok, err = pcall(setclipboard, NAStuff.deltaScriptSource)
+	if ok then
+		DoNotif("Delta customization script copied to clipboard.", 3)
+	else
+		DoNotif("Failed to copy Delta customization script: "..tostring(err), 5)
+	end
+	return ok
+end
+
 function NAmanage.deltaPopup()
-	if NAStuff.deltaPrompted then
+	if NAStuff.deltaReminderDisabled or not NAmanage.isDeltaExecutor(true) then
 		return
 	end
-	if not NAmanage.isDeltaExecutor(true) then
-		return
-	end
-	NAStuff.deltaPrompted = true
-	pcall(NAmanage.NASettingsSet, "deltaPrompted", true)
 	const popupTitle = (adminName and (adminName.." Notice")) or "Nameless Admin"
-	const popupDescription = "Nameless Admin detected that you are using the Delta executor. This is a one-time reminder, so run it now to test Delta Customization or copy the script if you want to keep the script permanently."
+	const popupDescription = "You're using Delta. Run the customization script, copy it for later, or stop showing this prompt whenever Nameless Admin loads."
 	if type(Popup) == "function" then
 		Popup({
 			Title = popupTitle,
@@ -840,14 +849,22 @@ function NAmanage.deltaPopup()
 					Callback = NAmanage.deltaRun,
 				},
 				{
-					Text = "Copy Script",
+					Text = "Copy",
+					Callback = NAmanage.deltaCopy,
+				},
+				{
+					Text = "Copy + Run",
 					Callback = function()
-						if setclipboard then
-							pcall(setclipboard, NAStuff.deltaScriptSource)
-							DoNotif("Delta customization script copied to clipboard.", 3)
-						else
-							DoNotif(NAStuff.deltaScriptSource, 8)
-						end
+						NAmanage.deltaCopy()
+						NAmanage.deltaRun()
+					end,
+				},
+				{
+					Text = "Stop Prompting",
+					Callback = function()
+						NAStuff.deltaReminderDisabled = true
+						pcall(NAmanage.NASettingsSet, "deltaReminderDisabledV2", true)
+						DoNotif("Delta customization reminder disabled. You can re-enable it in Settings.", 4)
 					end,
 				},
 			},

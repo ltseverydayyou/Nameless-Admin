@@ -603,31 +603,21 @@ NAmanage.RegisterToggleAutoSync("Hide Startup", function()
 end)
 
 if type(NAmanage.isDeltaExecutor) == "function" and NAmanage.isDeltaExecutor(true) then
-	NAgui.addToggle("Delta Reminder", NAStuff.deltaPrompted ~= true, function(state)
-		if state then
-			if NAStuff.deltaPrompted ~= true then
-				DoNotif("Delta customization reminder is already enabled. The popup will appear soon.", 3)
-				Defer(function()
-					Wait(0.1)
-					NAmanage.deltaPopup()
-				end)
-				return
-			end
-			NAStuff.deltaPrompted = false
-			pcall(NAmanage.NASettingsSet, "deltaPrompted", false)
-			DoNotif("Delta customization reminder re-enabled. It will show again shortly and this toggle will switch off afterwards.", 4)
+	NAgui.addToggle("Delta Reminder", NAStuff.deltaReminderDisabled ~= true, function(enabled)
+		NAStuff.deltaReminderDisabled = not enabled
+		pcall(NAmanage.NASettingsSet, "deltaReminderDisabledV2", not enabled)
+		if enabled then
+			DoNotif("Delta customization reminder enabled.", 3)
 			Defer(function()
 				Wait(0.1)
 				NAmanage.deltaPopup()
 			end)
 		else
-			NAStuff.deltaPrompted = true
-			pcall(NAmanage.NASettingsSet, "deltaPrompted", true)
 			DoNotif("Delta customization reminder disabled.", 3)
 		end
 	end)
 	NAmanage.RegisterToggleAutoSync("Delta Reminder", function()
-		return NAStuff.deltaPrompted ~= true
+		return NAStuff.deltaReminderDisabled ~= true
 	end)
 end
 
