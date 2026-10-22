@@ -589,7 +589,7 @@ local __NA_SPLIT_REMOTE_CHANGED = __NA_SPLIT_REMOTE_META ~= nil
 local __NA_SPLIT_COUNT = math.max(0, math.floor(tonumber(
 	(__NA_SPLIT_REMOTE_META and __NA_SPLIT_REMOTE_META.count)
 		or (__NA_SPLIT_LOCAL_META and __NA_SPLIT_LOCAL_META.count)
-		or 29
+		or 30
 ) or 0))
 local __NA_SPLIT_CACHE_ROOT = __NA_SPLIT_LOCAL_ROOT or __NA_SPLIT_LOCAL_ROOTS[1]
 local __NA_SPLIT_PENDING_CACHE = {}

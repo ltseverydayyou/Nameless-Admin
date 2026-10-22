@@ -13691,6 +13691,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 
 	const editorLineScroll = InstanceNew("ScrollingFrame")
 	editorLineScroll.Name = "LineScrollProxy"
+	editorLineScroll:SetAttribute("NACustomScrollSkip", true)
 	editorLineScroll.Active = false
 	editorLineScroll.BackgroundTransparency = 1
 	editorLineScroll.BorderSizePixel = 0
@@ -13702,121 +13703,11 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	editorLineScroll.Visible = false
 	editorLineScroll.Parent = editorPane
 
-	const function makeEditorScrollBar(parent, name, axis)
-		const horizontal = axis == "X"
-		const bar = InstanceNew("Frame")
-		bar.Name = name
-		bar.BackgroundColor3 = colors.panel2
-		bar.BorderSizePixel = 0
-		bar.Visible = false
-		bar.ZIndex = 35
-		bar.Parent = parent
-		makeCornerAndStroke(bar, 7, 1)
-
-		const upButton = InstanceNew("TextButton")
-		upButton.Name = horizontal and "Left" or "Up"
-		upButton.AutoButtonColor = false
-		upButton.BackgroundColor3 = colors.panel3
-		upButton.BorderSizePixel = 0
-		upButton.Font = Enum.Font.GothamBold
-		upButton.Text = horizontal and "<" or "^"
-		upButton.TextColor3 = colors.text
-		upButton.TextSize = 10
-		upButton.ZIndex = 36
-		upButton.Parent = bar
-		makeCornerAndStroke(upButton, 5, 1)
-
-		const downButton = InstanceNew("TextButton")
-		downButton.Name = horizontal and "Right" or "Down"
-		downButton.AutoButtonColor = false
-		downButton.BackgroundColor3 = colors.panel3
-		downButton.BorderSizePixel = 0
-		downButton.Font = Enum.Font.GothamBold
-		downButton.Text = horizontal and ">" or "v"
-		downButton.TextColor3 = colors.text
-		downButton.TextSize = 10
-		downButton.ZIndex = 36
-		downButton.Parent = bar
-		makeCornerAndStroke(downButton, 5, 1)
-
-		const track = InstanceNew("Frame")
-		track.Name = "Track"
-		track.BackgroundColor3 = colors.panel
-		track.BorderSizePixel = 0
-		track.ZIndex = 36
-		track.Parent = bar
-		makeCornerAndStroke(track, 5, 1)
-
-		const thumb = InstanceNew("Frame")
-		thumb.Name = "Thumb"
-		thumb.BackgroundColor3 = colors.subtle
-		thumb.BorderSizePixel = 0
-		thumb.ZIndex = 37
-		thumb.Parent = track
-		makeCornerAndStroke(thumb, 5, 1)
-
-		if horizontal then
-			bar.Size = UDim2.new(0, 120, 0, 16)
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(0, 16, 1, 0)
-			downButton.AnchorPoint = Vector2.new(1, 0)
-			downButton.Position = UDim2.new(1, 0, 0, 0)
-			downButton.Size = UDim2.new(0, 16, 1, 0)
-			track.Position = UDim2.new(0, 18, 0, 0)
-			track.Size = UDim2.new(1, -36, 1, 0)
-		else
-			bar.Size = UDim2.new(0, 16, 0, 120)
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(1, 0, 0, 16)
-			downButton.AnchorPoint = Vector2.new(0, 1)
-			downButton.Position = UDim2.new(0, 0, 1, 0)
-			downButton.Size = UDim2.new(1, 0, 0, 16)
-			track.Position = UDim2.new(0, 0, 0, 18)
-			track.Size = UDim2.new(1, 0, 1, -36)
-		end
-
-		return {
-			bar = bar,
-			upButton = upButton,
-			downButton = downButton,
-			track = track,
-			thumb = thumb,
-		}
-	end
-
-	const editorVScroll = makeEditorScrollBar(editorPane, "CustomScrollBar", "Y")
-	const editorHScroll = makeEditorScrollBar(editorPane, "CustomHorizontalScrollBar", "X")
 	local editorGetVisibleLines
 	local editorGetTotalLines
 	local editorGetViewLine
 	local editorSetViewLine
-
-	const function layoutEditorScrollBar(_, target, widgets)
-		const bar = widgets and widgets.bar
-		if not (target and bar and bar.Parent) then
-			return
-		end
-		const parentPos = bar.Parent.AbsolutePosition
-		const relX = math.floor(target.AbsolutePosition.X - parentPos.X + 0.5)
-		const relY = math.floor(target.AbsolutePosition.Y - parentPos.Y + 0.5)
-		const w = math.floor(target.AbsoluteSize.X + 0.5)
-		const h = math.floor(target.AbsoluteSize.Y + 0.5)
-		if bar == editorHScroll.bar then
-			bar.Position = UDim2.new(0, relX, 0, relY + h - 16)
-			bar.Size = UDim2.new(0, math.max(48, w - 18), 0, 16)
-		else
-			bar.Position = UDim2.new(0, relX + w - 16, 0, relY)
-			bar.Size = UDim2.new(0, 16, 0, math.max(48, h - 18))
-		end
-	end
-
-	const executorVerticalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("executor_editor_v", {
-		getWidgets = function()
-			return editorVScroll
-		end,
-		getTarget = function()
-			return editorScroll
-		end,
+	const executorVerticalScroll = NAmanage.CreateCustomScrollbar(editorScroll, {
 		getVisibleSpace = function()
 			return editorGetVisibleLines and editorGetVisibleLines() or 1
 		end,
@@ -13831,26 +13722,9 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				editorSetViewLine(math.floor((tonumber(pos) or 0) + 1.5))
 			end
 		end,
-		layoutForTarget = layoutEditorScrollBar,
 		step = 3,
 	})
-	const executorHorizontalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("executor_editor_h", {
-		axis = "X",
-		getWidgets = function()
-			return editorHScroll
-		end,
-		getTarget = function()
-			return editorScroll
-		end,
-		layoutForTarget = layoutEditorScrollBar,
-		step = 96,
-	})
-	if executorVerticalScroll and executorVerticalScroll.install then
-		executorVerticalScroll.install()
-	end
-	if executorHorizontalScroll and executorHorizontalScroll.install then
-		executorHorizontalScroll.install()
-	end
+	const executorHorizontalScroll = NAmanage.CreateCustomScrollbar(editorScroll, { axis = "X", step = 96 })
 
 	const textBox = InstanceNew("TextBox")
 	textBox.Name = "Source"

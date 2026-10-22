@@ -99,72 +99,6 @@ G2L["6"].Size = UDim2.new(1, -12, 0, 30);
 G2L["6"].Text = "[Roblox]: Hello, World!";
 G2L["7"] = Instance.new("UICorner", G2L["6"]);
 G2L["7"].CornerRadius = UDim.new(0, 4);
-G2L["chat_scroll_bar"] = Instance.new("Frame", G2L["3"]);
-G2L["chat_scroll_bar"].Name = "CustomScrollBar";
-G2L["chat_scroll_bar"].BorderSizePixel = 0;
-G2L["chat_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["chat_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["chat_scroll_bar"].Position = UDim2.new(1, -18, 0, 8);
-G2L["chat_scroll_bar"].Size = UDim2.new(0, 10, 1, -16);
-G2L["chat_scroll_bar"].Visible = false;
-G2L["chat_scroll_bar_corner"] = Instance.new("UICorner", G2L["chat_scroll_bar"]);
-G2L["chat_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["chat_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["chat_scroll_bar"]);
-G2L["chat_scroll_bar_stroke"].Thickness = 1;
-G2L["chat_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["chat_scroll_bar_stroke"].Transparency = 0.35;
-G2L["chat_scroll_up"] = Instance.new("TextButton", G2L["chat_scroll_bar"]);
-G2L["chat_scroll_up"].Name = "Up";
-G2L["chat_scroll_up"].BorderSizePixel = 0;
-G2L["chat_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["chat_scroll_up"].BackgroundTransparency = 0.12;
-G2L["chat_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["chat_scroll_up"].AutoButtonColor = false;
-G2L["chat_scroll_up"].Text = "^";
-G2L["chat_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["chat_scroll_up"].TextSize = 14;
-G2L["chat_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["chat_scroll_up_corner"] = Instance.new("UICorner", G2L["chat_scroll_up"]);
-G2L["chat_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["chat_scroll_track"] = Instance.new("TextButton", G2L["chat_scroll_bar"]);
-G2L["chat_scroll_track"].Name = "Track";
-G2L["chat_scroll_track"].BorderSizePixel = 0;
-G2L["chat_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["chat_scroll_track"].BackgroundTransparency = 0.1;
-G2L["chat_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["chat_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["chat_scroll_track"].AutoButtonColor = false;
-G2L["chat_scroll_track"].Text = "";
-G2L["chat_scroll_track_corner"] = Instance.new("UICorner", G2L["chat_scroll_track"]);
-G2L["chat_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["chat_scroll_thumb"] = Instance.new("TextButton", G2L["chat_scroll_track"]);
-G2L["chat_scroll_thumb"].Name = "Thumb";
-G2L["chat_scroll_thumb"].BorderSizePixel = 0;
-G2L["chat_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["chat_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["chat_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["chat_scroll_thumb"].AutoButtonColor = false;
-G2L["chat_scroll_thumb"].Text = "";
-G2L["chat_scroll_thumb_corner"] = Instance.new("UICorner", G2L["chat_scroll_thumb"]);
-G2L["chat_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["chat_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["chat_scroll_thumb"]);
-G2L["chat_scroll_thumb_stroke"].Thickness = 1;
-G2L["chat_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["chat_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["chat_scroll_down"] = Instance.new("TextButton", G2L["chat_scroll_bar"]);
-G2L["chat_scroll_down"].Name = "Down";
-G2L["chat_scroll_down"].BorderSizePixel = 0;
-G2L["chat_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["chat_scroll_down"].BackgroundTransparency = 0.12;
-G2L["chat_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["chat_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["chat_scroll_down"].AutoButtonColor = false;
-G2L["chat_scroll_down"].Text = "v";
-G2L["chat_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["chat_scroll_down"].TextSize = 14;
-G2L["chat_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["chat_scroll_down_corner"] = Instance.new("UICorner", G2L["chat_scroll_down"]);
-G2L["chat_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["8"] = Instance.new("Frame", G2L["2"]);
 G2L["8"].BorderSizePixel = 0;
 G2L["8"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
@@ -709,72 +643,6 @@ G2L["commands_empty"].TextSize = 14;
 G2L["commands_empty"].TextWrapped = true;
 G2L["commands_empty"].Visible = false;
 G2L["commands_empty"].ZIndex = 2;
-G2L["commands_scroll_bar"] = Instance.new("Frame", G2L["20"]);
-G2L["commands_scroll_bar"].Name = "CustomScrollBar";
-G2L["commands_scroll_bar"].BorderSizePixel = 0;
-G2L["commands_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["commands_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["commands_scroll_bar"].Position = UDim2.new(1, -18, 0, 62);
-G2L["commands_scroll_bar"].Size = UDim2.new(0, 16, 1, -67);
-G2L["commands_scroll_bar"].Visible = false;
-G2L["commands_scroll_bar_corner"] = Instance.new("UICorner", G2L["commands_scroll_bar"]);
-G2L["commands_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["commands_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["commands_scroll_bar"]);
-G2L["commands_scroll_bar_stroke"].Thickness = 1;
-G2L["commands_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["commands_scroll_bar_stroke"].Transparency = 0.35;
-G2L["commands_scroll_up"] = Instance.new("TextButton", G2L["commands_scroll_bar"]);
-G2L["commands_scroll_up"].Name = "Up";
-G2L["commands_scroll_up"].BorderSizePixel = 0;
-G2L["commands_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["commands_scroll_up"].BackgroundTransparency = 0.12;
-G2L["commands_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["commands_scroll_up"].AutoButtonColor = false;
-G2L["commands_scroll_up"].Text = "^";
-G2L["commands_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["commands_scroll_up"].TextSize = 14;
-G2L["commands_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["commands_scroll_up_corner"] = Instance.new("UICorner", G2L["commands_scroll_up"]);
-G2L["commands_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["commands_scroll_track"] = Instance.new("TextButton", G2L["commands_scroll_bar"]);
-G2L["commands_scroll_track"].Name = "Track";
-G2L["commands_scroll_track"].BorderSizePixel = 0;
-G2L["commands_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["commands_scroll_track"].BackgroundTransparency = 0.1;
-G2L["commands_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["commands_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["commands_scroll_track"].AutoButtonColor = false;
-G2L["commands_scroll_track"].Text = "";
-G2L["commands_scroll_track_corner"] = Instance.new("UICorner", G2L["commands_scroll_track"]);
-G2L["commands_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["commands_scroll_thumb"] = Instance.new("TextButton", G2L["commands_scroll_track"]);
-G2L["commands_scroll_thumb"].Name = "Thumb";
-G2L["commands_scroll_thumb"].BorderSizePixel = 0;
-G2L["commands_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["commands_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["commands_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["commands_scroll_thumb"].AutoButtonColor = false;
-G2L["commands_scroll_thumb"].Text = "";
-G2L["commands_scroll_thumb_corner"] = Instance.new("UICorner", G2L["commands_scroll_thumb"]);
-G2L["commands_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["commands_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["commands_scroll_thumb"]);
-G2L["commands_scroll_thumb_stroke"].Thickness = 1;
-G2L["commands_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["commands_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["commands_scroll_down"] = Instance.new("TextButton", G2L["commands_scroll_bar"]);
-G2L["commands_scroll_down"].Name = "Down";
-G2L["commands_scroll_down"].BorderSizePixel = 0;
-G2L["commands_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["commands_scroll_down"].BackgroundTransparency = 0.12;
-G2L["commands_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["commands_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["commands_scroll_down"].AutoButtonColor = false;
-G2L["commands_scroll_down"].Text = "v";
-G2L["commands_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["commands_scroll_down"].TextSize = 14;
-G2L["commands_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["commands_scroll_down_corner"] = Instance.new("UICorner", G2L["commands_scroll_down"]);
-G2L["commands_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["28"] = Instance.new("UICorner", G2L["20"]);
 G2L["28"].CornerRadius = UDim.new(0, 4);
 G2L["29"] = Instance.new("UIGradient", G2L["20"]);
@@ -976,72 +844,6 @@ G2L["41"].Thickness = 1;
 G2L["41"].Color = Color3.fromRGB(155, 100, 255);
 G2L["41"].Transparency = 0.38;
 G2L["41"].ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
-G2L["console_scroll_bar"] = Instance.new("Frame", G2L["38"]);
-G2L["console_scroll_bar"].Name = "CustomScrollBar";
-G2L["console_scroll_bar"].BorderSizePixel = 0;
-G2L["console_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["console_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["console_scroll_bar"].Position = UDim2.new(1, -14, 0, 50);
-G2L["console_scroll_bar"].Size = UDim2.new(0, 10, 1, -58);
-G2L["console_scroll_bar"].Visible = false;
-G2L["console_scroll_bar_corner"] = Instance.new("UICorner", G2L["console_scroll_bar"]);
-G2L["console_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["console_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["console_scroll_bar"]);
-G2L["console_scroll_bar_stroke"].Thickness = 1;
-G2L["console_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["console_scroll_bar_stroke"].Transparency = 0.35;
-G2L["console_scroll_up"] = Instance.new("TextButton", G2L["console_scroll_bar"]);
-G2L["console_scroll_up"].Name = "Up";
-G2L["console_scroll_up"].BorderSizePixel = 0;
-G2L["console_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["console_scroll_up"].BackgroundTransparency = 0.12;
-G2L["console_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["console_scroll_up"].AutoButtonColor = false;
-G2L["console_scroll_up"].Text = "^";
-G2L["console_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["console_scroll_up"].TextSize = 14;
-G2L["console_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["console_scroll_up_corner"] = Instance.new("UICorner", G2L["console_scroll_up"]);
-G2L["console_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["console_scroll_track"] = Instance.new("TextButton", G2L["console_scroll_bar"]);
-G2L["console_scroll_track"].Name = "Track";
-G2L["console_scroll_track"].BorderSizePixel = 0;
-G2L["console_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["console_scroll_track"].BackgroundTransparency = 0.1;
-G2L["console_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["console_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["console_scroll_track"].AutoButtonColor = false;
-G2L["console_scroll_track"].Text = "";
-G2L["console_scroll_track_corner"] = Instance.new("UICorner", G2L["console_scroll_track"]);
-G2L["console_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["console_scroll_thumb"] = Instance.new("TextButton", G2L["console_scroll_track"]);
-G2L["console_scroll_thumb"].Name = "Thumb";
-G2L["console_scroll_thumb"].BorderSizePixel = 0;
-G2L["console_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["console_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["console_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["console_scroll_thumb"].AutoButtonColor = false;
-G2L["console_scroll_thumb"].Text = "";
-G2L["console_scroll_thumb_corner"] = Instance.new("UICorner", G2L["console_scroll_thumb"]);
-G2L["console_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["console_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["console_scroll_thumb"]);
-G2L["console_scroll_thumb_stroke"].Thickness = 1;
-G2L["console_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["console_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["console_scroll_down"] = Instance.new("TextButton", G2L["console_scroll_bar"]);
-G2L["console_scroll_down"].Name = "Down";
-G2L["console_scroll_down"].BorderSizePixel = 0;
-G2L["console_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["console_scroll_down"].BackgroundTransparency = 0.12;
-G2L["console_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["console_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["console_scroll_down"].AutoButtonColor = false;
-G2L["console_scroll_down"].Text = "v";
-G2L["console_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["console_scroll_down"].TextSize = 14;
-G2L["console_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["console_scroll_down_corner"] = Instance.new("UICorner", G2L["console_scroll_down"]);
-G2L["console_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["42"] = Instance.new("Frame", G2L["37"]);
 G2L["42"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
 G2L["42"].Size = UDim2.new(1, 0, 0, 44);
@@ -2842,72 +2644,6 @@ G2L["110"].Text = "Del";
 G2L["110"].Name = "DelBtn";
 G2L["111"] = Instance.new("UICorner", G2L["110"]);
 G2L["111"].CornerRadius = UDim.new(0, 5);
-G2L["waypoint_scroll_bar"] = Instance.new("Frame", G2L.ff);
-G2L["waypoint_scroll_bar"].Name = "CustomScrollBar";
-G2L["waypoint_scroll_bar"].BorderSizePixel = 0;
-G2L["waypoint_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["waypoint_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["waypoint_scroll_bar"].Position = UDim2.new(1, -14, 0, 92);
-G2L["waypoint_scroll_bar"].Size = UDim2.new(0, 10, 1, -100);
-G2L["waypoint_scroll_bar"].Visible = false;
-G2L["waypoint_scroll_bar_corner"] = Instance.new("UICorner", G2L["waypoint_scroll_bar"]);
-G2L["waypoint_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["waypoint_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["waypoint_scroll_bar"]);
-G2L["waypoint_scroll_bar_stroke"].Thickness = 1;
-G2L["waypoint_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["waypoint_scroll_bar_stroke"].Transparency = 0.35;
-G2L["waypoint_scroll_up"] = Instance.new("TextButton", G2L["waypoint_scroll_bar"]);
-G2L["waypoint_scroll_up"].Name = "Up";
-G2L["waypoint_scroll_up"].BorderSizePixel = 0;
-G2L["waypoint_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["waypoint_scroll_up"].BackgroundTransparency = 0.12;
-G2L["waypoint_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["waypoint_scroll_up"].AutoButtonColor = false;
-G2L["waypoint_scroll_up"].Text = "^";
-G2L["waypoint_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["waypoint_scroll_up"].TextSize = 14;
-G2L["waypoint_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["waypoint_scroll_up_corner"] = Instance.new("UICorner", G2L["waypoint_scroll_up"]);
-G2L["waypoint_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["waypoint_scroll_track"] = Instance.new("TextButton", G2L["waypoint_scroll_bar"]);
-G2L["waypoint_scroll_track"].Name = "Track";
-G2L["waypoint_scroll_track"].BorderSizePixel = 0;
-G2L["waypoint_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["waypoint_scroll_track"].BackgroundTransparency = 0.1;
-G2L["waypoint_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["waypoint_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["waypoint_scroll_track"].AutoButtonColor = false;
-G2L["waypoint_scroll_track"].Text = "";
-G2L["waypoint_scroll_track_corner"] = Instance.new("UICorner", G2L["waypoint_scroll_track"]);
-G2L["waypoint_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["waypoint_scroll_thumb"] = Instance.new("TextButton", G2L["waypoint_scroll_track"]);
-G2L["waypoint_scroll_thumb"].Name = "Thumb";
-G2L["waypoint_scroll_thumb"].BorderSizePixel = 0;
-G2L["waypoint_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["waypoint_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["waypoint_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["waypoint_scroll_thumb"].AutoButtonColor = false;
-G2L["waypoint_scroll_thumb"].Text = "";
-G2L["waypoint_scroll_thumb_corner"] = Instance.new("UICorner", G2L["waypoint_scroll_thumb"]);
-G2L["waypoint_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["waypoint_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["waypoint_scroll_thumb"]);
-G2L["waypoint_scroll_thumb_stroke"].Thickness = 1;
-G2L["waypoint_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["waypoint_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["waypoint_scroll_down"] = Instance.new("TextButton", G2L["waypoint_scroll_bar"]);
-G2L["waypoint_scroll_down"].Name = "Down";
-G2L["waypoint_scroll_down"].BorderSizePixel = 0;
-G2L["waypoint_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["waypoint_scroll_down"].BackgroundTransparency = 0.12;
-G2L["waypoint_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["waypoint_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["waypoint_scroll_down"].AutoButtonColor = false;
-G2L["waypoint_scroll_down"].Text = "v";
-G2L["waypoint_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["waypoint_scroll_down"].TextSize = 14;
-G2L["waypoint_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["waypoint_scroll_down_corner"] = Instance.new("UICorner", G2L["waypoint_scroll_down"]);
-G2L["waypoint_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["112"] = Instance.new("Frame", G2L["1"]);
 G2L["112"].BorderSizePixel = 0;
 G2L["112"].BackgroundColor3 = Color3.fromRGB(15, 16, 21);
@@ -2949,72 +2685,6 @@ G2L["117"].Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 26, 34)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 19, 25))
 });
-G2L["binders_scroll_bar"] = Instance.new("Frame", G2L["113"]);
-G2L["binders_scroll_bar"].Name = "CustomScrollBar";
-G2L["binders_scroll_bar"].BorderSizePixel = 0;
-G2L["binders_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["binders_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["binders_scroll_bar"].Position = UDim2.new(1, -14, 0, 8);
-G2L["binders_scroll_bar"].Size = UDim2.new(0, 10, 1, -16);
-G2L["binders_scroll_bar"].Visible = false;
-G2L["binders_scroll_bar_corner"] = Instance.new("UICorner", G2L["binders_scroll_bar"]);
-G2L["binders_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["binders_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["binders_scroll_bar"]);
-G2L["binders_scroll_bar_stroke"].Thickness = 1;
-G2L["binders_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["binders_scroll_bar_stroke"].Transparency = 0.35;
-G2L["binders_scroll_up"] = Instance.new("TextButton", G2L["binders_scroll_bar"]);
-G2L["binders_scroll_up"].Name = "Up";
-G2L["binders_scroll_up"].BorderSizePixel = 0;
-G2L["binders_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["binders_scroll_up"].BackgroundTransparency = 0.12;
-G2L["binders_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["binders_scroll_up"].AutoButtonColor = false;
-G2L["binders_scroll_up"].Text = "^";
-G2L["binders_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["binders_scroll_up"].TextSize = 14;
-G2L["binders_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["binders_scroll_up_corner"] = Instance.new("UICorner", G2L["binders_scroll_up"]);
-G2L["binders_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["binders_scroll_track"] = Instance.new("TextButton", G2L["binders_scroll_bar"]);
-G2L["binders_scroll_track"].Name = "Track";
-G2L["binders_scroll_track"].BorderSizePixel = 0;
-G2L["binders_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["binders_scroll_track"].BackgroundTransparency = 0.1;
-G2L["binders_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["binders_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["binders_scroll_track"].AutoButtonColor = false;
-G2L["binders_scroll_track"].Text = "";
-G2L["binders_scroll_track_corner"] = Instance.new("UICorner", G2L["binders_scroll_track"]);
-G2L["binders_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["binders_scroll_thumb"] = Instance.new("TextButton", G2L["binders_scroll_track"]);
-G2L["binders_scroll_thumb"].Name = "Thumb";
-G2L["binders_scroll_thumb"].BorderSizePixel = 0;
-G2L["binders_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["binders_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["binders_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["binders_scroll_thumb"].AutoButtonColor = false;
-G2L["binders_scroll_thumb"].Text = "";
-G2L["binders_scroll_thumb_corner"] = Instance.new("UICorner", G2L["binders_scroll_thumb"]);
-G2L["binders_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["binders_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["binders_scroll_thumb"]);
-G2L["binders_scroll_thumb_stroke"].Thickness = 1;
-G2L["binders_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["binders_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["binders_scroll_down"] = Instance.new("TextButton", G2L["binders_scroll_bar"]);
-G2L["binders_scroll_down"].Name = "Down";
-G2L["binders_scroll_down"].BorderSizePixel = 0;
-G2L["binders_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["binders_scroll_down"].BackgroundTransparency = 0.12;
-G2L["binders_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["binders_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["binders_scroll_down"].AutoButtonColor = false;
-G2L["binders_scroll_down"].Text = "v";
-G2L["binders_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["binders_scroll_down"].TextSize = 14;
-G2L["binders_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["binders_scroll_down_corner"] = Instance.new("UICorner", G2L["binders_scroll_down"]);
-G2L["binders_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["118"] = Instance.new("Frame", G2L["112"]);
 G2L["118"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
 G2L["118"].Size = UDim2.new(1, 0, 0, 44);
@@ -3263,72 +2933,6 @@ G2L["134"].Size = UDim2.new(1, 0, 1, 0);
 G2L["134"].Text = "";
 G2L["134"].Name = "Interact";
 G2L["134"].Position = UDim2.new(0.5, 0, 0.5, 0);
-G2L["settings_scroll_bar"] = Instance.new("Frame", G2L["85"]);
-G2L["settings_scroll_bar"].Name = "CustomScrollBar";
-G2L["settings_scroll_bar"].BorderSizePixel = 0;
-G2L["settings_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["settings_scroll_bar"].BackgroundTransparency = 0.12;
-G2L["settings_scroll_bar"].Position = UDim2.new(1, -16, 0, 0);
-G2L["settings_scroll_bar"].Size = UDim2.new(0, 16, 1, 0);
-G2L["settings_scroll_bar"].Visible = false;
-G2L["settings_scroll_bar_corner"] = Instance.new("UICorner", G2L["settings_scroll_bar"]);
-G2L["settings_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["settings_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["settings_scroll_bar"]);
-G2L["settings_scroll_bar_stroke"].Thickness = 1;
-G2L["settings_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["settings_scroll_bar_stroke"].Transparency = 0.35;
-G2L["settings_scroll_up"] = Instance.new("TextButton", G2L["settings_scroll_bar"]);
-G2L["settings_scroll_up"].Name = "Up";
-G2L["settings_scroll_up"].BorderSizePixel = 0;
-G2L["settings_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["settings_scroll_up"].BackgroundTransparency = 0.12;
-G2L["settings_scroll_up"].Size = UDim2.new(1, 0, 0, 16);
-G2L["settings_scroll_up"].AutoButtonColor = false;
-G2L["settings_scroll_up"].Text = "^";
-G2L["settings_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["settings_scroll_up"].TextSize = 14;
-G2L["settings_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["settings_scroll_up_corner"] = Instance.new("UICorner", G2L["settings_scroll_up"]);
-G2L["settings_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["settings_scroll_track"] = Instance.new("TextButton", G2L["settings_scroll_bar"]);
-G2L["settings_scroll_track"].Name = "Track";
-G2L["settings_scroll_track"].BorderSizePixel = 0;
-G2L["settings_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["settings_scroll_track"].BackgroundTransparency = 0.1;
-G2L["settings_scroll_track"].Position = UDim2.new(0, 0, 0, 16);
-G2L["settings_scroll_track"].Size = UDim2.new(1, 0, 1, -32);
-G2L["settings_scroll_track"].AutoButtonColor = false;
-G2L["settings_scroll_track"].Text = "";
-G2L["settings_scroll_track_corner"] = Instance.new("UICorner", G2L["settings_scroll_track"]);
-G2L["settings_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["settings_scroll_thumb"] = Instance.new("TextButton", G2L["settings_scroll_track"]);
-G2L["settings_scroll_thumb"].Name = "Thumb";
-G2L["settings_scroll_thumb"].BorderSizePixel = 0;
-G2L["settings_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["settings_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["settings_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["settings_scroll_thumb"].AutoButtonColor = false;
-G2L["settings_scroll_thumb"].Text = "";
-G2L["settings_scroll_thumb_corner"] = Instance.new("UICorner", G2L["settings_scroll_thumb"]);
-G2L["settings_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["settings_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["settings_scroll_thumb"]);
-G2L["settings_scroll_thumb_stroke"].Thickness = 1;
-G2L["settings_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["settings_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["settings_scroll_down"] = Instance.new("TextButton", G2L["settings_scroll_bar"]);
-G2L["settings_scroll_down"].Name = "Down";
-G2L["settings_scroll_down"].BorderSizePixel = 0;
-G2L["settings_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["settings_scroll_down"].BackgroundTransparency = 0.12;
-G2L["settings_scroll_down"].Position = UDim2.new(0, 0, 1, -16);
-G2L["settings_scroll_down"].Size = UDim2.new(1, 0, 0, 16);
-G2L["settings_scroll_down"].AutoButtonColor = false;
-G2L["settings_scroll_down"].Text = "v";
-G2L["settings_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["settings_scroll_down"].TextSize = 14;
-G2L["settings_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["settings_scroll_down_corner"] = Instance.new("UICorner", G2L["settings_scroll_down"]);
-G2L["settings_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["executor_frame"] = Instance.new("Frame", G2L["1"]);
 G2L["executor_frame"].BorderSizePixel = 0;
 G2L["executor_frame"].BackgroundColor3 = Color3.fromRGB(15, 16, 21);
@@ -3522,72 +3126,6 @@ G2L["command_keybinds_container_gradient"].Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 26, 34)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 19, 25))
 });
-G2L["command_keybinds_scroll_bar"] = Instance.new("Frame", G2L["command_keybinds_container"]);
-G2L["command_keybinds_scroll_bar"].Name = "CustomScrollBar";
-G2L["command_keybinds_scroll_bar"].BorderSizePixel = 0;
-G2L["command_keybinds_scroll_bar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-G2L["command_keybinds_scroll_bar"].BackgroundTransparency = 0.35;
-G2L["command_keybinds_scroll_bar"].Position = UDim2.new(1, -14, 0, 8);
-G2L["command_keybinds_scroll_bar"].Size = UDim2.new(0, 10, 1, -16);
-G2L["command_keybinds_scroll_bar"].Visible = false;
-G2L["command_keybinds_scroll_bar_corner"] = Instance.new("UICorner", G2L["command_keybinds_scroll_bar"]);
-G2L["command_keybinds_scroll_bar_corner"].CornerRadius = UDim.new(0, 4);
-G2L["command_keybinds_scroll_bar_stroke"] = Instance.new("UIStroke", G2L["command_keybinds_scroll_bar"]);
-G2L["command_keybinds_scroll_bar_stroke"].Thickness = 1;
-G2L["command_keybinds_scroll_bar_stroke"].Color = Color3.fromRGB(155, 100, 255);
-G2L["command_keybinds_scroll_bar_stroke"].Transparency = 0.35;
-G2L["command_keybinds_scroll_up"] = Instance.new("TextButton", G2L["command_keybinds_scroll_bar"]);
-G2L["command_keybinds_scroll_up"].Name = "Up";
-G2L["command_keybinds_scroll_up"].BorderSizePixel = 0;
-G2L["command_keybinds_scroll_up"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["command_keybinds_scroll_up"].BackgroundTransparency = 0.12;
-G2L["command_keybinds_scroll_up"].Size = UDim2.new(1, 0, 0, 12);
-G2L["command_keybinds_scroll_up"].AutoButtonColor = false;
-G2L["command_keybinds_scroll_up"].Text = "^";
-G2L["command_keybinds_scroll_up"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["command_keybinds_scroll_up"].TextSize = 14;
-G2L["command_keybinds_scroll_up"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["command_keybinds_scroll_up_corner"] = Instance.new("UICorner", G2L["command_keybinds_scroll_up"]);
-G2L["command_keybinds_scroll_up_corner"].CornerRadius = UDim.new(0, 3);
-G2L["command_keybinds_scroll_track"] = Instance.new("TextButton", G2L["command_keybinds_scroll_bar"]);
-G2L["command_keybinds_scroll_track"].Name = "Track";
-G2L["command_keybinds_scroll_track"].BorderSizePixel = 0;
-G2L["command_keybinds_scroll_track"].BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-G2L["command_keybinds_scroll_track"].BackgroundTransparency = 0.1;
-G2L["command_keybinds_scroll_track"].Position = UDim2.new(0, 0, 0, 12);
-G2L["command_keybinds_scroll_track"].Size = UDim2.new(1, 0, 1, -24);
-G2L["command_keybinds_scroll_track"].AutoButtonColor = false;
-G2L["command_keybinds_scroll_track"].Text = "";
-G2L["command_keybinds_scroll_track_corner"] = Instance.new("UICorner", G2L["command_keybinds_scroll_track"]);
-G2L["command_keybinds_scroll_track_corner"].CornerRadius = UDim.new(0, 2);
-G2L["command_keybinds_scroll_thumb"] = Instance.new("TextButton", G2L["command_keybinds_scroll_track"]);
-G2L["command_keybinds_scroll_thumb"].Name = "Thumb";
-G2L["command_keybinds_scroll_thumb"].BorderSizePixel = 0;
-G2L["command_keybinds_scroll_thumb"].BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-G2L["command_keybinds_scroll_thumb"].BackgroundTransparency = 0.05;
-G2L["command_keybinds_scroll_thumb"].Size = UDim2.new(1, 0, 0, 48);
-G2L["command_keybinds_scroll_thumb"].AutoButtonColor = false;
-G2L["command_keybinds_scroll_thumb"].Text = "";
-G2L["command_keybinds_scroll_thumb_corner"] = Instance.new("UICorner", G2L["command_keybinds_scroll_thumb"]);
-G2L["command_keybinds_scroll_thumb_corner"].CornerRadius = UDim.new(0, 4);
-G2L["command_keybinds_scroll_thumb_stroke"] = Instance.new("UIStroke", G2L["command_keybinds_scroll_thumb"]);
-G2L["command_keybinds_scroll_thumb_stroke"].Thickness = 1;
-G2L["command_keybinds_scroll_thumb_stroke"].Color = Color3.fromRGB(64, 66, 82);
-G2L["command_keybinds_scroll_thumb_stroke"].Transparency = 0.25;
-G2L["command_keybinds_scroll_down"] = Instance.new("TextButton", G2L["command_keybinds_scroll_bar"]);
-G2L["command_keybinds_scroll_down"].Name = "Down";
-G2L["command_keybinds_scroll_down"].BorderSizePixel = 0;
-G2L["command_keybinds_scroll_down"].BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-G2L["command_keybinds_scroll_down"].BackgroundTransparency = 0.12;
-G2L["command_keybinds_scroll_down"].Position = UDim2.new(0, 0, 1, -12);
-G2L["command_keybinds_scroll_down"].Size = UDim2.new(1, 0, 0, 12);
-G2L["command_keybinds_scroll_down"].AutoButtonColor = false;
-G2L["command_keybinds_scroll_down"].Text = "v";
-G2L["command_keybinds_scroll_down"].TextColor3 = Color3.fromRGB(232, 234, 242);
-G2L["command_keybinds_scroll_down"].TextSize = 14;
-G2L["command_keybinds_scroll_down"].FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal);
-G2L["command_keybinds_scroll_down_corner"] = Instance.new("UICorner", G2L["command_keybinds_scroll_down"]);
-G2L["command_keybinds_scroll_down_corner"].CornerRadius = UDim.new(0, 3);
 G2L["command_keybinds_topbar"] = Instance.new("Frame", G2L["command_keybinds_frame"]);
 G2L["command_keybinds_topbar"].BackgroundColor3 = Color3.fromRGB(21, 22, 29);
 G2L["command_keybinds_topbar"].Size = UDim2.new(1, 0, 0, 44);
@@ -4765,69 +4303,6 @@ do
 	results.AutomaticCanvasSize = Enum.AutomaticSize.Y;
 	results.CanvasSize = UDim2.new();
 
-	local resultsScrollBar = Instance.new("Frame", container);
-	resultsScrollBar.Name = "CustomScrollBar";
-	resultsScrollBar.BorderSizePixel = 0;
-	resultsScrollBar.BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-	resultsScrollBar.BackgroundTransparency = 0.12;
-	resultsScrollBar.Position = UDim2.new(1, -14, 0, 98);
-	resultsScrollBar.Size = UDim2.new(0, 10, 1, -108);
-	resultsScrollBar.Visible = false;
-	addCorner(resultsScrollBar, 4);
-	local resultsScrollStroke = addStroke(resultsScrollBar, 1);
-	resultsScrollStroke.Transparency = 0.35;
-
-	local resultsScrollUp = Instance.new("TextButton", resultsScrollBar);
-	resultsScrollUp.Name = "Up";
-	resultsScrollUp.BorderSizePixel = 0;
-	resultsScrollUp.BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-	resultsScrollUp.BackgroundTransparency = 0.12;
-	resultsScrollUp.Size = UDim2.new(1, 0, 0, 16);
-	resultsScrollUp.AutoButtonColor = false;
-	resultsScrollUp.Text = "^";
-	resultsScrollUp.TextColor3 = Color3.fromRGB(232, 234, 242);
-	resultsScrollUp.TextSize = 14;
-	resultsScrollUp.FontFace = semiboldFont;
-	addCorner(resultsScrollUp, 3);
-
-	local resultsScrollTrack = Instance.new("TextButton", resultsScrollBar);
-	resultsScrollTrack.Name = "Track";
-	resultsScrollTrack.BorderSizePixel = 0;
-	resultsScrollTrack.BackgroundColor3 = Color3.fromRGB(23, 24, 31);
-	resultsScrollTrack.BackgroundTransparency = 0.1;
-	resultsScrollTrack.Position = UDim2.new(0, 0, 0, 16);
-	resultsScrollTrack.Size = UDim2.new(1, 0, 1, -32);
-	resultsScrollTrack.AutoButtonColor = false;
-	resultsScrollTrack.Text = "";
-	addCorner(resultsScrollTrack, 2);
-
-	local resultsScrollThumb = Instance.new("TextButton", resultsScrollTrack);
-	resultsScrollThumb.Name = "Thumb";
-	resultsScrollThumb.BorderSizePixel = 0;
-	resultsScrollThumb.BackgroundColor3 = Color3.fromRGB(86, 88, 104);
-	resultsScrollThumb.BackgroundTransparency = 0.05;
-	resultsScrollThumb.Size = UDim2.new(1, 0, 0, 48);
-	resultsScrollThumb.AutoButtonColor = false;
-	resultsScrollThumb.Text = "";
-	addCorner(resultsScrollThumb, 4);
-	local resultsThumbStroke = addStroke(resultsScrollThumb, 1);
-	resultsThumbStroke.Color = Color3.fromRGB(64, 66, 82);
-	resultsThumbStroke.Transparency = 0.25;
-
-	local resultsScrollDown = Instance.new("TextButton", resultsScrollBar);
-	resultsScrollDown.Name = "Down";
-	resultsScrollDown.BorderSizePixel = 0;
-	resultsScrollDown.BackgroundColor3 = Color3.fromRGB(31, 32, 42);
-	resultsScrollDown.BackgroundTransparency = 0.12;
-	resultsScrollDown.Position = UDim2.new(0, 0, 1, -16);
-	resultsScrollDown.Size = UDim2.new(1, 0, 0, 16);
-	resultsScrollDown.AutoButtonColor = false;
-	resultsScrollDown.Text = "v";
-	resultsScrollDown.TextColor3 = Color3.fromRGB(232, 234, 242);
-	resultsScrollDown.TextSize = 14;
-	resultsScrollDown.FontFace = semiboldFont;
-	addCorner(resultsScrollDown, 3);
-
 	local resultsLayout = Instance.new("UIListLayout", results);
 	resultsLayout.Name = "Layout";
 	resultsLayout.Padding = UDim.new(0, 8);
@@ -5018,69 +4493,6 @@ do
 	list.ScrollBarImageTransparency = 1
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
-
-	local listScrollBar = Instance.new("Frame", container)
-	listScrollBar.Name = "CustomScrollBar"
-	listScrollBar.BorderSizePixel = 0
-	listScrollBar.BackgroundColor3 = Color3.fromRGB(21, 22, 29)
-	listScrollBar.BackgroundTransparency = 0.12
-	listScrollBar.Position = UDim2.new(1, -14, 0, 106)
-	listScrollBar.Size = UDim2.new(0, 10, 1, -114)
-	listScrollBar.Visible = false
-	corner(listScrollBar, 4)
-	local listScrollStroke = stroke(listScrollBar, 1)
-	listScrollStroke.Transparency = 0.35
-
-	local listScrollUp = Instance.new("TextButton", listScrollBar)
-	listScrollUp.Name = "Up"
-	listScrollUp.BorderSizePixel = 0
-	listScrollUp.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
-	listScrollUp.BackgroundTransparency = 0.12
-	listScrollUp.Size = UDim2.new(1, 0, 0, 16)
-	listScrollUp.AutoButtonColor = false
-	listScrollUp.Text = "^"
-	listScrollUp.TextColor3 = Color3.fromRGB(232, 234, 242)
-	listScrollUp.TextSize = 14
-	listScrollUp.FontFace = semiboldFont
-	corner(listScrollUp, 3)
-
-	local listScrollTrack = Instance.new("TextButton", listScrollBar)
-	listScrollTrack.Name = "Track"
-	listScrollTrack.BorderSizePixel = 0
-	listScrollTrack.BackgroundColor3 = Color3.fromRGB(23, 24, 31)
-	listScrollTrack.BackgroundTransparency = 0.1
-	listScrollTrack.Position = UDim2.new(0, 0, 0, 16)
-	listScrollTrack.Size = UDim2.new(1, 0, 1, -32)
-	listScrollTrack.AutoButtonColor = false
-	listScrollTrack.Text = ""
-	corner(listScrollTrack, 2)
-
-	local listScrollThumb = Instance.new("TextButton", listScrollTrack)
-	listScrollThumb.Name = "Thumb"
-	listScrollThumb.BorderSizePixel = 0
-	listScrollThumb.BackgroundColor3 = Color3.fromRGB(86, 88, 104)
-	listScrollThumb.BackgroundTransparency = 0.05
-	listScrollThumb.Size = UDim2.new(1, 0, 0, 48)
-	listScrollThumb.AutoButtonColor = false
-	listScrollThumb.Text = ""
-	corner(listScrollThumb, 4)
-	local listThumbStroke = stroke(listScrollThumb, 1)
-	listThumbStroke.Color = Color3.fromRGB(64, 66, 82)
-	listThumbStroke.Transparency = 0.25
-
-	local listScrollDown = Instance.new("TextButton", listScrollBar)
-	listScrollDown.Name = "Down"
-	listScrollDown.BorderSizePixel = 0
-	listScrollDown.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
-	listScrollDown.BackgroundTransparency = 0.12
-	listScrollDown.Position = UDim2.new(0, 0, 1, -16)
-	listScrollDown.Size = UDim2.new(1, 0, 0, 16)
-	listScrollDown.AutoButtonColor = false
-	listScrollDown.Text = "v"
-	listScrollDown.TextColor3 = Color3.fromRGB(232, 234, 242)
-	listScrollDown.TextSize = 14
-	listScrollDown.FontFace = semiboldFont
-	corner(listScrollDown, 3)
 
 	local layout = Instance.new("UIListLayout", list)
 	layout.Name = "Layout"
@@ -5273,69 +4685,6 @@ do
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
-
-	local listScrollBar = Instance.new("Frame", container)
-	listScrollBar.Name = "CustomScrollBar"
-	listScrollBar.BorderSizePixel = 0
-	listScrollBar.BackgroundColor3 = Color3.fromRGB(21, 22, 29)
-	listScrollBar.BackgroundTransparency = 0.12
-	listScrollBar.Position = UDim2.new(1, -14, 0, 70)
-	listScrollBar.Size = UDim2.new(0, 10, 1, -78)
-	listScrollBar.Visible = false
-	corner(listScrollBar, 4)
-	local listScrollStroke = stroke(listScrollBar, 1)
-	listScrollStroke.Transparency = 0.35
-
-	local listScrollUp = Instance.new("TextButton", listScrollBar)
-	listScrollUp.Name = "Up"
-	listScrollUp.BorderSizePixel = 0
-	listScrollUp.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
-	listScrollUp.BackgroundTransparency = 0.12
-	listScrollUp.Size = UDim2.new(1, 0, 0, 16)
-	listScrollUp.AutoButtonColor = false
-	listScrollUp.Text = "^"
-	listScrollUp.TextColor3 = Color3.fromRGB(232, 234, 242)
-	listScrollUp.TextSize = 14
-	listScrollUp.FontFace = semiboldFont
-	corner(listScrollUp, 3)
-
-	local listScrollTrack = Instance.new("TextButton", listScrollBar)
-	listScrollTrack.Name = "Track"
-	listScrollTrack.BorderSizePixel = 0
-	listScrollTrack.BackgroundColor3 = Color3.fromRGB(23, 24, 31)
-	listScrollTrack.BackgroundTransparency = 0.1
-	listScrollTrack.Position = UDim2.new(0, 0, 0, 16)
-	listScrollTrack.Size = UDim2.new(1, 0, 1, -32)
-	listScrollTrack.AutoButtonColor = false
-	listScrollTrack.Text = ""
-	corner(listScrollTrack, 2)
-
-	local listScrollThumb = Instance.new("TextButton", listScrollTrack)
-	listScrollThumb.Name = "Thumb"
-	listScrollThumb.BorderSizePixel = 0
-	listScrollThumb.BackgroundColor3 = Color3.fromRGB(86, 88, 104)
-	listScrollThumb.BackgroundTransparency = 0.05
-	listScrollThumb.Size = UDim2.new(1, 0, 0, 48)
-	listScrollThumb.AutoButtonColor = false
-	listScrollThumb.Text = ""
-	corner(listScrollThumb, 4)
-	local listThumbStroke = stroke(listScrollThumb, 1)
-	listThumbStroke.Color = Color3.fromRGB(64, 66, 82)
-	listThumbStroke.Transparency = 0.25
-
-	local listScrollDown = Instance.new("TextButton", listScrollBar)
-	listScrollDown.Name = "Down"
-	listScrollDown.BorderSizePixel = 0
-	listScrollDown.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
-	listScrollDown.BackgroundTransparency = 0.12
-	listScrollDown.Position = UDim2.new(0, 0, 1, -16)
-	listScrollDown.Size = UDim2.new(1, 0, 0, 16)
-	listScrollDown.AutoButtonColor = false
-	listScrollDown.Text = "v"
-	listScrollDown.TextColor3 = Color3.fromRGB(232, 234, 242)
-	listScrollDown.TextSize = 14
-	listScrollDown.FontFace = semiboldFont
-	corner(listScrollDown, 3)
 
 	local layout = Instance.new("UIListLayout", list)
 	layout.Name = "Layout"
@@ -6266,4 +5615,222 @@ do
 		end
 	end
 end
+do
+	const colors = { back = Color3.fromRGB(15, 16, 21), panel = Color3.fromRGB(31, 32, 42), text = Color3.fromRGB(245, 246, 250), muted = Color3.fromRGB(161, 169, 188), accent = Color3.fromRGB(155, 100, 255) }
+	const function make(class, parent, name, props)
+		const obj = Instance.new(class)
+		obj.Name = name
+		for key, value in props do obj[key] = value end
+		obj.Parent = parent
+		return obj
+	end
+	const function round(obj)
+		make("UICorner", obj, "Corner", { CornerRadius = UDim.new(0, 6) })
+	end
+	const function text(parent, name, value, height, class)
+		const obj = make(class or "TextLabel", parent, name, {
+			Size = UDim2.new(1, -12, 0, height or 32), BackgroundTransparency = class and 0 or 1,
+			BackgroundColor3 = colors.panel, BorderSizePixel = 0, Text = value, TextSize = 13,
+			FontFace = Font.new("rbxasset://fonts/families/Roboto.json"), TextColor3 = colors.text,
+			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7,
+		})
+		if class then
+			round(obj)
+			obj.BackgroundTransparency = 0.12
+			make("UIStroke", obj, "UIStroker", { Color = colors.accent, Transparency = 0.38, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+			make("UIPadding", obj, "Padding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+		end
+		if class == "TextBox" then
+			obj.ClearTextOnFocus = false
+			obj.PlaceholderText = value
+			obj.PlaceholderColor3 = colors.muted
+			obj.Text = ""
+		elseif class == "TextButton" then
+			obj.AutoButtonColor = true
+		end
+		return obj
+	end
+	const function window(name, title)
+		const win = G2L["1"]:FindFirstChild("Notepad"):Clone()
+		win.Name = name
+		win.Size = UDim2.fromOffset(820, 610)
+		win.Position = UDim2.fromScale(0.5, 0.5)
+		win.AnchorPoint = Vector2.new(0.5, 0.5)
+		win.Visible = false
+		win.ZIndex = 3
+		for _, obj in win:GetChildren() do
+			if obj.Name ~= "Topbar" and obj.Name ~= "Container" and not obj:IsA("UICorner") and not obj:IsA("UIStroke") and not obj:IsA("UIGradient") then obj:Destroy() end
+		end
+		const top = win.Topbar
+		top.Active = true
+		top.ZIndex = 4
+		top.Title.Text = title
+		top.Title.Position = UDim2.new(0.5, 0, 0.5, 0)
+		top.Title.Size = UDim2.new(1, -120, 1, 0)
+		top.Title.TextWrapped = false
+		for _, obj in top:GetDescendants() do if obj:IsA("GuiObject") then obj.ZIndex = 5 end end
+		const body = win.Container
+		body.ZIndex = 4
+		for _, obj in body:GetChildren() do
+			if not obj:IsA("UICorner") and not obj:IsA("UIStroke") and not obj:IsA("UIGradient") then obj:Destroy() end
+		end
+		for _, obj in win:GetDescendants() do if obj:IsA("UICorner") then obj.CornerRadius = UDim.new(0, 6) end end
+		win.Parent = G2L["1"]
+		const bar = make("Frame", body, "Toolbar", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 72), ZIndex = 5 })
+		const search = text(bar, "Search", "Search", 30, "TextBox")
+		search.Size = UDim2.new(1, -92, 0, 30)
+		const refresh = text(bar, "Refresh", "Refresh", 30, "TextButton")
+		refresh.Size = UDim2.fromOffset(84, 30)
+		refresh.Position = UDim2.new(1, -84, 0, 0)
+		for i, data in { { "Filter", "All" }, { "Mode", "All games" }, { "Prev", "<" }, { "Next", ">" } } do
+			const btn = text(bar, data[1], data[2], 30, "TextButton")
+			btn.Size = UDim2.new(i <= 2 and 0.38 or 0.12, -5, 0, 30)
+			btn.Position = UDim2.new(i <= 2 and (i - 1) * 0.38 or 0.76 + (i - 3) * 0.12, 0, 0, 38)
+			btn.TextXAlignment = Enum.TextXAlignment.Center
+		end
+		const cols = make("Frame", body, "Columns", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 1, -102), ZIndex = 5 })
+		const list = make("ScrollingFrame", cols, "List", {
+			Size = UDim2.new(0.45, -5, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = 0, ScrollBarImageTransparency = 1, ClipsDescendants = true, ZIndex = 6,
+		})
+		make("UIListLayout", list, "Layout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
+		const detail = make("ScrollingFrame", cols, "Detail", {
+			Position = UDim2.fromScale(0.45, 0), Size = UDim2.new(0.55, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+			CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = 0, ScrollBarImageTransparency = 1, ClipsDescendants = true, ZIndex = 6,
+		})
+		make("UIPadding", detail, "Padding", { PaddingLeft = UDim.new(0, 6), PaddingBottom = UDim.new(0, 8) })
+		make("UIListLayout", detail, "Layout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder })
+		const status = text(body, "Status", "Ready", 18)
+		status.Position = UDim2.new(0, 0, 1, -18)
+		status.TextColor3 = colors.muted
+		const templates = make("Folder", win, "Templates", {})
+		const row = text(templates, "Row", "", 58, "TextButton")
+		row.Visible = false
+		const titleObj = text(row, "Title", "Item", 26)
+		titleObj.Position = UDim2.fromOffset(4, 3)
+		titleObj.Size = UDim2.new(1, -8, 0, 26)
+		const meta = text(row, "Meta", "", 22)
+		meta.Position = UDim2.fromOffset(4, 29)
+		meta.Size = UDim2.new(1, -8, 0, 22)
+		meta.TextSize = 11
+		meta.TextColor3 = colors.muted
+		const empty = text(cols, "Empty", "No items yet", 60)
+		empty.Size = UDim2.new(0.45, -12, 1, 0)
+		empty.TextWrapped = true
+		empty.TextTruncate = Enum.TextTruncate.None
+		empty.TextXAlignment = Enum.TextXAlignment.Center
+		return win, detail
+	end
+	const function fields(detail, defs)
+		for i, data in defs do
+			if data[3] == "TextBox" then
+				const cap = text(detail, data[1].."Label", data[2], 16)
+				cap.LayoutOrder = i * 10 - 2
+				cap.TextSize = 11
+				cap.TextColor3 = colors.muted
+			end
+			const obj = text(detail, data[1], data[2], data[4] or 32, data[3])
+			obj.LayoutOrder = i * 10
+			if data[3] == "TextBox" and data[5] then obj.Text = data[5] end
+			if data[4] and data[4] > 40 then
+				obj.TextWrapped = true
+				obj.TextTruncate = Enum.TextTruncate.None
+				obj.TextYAlignment = Enum.TextYAlignment.Top
+				if data[3] == "TextBox" then obj.MultiLine = true end
+			end
+		end
+	end
+	const rec, rd = window("ActionRecorder", "Action Recorder")
+	fields(rd, {
+		{ "Hint", "Record actions, edit the steps, then replay them.", nil, 44 },
+		{ "Name", "Recording name", "TextBox" }, { "Capture", "Capture: actions", "TextButton" },
+		{ "Record", "Record", "TextButton" }, { "Stop", "Stop", "TextButton" },
+		{ "Play", "Play", "TextButton" }, { "Pause", "Pause / resume", "TextButton" },
+		{ "Repeats", "Repeat count", "TextBox", nil, "1" }, { "Rate", "Playback speed", "TextBox", nil, "1" },
+		{ "New", "New recording", "TextButton" }, { "Save", "Save recording", "TextButton" },
+		{ "Load", "Load selected recording", "TextButton" }, { "Kind", "Step: command", "TextButton" },
+		{ "Value", "Command, key, or Workspace/Folder/Object", "TextBox", 64 },
+		{ "Delay", "Delay before step (seconds)", "TextBox", nil, "0" },
+		{ "Extra", "Hold / wait timeout (seconds)", "TextBox", nil, "5" },
+		{ "Add", "Add step", "TextButton" }, { "Update", "Update selected step", "TextButton" },
+		{ "Up", "Move step up", "TextButton" }, { "Down", "Move step down", "TextButton" },
+		{ "Delete", "Delete selected step / recording", "TextButton" },
+		{ "Export", "Export recording", "TextButton" }, { "Plugin", "Export as NA plugin", "TextButton" },
+		{ "Import", "Import recording", "TextButton" },
+	})
+	rec.Container.Toolbar.Filter.Text = "Steps"
+	rec.Container.Toolbar.Mode.Text = "This game"
+	const actions = make("Frame", rd, "Actions", { Size = UDim2.new(1, -12, 0, 72), BackgroundTransparency = 1, LayoutOrder = 35, ZIndex = 7 })
+	make("UIGridLayout", actions, "Grid", { CellSize = UDim2.new(0.5, -3, 0, 32), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+	for _, name in { "Record", "Stop", "Play", "Pause" } do rd:FindFirstChild(name).Parent = actions end
+	const inter, id = window("InteractionBrowser", "Interaction Browser")
+	fields(id, {
+		{ "Title", "Select an interaction", nil, 40 }, { "Info", "Prompts, click detectors, touch parts, and game buttons.", nil, 72 },
+		{ "Path", "Object path", "TextBox", 72 }, { "Radius", "Nearby radius (studs)", "TextBox", nil, "100" },
+		{ "Signal", "Button event: Activated", "TextButton" }, { "Once", "Activate once", "TextButton" },
+		{ "Repeat", "Repeat selected", "TextButton" }, { "Interval", "Repeat interval (seconds)", "TextBox", nil, "1" },
+		{ "Stop", "Stop all repeats", "TextButton" }, { "Highlight", "Highlight selected", "TextButton" },
+		{ "Copy", "Copy object path", "TextButton" }, { "Record", "Add to recording", "TextButton" },
+	})
+	inter.Container.Toolbar.Mode.Text = "Nearby"
+	const prof, pd = window("GameProfiles", "Game Profiles")
+	fields(pd, {
+		{ "Hint", "Save a setup and choose which parts to apply.", nil, 44 },
+		{ "Name", "Profile name", "TextBox" }, { "Scope", "Assign: this game", "TextButton" },
+		{ "Controls", "Settings: on", "TextButton" }, { "Keys", "Keybinds: on", "TextButton" },
+		{ "Buttons", "Mobile buttons: on", "TextButton" }, { "Plugins", "Plugins: off", "TextButton" },
+		{ "Startup", "Run startup commands: off", "TextButton" },
+		{ "Commands", "Startup commands (one per line)", "TextBox", 110 },
+		{ "Save", "Save current setup", "TextButton" }, { "New", "New profile", "TextButton" },
+		{ "Preview", "Preview changes", "TextButton" }, { "Apply", "Apply selected profile", "TextButton" },
+		{ "Auto", "Use automatically: off", "TextButton" }, { "Duplicate", "Duplicate selected", "TextButton" },
+		{ "Delete", "Delete selected profile", "TextButton" }, { "Export", "Export profile", "TextButton" },
+		{ "Import", "Import profile", "TextButton" },
+	})
+	prof.Container.Toolbar.Mode.Text = "This game"
+	const assets, ad = window("AssetBrowser", "Asset Browser")
+	fields(ad, {
+		{ "Title", "Select an asset", nil, 36 }, { "Info", "Browse sounds, animations, images, and meshes loaded on your client.", nil, 64 },
+		{ "ID", "Asset ID", "TextBox", 44 }, { "Paths", "Instance paths", "TextBox", 100 },
+		{ "Preview", "Preview selected", "TextButton" }, { "Stop", "Stop preview", "TextButton" },
+		{ "Rotate", "Rotate 3D preview", "TextButton" }, { "Favorite", "Add to favorites", "TextButton" },
+		{ "Copy", "Copy asset ID", "TextButton" }, { "CopyPath", "Copy instance path", "TextButton" },
+		{ "Export", "Export visible results", "TextButton" },
+	})
+	const image = make("ImageLabel", ad, "Image", { Size = UDim2.new(1, -12, 0, 200), BackgroundColor3 = colors.panel, BorderSizePixel = 0, Image = "", ScaleType = Enum.ScaleType.Fit, Visible = false, LayoutOrder = 45, ZIndex = 7 })
+	round(image)
+	const view = make("ViewportFrame", ad, "Viewport", { Size = UDim2.new(1, -12, 0, 220), BackgroundColor3 = colors.panel, BorderSizePixel = 0, Visible = false, LayoutOrder = 46, Ambient = Color3.fromRGB(190, 190, 190), LightColor = Color3.new(1, 1, 1), ZIndex = 7 })
+	round(view)
+	assets.Container.Toolbar.Mode.Text = "All loaded"
+	for _, win in { rec, inter, prof, assets } do
+		const overlay = make("Frame", win.Container, "Transfer", { BackgroundColor3 = colors.back, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 })
+		round(overlay)
+		const title = text(overlay, "Title", "Import / export", 32)
+		title.ZIndex = 21
+		const scroller = make("ScrollingFrame", overlay, "Content", { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, -18, 1, -92), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 0, ScrollBarImageTransparency = 1, ClipsDescendants = true, ZIndex = 21 })
+		const body = text(scroller, "Text", "Paste exported JSON here", 200, "TextBox")
+		body.Size = UDim2.new(1, 0, 0, 200)
+		body.AutomaticSize = Enum.AutomaticSize.None
+		body.MultiLine = true
+		body.TextWrapped = true
+		body.TextTruncate = Enum.TextTruncate.None
+		body.TextYAlignment = Enum.TextYAlignment.Top
+		body.ZIndex = 21
+		for i, data in { { "Confirm", "Import" }, { "Close", "Close" } } do
+			const btn = text(overlay, data[1], data[2], 36, "TextButton")
+			btn.Size = UDim2.new(0.5, -5, 0, 36)
+			btn.Position = UDim2.new((i - 1) * 0.5, (i - 1) * 5, 1, -40)
+			btn.ZIndex = 21
+		end
+	end
+	const stop = text(G2L["1"], "ToolsStop", "Stop actions", 36, "TextButton")
+	stop.Size = UDim2.fromOffset(144, 36)
+	stop.Position = UDim2.new(0.5, -72, 0, 60)
+	stop.Visible = false
+	stop.TextXAlignment = Enum.TextXAlignment.Center
+	stop.ZIndex = 100
+end
+
 return G2L["1"];

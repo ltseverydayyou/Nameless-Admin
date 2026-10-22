@@ -89,6 +89,35 @@ chunk()
 
 ---
 
+## Window Tools
+
+Both loaders automatically create custom scrollbars for NA scrolling areas, including UI opened or created later. The shared runtime handles mouse and touch input, UI scale, visibility, and overflow. It reserves content space for both axes, including Executor and Notepad, so the rails stay outside the text viewport.
+
+Open these from the topbar, Settings > General > Window Tools, or the command bar:
+
+| Window | Command | Usage |
+|---|---|---|
+| Action Recorder | `actionrecorder` | Record actions or inputs, edit steps, save per-place recordings, and replay with pause, repeats, and a floating stop button. |
+| Interaction Browser | `interactionbrowser` | Find loaded prompts, click detectors, touch parts, and game buttons. Activate, highlight, repeat, copy paths, or add them to a recording. |
+| Game Profiles | `gameprofiles` | Save settings, command keybinds, mobile buttons, installed plugin states, and optional startup commands. Assign profiles to a game, place, or all games. |
+| Asset Browser | `assetbrowser` | Search loaded sounds, animations, images, and meshes. Preview assets, filter currently playing assets, save favorites, and export results. |
+
+`recordactions` starts capture, `playrecord <name|id> [repeats]` plays a saved recording, and `stopactions` stops capture, playback, and interaction repeats. Use quotes around names containing spaces. `applyprofile <name|id>` applies a saved profile.
+
+Recordings and profiles support JSON import/export. Recordings can also be exported as .na plugins. Profile automatic use and startup commands are opt-in. Preview changes before applying a profile; settings without a mounted control use their saved values on the next load. Credentials and webhook values are excluded from profiles.
+
+Data is saved in `Nameless-Admin/WindowTools.json` with a backup. Without file support, data stays in the current session. Input playback depends on the executor; unsupported steps stop with an explanation. Browsers show client-loaded objects, and asset previews require the asset to be available to the client.
+
+The client regression checks use isolated settings and local fixtures. Build them with:
+
+```text
+python tools/build_window_tools_test.py --compiler path/to/luau-compile --output path/to/window-tools-test.luau
+```
+
+Run the generated file in a Roblox client to check recording, replay, cancellation, profile restoration, streaming updates, narrow layouts, and cleanup.
+
+---
+
 ## Plugins
 
 Put plugins here:

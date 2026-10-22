@@ -20,6 +20,20 @@ NAgui.addTab(NA_TABS.TAB_SAVE_INSTANCE, { order = 3.5, textIcon = "arrow-down-to
 NAgui.addTab(NA_TABS.TAB_ENGINE_SETTINGS, { order = 4.5, textIcon = "three-sliders-horizontal" })
 NAgui.setTab(NA_TABS.TAB_GENERAL)
 
+NAgui.addSection("Window Tools")
+NAgui.addButton("Action Recorder", function()
+	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("ActionRecorder") end
+end)
+NAgui.addButton("Interaction Browser", function()
+	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("InteractionBrowser") end
+end)
+NAgui.addButton("Game Profiles", function()
+	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("GameProfiles") end
+end)
+NAgui.addButton("Asset Browser", function()
+	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("AssetBrowser") end
+end)
+
 NAgui.addSection("Prefix Settings")
 
 NAgui.prfxKeyNaem=function(keyName)
@@ -6960,6 +6974,10 @@ NAmanage.WindowAppearance.targetKeys = NAmanage.WindowAppearance.targetKeys or {
 	"ScriptHubFrame";
 	"SubplaceViewerFrame";
 	"ServerListFrame";
+	"ActionRecorderFrame";
+	"InteractionBrowserFrame";
+	"GameProfilesFrame";
+	"AssetBrowserFrame";
 }
 if not table.find(NAmanage.WindowAppearance.targetKeys, "ServerListFrame") then
 	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "ServerListFrame"

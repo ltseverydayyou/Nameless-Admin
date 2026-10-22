@@ -1261,6 +1261,8 @@ cmd.run = function(args)
 		end
 	end
 
+	if type(NAmanage.ToolsCommand) == "function" then pcall(NAmanage.ToolsCommand, rawArgs) end
+
 	const caller, arguments = args[1], args
 	table.remove(args, 1)
 
@@ -1398,6 +1400,7 @@ cmd.run = function(args)
 	end)
 
 	if not success then warn(adminName.." script error:\n"..msg) end
+	return success, msg
 end
 
 NAmanage.MCPNormalizeArgs = NAmanage.MCPNormalizeArgs or function(...)

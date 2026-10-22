@@ -9900,6 +9900,84 @@
       "desc": "Disguise your NA Chat appearance as another Roblox user"
     },
     {
+      "name": "actionrecorder",
+      "aliases": [
+        "actionrecorder",
+        "recorder",
+        "macros"
+      ],
+      "usage": "actionrecorder",
+      "args": "",
+      "desc": "Record, edit, save, and replay actions"
+    },
+    {
+      "name": "interactionbrowser",
+      "aliases": [
+        "interactionbrowser",
+        "interactions"
+      ],
+      "usage": "interactionbrowser",
+      "args": "",
+      "desc": "Browse and manage loaded prompts, click detectors, touches, and game buttons"
+    },
+    {
+      "name": "gameprofiles",
+      "aliases": [
+        "gameprofiles",
+        "profiles"
+      ],
+      "usage": "gameprofiles",
+      "args": "",
+      "desc": "Save and apply setups for different games"
+    },
+    {
+      "name": "assetbrowser",
+      "aliases": [
+        "assetbrowser",
+        "assets"
+      ],
+      "usage": "assetbrowser",
+      "args": "",
+      "desc": "Browse, preview, and favorite loaded assets"
+    },
+    {
+      "name": "recordactions",
+      "aliases": [
+        "recordactions"
+      ],
+      "usage": "recordactions",
+      "args": "",
+      "desc": "Start capturing actions in the Action Recorder"
+    },
+    {
+      "name": "stopactions",
+      "aliases": [
+        "stopactions"
+      ],
+      "usage": "stopactions",
+      "args": "",
+      "desc": "Stop recorder playback, capture, and interaction repeats"
+    },
+    {
+      "name": "playrecord",
+      "aliases": [
+        "playrecord"
+      ],
+      "usage": "playrecord <name|id|JSON> [repeats]",
+      "args": "<name|id|JSON> [repeats]",
+      "desc": "Play a recording saved for this place"
+    },
+    {
+      "name": "applyprofile",
+      "aliases": [
+        "applyprofile",
+        "loadprofile"
+      ],
+      "usage": "applyprofile <name|id>",
+      "args": "<name|id>",
+      "desc": "Apply a saved profile assigned to this game"
+    },
+    {
       "name": "renderstreamedregions",
       "aliases": [
         "renderstreamedregions",

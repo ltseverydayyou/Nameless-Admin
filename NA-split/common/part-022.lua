@@ -1374,6 +1374,7 @@ NAmanage.Topbar_Rebuild=function(opts)
 	NAlib.disconnect("tb_hint")
 	if TopBarApp.scroll then TopBarApp.scroll:Destroy() TopBarApp.scroll=nil end
 	TopBarApp.scroll=InstanceNew("ScrollingFrame",TopBarApp.panel)
+	TopBarApp.scroll:SetAttribute("NACustomScrollSkip", true)
 	TopBarApp.scroll.BackgroundTransparency=1
 	TopBarApp.scroll.BorderSizePixel=0
 	TopBarApp.scroll.Size=UDim2.new(1,0,1,0)
@@ -1837,6 +1838,18 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Subplace Viewer UI unavailable.", 3, "Subplace Viewer")
 			end
 		end},
+		{name="recorder",icon="frame-record",activeFrame="ActionRecorderFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("ActionRecorder") end
+		end},
+		{name="interactions",icon="cursor",activeFrame="InteractionBrowserFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("InteractionBrowser") end
+		end},
+		{name="profiles",icon="gear",activeFrame="GameProfilesFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("GameProfiles") end
+		end},
+		{name="assets",icon="image-stacked",activeFrame="AssetBrowserFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("AssetBrowser") end
+		end},
 		{name="serverlist",icon="grid",activeFrame="ServerListFrame",func=function()
 			if NAmanage and NAmanage.ServerList_Toggle then
 				NAmanage.ServerList_Toggle()
@@ -2220,6 +2233,7 @@ NAmanage.SideSwipe_Rebuild=function(opts)
 		end
 	end
 	SideSwipeApp.scroll = InstanceNew("ScrollingFrame", SideSwipeApp.underlay)
+	SideSwipeApp.scroll:SetAttribute("NACustomScrollSkip", true)
 	SideSwipeApp.scroll.BackgroundTransparency = 1
 	SideSwipeApp.scroll.BorderSizePixel = 0
 	SideSwipeApp.scroll.Size = UDim2.new(1, 0, 1, 0)

@@ -618,6 +618,7 @@ NAmanage.Notepad_Init = function()
 
 	const notepadLineScroll = InstanceNew("ScrollingFrame")
 	notepadLineScroll.Name = "LineScrollProxy"
+	notepadLineScroll:SetAttribute("NACustomScrollSkip", true)
 	notepadLineScroll.Active = false
 	notepadLineScroll.BackgroundTransparency = 1
 	notepadLineScroll.BorderSizePixel = 0
@@ -629,118 +630,11 @@ NAmanage.Notepad_Init = function()
 	notepadLineScroll.Visible = false
 	notepadLineScroll.Parent = main
 
-	const function makeNotepadScrollBar(parent, name, axis)
-		const horizontal = axis == "X"
-		const bar = InstanceNew("Frame")
-		bar.Name = name
-		bar.BackgroundColor3 = col.bg3
-		bar.BorderSizePixel = 0
-		bar.Visible = false
-		bar.ZIndex = 35
-		bar.Parent = parent
-		skin(bar, 7, 1)
-
-		const upButton = InstanceNew("TextButton")
-		upButton.Name = horizontal and "Left" or "Up"
-		upButton.AutoButtonColor = false
-		upButton.BackgroundColor3 = col.bg2
-		upButton.BorderSizePixel = 0
-		upButton.Font = Enum.Font.GothamBold
-		upButton.Text = horizontal and "<" or "^"
-		upButton.TextColor3 = col.tx
-		upButton.TextSize = 10
-		upButton.ZIndex = 36
-		upButton.Parent = bar
-		skin(upButton, 5, 1)
-
-		const downButton = InstanceNew("TextButton")
-		downButton.Name = horizontal and "Right" or "Down"
-		downButton.AutoButtonColor = false
-		downButton.BackgroundColor3 = col.bg2
-		downButton.BorderSizePixel = 0
-		downButton.Font = Enum.Font.GothamBold
-		downButton.Text = horizontal and ">" or "v"
-		downButton.TextColor3 = col.tx
-		downButton.TextSize = 10
-		downButton.ZIndex = 36
-		downButton.Parent = bar
-		skin(downButton, 5, 1)
-
-		const track = InstanceNew("Frame")
-		track.Name = "Track"
-		track.BackgroundColor3 = col.bg
-		track.BorderSizePixel = 0
-		track.ZIndex = 36
-		track.Parent = bar
-		skin(track, 5, 1)
-
-		const thumb = InstanceNew("Frame")
-		thumb.Name = "Thumb"
-		thumb.BackgroundColor3 = col.sub
-		thumb.BorderSizePixel = 0
-		thumb.ZIndex = 37
-		thumb.Parent = track
-		skin(thumb, 5, 1)
-
-		if horizontal then
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(0, 16, 1, 0)
-			downButton.AnchorPoint = Vector2.new(1, 0)
-			downButton.Position = UDim2.new(1, 0, 0, 0)
-			downButton.Size = UDim2.new(0, 16, 1, 0)
-			track.Position = UDim2.new(0, 18, 0, 0)
-			track.Size = UDim2.new(1, -36, 1, 0)
-		else
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(1, 0, 0, 16)
-			downButton.AnchorPoint = Vector2.new(0, 1)
-			downButton.Position = UDim2.new(0, 0, 1, 0)
-			downButton.Size = UDim2.new(1, 0, 0, 16)
-			track.Position = UDim2.new(0, 0, 0, 18)
-			track.Size = UDim2.new(1, 0, 1, -36)
-		end
-
-		return {
-			bar = bar,
-			upButton = upButton,
-			downButton = downButton,
-			track = track,
-			thumb = thumb,
-		}
-	end
-
-	const notepadVScroll = makeNotepadScrollBar(main, "CustomScrollBar", "Y")
-	const notepadHScroll = makeNotepadScrollBar(main, "CustomHorizontalScrollBar", "X")
 	local notepadGetVisibleLines
 	local notepadGetTotalLines
 	local notepadGetViewLine
 	local notepadSetViewLine
-	const function layoutNotepadScrollBar(_, target, widgets)
-		const bar = widgets and widgets.bar
-		if not (target and bar and bar.Parent) then
-			return
-		end
-		const parentPos = bar.Parent.AbsolutePosition
-		const relX = math.floor(target.AbsolutePosition.X - parentPos.X + 0.5)
-		const relY = math.floor(target.AbsolutePosition.Y - parentPos.Y + 0.5)
-		const w = math.floor(target.AbsoluteSize.X + 0.5)
-		const h = math.floor(target.AbsoluteSize.Y + 0.5)
-		if bar == notepadHScroll.bar then
-			bar.Position = UDim2.new(0, relX, 0, relY + h - 16)
-			bar.Size = UDim2.new(0, math.max(48, w - 18), 0, 16)
-		else
-			bar.Position = UDim2.new(0, relX + w - 16, 0, relY)
-			bar.Size = UDim2.new(0, 16, 0, math.max(48, h - 18))
-		end
-	end
-
-	const notepadVerticalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("notepad_editor_v", {
-		getWidgets = function()
-			return notepadVScroll
-		end,
-		getTarget = function()
-			return body
-		end,
+	const notepadVerticalScroll = NAmanage.CreateCustomScrollbar(body, {
 		getVisibleSpace = function()
 			return notepadGetVisibleLines and notepadGetVisibleLines() or 1
 		end,
@@ -755,26 +649,9 @@ NAmanage.Notepad_Init = function()
 				notepadSetViewLine(math.floor((tonumber(pos) or 0) + 1.5))
 			end
 		end,
-		layoutForTarget = layoutNotepadScrollBar,
 		step = 3,
 	})
-	const notepadHorizontalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("notepad_editor_h", {
-		axis = "X",
-		getWidgets = function()
-			return notepadHScroll
-		end,
-		getTarget = function()
-			return body
-		end,
-		layoutForTarget = layoutNotepadScrollBar,
-		step = 96,
-	})
-	if notepadVerticalScroll and notepadVerticalScroll.install then
-		notepadVerticalScroll.install()
-	end
-	if notepadHorizontalScroll and notepadHorizontalScroll.install then
-		notepadHorizontalScroll.install()
-	end
+	const notepadHorizontalScroll = NAmanage.CreateCustomScrollbar(body, { axis = "X", step = 96 })
 
 	const box = InstanceNew("TextBox")
 	box.BackgroundTransparency = 1
@@ -4483,7 +4360,6 @@ NAmanage.ServerList_GetUI = function()
 		pageLast = container and container:FindFirstChild("Pager") and container:FindFirstChild("Pager"):FindFirstChild("Last");
 		status = container and container:FindFirstChild("Status");
 		list = container and container:FindFirstChild("List");
-		scrollBar = container and container:FindFirstChild("CustomScrollBar");
 	}
 	return state.ui
 end
@@ -4529,10 +4405,7 @@ NAmanage.ServerList_EnsurePager = function()
 	ui.status.Position = UDim2.new(0, 10, 0, 78)
 	ui.list.Position = UDim2.new(0, 8, 0, 104)
 	ui.list.Size = UDim2.new(1, -32, 1, -112)
-	if ui.scrollBar then
-		ui.scrollBar.Position = UDim2.new(1, -14, 0, 104)
-		ui.scrollBar.Size = UDim2.new(0, 10, 1, -112)
-	end
+
 	ui.pager = pager
 	ui.pageFirst = pager:FindFirstChild("First")
 	ui.pagePrev = pager:FindFirstChild("Prev")
@@ -5658,16 +5531,12 @@ NAmanage.Commands_InitCategories = function()
 	menu.Visible = false
 	empty.Visible = false
 	const arrow = button:FindFirstChild("Arrow")
-	const bar = cont:FindFirstChild("CustomScrollBar")
 	NAlib.connect("NA_CommandCategories", menu:GetPropertyChangedSignal("Visible"):Connect(function()
 		if menu.Visible then
 			ui.listShown = list.Visible
-			ui.barShown = bar and bar.Visible
 			list.Visible = false
-			if bar then bar.Visible = false end
 		else
 			list.Visible = ui.listShown ~= false
-			if bar then bar.Visible = ui.barShown == true end
 		end
 		if arrow then arrow.Text = menu.Visible and "^" or "v" end
 		empty.Visible = ui.noMatch == true and not menu.Visible

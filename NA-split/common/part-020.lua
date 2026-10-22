@@ -1082,139 +1082,12 @@ NAmanage.EnsurePluginsWindow = NAmanage.EnsurePluginsWindow or function()
 		NAUIMANAGER.PluginsFilter = NAUIMANAGER.PluginsContainer and NAUIMANAGER.PluginsContainer:FindFirstChild("Filter")
 		const container = NAUIMANAGER.PluginsContainer
 		const list = NAUIMANAGER.PluginsList
-		if container and list and container:IsA("GuiObject") and list:IsA("ScrollingFrame") then
-			const function skin(obj, radius, strokeColor)
-				if not obj then return end
-				if not obj:FindFirstChildWhichIsA("UICorner") then
-					const corner = InstanceNew("UICorner", obj)
-					corner.CornerRadius = UDim.new(0, 6)
-				end
-				if strokeColor and not obj:FindFirstChildWhichIsA("UIStroke") then
-					const stroke = InstanceNew("UIStroke", obj)
-					stroke.Thickness = 1
-					stroke.Transparency = 0.75
-					stroke.Color = strokeColor
-				end
+		if list then
+			list.ScrollingDirection = Enum.ScrollingDirection.XY
+			if NAmanage.CreateCustomScrollbar then
+				NAmanage.CreateCustomScrollbar(list)
+				NAmanage.CreateCustomScrollbar(list, { axis = "X" })
 			end
-
-			const function ensureScrollBar(name, axis)
-				const horizontal = axis == "X"
-				local bar = container:FindFirstChild(name)
-				if not (bar and bar:IsA("GuiObject")) then
-					bar = InstanceNew("Frame", container)
-					bar.Name = name
-					bar.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
-					bar.BackgroundTransparency = 0.08
-					bar.BorderSizePixel = 0
-					bar.Visible = false
-					bar.ZIndex = 35
-					skin(bar, 7, NAUISTROKER or Color3.fromRGB(155, 100, 255))
-				end
-				bar.AnchorPoint = Vector2.new(0, 0)
-				if horizontal then
-					bar.Position = UDim2.new(list.Position.X.Scale, list.Position.X.Offset, 1, -18)
-					bar.Size = UDim2.new(list.Size.X.Scale, list.Size.X.Offset, 0, 16)
-				else
-					bar.Position = UDim2.new(1, -18, list.Position.Y.Scale, list.Position.Y.Offset)
-					bar.Size = UDim2.new(0, 16, list.Size.Y.Scale, list.Size.Y.Offset)
-				end
-
-				const upName = horizontal and "Left" or "Up"
-				const downName = horizontal and "Right" or "Down"
-				local upButton = bar:FindFirstChild(upName)
-				if not (upButton and upButton:IsA("TextButton")) then
-					upButton = InstanceNew("TextButton", bar)
-					upButton.Name = upName
-					upButton.AutoButtonColor = false
-					upButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-					upButton.BackgroundTransparency = 0.15
-					upButton.BorderSizePixel = 0
-					upButton.Font = Enum.Font.GothamBold
-					upButton.Text = horizontal and "<" or "^"
-					upButton.TextColor3 = Color3.fromRGB(245, 245, 250)
-					upButton.TextSize = 10
-					upButton.ZIndex = 36
-					skin(upButton, 5)
-				end
-
-				local downButton = bar:FindFirstChild(downName)
-				if not (downButton and downButton:IsA("TextButton")) then
-					downButton = InstanceNew("TextButton", bar)
-					downButton.Name = downName
-					downButton.AutoButtonColor = false
-					downButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-					downButton.BackgroundTransparency = 0.15
-					downButton.BorderSizePixel = 0
-					downButton.Font = Enum.Font.GothamBold
-					downButton.Text = horizontal and ">" or "v"
-					downButton.TextColor3 = Color3.fromRGB(245, 245, 250)
-					downButton.TextSize = 10
-					downButton.ZIndex = 36
-					skin(downButton, 5)
-				end
-
-				local track = bar:FindFirstChild("Track")
-				if not (track and track:IsA("GuiObject")) then
-					track = InstanceNew("Frame", bar)
-					track.Name = "Track"
-					track.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-					track.BackgroundTransparency = 0.2
-					track.BorderSizePixel = 0
-					track.ZIndex = 36
-					skin(track, 5)
-				end
-
-				local thumb = track:FindFirstChild("Thumb")
-				if not (thumb and thumb:IsA("GuiObject")) then
-					thumb = InstanceNew("Frame", track)
-					thumb.Name = "Thumb"
-					thumb.BackgroundColor3 = NAUISTROKER or Color3.fromRGB(155, 100, 255)
-					thumb.BackgroundTransparency = 0.12
-					thumb.BorderSizePixel = 0
-					thumb.ZIndex = 37
-					skin(thumb, 5)
-				end
-
-				if horizontal then
-					upButton.Position = UDim2.new(0, 0, 0, 0)
-					upButton.Size = UDim2.new(0, 16, 1, 0)
-					downButton.AnchorPoint = Vector2.new(1, 0)
-					downButton.Position = UDim2.new(1, 0, 0, 0)
-					downButton.Size = UDim2.new(0, 16, 1, 0)
-					track.Position = UDim2.new(0, 18, 0, 0)
-					track.Size = UDim2.new(1, -36, 1, 0)
-				else
-					upButton.Position = UDim2.new(0, 0, 0, 0)
-					upButton.Size = UDim2.new(1, 0, 0, 16)
-					downButton.AnchorPoint = Vector2.new(0, 1)
-					downButton.Position = UDim2.new(0, 0, 1, 0)
-					downButton.Size = UDim2.new(1, 0, 0, 16)
-					track.Position = UDim2.new(0, 0, 0, 18)
-					track.Size = UDim2.new(1, 0, 1, -36)
-				end
-				return bar, upButton, downButton, track, thumb
-			end
-
-			local vBar, vUp, vDown, vTrack, vThumb = ensureScrollBar("CustomScrollBar", "Y")
-			local hBar, hLeft, hRight, hTrack, hThumb = ensureScrollBar("CustomHorizontalScrollBar", "X")
-			NAUIMANAGER.PluginsCustomScrollBar = vBar
-			NAUIMANAGER.PluginsCustomScrollUp = vUp
-			NAUIMANAGER.PluginsCustomScrollDown = vDown
-			NAUIMANAGER.PluginsCustomScrollTrack = vTrack
-			NAUIMANAGER.PluginsCustomScrollThumb = vThumb
-			NAUIMANAGER.PluginsCustomHorizontalScrollBar = hBar
-			NAUIMANAGER.PluginsCustomScrollLeft = hLeft
-			NAUIMANAGER.PluginsCustomScrollRight = hRight
-			NAUIMANAGER.PluginsCustomHorizontalScrollTrack = hTrack
-			NAUIMANAGER.PluginsCustomHorizontalScrollThumb = hThumb
-			pcall(function()
-				list.Active = true
-				list.ScrollingDirection = Enum.ScrollingDirection.XY
-				list.ScrollBarThickness = 0
-				list.ScrollBarImageTransparency = 1
-				list.VerticalScrollBarInset = Enum.ScrollBarInset.None
-				list.HorizontalScrollBarInset = Enum.ScrollBarInset.None
-			end)
 		end
 	end
 	return frame
@@ -2469,6 +2342,11 @@ do
 		return scale;
 	end;
 
+	function registry.getTrackSize(axis, track)
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(track) or registry.getScale());
+		return math.max(0, (axis == "X" and track.AbsoluteSize.X or track.AbsoluteSize.Y) / scale);
+	end;
+
 	function registry.refreshByTarget(frame)
 		if not frame then
 			return;
@@ -2594,7 +2472,9 @@ do
 					return math.max(0, result);
 				end;
 			end;
-			return math.max(ctrl.getVisibleSpace(target), tonumber((ctrl.axis == "X" and target.CanvasSize.X or target.CanvasSize.Y).Offset) or 0);
+			const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(target) or registry.getScale());
+			const canvas = target.AbsoluteCanvasSize;
+			return math.max(ctrl.getVisibleSpace(target), (ctrl.axis == "X" and canvas.X or canvas.Y) / scale);
 		end;
 
 		function ctrl.getPosition(target)
@@ -2685,6 +2565,8 @@ do
 		end;
 
 		function ctrl.hide()
+			ctrl.stopArrowHold();
+			ctrl.stopThumbDrag();
 			ctrl._lastScrollMetrics = nil;
 			const widgets = ctrl.getWidgets();
 			if widgets and widgets.bar then
@@ -2779,8 +2661,8 @@ do
 			local visible = ctrl.getVisibleSpace(target);
 			local total = math.max(visible, ctrl.getTotalSpace(target));
 			local maxPos = math.max(0, total - visible);
-			local trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-			local canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+			local trackSize = registry.getTrackSize(ctrl.axis, track);
+			local canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 			if canScroll and ctrl.fitTargetToBar(target, widgets, true) then
 				if updateCanvasSize then
 					pcall(updateCanvasSize, target, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil);
@@ -2791,8 +2673,8 @@ do
 				visible = ctrl.getVisibleSpace(target);
 				total = math.max(visible, ctrl.getTotalSpace(target));
 				maxPos = math.max(0, total - visible);
-				trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-				canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+				trackSize = registry.getTrackSize(ctrl.axis, track);
+				canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 			end;
 			if not canScroll and ctrl.fitTargetToBar(target, widgets, false) then
 				if updateCanvasSize then
@@ -2801,8 +2683,8 @@ do
 				visible = ctrl.getVisibleSpace(target);
 				total = math.max(visible, ctrl.getTotalSpace(target));
 				maxPos = math.max(0, total - visible);
-				trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-				canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+				trackSize = registry.getTrackSize(ctrl.axis, track);
+				canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 				if canScroll and ctrl.fitTargetToBar(target, widgets, true) then
 					if updateCanvasSize then
 						pcall(updateCanvasSize, target, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil);
@@ -2810,8 +2692,8 @@ do
 					visible = ctrl.getVisibleSpace(target);
 					total = math.max(visible, ctrl.getTotalSpace(target));
 					maxPos = math.max(0, total - visible);
-					trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-					canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+					trackSize = registry.getTrackSize(ctrl.axis, track);
+					canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 				end;
 			end;
 			bar.Visible = canScroll;
@@ -2844,8 +2726,8 @@ do
 			visible = tonumber(visible) or ctrl.getVisibleSpace(target);
 			total = tonumber(total) or math.max(visible, ctrl.getTotalSpace(target));
 			maxPos = tonumber(maxPos) or math.max(0, total - visible);
-			trackSize = tonumber(trackSize) or math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-			if maxPos <= 1 or visible <= 0 or trackSize <= 0 then
+			trackSize = tonumber(trackSize) or registry.getTrackSize(ctrl.axis, track);
+			if maxPos <= 0.5 or visible <= 0 or trackSize <= 0 then
 				return false;
 			end;
 			const currentPos = math.clamp(tonumber(ctrl.getPosition(target)) or 0, 0, maxPos);
@@ -2859,7 +2741,7 @@ do
 			const minThumb = tonumber(ctrl.config.minThumb) or (IsOnMobile and 28 or 18);
 				local thumbMainSize = trackSize;
 				if total > 0 then
-					const maxThumb = math.max(1, trackSize);
+					const maxThumb = math.max(1, trackSize - 1);
 					const minSafe = math.min(math.max(1, minThumb), maxThumb);
 					const rawThumb = trackSize * (visible / total);
 					thumbMainSize = math.floor(math.clamp(rawThumb, minSafe, maxThumb) + 0.5);
@@ -3187,440 +3069,316 @@ do
 		end
 	end
 
-	const function settingsWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.SettingsCustomScrollBar,
-			upButton = mgr.SettingsCustomScrollUp,
-			downButton = mgr.SettingsCustomScrollDown,
-			track = mgr.SettingsCustomScrollTrack,
-			thumb = mgr.SettingsCustomScrollThumb
-		};
-	end;
 
-	const function chatWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.ChatCustomScrollBar,
-			upButton = mgr.ChatCustomScrollUp,
-			downButton = mgr.ChatCustomScrollDown,
-			track = mgr.ChatCustomScrollTrack,
-			thumb = mgr.ChatCustomScrollThumb
-		};
-	end;
+	registry.frames = registry.frames or {}
+	registry.nextId = registry.nextId or 0
 
-	const function commandsWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.CommandsCustomScrollBar,
-			upButton = mgr.CommandsCustomScrollUp,
-			downButton = mgr.CommandsCustomScrollDown,
-			track = mgr.CommandsCustomScrollTrack,
-			thumb = mgr.CommandsCustomScrollThumb
-		};
-	end;
-
-	const function commandKeybindWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.CommandKeybindsCustomScrollBar,
-			upButton = mgr.CommandKeybindsCustomScrollUp,
-			downButton = mgr.CommandKeybindsCustomScrollDown,
-			track = mgr.CommandKeybindsCustomScrollTrack,
-			thumb = mgr.CommandKeybindsCustomScrollThumb
-		};
-	end;
-
-	const function waypointWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.WaypointCustomScrollBar,
-			upButton = mgr.WaypointCustomScrollUp,
-			downButton = mgr.WaypointCustomScrollDown,
-			track = mgr.WaypointCustomScrollTrack,
-			thumb = mgr.WaypointCustomScrollThumb
-		};
-	end;
-
-	const function bindersWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.BindersCustomScrollBar,
-			upButton = mgr.BindersCustomScrollUp,
-			downButton = mgr.BindersCustomScrollDown,
-			track = mgr.BindersCustomScrollTrack,
-			thumb = mgr.BindersCustomScrollThumb
-		};
-	end;
-
-	const function consoleWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.ConsoleCustomScrollBar,
-			upButton = mgr.ConsoleCustomScrollUp,
-			downButton = mgr.ConsoleCustomScrollDown,
-			track = mgr.ConsoleCustomScrollTrack,
-			thumb = mgr.ConsoleCustomScrollThumb
-		};
-	end;
-
-	const function scriptHubWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.ScriptHubContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	const function scaleOf(obj)
+		return math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(obj) or registry.getScale())
+	end
+	const function set(obj, key, value)
+		if obj[key] ~= value then obj[key] = value end
+	end
+	const function overlayParent(target)
+		local parent = target.Parent
+		while parent and parent:IsA("GuiObject") and (parent:FindFirstChildOfClass("UIListLayout") or parent:FindFirstChildOfClass("UIGridLayout") or parent:FindFirstChildOfClass("UIPageLayout")) do
+			parent = parent.Parent
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		return parent
+	end
+	const function makeWidgets(parent, axis)
+		const horizontal = axis == "X"
+		const accent = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+		const function make(class, owner, name, color)
+			const obj = InstanceNew(class)
+			obj.Name = name
+			obj.BorderSizePixel = 0
+			obj.BackgroundColor3 = color
+			obj.BackgroundTransparency = 0.12
+			if obj:IsA("TextButton") then
+				obj.AutoButtonColor = false
+				obj.Text = ""
+				obj.TextColor3 = Color3.fromRGB(232, 234, 242)
+				obj.TextSize = 13
+				obj.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+			end
+			const corner = InstanceNew("UICorner", obj)
+			corner.CornerRadius = UDim.new(0, 4)
+			obj.Parent = owner
+			return obj
+		end
+		const bar = make("Frame", parent, horizontal and "CustomHorizontalScrollBar" or "CustomScrollBar", Color3.fromRGB(21, 22, 29))
+		bar.Visible = false
+		bar.ClipsDescendants = true
+		const stroke = InstanceNew("UIStroke", bar)
+		stroke.Name = "UIStroker"
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = accent
+		stroke.Thickness = 1
+		stroke.Transparency = 0.35
+		const up = make("TextButton", bar, horizontal and "Left" or "Up", Color3.fromRGB(31, 32, 42))
+		const down = make("TextButton", bar, horizontal and "Right" or "Down", Color3.fromRGB(31, 32, 42))
+		up.Text = horizontal and "<" or "^"
+		down.Text = horizontal and ">" or "v"
+		const track = make("TextButton", bar, "Track", Color3.fromRGB(23, 24, 31))
+		const thumb = make("TextButton", track, "Thumb", accent)
+		thumb.BackgroundTransparency = 0.05
+		return { bar = bar, upButton = up, downButton = down, track = track, thumb = thumb }
 	end
 
-	const function subplaceViewerWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.SubplaceViewerContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	function registry.layout(rec)
+		if rec.dead or rec.layoutBusy or not rec.target.Parent or not rec.holder or not rec.widgets.Y or not rec.widgets.X then return end
+		rec.layoutBusy = true
+		const target = rec.target
+		const parent = overlayParent(target)
+		if not parent then rec.layoutBusy = false return end
+		if rec.holder.Parent ~= parent then rec.holder.Parent = parent end
+		const scale = scaleOf(target)
+		if not target.Parent:IsA("GuiBase2d") then rec.layoutBusy = false return end
+		const parentSize = target.Parent:IsA("ScrollingFrame") and target.Parent.AbsoluteCanvasSize or target.Parent.AbsoluteSize
+		const width = math.max(0, parentSize.X / scale * rec.size.X.Scale + rec.size.X.Offset)
+		const height = math.max(0, parentSize.Y / scale * rec.size.Y.Scale + rec.size.Y.Offset)
+		const vp = NAmanage.ExecutorWindowSizing and NAmanage.ExecutorWindowSizing.GetLogicalViewport()
+		const compact = IsOnMobile or (vp and NAmanage.ExecutorWindowSizing.IsTouchCompact(vp)) or Services.UserInputService.TouchEnabled and not Services.UserInputService.MouseEnabled
+		const thick = compact and (vp and vp.Y < 400 and 16 or 24) or 14
+		const vSize = math.min(thick, math.max(4, width * 0.22))
+		const hSize = math.min(thick, math.max(4, height * 0.22))
+		const direction = target.ScrollingDirection
+		const allowY = direction ~= Enum.ScrollingDirection.X
+		const allowX = direction ~= Enum.ScrollingDirection.Y
+		local needY, needX = false, false
+		for _ = 1, 2 do
+			const yView = rec.Y.config.getVisibleSpace and rec.Y.getVisibleSpace(target) or math.max(0, height - (needX and hSize + 2 or 0))
+			const xView = rec.X.config.getVisibleSpace and rec.X.getVisibleSpace(target) or math.max(0, width - (needY and vSize + 2 or 0))
+			needY = allowY and rec.Y.getTotalSpace(target) - yView > 0.5
+			needX = allowX and rec.X.getTotalSpace(target) - xView > 0.5
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		const reserveX = needY and vSize + 2 or 0
+		const reserveY = needX and hSize + 2 or 0
+		rec.appliedSize = UDim2.new(rec.size.X.Scale, rec.size.X.Offset - reserveX, rec.size.Y.Scale, rec.size.Y.Offset - reserveY)
+		rec.appliedPosition = UDim2.new(rec.position.X.Scale, rec.position.X.Offset - reserveX * target.AnchorPoint.X, rec.position.Y.Scale, rec.position.Y.Offset - reserveY * target.AnchorPoint.Y)
+		set(target, "Size", rec.appliedSize)
+		set(target, "Position", rec.appliedPosition)
+		const holderScale = scaleOf(rec.holder)
+		const ratio = scale / holderScale
+		const parentPos = parent:IsA("GuiBase2d") and parent.AbsolutePosition or Vector2.zero
+		const pos = (target.AbsolutePosition - parentPos) / holderScale
+		set(rec.holder, "Position", UDim2.fromOffset(pos.X, pos.Y))
+		set(rec.holder, "Size", UDim2.fromOffset(width * ratio, height * ratio))
+		const z = math.max(target.ZIndex, target.Parent:IsA("GuiObject") and target.Parent.ZIndex or 1) + 3
+		set(rec.holder, "ZIndex", z)
+		for _, axis in { "Y", "X" } do
+			const widgets = rec.widgets[axis]
+			const horizontal = axis == "X"
+			const cross = (horizontal and hSize or vSize) * ratio
+			const length = math.max(0, horizontal and width - reserveX or height - reserveY) * ratio
+			const arrow = math.min(cross, length / 3)
+			set(widgets.bar, "Position", horizontal and UDim2.fromOffset(0, height * ratio - cross) or UDim2.fromOffset(width * ratio - cross, 0))
+			set(widgets.bar, "Size", horizontal and UDim2.fromOffset(length, cross) or UDim2.fromOffset(cross, length))
+			set(widgets.upButton, "Size", horizontal and UDim2.new(0, arrow, 1, 0) or UDim2.new(1, 0, 0, arrow))
+			set(widgets.downButton, "Position", horizontal and UDim2.new(1, -arrow, 0, 0) or UDim2.new(0, 0, 1, -arrow))
+			set(widgets.downButton, "Size", widgets.upButton.Size)
+			set(widgets.track, "Position", horizontal and UDim2.fromOffset(arrow, 0) or UDim2.fromOffset(0, arrow))
+			set(widgets.track, "Size", horizontal and UDim2.new(1, -arrow * 2, 1, 0) or UDim2.new(1, 0, 1, -arrow * 2))
+			set(widgets.bar, "ZIndex", z)
+			set(widgets.upButton, "ZIndex", z + 1)
+			set(widgets.downButton, "ZIndex", z + 1)
+			set(widgets.track, "ZIndex", z + 1)
+			set(widgets.thumb, "ZIndex", z + 2)
+			rec[axis].config.minThumb = (compact and 28 or 18) * ratio
+		end
+		rec.layoutBusy = false
 	end
 
-	const function serverListWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.ServerListContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	function registry.detach(target, restore)
+		const rec = registry.frames[target]
+		if not rec then return end
+		rec.dead = true
+		registry.frames[target] = nil
+		disconnectAll(rec.conns)
+		disconnectAll(rec.ancestors)
+		for _, axis in { "Y", "X" } do
+			const ctrl = rec[axis]
+			registry.controllers[ctrl.name] = nil
+			ctrl.disconnectTarget()
+			disconnectAll(ctrl._widgetConns)
+			ctrl.config = {}
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		if rec.holder then rec.holder:Destroy() end
+		if restore and target.Parent then
+			target.Size, target.Position = rec.size, rec.position
+			target.ScrollBarThickness = rec.nativeThickness
+			target.ScrollBarImageTransparency = rec.nativeTransparency
+			target.Active = rec.nativeActive
+			target.VerticalScrollBarInset = rec.nativeVerticalInset
+			target.HorizontalScrollBarInset = rec.nativeHorizontalInset
+		end
 	end
 
-	const function pluginsWidgets(axis)
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		if axis == "X" then
-			return {
-				bar = mgr.PluginsCustomHorizontalScrollBar,
-				upButton = mgr.PluginsCustomScrollLeft,
-				downButton = mgr.PluginsCustomScrollRight,
-				track = mgr.PluginsCustomHorizontalScrollTrack,
-				thumb = mgr.PluginsCustomHorizontalScrollThumb
-			};
-		end;
-		return {
-			bar = mgr.PluginsCustomScrollBar,
-			upButton = mgr.PluginsCustomScrollUp,
-			downButton = mgr.PluginsCustomScrollDown,
-			track = mgr.PluginsCustomScrollTrack,
-			thumb = mgr.PluginsCustomScrollThumb
-		};
-	end;
-
-	const function alignBarToTarget(_, target, widgets)
-		const bar = widgets and widgets.bar;
-		if not (target and bar and bar.Parent and target.Parent == bar.Parent) then
-			return;
-		end;
-		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(bar.Parent) or 1;
-		if not scale or scale <= 0 then
-			scale = 1;
-		end;
-		const parentY = bar.Parent.AbsolutePosition and bar.Parent.AbsolutePosition.Y or 0;
-		const offsetY = math.floor(((((target.AbsolutePosition and target.AbsolutePosition.Y) or parentY) - parentY) / scale) + 0.5);
-		const height = math.max(0, math.floor((((target.AbsoluteSize and target.AbsoluteSize.Y) or 0) / scale) + 0.5));
-		bar.Position = UDim2.new(bar.Position.X.Scale, bar.Position.X.Offset, 0, offsetY);
-		bar.Size = UDim2.new(bar.Size.X.Scale, bar.Size.X.Offset, 0, height);
-	end;
-
-	const function alignHorizontalBarToTarget(_, target, widgets)
-		const bar = widgets and widgets.bar;
-		if not (target and bar and bar.Parent and target.Parent == bar.Parent) then
-			return;
-		end;
-		bar.Position = UDim2.new(target.Position.X.Scale, target.Position.X.Offset, bar.Position.Y.Scale, bar.Position.Y.Offset);
-		bar.Size = UDim2.new(target.Size.X.Scale, target.Size.X.Offset, bar.Size.Y.Scale, bar.Size.Y.Offset);
-	end;
-
-	NAmanage.SettingsScroll = registry.create("settings", {
-		getWidgets = settingsWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.SettingsList or nil;
-		end,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("SettingsFrame")
+	function registry.attach(target, config)
+		if registry.dead or not isScrollingFrame(target) or target:GetAttribute("NACustomScrollSkip") == true then return nil end
+		config = type(config) == "table" and config or {}
+		const axis = config.axis == "X" and "X" or "Y"
+		local rec = registry.frames[target]
+		if not rec then
+			rec = { target = target, size = target.Size, position = target.Position, nativeThickness = target.ScrollBarThickness, nativeTransparency = target.ScrollBarImageTransparency, nativeActive = target.Active, nativeVerticalInset = target.VerticalScrollBarInset, nativeHorizontalInset = target.HorizontalScrollBarInset, conns = {}, ancestors = {}, widgets = {} }
+			registry.nextId += 1
+			const id = registry.nextId
+			for _, key in { "Y", "X" } do
+				rec[key] = registry.create("auto_scroll_"..id.."_"..key, {
+					axis = key,
+					getWidgets = function() return rec.widgets[key] end,
+					getTarget = function() return target end,
+					layoutForTarget = function() registry.layout(rec) end,
+					isActive = function()
+						return not rec.dead and target.ScrollingEnabled and target:GetAttribute("NACustomScrollSkip") ~= true
+							and (key == "X" and target.ScrollingDirection ~= Enum.ScrollingDirection.Y or key == "Y" and target.ScrollingDirection ~= Enum.ScrollingDirection.X)
+					end,
+				})
+			end
+			registry.frames[target] = rec
+			const holder = InstanceNew("Frame")
+			rec.holder = holder
+			holder.Name = "NA_Scrollbars"
+			holder.BackgroundTransparency = 1
+			holder.BorderSizePixel = 0
+			holder:SetAttribute("NACustomScrollOverlay", true)
+			for _, key in { "Y", "X" } do rec.widgets[key] = makeWidgets(holder, key) end
+			const function refresh()
+				if not rec.dead then
+					rec.Y.scheduleRefresh()
+					rec.X.scheduleRefresh()
+				end
+			end
+			rec.refresh = refresh
+			const function ancestors()
+				disconnectAll(rec.ancestors)
+				local parent = target.Parent
+				while parent do
+					if parent:IsA("GuiObject") then
+						table.insert(rec.ancestors, parent:GetPropertyChangedSignal("Visible"):Connect(refresh))
+					elseif parent:IsA("ScreenGui") then
+						table.insert(rec.ancestors, parent:GetPropertyChangedSignal("Enabled"):Connect(refresh))
+					end
+					parent = parent.Parent
+				end
+			end
+			table.insert(rec.conns, target:GetPropertyChangedSignal("Size"):Connect(function()
+				if target.Size ~= rec.appliedSize then rec.size = target.Size refresh() end
+			end))
+			table.insert(rec.conns, target:GetPropertyChangedSignal("Position"):Connect(function()
+				if target.Position ~= rec.appliedPosition then rec.position = target.Position refresh() end
+			end))
+			for _, prop in { "AbsoluteSize", "AbsolutePosition", "AbsoluteCanvasSize", "Visible", "ScrollingDirection", "ScrollingEnabled", "ZIndex" } do
+				table.insert(rec.conns, target:GetPropertyChangedSignal(prop):Connect(refresh))
+			end
+			for _, prop in { "ScrollBarThickness", "ScrollBarImageTransparency" } do
+				table.insert(rec.conns, target:GetPropertyChangedSignal(prop):Connect(function()
+					if not rec.dead then rec.Y.applyTargetDefaults(target) end
+				end))
+			end
+			table.insert(rec.conns, target:GetAttributeChangedSignal("NACustomScrollSkip"):Connect(refresh))
+			table.insert(rec.conns, target.AncestryChanged:Connect(function()
+				if rec.dead then return end
+				if not target.Parent then registry.detach(target, false) return end
+				if registry.root and not target:IsDescendantOf(registry.root) then registry.detach(target, true) return end
+				ancestors()
+				refresh()
+			end))
+			table.insert(rec.conns, target.Destroying:Connect(function() registry.detach(target, false) end))
+			ancestors()
+			holder.Parent = overlayParent(target)
+			rec.Y.install()
+			rec.X.install()
 		end
-	});
-
-	NAmanage.ChatScroll = registry.create("chat", {
-		getWidgets = chatWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.chatLogs or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("chatLogsFrame")
+		const ctrl = rec[axis]
+		for key, value in config do
+			if key ~= "axis" and key ~= "getWidgets" and key ~= "getTarget" and key ~= "layoutForTarget" then ctrl.config[key] = value end
 		end
-	});
+		ctrl.step = config.step or ctrl.step
+		ctrl.scheduleRefresh()
+		return ctrl
+	end
 
-	const function naChatMessageWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.NAchatMessageCustomScrollBar,
-			upButton = mgr.NAchatMessageCustomScrollUp,
-			downButton = mgr.NAchatMessageCustomScrollDown,
-			track = mgr.NAchatMessageCustomScrollTrack,
-			thumb = mgr.NAchatMessageCustomScrollThumb
-		};
-	end;
-
-	const function naChatUsersWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.NAchatUsersCustomScrollBar,
-			upButton = mgr.NAchatUsersCustomScrollUp,
-			downButton = mgr.NAchatUsersCustomScrollDown,
-			track = mgr.NAchatUsersCustomScrollTrack,
-			thumb = mgr.NAchatUsersCustomScrollThumb
-		};
-	end;
-
-	NAmanage.NAChatMessagesScroll = registry.create("na_chat_messages", {
-		getWidgets = naChatMessageWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAchatChatScroll or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame;
-			return frame and frame.Visible == true;
+	function registry.install(root)
+		if registry.root == root then return registry end
+		registry.dead = false
+		if registry.rootConn then registry.rootConn:Disconnect() end
+		registry.root = root
+		if not root then return registry end
+		const function attach(obj)
+			if obj:IsA("ScrollingFrame") then registry.attach(obj) end
 		end
-	});
+		registry.rootConn = root.DescendantAdded:Connect(function(obj)
+			if obj:IsA("ScrollingFrame") then
+				Defer(function()
+					if registry.root == root and obj:IsDescendantOf(root) then attach(obj) end
+				end)
+			end
+		end)
+		for _, obj in root:GetDescendants() do attach(obj) end
+		return registry
+	end
 
-	NAmanage.NAChatUsersScroll = registry.create("na_chat_users", {
-		getWidgets = naChatUsersWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAchatUsersScroll or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame;
-			return frame and frame.Visible == true;
+	function registry.destroy()
+		registry.dead = true
+		if registry.rootConn then registry.rootConn:Disconnect() registry.rootConn = nil end
+		registry.root = nil
+		const targets = {}
+		for target in registry.frames do table.insert(targets, target) end
+		for _, target in targets do registry.detach(target, true) end
+		for name, ctrl in registry.controllers do
+			ctrl.disconnectTarget()
+			disconnectAll(ctrl._widgetConns)
+			ctrl.config = {}
+			registry.controllers[name] = nil
 		end
-	});
+		table.clear(registry._byTarget)
+	end
 
-	NAmanage.CommandsScroll = registry.create("commands", {
-		getWidgets = commandsWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.commandsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("commandsFrame")
+	const function route(target)
+		local current = target
+		const proxy = {}
+		proxy.setTarget = function(nextTarget)
+			current = nextTarget
+			return registry.attach(current)
 		end
-	});
-
-	NAmanage.CommandKeybindsScroll = registry.create("command_keybinds", {
-		getWidgets = commandKeybindWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.CommandKeybindsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("CommandKeybindsFrame")
+		proxy.applyPageDefaults = function(page)
+			const ctrl = registry.attach(page)
+			if ctrl then ctrl.applyTargetDefaults(page) end
 		end
-	});
-
-	NAmanage.WaypointScroll = registry.create("waypoints", {
-		getWidgets = waypointWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.WaypointList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("WaypointFrame")
+		for _, method in { "install", "refresh", "scheduleRefresh", "hide", "stopArrowHold", "stopThumbDrag" } do
+			proxy[method] = function(...)
+				const ctrl = registry.attach(current)
+				if ctrl then return ctrl[method](...) end
+			end
 		end
-	});
+		return proxy
+	end
 
-	NAmanage.BindersScroll = registry.create("binders", {
-		getWidgets = bindersWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.BindersList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("BindersFrame")
-		end
-	});
-
-	NAmanage.ConsoleScroll = registry.create("console", {
-		getWidgets = consoleWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAconsoleLogs or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("NAconsoleFrame")
-		end
-	});
-
-	NAmanage.ScriptHubScroll = registry.create("script_hub", {
-		getWidgets = scriptHubWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.ScriptHubContainer
-			return container and container:FindFirstChild("Results") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("ScriptHubFrame")
-		end
-	})
-
-	NAmanage.SubplaceViewerScroll = registry.create("subplace_viewer", {
-		getWidgets = subplaceViewerWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.SubplaceViewerContainer
-			return container and container:FindFirstChild("List") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("SubplaceViewerFrame")
-		end
-	})
-
-	NAmanage.ServerListScroll = registry.create("server_list", {
-		getWidgets = serverListWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.ServerListContainer
-			return container and container:FindFirstChild("List") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("ServerListFrame")
-		end
-	})
-
-	NAmanage.PluginsScroll = registry.create("plugins_v", {
-		getWidgets = function()
-			return pluginsWidgets("Y");
-		end,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.PluginsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("PluginsFrame")
-		end
-	});
-
-	NAmanage.PluginsHorizontalScroll = registry.create("plugins_h", {
-		axis = "X",
-		getWidgets = function()
-			return pluginsWidgets("X");
-		end,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.PluginsList or nil;
-		end,
-		layoutForTarget = alignHorizontalBarToTarget,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("PluginsFrame")
-		end,
-		step = 96
-	});
-end;
-if NAmanage.SettingsScroll and NAmanage.SettingsScroll.install then
-	NAmanage.SettingsScroll.install();
-end;
-if NAmanage.ChatScroll and NAmanage.ChatScroll.install then
-	NAmanage.ChatScroll.install();
-end;
-if NAmanage.NAChatMessagesScroll and NAmanage.NAChatMessagesScroll.install then
-	NAmanage.NAChatMessagesScroll.install();
-end;
-if NAmanage.NAChatUsersScroll and NAmanage.NAChatUsersScroll.install then
-	NAmanage.NAChatUsersScroll.install();
-end;
-if NAmanage.CommandsScroll and NAmanage.CommandsScroll.install then
-	NAmanage.CommandsScroll.install();
-end;
-if NAmanage.CommandKeybindsScroll and NAmanage.CommandKeybindsScroll.install then
-	NAmanage.CommandKeybindsScroll.install();
-end;
-if NAmanage.WaypointScroll and NAmanage.WaypointScroll.install then
-	NAmanage.WaypointScroll.install();
-end;
-if NAmanage.BindersScroll and NAmanage.BindersScroll.install then
-	NAmanage.BindersScroll.install();
-end;
-if NAmanage.ConsoleScroll and NAmanage.ConsoleScroll.install then
-	NAmanage.ConsoleScroll.install();
-end;
-if NAmanage.ScriptHubScroll and NAmanage.ScriptHubScroll.install then
-	NAmanage.ScriptHubScroll.install();
-end;
-if NAmanage.SubplaceViewerScroll and NAmanage.SubplaceViewerScroll.install then
-	NAmanage.SubplaceViewerScroll.install();
-end;
-if NAmanage.PluginsScroll and NAmanage.PluginsScroll.install then
-	NAmanage.PluginsScroll.install();
-end;
-if NAmanage.PluginsHorizontalScroll and NAmanage.PluginsHorizontalScroll.install then
-	NAmanage.PluginsHorizontalScroll.install();
+	NAmanage.CreateCustomScrollbar = registry.attach
+	NAmanage.InstallCustomScrollbars = registry.install
+	if isScrollingFrame(NAUIMANAGER.SettingsTabs) then
+		NAUIMANAGER.SettingsTabs:SetAttribute("NACustomScrollSkip", true)
+	end
+	registry.install(NAStuff.NASCREENGUI)
+	NAmanage.SettingsScroll = route(NAUIMANAGER.SettingsList)
+	for name, target in {
+		ChatScroll = NAUIMANAGER.chatLogs,
+		NAChatMessagesScroll = NAUIMANAGER.NAchatChatScroll,
+		NAChatUsersScroll = NAUIMANAGER.NAchatUsersScroll,
+		CommandsScroll = NAUIMANAGER.commandsList,
+		CommandKeybindsScroll = NAUIMANAGER.CommandKeybindsList,
+		WaypointScroll = NAUIMANAGER.WaypointList,
+		BindersScroll = NAUIMANAGER.BindersList,
+		ConsoleScroll = NAUIMANAGER.NAconsoleLogs,
+		ScriptHubScroll = NAUIMANAGER.ScriptHubContainer and NAUIMANAGER.ScriptHubContainer:FindFirstChild("Results"),
+		SubplaceViewerScroll = NAUIMANAGER.SubplaceViewerContainer and NAUIMANAGER.SubplaceViewerContainer:FindFirstChild("List"),
+		ServerListScroll = NAUIMANAGER.ServerListContainer and NAUIMANAGER.ServerListContainer:FindFirstChild("List"),
+		PluginsScroll = NAUIMANAGER.PluginsList,
+	} do NAmanage[name] = registry.attach(target) end
+	NAmanage.PluginsHorizontalScroll = registry.attach(NAUIMANAGER.PluginsList, { axis = "X", step = 96 })
+	NAmanage.RegisterUnloadCleanup("CustomScrollbars", registry.destroy, 100)
 end;
 NAStuff.settingsAllDirty = true;
 NAmanage.markAllTabDirty = function(tabName)
@@ -6166,15 +5924,7 @@ NAmanage.cmdResp = function(center)
 			end
 		end
 
-		const scrollBar = container:FindFirstChild("CustomScrollBar")
-		if scrollBar and scrollBar:IsA("GuiObject") then
-			scrollBar.Position = compact and UDim2.new(1, -17, 0, 27) or UDim2.new(1, -18, 0, 30)
-			scrollBar.Size = compact and UDim2.new(0, 14, 1, -31) or UDim2.new(0, 16, 1, -35)
-			if list and list:IsA("GuiObject") then
-				scrollBar.Position = UDim2.new(scrollBar.Position.X.Scale, scrollBar.Position.X.Offset, list.Position.Y.Scale, list.Position.Y.Offset)
-				scrollBar.Size = UDim2.new(scrollBar.Size.X.Scale, scrollBar.Size.X.Offset, list.Size.Y.Scale, list.Size.Y.Offset)
-			end
-		end
+
 	end
 
 	if center and NAmanage.centerFrame then
