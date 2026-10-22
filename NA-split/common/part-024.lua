@@ -5637,71 +5637,27 @@ NAmanage.Commands_InitCategories = function()
 	const filter = NAUIMANAGER and NAUIMANAGER.commandsFilter
 	const list = NAUIMANAGER and NAUIMANAGER.commandsList
 	const cont = frame and frame:FindFirstChild("Container")
-	if not (cont and filter and list) then return nil end
-	local ui = NAStuff.CommandCategoriesUI
-	if ui and ui.button.Parent == cont then return ui end
-	NAlib.disconnect("NA_CommandCategories")
-	if ui then
-		for _, obj in {ui.button, ui.menu, ui.empty} do
-			pcall(function() obj:Destroy() end)
-		end
+	const button = cont and cont:FindFirstChild("CategoryFilter")
+	const menu = cont and cont:FindFirstChild("CategoryMenu")
+	const empty = cont and cont:FindFirstChild("NoCommands")
+	if not (filter and list and button and button:IsA("TextButton")
+		and menu and menu:IsA("ScrollingFrame") and empty and empty:IsA("TextLabel")) then
+		return nil
 	end
-	ui = {rows = {}; counts = {}}
-	const button = InstanceNew("TextButton")
-	button.Name = "CategoryFilter"
-	button.BackgroundColor3 = filter.BackgroundColor3
-	button.BackgroundTransparency = filter.BackgroundTransparency
-	button.BorderSizePixel = 0
-	button.TextColor3 = filter.TextColor3
-	button.FontFace = filter.FontFace
-	button.TextSize = 14
-	button.Text = "All categories"
-	button.TextXAlignment = Enum.TextXAlignment.Left
-	button.ZIndex = math.max(filter.ZIndex, list.ZIndex) + 20
-	button.Parent = cont
-	const corner = InstanceNew("UICorner", button)
-	corner.CornerRadius = UDim.new(0, 6)
-	const pad = InstanceNew("UIPadding", button)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 24)
-	const arrow = InstanceNew("TextLabel", button)
-	arrow.BackgroundTransparency = 1
-	arrow.Text = "v"
-	arrow.TextColor3 = filter.PlaceholderColor3
-	arrow.FontFace = filter.FontFace
-	arrow.TextSize = 13
-	arrow.Position = UDim2.new(1, 8, 0, 0)
-	arrow.Size = UDim2.new(0, 16, 1, 0)
-	arrow.ZIndex = button.ZIndex + 1
-	const menu = InstanceNew("ScrollingFrame")
-	menu.Name = "CategoryMenu"
-	menu.BackgroundColor3 = filter.BackgroundColor3
-	menu.BackgroundTransparency = 0
-	menu.BorderSizePixel = 0
-	menu.ScrollBarThickness = 4
-	menu.ScrollBarImageColor3 = filter.PlaceholderColor3
-	menu.ScrollingDirection = Enum.ScrollingDirection.Y
-	menu.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	menu.CanvasSize = UDim2.new(0, 0, 0, 0)
+	local ui = NAStuff.CommandCategoriesUI
+	if ui and ui.button == button and ui.menu == menu and ui.empty == empty then
+		return ui
+	end
+	ui = {button = button; menu = menu; empty = empty; rows = {}; counts = {}}
+	for _, cat in NAmanage.CommandCategories do
+		const row = menu:FindFirstChild(cat)
+		if not (row and row:IsA("TextButton")) then return nil end
+		ui.rows[cat] = row
+	end
+	NAlib.disconnect("NA_CommandCategories")
 	menu.Visible = false
-	menu.ZIndex = button.ZIndex + 2
-	menu.Parent = cont
-	const menuRound = InstanceNew("UICorner", menu)
-	menuRound.CornerRadius = UDim.new(0, 6)
-	const layout = InstanceNew("UIListLayout", menu)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	const empty = InstanceNew("TextLabel")
-	empty.Name = "NoCommands"
-	empty.BackgroundTransparency = 1
-	empty.Text = "No matching commands"
-	empty.TextColor3 = filter.PlaceholderColor3
-	empty.FontFace = filter.FontFace
-	empty.TextSize = 14
-	empty.TextWrapped = true
 	empty.Visible = false
-	empty.ZIndex = list.ZIndex + 1
-	empty.Parent = cont
-	ui.button, ui.menu, ui.empty = button, menu, empty
+	const arrow = button:FindFirstChild("Arrow")
 	const bar = cont:FindFirstChild("CustomScrollBar")
 	NAlib.connect("NA_CommandCategories", menu:GetPropertyChangedSignal("Visible"):Connect(function()
 		if menu.Visible then
@@ -5713,28 +5669,12 @@ NAmanage.Commands_InitCategories = function()
 			list.Visible = ui.listShown ~= false
 			if bar then bar.Visible = ui.barShown == true end
 		end
+		if arrow then arrow.Text = menu.Visible and "^" or "v" end
 		empty.Visible = ui.noMatch == true and not menu.Visible
 	end))
 	NAStuff.CommandCategoriesUI = ui
 	NAStuff.CommandCategory = NAStuff.CommandCategory or "All"
-	for idx, cat in NAmanage.CommandCategories do
-		const row = InstanceNew("TextButton")
-		row.Name = cat
-		row.LayoutOrder = idx
-		row.Size = UDim2.new(1, -6, 0, 28)
-		row.BackgroundColor3 = filter.TextColor3
-		row.BackgroundTransparency = 1
-		row.BorderSizePixel = 0
-		row.Text = cat == "All" and "All categories" or cat
-		row.TextColor3 = filter.TextColor3
-		row.FontFace = filter.FontFace
-		row.TextSize = 14
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.ZIndex = menu.ZIndex + 1
-		row.Parent = menu
-		const rowPad = InstanceNew("UIPadding", row)
-		rowPad.PaddingLeft = UDim.new(0, 8)
-		ui.rows[cat] = row
+	for cat, row in ui.rows do
 		NAlib.connect("NA_CommandCategories", row.Activated:Connect(function()
 			NAStuff.CommandCategory = cat
 			menu.Visible = false

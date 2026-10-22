@@ -4615,7 +4615,9 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	local caret = NAStuff.cmdInputSoftCaretFrame
 	local selection = NAStuff.cmdInputSoftSelectionFrame
 	local textLabel = NAStuff.cmdInputSoftTextLabel
-	if not (NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive()) then
+	const boxSize = box.AbsoluteSize
+	if not (NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive())
+		or boxSize.X <= 2 or boxSize.Y <= 0 then
 		if caret then caret.Visible = false end
 		if selection then selection.Visible = false end
 		if textLabel then textLabel.Visible = false end
@@ -4643,7 +4645,7 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	const textWidth = NAmanage.CmdInputMeasureTextWidth(box, text)
 	const displayWidth = NAmanage.CmdInputMeasureTextWidth(box, displayText)
 	const pad = 8
-	const boxWidth = math.max(1, box.AbsoluteSize.X)
+	const boxWidth = boxSize.X
 	const align = box.TextXAlignment
 	const alignWidth = showingPlaceholder and displayWidth or textWidth
 	local baseX = pad
@@ -4674,8 +4676,8 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	end
 	const before = text:sub(1, math.max(0, cursor - 1))
 	const caretOffset = before ~= "" and 1 or 0
-	const caretX = math.clamp(math.floor(baseX + NAmanage.CmdInputMeasureTextWidth(box, before) + caretOffset + 0.5), 1, boxWidth - 2)
-	const caretHeight = math.clamp((tonumber(box.TextSize) or 14) + 6, 12, math.max(12, box.AbsoluteSize.Y - 2))
+	const caretX = math.clamp(math.floor(baseX + NAmanage.CmdInputMeasureTextWidth(box, before) + caretOffset + 0.5), 1, math.max(1, boxWidth - 2))
+	const caretHeight = math.clamp((tonumber(box.TextSize) or 14) + 6, 12, math.max(12, boxSize.Y - 2))
 	caret.Position = UDim2.new(0, caretX, 0.5, 0)
 	caret.AnchorPoint = Vector2.new(0, 0.5)
 	caret.Size = UDim2.new(0, 2, 0, caretHeight)

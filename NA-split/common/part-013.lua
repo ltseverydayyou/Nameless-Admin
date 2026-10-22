@@ -1886,8 +1886,20 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 
 	const repoUrl = "https://sirmemegithub.com/RealSlimShady2000/SaveInstance420Edition/raw/branch/main/"
 	const scriptName = "saveinstance"
-	local source = NAmanage.HttpGetOrError(repoUrl..scriptName..".luau", { noCache = true, timeout = 20 })
-	source = source:gsub("StatusGui%.Parent%s*=%s*global_container%.gethui%(%s*%)", [[
+	const url = repoUrl..scriptName..".luau"
+	const chunkName = "@SaveInstance420Edition/"..scriptName..".luau"
+	local loadErr
+	const function compile(text)
+		if type(text) ~= "string" or text == "" then
+			loadErr = "the download returned empty source"
+			return
+		end
+		text = text:gsub("^\239\187\191", "")
+		if text:match("^%s*<") then
+			loadErr = "the download returned HTML instead of Luau"
+			return
+		end
+		text = text:gsub("StatusGui%.Parent%s*=%s*global_container%.gethui%(%s*%)", [[
 			local huiOk, hui = pcall(global_container.gethui)
 			if huiOk and typeof(hui) == "Instance" then
 				StatusGui.Parent = hui
@@ -1897,9 +1909,33 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 				StatusGui.Parent = RobloxGui or CoreGui
 			end
 			]], 1)
-	const chunk = loader(source, "@SaveInstance420Edition/"..scriptName..".luau")
+		for attempt = 1, 2 do
+			local ok, fn, err
+			if attempt == 1 then
+				ok, fn, err = pcall(loader, text, chunkName)
+			else
+				Wait(0.25)
+				ok, fn, err = pcall(loader, text)
+			end
+			if ok and type(fn) == "function" then
+				return fn
+			end
+			const detail = if ok then err else fn
+			loadErr = detail ~= nil and tostring(detail) or loadErr or "the executor compiler returned no function"
+		end
+	end
+	const source = NAmanage.HttpGetOrError(url, { noCache = true, timeout = 20 })
+	local chunk = compile(source)
 	if type(chunk) ~= "function" then
-		error("failed to compile SaveInstance 420 Edition")
+		const ok, fresh = NAmanage.IOCall(function()
+			return game:HttpGet(url, true)
+		end)
+		if ok then
+			chunk = compile(fresh)
+		end
+	end
+	if type(chunk) ~= "function" then
+		error("failed to compile SaveInstance 420 Edition: "..tostring(loadErr), 0)
 	end
 
 	const saveInstance420 = chunk()
@@ -2135,8 +2171,6 @@ NAmanage.GetSaveInstance420 = function()
 	end
 	return state.value
 end
-
-NAmanage.StartSaveInstance420()
 
 NAmanage.GetSaveInstancePlaceName = NAmanage.GetSaveInstancePlaceName or function()
 	if type(NAStuff._SaveInstancePlaceName) == "string" and NAStuff._SaveInstancePlaceName ~= "" then

@@ -6143,8 +6143,10 @@ NAmanage.cmdResp = function(center)
 			end
 		end
 
-		const cats = NAStuff.CommandCategoriesUI
-		const hasCats = cats and cats.button.Parent == container
+		const button = container:FindFirstChild("CategoryFilter")
+		const menu = container:FindFirstChild("CategoryMenu")
+		const empty = container:FindFirstChild("NoCommands")
+		const hasCats = button and menu and empty
 		const listTop = hasCats and (compact and 55 or 62) or (compact and 27 or 30)
 		const list = NAUIMANAGER.commandsList or container:FindFirstChild("List")
 		if list and list:IsA("GuiObject") then
@@ -6152,15 +6154,15 @@ NAmanage.cmdResp = function(center)
 			list.Size = UDim2.new(1, compact and -24 or -28, 1, -(listTop + (compact and 4 or 5)))
 		end
 		if hasCats then
-			cats.button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)
-			cats.button.Size = UDim2.new(1, compact and -8 or -10, 0, compact and 22 or 24)
-			cats.button.TextSize = compact and 12 or 14
-			cats.menu.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
+			button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)
+			button.Size = UDim2.new(1, compact and -8 or -10, 0, compact and 22 or 24)
+			button.TextSize = compact and 12 or 14
+			menu.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
 			const avail = nextH + container.Size.Y.Offset - listTop - 4
-			cats.menu.Size = UDim2.new(1, compact and -8 or -10, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
+			menu.Size = UDim2.new(1, compact and -8 or -10, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
 			if list then
-				cats.empty.Position = list.Position
-				cats.empty.Size = list.Size
+				empty.Position = list.Position
+				empty.Size = list.Size
 			end
 		end
 
