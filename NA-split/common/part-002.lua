@@ -3753,11 +3753,7 @@ end
 ;return _b]=]
 	raw = raw..bridgeSuffix
 
-	const loader = loadstring or load
-	if type(loader) ~= "function" then
-		return false, "compiler unavailable"
-	end
-	local chunk, compileErr = loader(raw, "CmdIntegration")
+	local chunk, compileErr = NAmanage.RawCompile(raw, "CmdIntegration")
 	if not chunk then
 		return false, compileErr or "compile error"
 	end
@@ -4474,9 +4470,7 @@ NAmanage.loadIYIntegration = function(opts)
 	const captureSuffix = [=[
 ;return {cmds=cmds,findCmd=findCmd,execCmd=execCmd,addcmd=addcmd,removecmd=removecmd,notify=notify,CMDs=CMDs,Holder=Holder,Cmdbar=Cmdbar,PARENT=PARENT,currentVersion=currentVersion,prefix=prefix,Players=Players,maximizeHolder=maximizeHolder}
 ]=]
-	const loader = loadstring or load
-	if type(loader) ~= "function" then return false, "compiler unavailable" end
-	local chunk, compileErr = loader(raw..captureSuffix, "InfiniteYieldIntegration")
+	local chunk, compileErr = NAmanage.RawCompile(raw..captureSuffix, "InfiniteYieldIntegration")
 	if not chunk then return false, compileErr or "compile error" end
 	NAStuff.IYIntegrationLoading = true
 	local okRun, runtime = pcall(chunk)

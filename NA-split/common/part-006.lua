@@ -2237,7 +2237,7 @@ NAmanage._safeLoadStart = function()
 			elseif type(body) ~= "string" or body == "" then
 				warn("empty source")
 			else
-				const loader = loadstring or load
+				const loader = NAmanage.RawCompile
 				if type(loader) ~= "function" then
 					warn("loadstring unavailable")
 				else
@@ -2366,7 +2366,7 @@ NAmanage.RunLoopSource = function(src, chunkName, ...)
 
 	local fn = loopData._loadstringFunction
 	if loopData._loadstringSource ~= src or type(fn) ~= "function" then
-		const loader = type(loadstring) == "function" and loadstring or load
+		const loader = NAmanage.RawCompile
 		if type(loader) ~= "function" then
 			return false, "loadstring unavailable"
 		end
