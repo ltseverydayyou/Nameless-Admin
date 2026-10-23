@@ -977,17 +977,15 @@ end
 NAmanage.AcquireWeldReplicationRoot = function(Root)
 	local Character = Root.Parent
 	if Character then
-		for _, accessory in Character:GetDescendants() do
-			if accessory:IsA("Accessory") then
-				local constraint = accessory:FindFirstChildWhichIsA("RigidConstraint", true)
-				if constraint and constraint.Enabled then
-					constraint.Enabled = false
-					task.delay(0.05, function()
-						if constraint.Parent then
-							constraint.Enabled = true
-						end
-					end)
-				end
+		for _, accessory in Character:QueryDescendants("Accessory") do
+			local constraint = accessory:FindFirstChildWhichIsA("RigidConstraint", true)
+			if constraint and constraint.Enabled then
+				constraint.Enabled = false
+				task.delay(0.05, function()
+					if constraint.Parent then
+						constraint.Enabled = true
+					end
+				end)
 			end
 		end
 	end
