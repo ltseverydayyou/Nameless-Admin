@@ -7061,7 +7061,7 @@
       ],
       "usage": "instantproximityprompts (instantpp,ipp)",
       "args": "",
-      "desc": "Sets proximity prompt HoldDuration values to 0"
+      "desc": "Fires a proximity prompt as soon as you begin holding it"
     },
     {
       "name": "uninstantproximityprompts",
@@ -7072,7 +7072,75 @@
       ],
       "usage": "uninstantproximityprompts (uninstantpp,unipp)",
       "args": "",
-      "desc": "Restores tracked proximity prompt HoldDuration values"
+      "desc": "Stops firing prompts when a hold begins"
+    },
+    {
+      "name": "multiprompts",
+      "aliases": [
+        "multiprompts",
+        "multiproximityprompts",
+        "multipp"
+      ],
+      "usage": "multiprompts (multiproximityprompts,multipp)",
+      "args": "",
+      "desc": "Trigger one prompt to fire the other visible prompts in your viewport"
+    },
+    {
+      "name": "unmultiprompts",
+      "aliases": [
+        "unmultiprompts",
+        "unmultiproximityprompts",
+        "unmultipp"
+      ],
+      "usage": "unmultiprompts (unmultiproximityprompts,unmultipp)",
+      "args": "",
+      "desc": "Stops firing multiple prompts and restores prompt exclusivity"
+    },
+    {
+      "name": "promptwalls",
+      "aliases": [
+        "promptwalls",
+        "proximitypromptwalls",
+        "ppwalls"
+      ],
+      "usage": "promptwalls (proximitypromptwalls,ppwalls)",
+      "args": "",
+      "desc": "Keeps proximity prompt line-of-sight checks disabled within interaction range"
+    },
+    {
+      "name": "unpromptwalls",
+      "aliases": [
+        "unpromptwalls",
+        "unproximitypromptwalls",
+        "unppwalls"
+      ],
+      "usage": "unpromptwalls (unproximitypromptwalls,unppwalls)",
+      "args": "",
+      "desc": "Restores the original proximity prompt wall checks"
+    },
+    {
+      "name": "promptdistance",
+      "aliases": [
+        "promptdistance",
+        "proximitypromptdistance",
+        "ppdistance",
+        "pprange"
+      ],
+      "usage": "promptdistance [multiplier] (proximitypromptdistance,ppdistance,pprange)",
+      "args": "[multiplier]",
+      "desc": "Multiplies prompt activation distances and keeps the range applied; default 2x"
+    },
+    {
+      "name": "unpromptdistance",
+      "aliases": [
+        "unpromptdistance",
+        "unproximitypromptdistance",
+        "unppdistance",
+        "unpprange"
+      ],
+      "usage": "unpromptdistance (unproximitypromptdistance,unppdistance,unpprange)",
+      "args": "",
+      "desc": "Restores the original proximity prompt activation distances"
     },
     {
       "name": "fastprompts",
@@ -7095,28 +7163,6 @@
       "usage": "unfastprompts (unfastproximityprompts,unfastpp)",
       "args": "",
       "desc": "Restores tracked proximity prompt HoldDuration values"
-    },
-    {
-      "name": "promptwalls",
-      "aliases": [
-        "promptwalls",
-        "proximitypromptwalls",
-        "ppwalls"
-      ],
-      "usage": "promptwalls (proximitypromptwalls,ppwalls)",
-      "args": "",
-      "desc": "Allows proximity prompts to be used through walls within their normal interaction range"
-    },
-    {
-      "name": "unpromptwalls",
-      "aliases": [
-        "unpromptwalls",
-        "unproximitypromptwalls",
-        "unppwalls"
-      ],
-      "usage": "unpromptwalls (unproximitypromptwalls,unppwalls)",
-      "args": "",
-      "desc": "Restores the original proximity prompt wall checks"
     },
     {
       "name": "enableproximitypromptservice",

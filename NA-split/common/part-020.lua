@@ -3140,7 +3140,7 @@ do
 		const height = math.max(0, parentSize.Y / scale * rec.size.Y.Scale + rec.size.Y.Offset)
 		const vp = NAmanage.ExecutorWindowSizing and NAmanage.ExecutorWindowSizing.GetLogicalViewport()
 		const compact = IsOnMobile or (vp and NAmanage.ExecutorWindowSizing.IsTouchCompact(vp)) or Services.UserInputService.TouchEnabled and not Services.UserInputService.MouseEnabled
-		const thick = compact and (vp and vp.Y < 400 and 16 or 24) or 14
+		const thick = compact and (vp and vp.Y < 400 and 16 or 24) or 12
 		const vSize = math.min(thick, math.max(4, width * 0.22))
 		const hSize = math.min(thick, math.max(4, height * 0.22))
 		const direction = target.ScrollingDirection
@@ -3205,13 +3205,15 @@ do
 			ctrl.config = {}
 		end
 		if rec.holder then rec.holder:Destroy() end
-		if restore and target.Parent then
+		if restore then
+			pcall(function()
 			target.Size, target.Position = rec.size, rec.position
 			target.ScrollBarThickness = rec.nativeThickness
 			target.ScrollBarImageTransparency = rec.nativeTransparency
 			target.Active = rec.nativeActive
 			target.VerticalScrollBarInset = rec.nativeVerticalInset
 			target.HorizontalScrollBarInset = rec.nativeHorizontalInset
+			end)
 		end
 	end
 
@@ -3280,7 +3282,7 @@ do
 			table.insert(rec.conns, target:GetAttributeChangedSignal("NACustomScrollSkip"):Connect(refresh))
 			table.insert(rec.conns, target.AncestryChanged:Connect(function()
 				if rec.dead then return end
-				if not target.Parent then registry.detach(target, false) return end
+				if not target.Parent then registry.detach(target, true) return end
 				if registry.root and not target:IsDescendantOf(registry.root) then registry.detach(target, true) return end
 				ancestors()
 				refresh()
@@ -4360,12 +4362,10 @@ predictionInput.Visible = false
 
 NAmanage.SyncCmdPredictionVisual = function()
 	if not predictionInput then return end
-	if NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() then
-		predictionInput.Visible = true
-		return
-	end
 	const typedText = NAUIMANAGER and NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.Text or ""
-	const hasPrediction = predictionInput.Text ~= "" and predictionInput.Text ~= typedText
+	const predicted = predictionInput.Text or ""
+	const hasPrediction = NAStuff.cmdBarSelected == true and typedText ~= "" and #predicted > #typedText
+		and predicted:sub(1, #typedText):lower() == typedText:lower()
 	predictionInput.Visible = hasPrediction
 	const centerBar = NAUIMANAGER and NAUIMANAGER.centerBar
 	const hint = centerBar and centerBar:FindFirstChild("TabHint")
@@ -5321,7 +5321,7 @@ do
 		{"Combat", "fling verticalfling horizontalfling loopfling loopverticalfling loophorizontalfling flyfling walkfling touchfling clickfling invisfling cartornado anticframeteleport antiteleport antifling antiflingparts antibang reach boxreach resetreach aura npcaura aimbot triggerbot handlekill hitbox hitboxes godmode killnpcs clickkillnpc voidnpcs clickvoidnpc flingnpcs punch swordfighter annoy bang inversebang suslay jerk jerkuser suck hug glue glueback headsit piggyback cbring clickscare"};
 		{"Visuals", "esp espall espenemies espallies espteam chams chamsenemies chamsallies chamsteam locate npcesp npcchams touchesp proximityesp clickesp itemesp sitesp vehiclesitesp pesp pespfind unanchored collisionesp nocollisionesp propertyesp shapeesp esplocator folderesp modelesp modelespfind minimap xray echolocation echoping shaders day night time fullbright loopday loopnight loopfullbright loopnoeffect noeffect loopnofog nofog nightmare brightness loopbrightness globalshadows gamma loopgamma flashlight light lighting deletelighting lightingdisable improvetextures oldroblox 2012 2013 2014 2015 2016 invisibleparts deleteinvisparts hovername hoverinventory perfstats stats fps ping fpsping speedometer closespeedometer hideguis hidecurrentguis showguis hidetargetgui showtargetgui toolinvisible renderstreamedregions joinbreakdown streamquota animationassetdata randomizejoinorder physallowsleep physanchors physassemblies physbodytypes collisioncosts jointcoords physowners physregions awakeparts contactpoints mechanismsshown unalignedparts receiveage interpolationthrottle phystree decompositiongeometry drawcontactsforce drawconstraintsforce drawtotalforce forceinstancenames renderboundingboxes rendercsgtriangles renderfrm eagerbulkexecution exportmergebymaterial soundwarnings videocapture forcedrawscale torquedrawscale fluidforcedrawscale forcesmoothingsteps throttleadjusttime renderautofrm meshcachesize undotextures removeads firework"};
 		{"Camera", "cam forcecam freecam freecamgoto freecamgotopart fixcam watch watch2 lookat starenear viewpart viewpartfind firstp thirdp backview frontview worldmodelfp maxzoom minzoom loopmaxzoom loopminzoom cameranoclip fov loopfov sensitivity freemouse cursorvisible cursorfree cursorreset cursorrestore screenorientation sensorrotationscreen landscaperotationscreen portraitrotationscreen defaultrotationscreen"};
-		{"World", "gravity removeterrain delete deletefind deleteclass autodelete autodeletefind autodeleteclass bringpart bringpartfind bringmodel bringmodelfind bringfolder blackhole blackholefollow noblackholefollow breakcars netclaim setsimradius timestop seat vehicleseat clickdelete guidelete npcwalkspeed npcjumppower npcfollow loopnpcfollow sitnpcs unsitnpcs bringnpcs loopbringnpcs actnpc clicknpcws clicknpcjp noprompt prompt antitouch loopantitouch clicktouch fireclickdetectors fireclickdetectorsfind fireproximityprompts fireproximitypromptsfind firetouchinterests firetouchinterestsfind autofireproxi autofireproxifind autofireclick autofireclickfind autotouch autotouchfind noclickdetectorlimits noproximitypromptlimits instantproximityprompts fastprompts promptwalls enableproximitypromptservice disableproximitypromptservice enableproximityprompts disableproximityprompts loopenableproximityprompts"};
+		{"World", "gravity removeterrain delete deletefind deleteclass autodelete autodeletefind autodeleteclass bringpart bringpartfind bringmodel bringmodelfind bringfolder blackhole blackholefollow noblackholefollow breakcars netclaim setsimradius timestop seat vehicleseat clickdelete guidelete npcwalkspeed npcjumppower npcfollow loopnpcfollow sitnpcs unsitnpcs bringnpcs loopbringnpcs actnpc clicknpcws clicknpcjp noprompt prompt antitouch loopantitouch clicktouch fireclickdetectors fireclickdetectorsfind fireproximityprompts fireproximitypromptsfind firetouchinterests firetouchinterestsfind autofireproxi autofireproxifind autofireclick autofireclickfind autotouch autotouchfind noclickdetectorlimits noproximitypromptlimits instantproximityprompts fastprompts promptwalls multiprompts promptdistance enableproximitypromptservice disableproximitypromptservice enableproximityprompts disableproximityprompts loopenableproximityprompts"};
 		{"Tools", "tools toolview toolview2 equiptools unequiptools equiptool loopequiptool multitool usetools droptool droptools loopdroptools notools copytools grabtools grabtoolsfind loopgrabtools savetools loadtools preventtools gear backpack unloadbackpack deleteselectedtool removespecifictool clearremovespecifictool nocooldown waitcap notween autopatchtool patchtool ibtools f3x telekinesis gravitygun toolinvisible"};
 		{"Audio", "music audiologger volume reverb forcereverb stealaudio listen vcworld joinvoice mute loopmute oofspam"};
 		{"Chat", "chat privatemessage fakechat chatlogs bubblechat chattranslate uwuify autouwuify uwustutter uwuaffix mimicchat stopmimicchat errorchat clearerror antierror nachat nadisguise rename unname resetfilter"};
@@ -5909,7 +5909,7 @@ NAmanage.cmdResp = function(center)
 		const list = NAUIMANAGER.commandsList or container:FindFirstChild("List")
 		if list and list:IsA("GuiObject") then
 			list.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
-			list.Size = UDim2.new(1, compact and -24 or -28, 1, -(listTop + (compact and 4 or 5)))
+			list.Size = UDim2.new(1, compact and -8 or -10, 1, -(listTop + (compact and 4 or 5)))
 		end
 		if hasCats then
 			button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)

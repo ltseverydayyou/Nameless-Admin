@@ -1,0 +1,189 @@
+{
+  "date": "2026-10-23",
+  "platform": "Windows",
+  "executor": "Potassium v2.5.5",
+  "robloxVersion": "0.744.0.7441080",
+  "bridge": {
+    "provider": "OpenAI",
+    "model": "GPT-6",
+    "tool": "Client Executor",
+    "client": "ChatGPT Work"
+  },
+  "validation": {
+    "compiledFiles": 40,
+    "splitMetadata": "passed",
+    "whitespace": "passed",
+    "passed": 1234,
+    "failed": 0,
+    "physicalMobile": false,
+    "mobileMethod": "Actual Windows client viewport resizing, mobile layout mode, and simulated touch signals"
+  },
+  "suites": [
+    {
+      "loader": "NA testing.lua",
+      "failures": [],
+      "viewport": "1920, 1129",
+      "input": "mouse and simulated touch",
+      "suite": "scrollbars",
+      "passed": 43,
+      "failed": 0
+    },
+    {
+      "loader": "NA testing.lua",
+      "failures": [],
+      "commands": [
+        "settings",
+        "commands",
+        "executor",
+        "notepad"
+      ],
+      "passed": 263,
+      "suite": "ui",
+      "viewport": "1920, 1129",
+      "nativeReducedMotion": true,
+      "failed": 0,
+      "mode": "desktop"
+    },
+    {
+      "loader": "NA testing.lua",
+      "commands": [
+        "promptwalls",
+        "unpromptwalls",
+        "promptdistance 3",
+        "promptdistance 4",
+        "promptdistance -2",
+        "promptdistance inf",
+        "unpromptdistance",
+        "instantpp",
+        "uninstantpp",
+        "multiprompts",
+        "instantpp",
+        "unmultiprompts",
+        "uninstantpp",
+        "fastpp 2",
+        "instantpp",
+        "uninstantpp",
+        "promptdistance 2",
+        "unpromptdistance"
+      ],
+      "failures": [],
+      "suite": "prompts",
+      "failed": 0,
+      "passed": 48
+    },
+    {
+      "loader": "NA testing.lua",
+      "failures": [],
+      "commands": [
+        "settings",
+        "commands",
+        "executor",
+        "notepad"
+      ],
+      "passed": 256,
+      "suite": "ui",
+      "viewport": "568, 320",
+      "nativeReducedMotion": true,
+      "failed": 0,
+      "mode": "mobile"
+    },
+    {
+      "loader": "Source.lua",
+      "failures": [],
+      "viewport": "1920, 1129",
+      "input": "mouse and simulated touch",
+      "suite": "scrollbars",
+      "passed": 43,
+      "failed": 0
+    },
+    {
+      "loader": "Source.lua",
+      "failures": [],
+      "commands": [
+        "settings",
+        "commands",
+        "executor",
+        "notepad"
+      ],
+      "passed": 263,
+      "suite": "ui",
+      "viewport": "1920, 1129",
+      "nativeReducedMotion": true,
+      "failed": 0,
+      "mode": "desktop"
+    },
+    {
+      "loader": "Source.lua",
+      "commands": [
+        "promptwalls",
+        "unpromptwalls",
+        "promptdistance 3",
+        "promptdistance 4",
+        "promptdistance -2",
+        "promptdistance inf",
+        "unpromptdistance",
+        "instantpp",
+        "uninstantpp",
+        "multiprompts",
+        "instantpp",
+        "unmultiprompts",
+        "uninstantpp",
+        "fastpp 2",
+        "instantpp",
+        "uninstantpp",
+        "promptdistance 2",
+        "unpromptdistance"
+      ],
+      "failures": [],
+      "suite": "prompts",
+      "failed": 0,
+      "passed": 48
+    },
+    {
+      "loader": "Source.lua",
+      "failures": [],
+      "commands": [
+        "settings",
+        "commands",
+        "executor",
+        "notepad"
+      ],
+      "passed": 270,
+      "suite": "ui",
+      "viewport": "320, 568",
+      "nativeReducedMotion": true,
+      "failed": 0,
+      "mode": "mobile"
+    }
+  ],
+  "cleanup": {
+    "ok": true,
+    "errors": 0
+  },
+  "newCommands": [
+    "multiprompts",
+    "unmultiprompts",
+    "promptdistance [multiplier]",
+    "unpromptdistance"
+  ],
+  "fixedIssues": [
+    "Legacy scrollbar gutters in Settings and Commands",
+    "Scrollbar viewport shrink when Settings pages are unmounted and remounted",
+    "Stale command-input visuals and destroyed caret references",
+    "Zero-duration command-bar tween ownership",
+    "Concurrent mobile keyboard construction and unload cleanup",
+    "Window motion and compact-header listeners after shell rebinding",
+    "ProximityPromptService instant interaction",
+    "Persistent wall checks and distance multipliers",
+    "Visible prompt batching with recursion prevention"
+  ],
+  "finalCleanup": {
+    "observer": true,
+    "ok": true,
+    "errors": 0,
+    "motion": true,
+    "keyboard": true,
+    "frames": true,
+    "controllers": true
+  }
+}

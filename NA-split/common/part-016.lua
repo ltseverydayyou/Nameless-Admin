@@ -5947,81 +5947,17 @@ cmd.add({"noproximitypromptlimits","nopplimits","removepplimits"},{"noproximityp
 	end
 end,true)
 
-NAStuff.instantProximityPrompts = type(NAStuff.instantProximityPrompts) == "table" and NAStuff.instantProximityPrompts or {}
-NAStuff.instantProximityPrompts.active = NAStuff.instantProximityPrompts.active == true
-NAStuff.instantProximityPrompts.prompts = NAmanage.ensureWeakKeyTable(NAStuff.instantProximityPrompts.prompts)
+NAStuff.instantProximityPrompts = { active = false; epoch = 0 }
 NAStuff.fastProximityPrompts = type(NAStuff.fastProximityPrompts) == "table" and NAStuff.fastProximityPrompts or {}
 NAStuff.fastProximityPrompts.active = NAStuff.fastProximityPrompts.active == true
 NAStuff.fastProximityPrompts.multiplier = math.max(tonumber(NAStuff.fastProximityPrompts.multiplier) or 2, 0.01)
 NAStuff.fastProximityPrompts.prompts = NAmanage.ensureWeakKeyTable(NAStuff.fastProximityPrompts.prompts)
 
-NAmanage.InstantProximityPromptsTrack = function(pp)
-	const state = NAStuff.instantProximityPrompts
-	if state.active ~= true or typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt") or state.prompts[pp] then
-		return
-	end
-	local okDuration, duration = pcall(function()
-		return pp.HoldDuration
-	end)
-	if not okDuration then
-		return
-	end
-	const record = {
-		restore = duration;
-		connection = nil;
-	}
-	state.prompts[pp] = record
-	local okConnection, connection = pcall(function()
-		return pp:GetPropertyChangedSignal("HoldDuration"):Connect(function()
-			if state.active ~= true or state.prompts[pp] ~= record then
-				return
-			end
-			local okCurrent, current = pcall(function()
-				return pp.HoldDuration
-			end)
-			if okCurrent and current ~= 0 then
-				record.restore = current
-				pcall(function()
-					pp.HoldDuration = 0
-				end)
-			end
-		end)
-	end)
-	if okConnection then
-		record.connection = connection
-	end
-	pcall(function()
-		pp.HoldDuration = 0
-	end)
-end
-
-NAmanage.InstantProximityPromptsUntrack = function(pp, restore)
-	const state = NAStuff.instantProximityPrompts
-	const record = state.prompts[pp]
-	if not record then
-		return
-	end
-	state.prompts[pp] = nil
-	record.connection = NAmanage.tryDisconnect(record.connection)
-	if restore == true and typeof(pp) == "Instance" and pp:IsA("ProximityPrompt") then
-		pcall(function()
-			pp.HoldDuration = record.restore
-		end)
-	end
-end
-
 NAmanage.InstantProximityPromptsDisable = function()
 	const state = NAStuff.instantProximityPrompts
 	state.active = false
+	state.epoch = (state.epoch or 0) + 1
 	NAlib.disconnect("instantpp")
-	NAmanage.clrWsH("instantpp_duration")
-	const prompts = {}
-	for pp in state.prompts do
-		prompts[#prompts + 1] = pp
-	end
-	for i = 1, #prompts do
-		NAmanage.InstantProximityPromptsUntrack(prompts[i], true)
-	end
 end
 
 NAmanage.FastProximityPromptsTrack = function(pp)

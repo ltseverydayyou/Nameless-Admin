@@ -27,31 +27,219 @@ NAmanage.FastProximityPromptsDisable = function()
 	end
 end
 
-cmd.add({"instantproximityprompts","instantpp","ipp"},{"instantproximityprompts (instantpp,ipp)","Sets proximity prompt HoldDuration values to 0"},function()
-	NAmanage.FastProximityPromptsDisable()
-	const state = NAStuff.instantProximityPrompts
-	state.active = true
-	NAmanage.setWsH("instantpp_duration", {
-		added = function(inst)
-			NAmanage.InstantProximityPromptsTrack(inst)
-		end;
-		removing = function(inst)
-			NAmanage.InstantProximityPromptsUntrack(inst, true)
-		end;
-		classNames = { "ProximityPrompt" };
-		enabled = function()
-			return state.active == true
-		end;
-	})
-	NAindex.init()
-	for _, pp in InstancesTbl.proxy do
-		NAmanage.InstantProximityPromptsTrack(pp)
-	end
-end)
+do
+	const pps = SafeGetService("ProximityPromptService")
+	const pending = NAmanage.ensureWeakKeyTable()
+	NAStuff.ppWalls = { active = false; prompts = NAmanage.ensureWeakKeyTable() }
+	NAStuff.ppDistance = { active = false; prompts = NAmanage.ensureWeakKeyTable(); multiplier = 2 }
+	NAStuff.multiProximityPrompts = { active = false; prompts = NAmanage.ensureWeakKeyTable(); shown = NAmanage.ensureWeakKeyTable() }
 
-cmd.add({"uninstantproximityprompts","uninstantpp","unipp"},{"uninstantproximityprompts (uninstantpp,unipp)","Restores tracked proximity prompt HoldDuration values"},function()
-	NAmanage.InstantProximityPromptsDisable()
-end)
+	NAmanage.PromptPropertyUntrack = function(state, pp, restore)
+		const rec = state.prompts[pp]
+		if not rec then return end
+		state.prompts[pp] = nil
+		for _, conn in rec.conns do NAmanage.tryDisconnect(conn) end
+		if restore then
+			pcall(function()
+				if pp[state.property] ~= rec.restore then pp[state.property] = rec.restore end
+			end)
+		end
+	end
+
+	NAmanage.PromptPropertyStop = function(state)
+		state.active = false
+		state.epoch = (state.epoch or 0) + 1
+		if state.key then
+			NAmanage.clrWsH(state.key)
+			NAlib.disconnect(state.key.."_shown")
+		end
+		const list = {}
+		for pp in state.prompts do list[#list + 1] = pp end
+		for _, pp in list do NAmanage.PromptPropertyUntrack(state, pp, true) end
+	end
+
+	NAmanage.PromptPropertyStart = function(state, key, property, value)
+		NAmanage.PromptPropertyStop(state)
+		state.active, state.key, state.property = true, key, property
+		const epoch = state.epoch
+		const function track(pp)
+			if not state.active or state.epoch ~= epoch or typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt")
+				or not pp:IsDescendantOf(Services.Workspace) or state.prompts[pp] then return end
+			const rec = { restore = pp[property]; applied = pp[property]; writing = false; conns = {} }
+			state.prompts[pp] = rec
+			const function apply()
+				if not state.active or state.epoch ~= epoch or state.prompts[pp] ~= rec or rec.writing then return end
+				const current = pp[property]
+				if current ~= rec.applied then rec.restore = current end
+				const wanted = value(rec.restore)
+				rec.applied = wanted
+				if current ~= wanted then
+					rec.writing = true
+					pp[property] = wanted
+					rec.applied = pp[property]
+					rec.writing = false
+				end
+			end
+			rec.conns[1] = pp:GetPropertyChangedSignal(property):Connect(apply)
+			rec.conns[2] = pp:GetPropertyChangedSignal("Enabled"):Connect(apply)
+			rec.conns[3] = pp.Destroying:Connect(function() NAmanage.PromptPropertyUntrack(state, pp, false) end)
+			apply()
+		end
+		state.track = track
+		NAmanage.setWsH(key, {
+			added = track;
+			removing = function(pp) NAmanage.PromptPropertyUntrack(state, pp, true) end;
+			classNames = { "ProximityPrompt" };
+			enabled = function() return state.active and state.epoch == epoch end;
+		})
+		NAlib.connect(key.."_shown", pps.PromptShown:Connect(track))
+		const work = {}
+		for _, pp in NAmanage.QueryDescendants(Services.Workspace, "ProximityPrompt") do
+			if not state.active or state.epoch ~= epoch then break end
+			track(pp)
+			NAmanage.WorkBudgetStep(work, 160, 0.003)
+		end
+	end
+
+	NAmanage.IsAutomaticPrompt = function(pp)
+		const rec = pending[pp]
+		return rec ~= nil and (rec.busy or os.clock() < rec.untilTime)
+	end
+
+	NAmanage.FirePromptOnce = function(pp, enabled)
+		if typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt") or not pp.Parent or not pp.Enabled
+			or NAmanage.IsAutomaticPrompt(pp) or type(fireproximityprompt) ~= "function" then return false end
+		const rec = { busy = true; untilTime = math.huge }
+		pending[pp] = rec
+		Spawn(function()
+			if not enabled or enabled() then pcall(fireproximityprompt, pp) end
+			rec.busy = false
+			rec.untilTime = os.clock() + 0.15
+			Delay(0.2, function() if pending[pp] == rec then pending[pp] = nil end end)
+		end)
+		return true
+	end
+
+	NAmanage.PromptWorldPosition = function(pp)
+		const parent = pp and pp.Parent
+		if not parent then return nil end
+		if parent:IsA("Attachment") then return parent.WorldPosition end
+		if parent:IsA("BasePart") then return parent.Position end
+		if parent:IsA("Model") and parent.PrimaryPart then return parent.PrimaryPart.Position end
+		return nil
+	end
+
+	NAmanage.MultiPromptVisible = function(pp)
+		const state = NAStuff.multiProximityPrompts
+		if not state.active or state.shown[pp] == false or not state.prompts[pp] or not pps.Enabled or not pp.Parent or not pp.Enabled then return false end
+		const camera = Services.Workspace.CurrentCamera
+		const pos = NAmanage.PromptWorldPosition(pp)
+		const char = rPlayer.Character
+		const root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+		if not camera or not pos or not root or (root.Position - pos).Magnitude > pp.MaxActivationDistance + 0.01 then return false end
+		const point, visible = camera:WorldToViewportPoint(pos)
+		if not visible or point.Z <= 0 then return false end
+		if pp.RequiresLineOfSight then
+			const params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char }
+			const hit = Services.Workspace:Raycast(camera.CFrame.Position, pos - camera.CFrame.Position, params)
+			const owner = pp.Parent:IsA("Attachment") and pp.Parent.Parent or pp.Parent
+			if hit and hit.Instance ~= owner and not (owner:IsA("Model") and hit.Instance:IsDescendantOf(owner)) then return false end
+		end
+		return true
+	end
+
+	NAmanage.MultiPromptFire = function(source)
+		const state = NAStuff.multiProximityPrompts
+		if not state.active then return end
+		const epoch = state.epoch
+		const list = {}
+		for pp in state.prompts do
+			if pp ~= source and NAmanage.MultiPromptVisible(pp) then list[#list + 1] = pp end
+		end
+		for _, pp in list do
+			NAmanage.FirePromptOnce(pp, function() return state.active and state.epoch == epoch end)
+		end
+	end
+
+	NAmanage.MultiPromptsDisable = function()
+		const state = NAStuff.multiProximityPrompts
+		NAmanage.PromptPropertyStop(state)
+		NAlib.disconnect("multiprompts_events")
+		table.clear(state.shown)
+	end
+
+	NAmanage.PromptWallsDisable = function() NAmanage.PromptPropertyStop(NAStuff.ppWalls) end
+	NAmanage.PromptDistanceDisable = function() NAmanage.PromptPropertyStop(NAStuff.ppDistance) end
+	NAmanage.RegisterUnloadCleanup("promptwalls_restore", NAmanage.PromptWallsDisable)
+	NAmanage.RegisterUnloadCleanup("promptdistance_restore", NAmanage.PromptDistanceDisable)
+	NAmanage.RegisterUnloadCleanup("multiprompts_restore", NAmanage.MultiPromptsDisable)
+	NAmanage.RegisterUnloadCleanup("instantprompts_stop", NAmanage.InstantProximityPromptsDisable)
+	NAmanage.RegisterUnloadCleanup("fastprompts_restore", NAmanage.FastProximityPromptsDisable)
+
+	cmd.add({"instantproximityprompts","instantpp","ipp"},{"instantproximityprompts (instantpp,ipp)","Fires a proximity prompt as soon as you begin holding it"},function()
+		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
+		NAmanage.InstantProximityPromptsDisable()
+		NAmanage.FastProximityPromptsDisable()
+		const state = NAStuff.instantProximityPrompts
+		state.active = true
+		const epoch = state.epoch
+		NAlib.connect("instantpp", pps.PromptButtonHoldBegan:Connect(function(pp, player)
+			if not state.active or state.epoch ~= epoch or (player and player ~= rPlayer) or NAmanage.IsAutomaticPrompt(pp) then return end
+			NAmanage.FirePromptOnce(pp, function() return state.active and state.epoch == epoch end)
+			NAmanage.MultiPromptFire(pp)
+		end))
+	end)
+
+	cmd.add({"uninstantproximityprompts","uninstantpp","unipp"},{"uninstantproximityprompts (uninstantpp,unipp)","Stops firing prompts when a hold begins"},function()
+		NAmanage.InstantProximityPromptsDisable()
+	end)
+
+	cmd.add({"multiprompts","multiproximityprompts","multipp"},{"multiprompts (multiproximityprompts,multipp)","Trigger one prompt to fire the other visible prompts in your viewport"},function()
+		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
+		NAmanage.MultiPromptsDisable()
+		const state = NAStuff.multiProximityPrompts
+		NAlib.connect("multiprompts_events", pps.PromptShown:Connect(function(pp) state.shown[pp] = true end))
+		NAlib.connect("multiprompts_events", pps.PromptHidden:Connect(function(pp) state.shown[pp] = false end))
+		NAlib.connect("multiprompts_events", pps.PromptTriggered:Connect(function(pp, player)
+			if (player and player ~= rPlayer) or NAmanage.IsAutomaticPrompt(pp) then return end
+			NAmanage.MultiPromptFire(pp)
+		end))
+		NAmanage.PromptPropertyStart(state, "multiprompts_exclusivity", "Exclusivity", function() return Enum.ProximityPromptExclusivity.AlwaysShow end)
+		DebugNotif("Trigger one prompt to fire the other visible prompts",2)
+	end)
+
+	cmd.add({"unmultiprompts","unmultiproximityprompts","unmultipp"},{"unmultiprompts (unmultiproximityprompts,unmultipp)","Stops firing multiple prompts and restores prompt exclusivity"},function()
+		NAmanage.MultiPromptsDisable()
+	end)
+
+	cmd.add({"promptwalls","proximitypromptwalls","ppwalls"},{"promptwalls (proximitypromptwalls,ppwalls)","Keeps proximity prompt line-of-sight checks disabled within interaction range"},function()
+		NAmanage.PromptPropertyStart(NAStuff.ppWalls, "ppwalls", "RequiresLineOfSight", function() return false end)
+		DebugNotif("Prompt wall checks disabled within interaction range",2)
+	end)
+
+	cmd.add({"unpromptwalls","unproximitypromptwalls","unppwalls"},{"unpromptwalls (unproximitypromptwalls,unppwalls)","Restores the original proximity prompt wall checks"},function()
+		NAmanage.PromptWallsDisable()
+		DebugNotif("Prompt wall checks restored",2)
+	end)
+
+	cmd.add({"promptdistance","proximitypromptdistance","ppdistance","pprange"},{"promptdistance [multiplier] (proximitypromptdistance,ppdistance,pprange)","Multiplies prompt activation distances and keeps the range applied; default 2x"},function(...)
+		const raw = (...)
+		const multiplier = raw == nil and 2 or tonumber(raw)
+		if not multiplier or multiplier ~= multiplier or multiplier <= 0 or multiplier == math.huge then
+			return DoNotif("Prompt distance multiplier must be a finite number greater than 0",3)
+		end
+		const state = NAStuff.ppDistance
+		state.multiplier = multiplier
+		NAmanage.PromptPropertyStart(state, "ppdistance", "MaxActivationDistance", function(base) return math.min(base * multiplier, 1000000) end)
+		DebugNotif("Prompt distance multiplier: "..tostring(multiplier).."x",2)
+	end)
+
+	cmd.add({"unpromptdistance","unproximitypromptdistance","unppdistance","unpprange"},{"unpromptdistance (unproximitypromptdistance,unppdistance,unpprange)","Restores the original proximity prompt activation distances"},function()
+		NAmanage.PromptDistanceDisable()
+	end)
+end
 
 cmd.add({"fastprompts","fastproximityprompts","fastpp"},{"fastprompts [speed] (fastproximityprompts,fastpp)","Makes proximity prompts use the specified speed multiplier, defaulting to 2x"},function(...)
 	const multiplier = tonumber((...)) or 2
@@ -83,107 +271,6 @@ end)
 
 cmd.add({"unfastprompts","unfastproximityprompts","unfastpp"},{"unfastprompts (unfastproximityprompts,unfastpp)","Restores tracked proximity prompt HoldDuration values"},function()
 	NAmanage.FastProximityPromptsDisable()
-end)
-
-NAStuff.ppWalls = {
-	active = false;
-	prompts = NAmanage.ensureWeakKeyTable();
-}
-
-NAmanage.PromptWallsTrack = function(pp)
-	const state = NAStuff.ppWalls
-	if state.active ~= true or typeof(pp) ~= "Instance" or not pp:IsA("ProximityPrompt") or not pp:IsDescendantOf(Services.Workspace) or state.prompts[pp] then
-		return
-	end
-	local ok, value = pcall(function()
-		return pp.RequiresLineOfSight
-	end)
-	if not ok then
-		return
-	end
-	const rec = {
-		restore = value;
-		conn = nil;
-	}
-	state.prompts[pp] = rec
-	local linked, conn = pcall(function()
-		return pp:GetPropertyChangedSignal("RequiresLineOfSight"):Connect(function()
-			if state.active ~= true or state.prompts[pp] ~= rec then
-				return
-			end
-			pcall(function()
-				if pp.RequiresLineOfSight ~= false then
-					pp.RequiresLineOfSight = false
-				end
-			end)
-		end)
-	end)
-	if not linked then
-		state.prompts[pp] = nil
-		return
-	end
-	rec.conn = conn
-	pcall(function()
-		if pp.RequiresLineOfSight ~= false then
-			pp.RequiresLineOfSight = false
-		end
-	end)
-end
-
-NAmanage.PromptWallsUntrack = function(pp, restore)
-	const state = NAStuff.ppWalls
-	const rec = state.prompts[pp]
-	if not rec then
-		return
-	end
-	state.prompts[pp] = nil
-	rec.conn = NAmanage.tryDisconnect(rec.conn)
-	if restore == true then
-		pcall(function()
-			if pp.RequiresLineOfSight ~= rec.restore then
-				pp.RequiresLineOfSight = rec.restore
-			end
-		end)
-	end
-end
-
-NAmanage.PromptWallsDisable = function()
-	const state = NAStuff.ppWalls
-	state.active = false
-	NAlib.disconnect("ppwalls")
-	NAmanage.clrWsH("ppwalls")
-	const prompts = {}
-	for pp in state.prompts do
-		prompts[#prompts + 1] = pp
-	end
-	for _, pp in prompts do
-		NAmanage.PromptWallsUntrack(pp, true)
-	end
-end
-
-NAmanage.RegisterUnloadCleanup("promptwalls_restore", NAmanage.PromptWallsDisable)
-
-cmd.add({"promptwalls","proximitypromptwalls","ppwalls"},{"promptwalls (proximitypromptwalls,ppwalls)","Allows proximity prompts to be used through walls within their normal interaction range"},function()
-	const state = NAStuff.ppWalls
-	if state.active ~= true then
-		state.active = true
-		NAlib.connect("ppwalls", NAmanage.wsSub({
-			added = NAmanage.PromptWallsTrack;
-			removing = function(pp)
-				NAmanage.PromptWallsUntrack(pp, true)
-			end;
-			classNames = { "ProximityPrompt" };
-		}))
-	end
-	NAmanage.ForEachWorkspaceYield(NAmanage.PromptWallsTrack)
-	if state.active == true then
-		DebugNotif("Prompts can be used through walls within their normal interaction range",2)
-	end
-end)
-
-cmd.add({"unpromptwalls","unproximitypromptwalls","unppwalls"},{"unpromptwalls (unproximitypromptwalls,unppwalls)","Restores the original proximity prompt wall checks"},function()
-	NAmanage.PromptWallsDisable()
-	DebugNotif("Prompt wall checks restored",2)
 end)
 
 cmd.add({"enableproximitypromptservice","enablepps","epps","ppson","ppon"},{"enableproximitypromptservice (enablepps,epps,ppson,ppon)","enable proximity prompt buttons"},function()

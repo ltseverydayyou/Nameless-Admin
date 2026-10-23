@@ -4819,6 +4819,7 @@ NAmanage.centerFrame = function(f)
 		return false
 	end
 
+	if NAgui and NAgui.cancelWindowClose then NAgui.cancelWindowClose(f) end
 	local parentSize
 	pcall(function()
 		parentSize = f.Parent.AbsoluteSize
@@ -4832,6 +4833,8 @@ NAmanage.centerFrame = function(f)
 	end
 
 	local renderedSize = f.AbsoluteSize
+	const motion = f:FindFirstChild("NAWindowMotion")
+	if motion and motion:IsA("UIScale") and motion.Scale > 0 then renderedSize /= motion.Scale end
 	if typeof(renderedSize) ~= "Vector2" or renderedSize.X <= 0 or renderedSize.Y <= 0 then
 		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(f) or 1
 		if not scale or scale <= 0 then

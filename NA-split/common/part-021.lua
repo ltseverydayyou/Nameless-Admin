@@ -1672,23 +1672,176 @@ NAgui.eventbinders = function()
 		NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
 	end
 end
-NAgui.tween = function(obj, style, direction, duration, goal, callback)
-	style = style or "Sine"
-	direction = direction or "Out"
-	const tweenInfo = TweenInfo.new(duration, Enum.EasingStyle[style], Enum.EasingDirection[direction])
-	const tween = __lt.cm("TweenService", "Create", obj, tweenInfo, goal)
-	if callback then
-		local completedConn
-		completedConn = tween.Completed:Connect(function(...)
-			if completedConn then
-				pcall(function() completedConn:Disconnect() end)
-				completedConn = nil
+do
+	const active = NAmanage.ensureWeakKeyTable()
+	const windows = NAmanage.ensureWeakKeyTable()
+	NAgui.UIMotion = { active = active; windows = windows }
+	const gui = SafeGetService("GuiService")
+	const function reduced()
+		local enabled = false
+		pcall(function() enabled = gui.ReducedMotionEnabled end)
+		return enabled == true
+	end
+	NAgui.UIMotion.isReduced = reduced
+
+	NAgui.motion = function(obj, info, goal)
+		local slots = active[obj]
+		if not slots then slots = {} active[obj] = slots end
+		const previous = {}
+		for key in goal do
+			const old = slots[key]
+			if old then previous[old] = true end
+		end
+		for old in previous do old:Cancel() end
+		active[obj] = slots
+		if NAgui.UIMotion.isReduced() then info = TweenInfo.new(0) end
+		const tween = __lt.cm("TweenService", "Create", obj, info, goal)
+		for key in goal do slots[key] = tween end
+		local conn
+		conn = tween.Completed:Connect(function()
+			conn:Disconnect()
+			for key in goal do if slots[key] == tween then slots[key] = nil end end
+			if not next(slots) and active[obj] == slots then active[obj] = nil end
+		end)
+		return tween
+	end
+
+	NAgui.tween = function(obj, style, direction, duration, goal, callback)
+		const info = TweenInfo.new(math.max(0, tonumber(duration) or 0.24), Enum.EasingStyle[style or "Quint"], Enum.EasingDirection[direction or "Out"])
+		const tween = NAgui.motion(obj, info, goal)
+		if callback then
+			local conn
+			conn = tween.Completed:Connect(function(state)
+				conn:Disconnect()
+				if state == Enum.PlaybackState.Completed then callback(state) end
+			end)
+		end
+		tween:Play()
+		return tween
+	end
+
+	NAgui.bindWindowMotion = function(menu, key)
+		key = key.."_motion"
+		NAlib.disconnect(key)
+		local rec = windows[menu]
+		const scale = rec and rec.scale or InstanceNew("UIScale")
+		scale.Name = "NAWindowMotion"
+		scale.Parent = menu
+		rec = rec or { scale = scale; epoch = 0; closing = false }
+		rec.epoch += 1
+		rec.closing = false
+		windows[menu] = rec
+		NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
+		NAlib.connect(key, menu.Destroying:Connect(function()
+			rec.epoch += 1
+			windows[menu] = nil
+			NAlib.disconnect(key)
+		end))
+		const header = menu:FindFirstChild("Topbar")
+		if header then
+			const hidden, watched = rec.headerHidden or {}, {}
+			rec.headerHidden = hidden
+			local fitHeader
+			fitHeader = function()
+				const width = NAmanage.GetLogicalAbsoluteSize(menu).X
+				const scale = math.max(0.01, NAmanage.GetUIScaleFactor(header))
+				local left = math.huge
+				for _, name in { "Translate", "TranslateInput" } do
+					const obj = header:FindFirstChild(name)
+					if obj and obj:IsA("GuiObject") then left = math.min(left, (obj.AbsolutePosition.X - header.AbsolutePosition.X) / scale) end
+				end
+				const title = header:FindFirstChild("Title") or header
+				local right = 0
+				if title:IsA("TextLabel") then
+					const x = title.AbsolutePosition.X - header.AbsolutePosition.X
+					const w = title.AbsoluteSize.X
+					const text = title.TextBounds.X
+					right = (x + (title.TextXAlignment == Enum.TextXAlignment.Left and text or title.TextXAlignment == Enum.TextXAlignment.Right and w or (w + text) * 0.5)) / scale
+					if not watched[title] then
+						watched[title] = true
+						NAlib.connect(key, title:GetPropertyChangedSignal("TextBounds"):Connect(fitHeader))
+					end
+				end
+				const compact = width > 0 and (width < 420 or right + 10 > left)
+				for _, name in { "Translate", "TranslateInput" } do
+					const obj = header:FindFirstChild(name)
+					if obj and obj:IsA("GuiObject") then
+						if not watched[obj] then
+							watched[obj] = true
+							NAlib.connect(key, obj:GetPropertyChangedSignal("Visible"):Connect(fitHeader))
+						end
+						if compact then
+							if hidden[obj] == nil then hidden[obj] = obj.Visible end
+							if obj.Visible ~= false then obj.Visible = false end
+						elseif hidden[obj] ~= nil then
+							if obj.Visible ~= hidden[obj] then obj.Visible = hidden[obj] end
+							hidden[obj] = nil
+						end
+					end
+				end
 			end
-			callback(...)
+			NAlib.connect(key, menu:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader))
+			NAlib.connect(key, header.ChildAdded:Connect(function() fitHeader() Defer(fitHeader) end))
+			if header:IsA("TextLabel") then NAlib.connect(key, header:GetPropertyChangedSignal("TextBounds"):Connect(fitHeader)) end
+			fitHeader()
+		end
+		NAlib.connect(key, menu:GetPropertyChangedSignal("Visible"):Connect(function()
+			rec.epoch += 1
+			rec.closing = false
+			if not menu.Visible then
+				NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
+				return
+			end
+			scale.Scale = NAgui.UIMotion.isReduced() and 1 or 0.965
+			NAgui.tween(scale, "Quint", "Out", 0.28, { Scale = 1 })
+		end))
+		for _, name in { "Minimize", "Maximize", "Exit" } do
+			const button = menu:FindFirstChild(name, true)
+			if button and button:IsA("GuiButton") and (button:FindFirstChild("NAButtonMotion") or not button:FindFirstChildOfClass("UIScale")) then
+				const press = button:FindFirstChild("NAButtonMotion") or InstanceNew("UIScale", button)
+				press.Name = "NAButtonMotion"
+				const function settle(value, time) NAgui.tween(press, "Quint", "Out", time, { Scale = value }) end
+				NAlib.connect(key, button.MouseEnter:Connect(function() settle(1.04, 0.16) end))
+				NAlib.connect(key, button.MouseLeave:Connect(function() settle(1, 0.18) end))
+				NAlib.connect(key, button.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then settle(0.92, 0.09) end
+				end))
+				NAlib.connect(key, button.InputEnded:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then settle(1, 0.2) end
+				end))
+			end
+		end
+		return rec
+	end
+
+	NAgui.closeWindow = function(menu)
+		const rec = windows[menu]
+		if not rec or NAgui.UIMotion.isReduced() then menu.Visible = false return end
+		if rec.closing then return end
+		rec.closing = true
+		rec.epoch += 1
+		const epoch = rec.epoch
+		NAgui.tween(rec.scale, "Quad", "In", 0.14, { Scale = 0.975 }, function()
+			if rec.epoch == epoch and rec.closing then menu.Visible = false end
 		end)
 	end
-	tween:Play()
-	return tween
+
+	NAgui.cancelWindowClose = function(menu)
+		const rec = windows[menu]
+		if rec and rec.closing then
+			rec.epoch += 1
+			rec.closing = false
+			NAgui.tween(rec.scale, "Quint", "Out", 0.2, { Scale = 1 })
+		end
+	end
+
+	NAmanage.RegisterUnloadCleanup("ui_motion", function()
+		const tweens = {}
+		for _, slots in active do for _, tween in slots do tweens[tween] = true end end
+		for tween in tweens do tween:Cancel() end
+		table.clear(active)
+		table.clear(windows)
+	end)
 end
 
 NAmanage.PluginsWindow_Clear = NAmanage.PluginsWindow_Clear or function()
@@ -3097,7 +3250,7 @@ NAgui.atchSettings = function(row, hoverKey, strength)
 
 	const function tw(color)
 		pcall(function()
-			__lt.cm("TweenService", "Create", row, TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			NAgui.motion(row, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = color
 			}):Play()
 		end)
@@ -3236,6 +3389,13 @@ NAgui.addButton = function(label, callback)
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("button") end
 	const button = templates.Button:Clone()
 	button.Title.Text = label
+	const indicator = button:FindFirstChild("ElementIndicator")
+	const function fit()
+		const show = indicator ~= nil and NAmanage.GetLogicalAbsoluteSize(button).X >= 280
+		if indicator and indicator.Visible ~= show then indicator.Visible = show end
+		button.Title.Size = UDim2.new(1, show and -140 or -30, button.Title.Size.Y.Scale, button.Title.Size.Y.Offset)
+	end
+	if button.Interact:IsA("TextButton") then button.Interact.Text = "" end
 	NAmanage.SetSearch.tag(button, label)
 	button.Parent = settingsList
 	button.LayoutOrder = NAgui._nextLayoutOrder(settingsTabName)
@@ -3244,6 +3404,10 @@ NAgui.addButton = function(label, callback)
 		NAgui.RegisterStrokesFromAsync(button)
 	end
 	NAgui.atchSettings(button, "button:"..tostring(label)..":"..tostring(button.LayoutOrder), 0.08)
+	const layoutKey = "NA_settings_button_layout:"..tostring(label)..":"..tostring(settingsTabName)..":"..tostring(button.LayoutOrder)
+	NAlib.connect(layoutKey, button:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+	NAlib.connect(layoutKey, button.Destroying:Connect(function() NAlib.disconnect(layoutKey) end))
+	fit()
 
 	MouseButtonFix(button.Interact,function()
 		pcall(callback)
@@ -3773,7 +3937,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 				const offx = 2
 				const toPos = UDim2.new(0, con and onx or offx, 0.5, 0)
 				pcall(function()
-					__lt.cm("TweenService", "Create", cind, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+					NAgui.motion(cind, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 						Position = toPos
 					}):Play()
 				end)
@@ -3781,7 +3945,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			end
 			if cst then
 				pcall(function()
-					__lt.cm("TweenService", "Create", cst, TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+					NAgui.motion(cst, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						Color = con and Color3.fromRGB(155, 100, 255) or Color3.fromRGB(72, 72, 72)
 					}):Play()
 				end)
@@ -3846,7 +4010,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -3857,7 +4021,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 
 	const function animateRowHover(show)
 		const rowColor = show and hoverRowColor or baseRowColor
-		tw(tgl, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(tgl, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = rowColor
 		})
 	end
@@ -3881,23 +4045,23 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 		if animate then
 			animateRowHover(true)
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 1
 				})
 			end
-			tw(ind, TweenInfo.new(state and 0.5 or 0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			tw(ind, TweenInfo.new(state and 0.24 or 0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Position = toPos
 			})
-			tw(ind, TweenInfo.new(0.8, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(ind, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = toColor
 			})
 			if st then
-				tw(st, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(st, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Color = toStroke
 				})
 			end
 			if swStroke then
-				tw(swStroke, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(swStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Color = toOuterStroke
 				})
 			end
@@ -3907,7 +4071,8 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 				const down = tw(ind, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = mini })
 				if down then
 					pcall(function()
-						down.Completed:Connect(function()
+						down.Completed:Once(function(state)
+							if state ~= Enum.PlaybackState.Completed then return end
 							tw(ind, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = resetSize })
 						end)
 					end)
@@ -3918,7 +4083,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			Delay(0.05, function()
 				animateRowHover(false)
 				if rowStroke then
-					tw(rowStroke, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+					tw(rowStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						Transparency = 0
 					})
 				end
@@ -3932,11 +4097,11 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 	end
 
 	const function flashToggleError(message)
-		tw(tgl, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(tgl, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -3952,11 +4117,11 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(tgl, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(tgl, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -3990,14 +4155,14 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	tgl.BackgroundTransparency = 1
-	tw(tgl, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(tgl, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	set(on, { force = true, fire = false, animate = false, pulse = false })
 
@@ -4106,7 +4271,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -4116,11 +4281,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	end
 
 	const function flashColorPickerError(message)
-		tw(picker, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(picker, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -4136,11 +4301,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(picker, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(picker, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -4315,16 +4480,16 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	sl.Position = slOpenPos
 
 	const function animateRowHover(show)
-		tw(picker, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(picker, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = show and hoverRowColor or baseRowColor
 		})
 	end
 
 	const function setPickerOpen(state, animate)
 		opened = state == true
-		const fast = TweenInfo.new(0.2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-		const mid = TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-		const bgInfo = TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+		const fast = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		const mid = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		const bgInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		const useAnim = animate ~= false
 
 		const pickerSize = opened and pickerOpenSize or pickerClosedSize
@@ -4349,7 +4514,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			tw(disp, mid, { BackgroundTransparency = displayTr })
 			tw(interact, mid, { Size = interactSize, Position = interactPos })
 			tw(rgb, mid, { Position = rgbPos })
-			tw(hex, TweenInfo.new(0.5, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Position = hexPos })
+			tw(hex, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = hexPos })
 			pcall(function()
 				tw(main.MainPoint, fast, { ImageTransparency = pointTr })
 			end)
@@ -4379,14 +4544,14 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	picker.ClipsDescendants = true
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	picker.BackgroundTransparency = 1
-	tw(picker, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(picker, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	trackPickerConn(picker.MouseEnter:Connect(function()
 		animateRowHover(true)
@@ -4397,13 +4562,13 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	trackPickerConn(interact.MouseButton1Click:Connect(function()
 		animateRowHover(true)
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 1 })
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 1 })
 		end
 		Delay(0.2, function()
 			if picker.Parent then
 				animateRowHover(false)
 				if rowStroke then
-					tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+					tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 				end
 			end
 		end)
@@ -5388,7 +5553,7 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 			return nil
 		end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -5398,11 +5563,11 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 	end
 
 	const function flashKeybindError(message)
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5418,11 +5583,11 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(keybind, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(keybind, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -5443,12 +5608,12 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 		end
 		frameFocused = focused
 		if frame then
-			tw(frame, TweenInfo.new(0.2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(frame, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = frameFocused and focusFrameColor or baseFrameColor
 			})
 		end
 		if frameStroke then
-			tw(frameStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(frameStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Color = frameFocused and focusFrameStrokeColor or baseFrameStrokeColor
 			})
 		end
@@ -5485,30 +5650,30 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 		if width < 24 then
 			width = 24
 		end
-		tw(frame, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(frame, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			Size = UDim2.new(0, width, 0, 30)
 		})
 	end
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	keybind.BackgroundTransparency = 1
-	tw(keybind, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(keybind, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 	tweenFrameWidth()
 
 	NAlib.connect(connKey, keybind.MouseEnter:Connect(function()
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = hoverRowColor
 		})
 	end))
 	NAlib.connect(connKey, keybind.MouseLeave:Connect(function()
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = baseRowColor
 		})
 	end))
@@ -5687,7 +5852,7 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -5697,11 +5862,11 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	end
 
 	const function flashSliderError(message)
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5717,11 +5882,11 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(slider, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(slider, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -5767,7 +5932,7 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		if opts.animate == false then
 			progress.Size = goalSize
 		else
-			tw(progress, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progress, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Size = goalSize
 			})
 		end
@@ -5818,12 +5983,12 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		activeDragInput = nil
 		activeDragType = nil
 		if mainStroke then
-			tw(mainStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(mainStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = mainStrokeIdleTransparency
 			})
 		end
 		if progressStroke then
-			tw(progressStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progressStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = progressStrokeIdleTransparency
 			})
 		end
@@ -5914,12 +6079,12 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		activeDragInput = input
 		activeDragType = inputType
 		if mainStroke then
-			tw(mainStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(mainStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
 		if progressStroke then
-			tw(progressStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progressStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5931,26 +6096,26 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	end))
 
 	NAlib.connect(connKey, slider.MouseEnter:Connect(function()
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = hoverRowColor
 		})
 	end))
 	NAlib.connect(connKey, slider.MouseLeave:Connect(function()
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = baseRowColor
 		})
 	end))
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	slider.BackgroundTransparency = 1
-	tw(slider, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(slider, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	applyValue(defaultValue, { fire = false, animate = false })
 
