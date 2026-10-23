@@ -975,6 +975,20 @@ NAmanage.SetWeldReplicationRoot = function(Root, TargetPart)
 end
 
 NAmanage.AcquireWeldReplicationRoot = function(Root)
+	local Character = Root.Parent
+	if Character then
+		for _, accessory in Character:GetDescendants() do
+			if accessory:IsA("Accessory") then
+				local constraint = accessory:FindFirstChildWhichIsA("RigidConstraint", true)
+				if constraint and constraint.Enabled then
+					-- Refresh accessory assemblies before starting any welding command.
+					constraint.Enabled = false
+					constraint.Enabled = true
+				end
+			end
+		end
+	end
+
 	NAStuff.weldReplicationState = NAStuff.weldReplicationState or setmetatable({}, { __mode = "k" })
 	local states = NAStuff.weldReplicationState
 	local state = states[Root]
