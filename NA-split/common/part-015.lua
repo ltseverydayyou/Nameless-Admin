@@ -981,9 +981,12 @@ NAmanage.AcquireWeldReplicationRoot = function(Root)
 			if accessory:IsA("Accessory") then
 				local constraint = accessory:FindFirstChildWhichIsA("RigidConstraint", true)
 				if constraint and constraint.Enabled then
-					-- Refresh accessory assemblies before starting any welding command.
 					constraint.Enabled = false
-					constraint.Enabled = true
+					task.delay(0.05, function()
+						if constraint.Parent then
+							constraint.Enabled = true
+						end
+					end)
 				end
 			end
 		end
