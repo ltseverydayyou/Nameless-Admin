@@ -1871,9 +1871,9 @@ cmd.add({"unlockiconposition","unlockicon"},{"unlockiconposition","Unlocks the N
 	end
 end)
 
-NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
+NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_saveinstance420_sirmeme_v3"
+	const cacheKey = "__na_synsaveinstance_v1"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -1881,13 +1881,13 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 
 	const loader = loadstring or load
 	if type(loader) ~= "function" then
-		error("SaveInstance 420 Edition loader unavailable")
+		error("SynSaveInstance loader unavailable")
 	end
 
-	const repoUrl = "https://sirmemegithub.com/RealSlimShady2000/SaveInstance420Edition/raw/branch/main/"
+	const repoUrl = "https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/"
 	const scriptName = "saveinstance"
 	const url = repoUrl..scriptName..".luau"
-	const chunkName = "@SaveInstance420Edition/"..scriptName..".luau"
+	const chunkName = "@UniversalSynSaveInstance/"..scriptName..".luau"
 	local loadErr
 	const function compile(text)
 		if type(text) ~= "string" or text == "" then
@@ -1935,12 +1935,12 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 		end
 	end
 	if type(chunk) ~= "function" then
-		error("failed to compile SaveInstance 420 Edition: "..tostring(loadErr), 0)
+		error("failed to compile SynSaveInstance: "..tostring(loadErr), 0)
 	end
 
-	const saveInstance420 = chunk()
-	if type(saveInstance420) ~= "function" then
-		error("failed to load SaveInstance 420 Edition")
+	const synSaveInstance = chunk()
+	if type(synSaveInstance) ~= "function" then
+		error("failed to load SynSaveInstance")
 	end
 
 	const function mergeOptions(target, sourceOptions)
@@ -2086,9 +2086,9 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 		const clientState = captureClientState()
 		local ok, result
 		if secondArgument ~= nil then
-			ok, result = pcall(saveInstance420, firstArgument, secondArgument)
+			ok, result = pcall(synSaveInstance, firstArgument, secondArgument)
 		else
-			ok, result = pcall(saveInstance420, firstArgument)
+			ok, result = pcall(synSaveInstance, firstArgument)
 		end
 		restoreClientState(clientState)
 		Defer(restoreClientState, clientState)
@@ -2103,26 +2103,26 @@ NAmanage.LoadSaveInstance420 = NAmanage.LoadSaveInstance420 or function()
 
 	if type(cacheHost) == "table" then
 		rawset(cacheHost, cacheKey, wrappedSaveInstance)
-		rawset(cacheHost, "__na_saveinstance420", wrappedSaveInstance)
+		rawset(cacheHost, "__na_synsaveinstance", wrappedSaveInstance)
 	end
 	return wrappedSaveInstance
 end
 
-NAmanage.SaveInstance420Loader = type(NAmanage.SaveInstance420Loader) == "table" and NAmanage.SaveInstance420Loader or {
+NAmanage.SynSaveInstanceLoader = type(NAmanage.SynSaveInstanceLoader) == "table" and NAmanage.SynSaveInstanceLoader or {
 	loading = false;
 	ready = false;
 	value = nil;
 	error = nil;
 }
 
-NAmanage.StartSaveInstance420 = NAmanage.StartSaveInstance420 or function()
-	const state = NAmanage.SaveInstance420Loader
+NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
+	const state = NAmanage.SynSaveInstanceLoader
 	if state.loading or (state.ready and type(state.value) == "function") then
 		return
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_saveinstance420_sirmeme_v3")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v1")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
@@ -2133,7 +2133,7 @@ NAmanage.StartSaveInstance420 = NAmanage.StartSaveInstance420 or function()
 	state.loading = true
 	state.error = nil
 	Spawn(function()
-		local ok, result = pcall(NAmanage.LoadSaveInstance420)
+		local ok, result = pcall(NAmanage.LoadSynSaveInstance)
 		state.loading = false
 		if ok and type(result) == "function" then
 			state.value = result
@@ -2142,18 +2142,18 @@ NAmanage.StartSaveInstance420 = NAmanage.StartSaveInstance420 or function()
 		else
 			state.value = nil
 			state.ready = false
-			state.error = result or "failed to load SaveInstance 420 Edition"
+			state.error = result or "failed to load SynSaveInstance"
 		end
 	end)
 end
 
-NAmanage.GetSaveInstance420 = function()
-	const state = NAmanage.SaveInstance420Loader
+NAmanage.GetSynSaveInstance = function()
+	const state = NAmanage.SynSaveInstanceLoader
 	if state.ready and type(state.value) == "function" then
 		return state.value
 	end
 
-	NAmanage.StartSaveInstance420()
+	NAmanage.StartSynSaveInstance()
 	while state.loading do
 		Wait()
 	end
@@ -2162,12 +2162,12 @@ NAmanage.GetSaveInstance420 = function()
 	end
 
 	const previousError = state.error
-	NAmanage.StartSaveInstance420()
+	NAmanage.StartSynSaveInstance()
 	while state.loading do
 		Wait()
 	end
 	if not state.ready or type(state.value) ~= "function" then
-		error(state.error or previousError or "failed to load SaveInstance 420 Edition", 0)
+		error(state.error or previousError or "failed to load SynSaveInstance", 0)
 	end
 	return state.value
 end
@@ -2272,29 +2272,53 @@ NAmanage.DecodeSaveInstanceExtraOptions = NAmanage.DecodeSaveInstanceExtraOption
 	return decoded
 end
 
+
+	local function avoidSaveOverwrite(options)
+		if options.AvoidFileOverwrite ~= true or type(options.FilePath) ~= "string" or type(isfile) ~= "function" then
+			return
+		end
+		local path = options.FilePath
+		if path == "" then return end
+		local ext = path:match("(%.[^./\\]+)$")
+		local model = options.IsModel == true or (typeof(options.Object) == "Instance" and options.Object ~= game and options.IsModel ~= false)
+		if not ext then
+			ext = options.Binary == false and (model and ".rbxmx" or ".rbxlx") or (model and ".rbxm" or ".rbxl")
+		end
+		local name = path:sub(-#ext) == ext and path:sub(1, #path - #ext) or path
+		local ok, exists = pcall(isfile, name..ext)
+		if not ok or not exists then return end
+		for i = 2, 9999 do
+			local candidate = name.."_"..i..ext
+			local checked, occupied = pcall(isfile, candidate)
+			if not checked then return end
+			if not occupied then
+				options.FilePath = candidate
+				return
+			end
+		end
+		error("No unused filename was found for "..path, 0)
+	end
+
 NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or function(extra)
 	const cfg = NAStuff.SaveInstanceConfig or {}
-	const streamingConcurrency = math.max(0, math.floor((tonumber(cfg.streamingConcurrency) or 0) + 0.5))
-	const streamingMaxTime = math.max(0, tonumber(cfg.streamingMaxTime) or 0)
 	const options = {
 		SafeMode = cfg.safeMode == true;
+		KillAllScripts = cfg.killAllScripts == true;
+		BoostFPS = cfg.boostFPS == true;
 		ShutdownWhenDone = cfg.shutdownWhenDone == true;
 		AntiIdle = cfg.antiIdle ~= false;
 		ShowStatus = cfg.showStatus ~= false;
 		ReadMe = cfg.readMe ~= false;
 		__DEBUG_MODE = cfg.debugMode == true;
-		Debug = cfg.debugLog == true;
 		Anonymous = cfg.anonymous == true;
 		mode = (cfg.mode == "full" or cfg.mode == "scripts") and cfg.mode or "optimized";
-		noscripts = cfg.decompile == false;
+		Decompile = cfg.decompile ~= false;
 		scriptcache = cfg.scriptCache ~= false;
-		timeout = math.clamp(tonumber(cfg.decompileTimeout) or 10, 1, 120);
+		DecompileTimeout = math.clamp(tonumber(cfg.decompileTimeout) or 10, 1, 120);
+		BytecodeTimeout = math.clamp(tonumber(cfg.bytecodeTimeout) or 3, 1, 120);
 		DecompileJobless = cfg.decompileJobless == true;
 		SaveBytecode = cfg.saveBytecode == true;
-		DecompilePrepass = cfg.decompilePrepass == true;
-		PrepassConcurrency = math.clamp(math.floor((tonumber(cfg.prepassConcurrency) or 24) + 0.5), 1, 128);
-		PrepassRateGap = math.max(0, tonumber(cfg.prepassRateGap) or 0.12);
-		PrepassMaxScripts = math.max(1, math.floor((tonumber(cfg.prepassMaxScripts) or 6000) + 0.5));
+		RecoverScriptsFromAssets = cfg.recoverScriptsFromAssets ~= false;
 		DecompileIgnore = NAmanage.ParseSaveInstanceList(cfg.decompileIgnore);
 		IgnoreList = NAmanage.ParseSaveInstanceList(cfg.ignoreList);
 		IgnoreProperties = NAmanage.ParseSaveInstanceList(cfg.ignoreProperties);
@@ -2304,38 +2328,24 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 		IgnoreNotArchivable = cfg.ignoreNotArchivable ~= false;
 		IgnorePropertiesOfNotScriptsOnScriptsMode = cfg.ignorePropertiesOfNotScriptsOnScriptsMode == true;
 		IgnoreSpecialProperties = cfg.ignoreSpecialProperties == true;
-		UseUGCValidationService = cfg.useUGCValidationService ~= false;
 		IsolateStarterPlayer = cfg.isolateStarterPlayer == true;
 		IsolatePlayers = cfg.isolatePlayers == true;
 		IsolateLocalPlayer = cfg.isolateLocalPlayer == true;
 		IsolateLocalPlayerCharacter = cfg.isolateLocalPlayerCharacter == true;
-		RemovePlayerCharacters = cfg.savePlayerCharacters ~= true;
+		SavePlayerCharacters = cfg.savePlayerCharacters == true;
 		SaveNotCreatable = cfg.saveNotCreatable == true;
 		AlternativeWritefile = cfg.alternativeWritefile ~= false;
-		IgnoreDefaultPlayerScripts = cfg.ignoreDefaultPlayerScripts ~= false;
-		IgnoreSharedStrings = cfg.ignoreSharedStrings ~= false;
-		SharedStringOverwrite = cfg.sharedStringOverwrite == true;
+		IgnoreDefaultPlayerScripts = cfg.ignoreDefaultPlayerScripts == true;
 		TreatUnionsAsParts = cfg.treatUnionsAsParts == true;
-		SetStreaming = cfg.setStreaming == true;
-		StreamingAreaSize = math.max(1, tonumber(cfg.streamingAreaSize) or 10000);
-		StreamingRadius = math.max(1, tonumber(cfg.streamingRadius) or 1024);
-		StreamingTimeout = math.max(1, tonumber(cfg.streamingTimeout) or 20);
-		StreamingConcurrency = streamingConcurrency > 0 and streamingConcurrency or false;
-		StreamingSlices = math.max(1, math.floor((tonumber(cfg.streamingSlices) or 2) + 0.5));
-		StreamingMaxTime = streamingMaxTime > 0 and streamingMaxTime or false;
-		StreamingChunkWait = math.max(1, tonumber(cfg.streamingChunkWait) or 12);
-		StreamingSettleTime = math.max(0, tonumber(cfg.streamingSettleTime) or 5);
-		NeutralizeLighting = cfg.neutralizeLighting == true;
-		ExportObj = cfg.exportObj == true;
 		NotCreatableFixes = NAmanage.ParseSaveInstanceList(cfg.notCreatableFixes);
+		Binary = cfg.binary ~= false;
+		CompressionMode = cfg.compressionMode == "none" and false or (cfg.compressionMode == "lz4" and "lz4" or "zstd");
+		CompressionLevel = math.clamp(math.floor((tonumber(cfg.compressionLevel) or 9) + 0.5), -7, 22);
+		SharedBinaryStrings = cfg.sharedBinaryStrings == true;
+		CopyToClipboard = cfg.copyToClipboard == true;
+		AvoidFileOverwrite = cfg.avoidFileOverwrite ~= false;
 		FilePath = NAmanage.FormatSaveInstanceFileName(cfg.fileNameFormat);
 	}
-
-	const prepassApiUrl = NAmanage.TrimSaveInstanceText(cfg.prepassApiUrl, "")
-	if prepassApiUrl ~= "" then
-		options.PrepassApiUrl = prepassApiUrl
-	end
-
 	local executorName = ""
 	pcall(function()
 		if type(identifyexecutor) == "function" then
@@ -2345,25 +2355,23 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 	if executorName == "Fluxus" and extra == nil then
 		options.IgnoreSpecialProperties = true
 	end
-
 	const extraOptions = NAmanage.DecodeSaveInstanceExtraOptions(cfg.extraOptionsJson)
 	for key, value in extraOptions do
 		options[key] = value
 	end
-
 	if type(extra) == "table" then
 		for key, value in extra do
 			options[key] = value
 		end
 	end
-
+	avoidSaveOverwrite(options)
 	return options
 end
 
 NAmanage.RunSaveInstance = NAmanage.RunSaveInstance or function(extra)
-	const saveInstance420 = NAmanage.GetSaveInstance420()
+	const synSaveInstance = NAmanage.GetSynSaveInstance()
 	const options = NAmanage.BuildSaveInstanceOptions(extra)
-	local ok, result = pcall(saveInstance420, options)
+	local ok, result = pcall(synSaveInstance, options)
 	if not ok then
 		error(result)
 	end
@@ -2641,204 +2649,109 @@ end)
 
 NAmanage.BuildSaveInstanceTab = NAmanage.BuildSaveInstanceTab or function()
 	const cfg = NAStuff.SaveInstanceConfig
-	const function setValue(configKey, settingKey, value)
-		cfg[configKey] = value
-		pcall(NAmanage.NASettingsSet, settingKey, value)
+	const function setValue(key, setting, value)
+		cfg[key] = value
+		pcall(NAmanage.NASettingsSet, setting, value)
 	end
-	const function dropdownValue(selection, fallback)
-		local value = selection
-		if type(selection) == "table" then
-			value = selection[1]
-		end
-		value = tostring(value or fallback or "")
-		if value == "" then
-			return fallback
-		end
-		return value
+	const function choose(value, fallback)
+		if type(value) == "table" then value = value[1] end
+		return tostring(value or fallback)
+	end
+	const function flag(title, key, setting, def)
+		NAgui.addToggle(title, cfg[key] == true or (def == true and cfg[key] ~= false), function(value)
+			setValue(key, setting, value == true)
+		end)
+	end
+	const function textField(title, hint, key, setting, fallback)
+		NAgui.addInput(title, hint, tostring(cfg[key] or fallback), function(value)
+			setValue(key, setting, NAmanage.TrimSaveInstanceText(value, fallback))
+		end)
+	end
+	const function numberField(title, key, setting, fallback, minVal, maxVal)
+		NAgui.addInput(title, tostring(fallback), tostring(cfg[key] or fallback), function(value)
+			local result = tonumber(value) or fallback
+			result = maxVal and math.clamp(result, minVal, maxVal) or math.max(minVal, result)
+			setValue(key, setting, result)
+		end)
 	end
 
-	NAgui.addSection("Protection")
-	NAgui.addToggle("Safe Mode", cfg.safeMode == true, function(v)
-		setValue("safeMode", "saveInstanceSafeMode", v == true)
-	end)
-	NAgui.addToggle("Shutdown When Done", cfg.shutdownWhenDone == true, function(v)
-		setValue("shutdownWhenDone", "saveInstanceShutdownWhenDone", v == true)
-	end)
-	NAgui.addToggle("Anti Idle", cfg.antiIdle ~= false, function(v)
-		setValue("antiIdle", "saveInstanceAntiIdle", v ~= false)
-	end)
-	NAgui.addToggle("Show Status", cfg.showStatus ~= false, function(v)
-		setValue("showStatus", "saveInstanceShowStatus", v ~= false)
-	end)
-	NAgui.addToggle("Write ReadMe", cfg.readMe ~= false, function(v)
-		setValue("readMe", "saveInstanceReadMe", v ~= false)
-	end)
-	NAgui.addToggle("Debug Mode", cfg.debugMode == true, function(v)
-		setValue("debugMode", "saveInstanceDebugMode", v == true)
-	end)
-	NAgui.addToggle("Write Debug Log", cfg.debugLog == true, function(v)
-		setValue("debugLog", "saveInstanceDebugLog", v == true)
-	end)
-	NAgui.addToggle("Anonymous", cfg.anonymous == true, function(v)
-		setValue("anonymous", "saveInstanceAnonymous", v == true)
-	end)
+	NAgui.addSection("Safety")
+	flag("Safe Mode (leave game before saving)", "safeMode", "saveInstanceSafeMode", false)
+	flag("Kill Scripts", "killAllScripts", "saveInstanceKillAllScripts", false)
+	flag("Boost FPS While Saving", "boostFPS", "saveInstanceBoostFPS", false)
+	flag("Shutdown When Done", "shutdownWhenDone", "saveInstanceShutdownWhenDone", false)
+	flag("Anti Idle", "antiIdle", "saveInstanceAntiIdle", true)
+	flag("Show Status", "showStatus", "saveInstanceShowStatus", true)
+	flag("Write ReadMe", "readMe", "saveInstanceReadMe", true)
+	flag("Debug Mode", "debugMode", "saveInstanceDebugMode", false)
+	flag("Anonymous", "anonymous", "saveInstanceAnonymous", false)
 
-	NAgui.addSection("Decompile")
-	NAgui.addDropdown("Save Mode", { "optimized", "full", "scripts" }, tostring(cfg.mode or "optimized"), function(selection)
-		local mode = dropdownValue(selection, "optimized"):lower()
-		if mode ~= "full" and mode ~= "scripts" then
-			mode = "optimized"
-		end
+	NAgui.addSection("Scripts")
+	NAgui.addDropdown("Save Mode", {"optimized", "full", "scripts"}, tostring(cfg.mode or "optimized"), function(selected)
+		local mode = choose(selected, "optimized"):lower()
+		if mode ~= "full" and mode ~= "scripts" then mode = "optimized" end
 		setValue("mode", "saveInstanceMode", mode)
 	end)
-	NAgui.addToggle("Decompile Scripts", cfg.decompile ~= false, function(v)
-		setValue("decompile", "saveInstanceDecompile", v ~= false)
-	end)
-	NAgui.addToggle("Use Script Cache", cfg.scriptCache ~= false, function(v)
-		setValue("scriptCache", "saveInstanceScriptCache", v ~= false)
-	end)
-	NAgui.addSlider("Decompile Timeout", 1, 120, tonumber(cfg.decompileTimeout) or 10, 1, " s", function(v)
-		setValue("decompileTimeout", "saveInstanceDecompileTimeout", math.clamp(math.floor((tonumber(v) or 10) + 0.5), 1, 120))
-	end)
-	NAgui.addToggle("Decompile Jobless", cfg.decompileJobless == true, function(v)
-		setValue("decompileJobless", "saveInstanceDecompileJobless", v == true)
-	end)
-	NAgui.addToggle("Save Bytecode", cfg.saveBytecode == true, function(v)
-		setValue("saveBytecode", "saveInstanceSaveBytecode", v == true)
-	end)
-	NAgui.addToggle("Decompile Prepass", cfg.decompilePrepass == true, function(v)
-		setValue("decompilePrepass", "saveInstanceDecompilePrepass", v == true)
-	end)
-	NAgui.addSlider("Prepass Concurrency", 1, 128, tonumber(cfg.prepassConcurrency) or 24, 1, "", function(v)
-		setValue("prepassConcurrency", "saveInstancePrepassConcurrency", math.clamp(math.floor((tonumber(v) or 24) + 0.5), 1, 128))
-	end)
-	NAgui.addInput("Prepass Rate Gap", "0.12", tostring(cfg.prepassRateGap or 0.12), function(text)
-		setValue("prepassRateGap", "saveInstancePrepassRateGap", math.max(0, tonumber(text) or 0.12))
-	end)
-	NAgui.addInput("Prepass API URL", "https://api.lua.expert/decompile", tostring(cfg.prepassApiUrl or ""), function(text)
-		setValue("prepassApiUrl", "saveInstancePrepassApiUrl", NAmanage.TrimSaveInstanceText(text, "https://api.lua.expert/decompile"))
-	end)
-	NAgui.addInput("Prepass Max Scripts", "6000", tostring(cfg.prepassMaxScripts or 6000), function(text)
-		setValue("prepassMaxScripts", "saveInstancePrepassMaxScripts", math.max(1, math.floor((tonumber(text) or 6000) + 0.5)))
-	end)
-	NAgui.addInput("Decompile Ignore", "Chat,CoreGui,CorePackages", tostring(cfg.decompileIgnore or ""), function(text)
-		setValue("decompileIgnore", "saveInstanceDecompileIgnore", NAmanage.TrimSaveInstanceText(text, ""))
-	end)
+	flag("Decompile Scripts", "decompile", "saveInstanceDecompile", true)
+	flag("Use Script Cache", "scriptCache", "saveInstanceScriptCache", true)
+	flag("Recover Scripts From Assets", "recoverScriptsFromAssets", "saveInstanceRecoverScriptsFromAssets", true)
+	flag("Decompile Jobless", "decompileJobless", "saveInstanceDecompileJobless", false)
+	flag("Save Bytecode", "saveBytecode", "saveInstanceSaveBytecode", false)
+	numberField("Decompile Timeout (s)", "decompileTimeout", "saveInstanceDecompileTimeout", 10, 1, 120)
+	numberField("Bytecode Timeout (s)", "bytecodeTimeout", "saveInstanceBytecodeTimeout", 3, 1, 120)
+	textField("Decompile Ignore", "TextChatService", "decompileIgnore", "saveInstanceDecompileIgnore", "TextChatService")
 
 	NAgui.addSection("Instances")
-	NAgui.addInput("Ignore List", "CoreGui,CorePackages", tostring(cfg.ignoreList or ""), function(text)
-		setValue("ignoreList", "saveInstanceIgnoreList", NAmanage.TrimSaveInstanceText(text, ""))
-	end)
-	NAgui.addInput("Ignore Properties", "PropertyA,PropertyB", tostring(cfg.ignoreProperties or ""), function(text)
-		setValue("ignoreProperties", "saveInstanceIgnoreProperties", NAmanage.TrimSaveInstanceText(text, ""))
-	end)
-	NAgui.addInput("Not Creatable Fixes", "Player,PlayerScripts,...", tostring(cfg.notCreatableFixes or ""), function(text)
-		setValue("notCreatableFixes", "saveInstanceNotCreatableFixes", NAmanage.TrimSaveInstanceText(text, ""))
-	end)
-	NAgui.addInput("Save Cache Interval", "56320", tostring(cfg.saveCacheInterval or 56320), function(text)
-		const value = math.max(0, math.floor((tonumber(text) or 56320) + 0.5))
-		setValue("saveCacheInterval", "saveInstanceSaveCacheInterval", value)
-	end)
-	NAgui.addToggle("Save Nil Instances", cfg.nilInstances == true, function(v)
-		setValue("nilInstances", "saveInstanceNilInstances", v == true)
-	end)
-	NAgui.addToggle("Ignore Default Properties", cfg.ignoreDefaultProperties ~= false, function(v)
-		setValue("ignoreDefaultProperties", "saveInstanceIgnoreDefaultProperties", v ~= false)
-	end)
-	NAgui.addToggle("Ignore Not Archivable", cfg.ignoreNotArchivable ~= false, function(v)
-		setValue("ignoreNotArchivable", "saveInstanceIgnoreNotArchivable", v ~= false)
-	end)
-	NAgui.addToggle("Ignore Non-Script Props In Scripts Mode", cfg.ignorePropertiesOfNotScriptsOnScriptsMode == true, function(v)
-		setValue("ignorePropertiesOfNotScriptsOnScriptsMode", "saveInstanceIgnorePropertiesOfNotScriptsOnScriptsMode", v == true)
-	end)
-	NAgui.addToggle("Ignore Special Properties", cfg.ignoreSpecialProperties == true, function(v)
-		setValue("ignoreSpecialProperties", "saveInstanceIgnoreSpecialProperties", v == true)
-	end)
-	NAgui.addToggle("Use UGC Validation Service", cfg.useUGCValidationService ~= false, function(v)
-		setValue("useUGCValidationService", "saveInstanceUseUGCValidationService", v ~= false)
-	end)
-	NAgui.addToggle("Isolate StarterPlayer", cfg.isolateStarterPlayer == true, function(v)
-		setValue("isolateStarterPlayer", "saveInstanceIsolateStarterPlayer", v == true)
-	end)
-	NAgui.addToggle("Isolate Players", cfg.isolatePlayers == true, function(v)
-		setValue("isolatePlayers", "saveInstanceIsolatePlayers", v == true)
-	end)
-	NAgui.addToggle("Isolate Local Player", cfg.isolateLocalPlayer == true, function(v)
-		setValue("isolateLocalPlayer", "saveInstanceIsolateLocalPlayer", v == true)
-	end)
-	NAgui.addToggle("Isolate Local Player Character", cfg.isolateLocalPlayerCharacter == true, function(v)
-		setValue("isolateLocalPlayerCharacter", "saveInstanceIsolateLocalPlayerCharacter", v == true)
-	end)
-	NAgui.addToggle("Save Player Characters", cfg.savePlayerCharacters == true, function(v)
-		setValue("savePlayerCharacters", "saveInstanceSavePlayerCharacters", v == true)
-	end)
-	NAgui.addToggle("Save Not Creatable", cfg.saveNotCreatable == true, function(v)
-		setValue("saveNotCreatable", "saveInstanceSaveNotCreatable", v == true)
-	end)
-	NAgui.addToggle("Alternative Writefile", cfg.alternativeWritefile ~= false, function(v)
-		setValue("alternativeWritefile", "saveInstanceAlternativeWritefile", v ~= false)
-	end)
-	NAgui.addToggle("Ignore Default PlayerScripts", cfg.ignoreDefaultPlayerScripts ~= false, function(v)
-		setValue("ignoreDefaultPlayerScripts", "saveInstanceIgnoreDefaultPlayerScripts", v ~= false)
-	end)
-	NAgui.addToggle("Ignore SharedStrings", cfg.ignoreSharedStrings ~= false, function(v)
-		setValue("ignoreSharedStrings", "saveInstanceIgnoreSharedStrings", v ~= false)
-	end)
-	NAgui.addToggle("SharedString Overwrite", cfg.sharedStringOverwrite == true, function(v)
-		setValue("sharedStringOverwrite", "saveInstanceSharedStringOverwrite", v == true)
-	end)
-	NAgui.addToggle("Treat Unions As Parts", cfg.treatUnionsAsParts == true, function(v)
-		setValue("treatUnionsAsParts", "saveInstanceTreatUnionsAsParts", v == true)
-	end)
+	textField("Ignore List", "CoreGui,CorePackages", "ignoreList", "saveInstanceIgnoreList", "CoreGui,CorePackages")
+	textField("Ignore Properties", "PropertyA,PropertyB", "ignoreProperties", "saveInstanceIgnoreProperties", "")
+	textField("Not Creatable Fixes", "Player,PlayerScripts,...", "notCreatableFixes", "saveInstanceNotCreatableFixes", "Player,PlayerScripts,PlayerGui,TouchTransmitter")
+	numberField("Save Cache Interval", "saveCacheInterval", "saveInstanceSaveCacheInterval", 56320, 0)
+	flag("Save Nil Instances", "nilInstances", "saveInstanceNilInstances", false)
+	flag("Ignore Default Properties", "ignoreDefaultProperties", "saveInstanceIgnoreDefaultProperties", true)
+	flag("Ignore Not Archivable", "ignoreNotArchivable", "saveInstanceIgnoreNotArchivable", true)
+	flag("Ignore Non-Script Props In Scripts Mode", "ignorePropertiesOfNotScriptsOnScriptsMode", "saveInstanceIgnorePropertiesOfNotScriptsOnScriptsMode", false)
+	flag("Ignore Special Properties", "ignoreSpecialProperties", "saveInstanceIgnoreSpecialProperties", false)
+	flag("Isolate StarterPlayer", "isolateStarterPlayer", "saveInstanceIsolateStarterPlayer", false)
+	flag("Isolate Players", "isolatePlayers", "saveInstanceIsolatePlayers", false)
+	flag("Isolate Local Player", "isolateLocalPlayer", "saveInstanceIsolateLocalPlayer", false)
+	flag("Isolate Local Player Character", "isolateLocalPlayerCharacter", "saveInstanceIsolateLocalPlayerCharacter", false)
+	flag("Save Player Characters", "savePlayerCharacters", "saveInstanceSavePlayerCharacters", false)
+	flag("Save Not Creatable", "saveNotCreatable", "saveInstanceSaveNotCreatable", false)
+	flag("Alternative Writefile", "alternativeWritefile", "saveInstanceAlternativeWritefile", true)
+	flag("Ignore Default PlayerScripts", "ignoreDefaultPlayerScripts", "saveInstanceIgnoreDefaultPlayerScripts", false)
+	flag("Treat Unions As Parts", "treatUnionsAsParts", "saveInstanceTreatUnionsAsParts", false)
 
-	NAgui.addSection("Streaming and Export")
-	NAgui.addToggle("Capture Full Streaming Map", cfg.setStreaming == true, function(v)
-		setValue("setStreaming", "saveInstanceSetStreaming", v == true)
+	NAgui.addSection("Output")
+	flag("Binary Output", "binary", "saveInstanceBinary", true)
+	NAgui.addDropdown("Compression", {"zstd", "lz4", "none"}, tostring(cfg.compressionMode or "zstd"), function(selected)
+		local value = choose(selected, "zstd"):lower()
+		if value ~= "lz4" and value ~= "none" then value = "zstd" end
+		setValue("compressionMode", "saveInstanceCompressionMode", value)
 	end)
-	NAgui.addInput("Streaming Area Size", "10000", tostring(cfg.streamingAreaSize or 10000), function(text)
-		setValue("streamingAreaSize", "saveInstanceStreamingAreaSize", math.max(1, tonumber(text) or 10000))
-	end)
-	NAgui.addInput("Streaming Radius", "1024", tostring(cfg.streamingRadius or 1024), function(text)
-		setValue("streamingRadius", "saveInstanceStreamingRadius", math.max(1, tonumber(text) or 1024))
-	end)
-	NAgui.addInput("Streaming Timeout", "20", tostring(cfg.streamingTimeout or 20), function(text)
-		setValue("streamingTimeout", "saveInstanceStreamingTimeout", math.max(1, tonumber(text) or 20))
-	end)
-	NAgui.addInput("Streaming Concurrency", "0 = Auto", tostring(cfg.streamingConcurrency or 0), function(text)
-		setValue("streamingConcurrency", "saveInstanceStreamingConcurrency", math.max(0, math.floor((tonumber(text) or 0) + 0.5)))
-	end)
-	NAgui.addSlider("Streaming Slices", 1, 16, tonumber(cfg.streamingSlices) or 2, 1, "", function(v)
-		setValue("streamingSlices", "saveInstanceStreamingSlices", math.clamp(math.floor((tonumber(v) or 2) + 0.5), 1, 16))
-	end)
-	NAgui.addInput("Streaming Max Time", "0 = Auto", tostring(cfg.streamingMaxTime or 0), function(text)
-		setValue("streamingMaxTime", "saveInstanceStreamingMaxTime", math.max(0, tonumber(text) or 0))
-	end)
-	NAgui.addInput("Streaming Chunk Wait", "12", tostring(cfg.streamingChunkWait or 12), function(text)
-		setValue("streamingChunkWait", "saveInstanceStreamingChunkWait", math.max(1, tonumber(text) or 12))
-	end)
-	NAgui.addInput("Streaming Settle Time", "5", tostring(cfg.streamingSettleTime or 5), function(text)
-		setValue("streamingSettleTime", "saveInstanceStreamingSettleTime", math.max(0, tonumber(text) or 5))
-	end)
-	NAgui.addToggle("Neutralize Lighting", cfg.neutralizeLighting == true, function(v)
-		setValue("neutralizeLighting", "saveInstanceNeutralizeLighting", v == true)
-	end)
-	NAgui.addToggle("Export Meshes As OBJ", cfg.exportObj == true, function(v)
-		setValue("exportObj", "saveInstanceExportObj", v == true)
-	end)
+	numberField("Compression Level", "compressionLevel", "saveInstanceCompressionLevel", 9, -7, 22)
+	flag("Shared Binary Strings", "sharedBinaryStrings", "saveInstanceSharedBinaryStrings", false)
+	flag("Copy To Clipboard", "copyToClipboard", "saveInstanceCopyToClipboard", false)
+	flag("Avoid File Overwrite", "avoidFileOverwrite", "saveInstanceAvoidFileOverwrite", true)
+
+	NAgui.addSection("Full Map Streaming (NA)")
+	numberField("Area Size", "streamingAreaSize", "saveInstanceStreamingAreaSize", 10000, 1)
+	numberField("Radius", "streamingRadius", "saveInstanceStreamingRadius", 1024, 1)
+	numberField("Request Timeout", "streamingTimeout", "saveInstanceStreamingTimeout", 20, 1)
+	numberField("Concurrency (0 = auto)", "streamingConcurrency", "saveInstanceStreamingConcurrency", 0, 0)
+	numberField("Vertical Slices", "streamingSlices", "saveInstanceStreamingSlices", 2, 1, 16)
+	numberField("Max Time (0 = auto)", "streamingMaxTime", "saveInstanceStreamingMaxTime", 0, 0)
+	numberField("Chunk Wait", "streamingChunkWait", "saveInstanceStreamingChunkWait", 12, 1)
+	numberField("Settle Time", "streamingSettleTime", "saveInstanceStreamingSettleTime", 5, 0)
 
 	NAgui.addSection("File")
-	NAgui.addInput("File Name Format", "{placeName}_{timestamp}", tostring(cfg.fileNameFormat or "{placeName}_{timestamp}"), function(text)
-		setValue("fileNameFormat", "saveInstanceFileNameFormat", NAmanage.TrimSaveInstanceText(text, "{placeName}_{timestamp}"))
-	end)
-	NAgui.addInput("Extra Options JSON", "{\"Option\":true}", tostring(cfg.extraOptionsJson or ""), function(text)
-		setValue("extraOptionsJson", "saveInstanceExtraOptionsJson", NAmanage.TrimSaveInstanceText(text, ""))
-	end)
+	textField("File Name Format", "{placeName}_{timestamp}", "fileNameFormat", "saveInstanceFileNameFormat", "{placeName}_{timestamp}")
+	textField("Extra Options JSON", "{\"Option\":true}", "extraOptionsJson", "saveInstanceExtraOptionsJson", "")
 	NAgui.addButton("Save Current Game", function()
 		local ok, err = pcall(NAmanage.RunSaveInstance)
 		if ok then
-			DoNotif("SaveInstance 420 Edition finished with your saved NA settings.", 3)
+			DoNotif("SynSaveInstance finished saving.", 3)
 		else
-			DoNotif("SaveInstance 420 Edition failed: "..tostring(err), 4)
+			DoNotif("SynSaveInstance failed: "..tostring(err), 4)
 		end
 	end)
 end
@@ -2882,19 +2795,19 @@ end
 NAmanage.RunSaveInstanceCommand = NAmanage.RunSaveInstanceCommand or function()
 	local ok, err = pcall(NAmanage.RunSaveInstance)
 	if ok then
-		DoNotif("SaveInstance 420 Edition finished with your saved NA settings.", 3)
+		DoNotif("SynSaveInstance finished with your saved NA settings.", 3)
 	else
-		DoNotif("SaveInstance 420 Edition failed: "..tostring(err), 4)
+		DoNotif("SynSaveInstance failed: "..tostring(err), 4)
 	end
 end
 
-cmd.add({"saveinstance","savegame"},{"saveinstance (savegame)","Saves the game with SaveInstance 420 Edition using your saved options"},function()
+cmd.add({"saveinstance","savegame"},{"saveinstance (savegame)","Saves the game with SynSaveInstance using your saved options"},function()
 	if NAmanage.NASettingsGet("saveInstanceCommandHintShown") ~= true then
 		pcall(NAmanage.NASettingsSet, "saveInstanceCommandHintShown", true)
 		if type(Popup) == "function" then
 			Popup({
 				Title = "SaveInstance 420 Setup",
-				Description = "Do you want to configure SaveInstance 420 Edition first? Confirm opens the Save Instance settings tab. Ignore uses the current saved defaults.",
+				Description = "Do you want to configure SynSaveInstance first? Confirm opens the Save Instance settings tab. Ignore uses the current saved defaults.",
 				Duration = 0,
 				Buttons = {
 					{

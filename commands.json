@@ -3866,7 +3866,7 @@
       ],
       "usage": "saveinstance (savegame)",
       "args": "",
-      "desc": "Saves the game with SaveInstance 420 Edition using your saved options"
+      "desc": "Saves the game with SynSaveInstance using your saved options"
     },
     {
       "name": "admin",

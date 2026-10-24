@@ -5140,6 +5140,67 @@ NAmanage.NASettingsGetSchema=function()
 				return mode or "Fast"
 			end;
 		};
+		saveInstanceKillAllScripts = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceBoostFPS = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceRecoverScriptsFromAssets = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
+		saveInstanceBinary = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
+		saveInstanceSharedBinaryStrings = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceCopyToClipboard = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceAvoidFileOverwrite = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
+		saveInstanceBytecodeTimeout = {
+			default = 3;
+			coerce = function(value)
+				return math.clamp(tonumber(value) or 3, 1, 120)
+			end;
+		};
+		saveInstanceCompressionLevel = {
+			default = 9;
+			coerce = function(value)
+				return math.clamp(tonumber(value) or 9, -7, 22)
+			end;
+		};
+		saveInstanceCompressionMode = {
+			default = "zstd";
+			coerce = function(value)
+				local selected = tostring(value or ""):lower()
+				return (selected == "none" or selected == "lz4") and selected or "zstd"
+			end;
+		};
 		saveInstanceSafeMode = {
 			default = false;
 			coerce = function(value)
@@ -5171,12 +5232,6 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		saveInstanceDebugMode = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceDebugLog = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
@@ -5232,41 +5287,6 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
-		saveInstanceDecompilePrepass = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstancePrepassConcurrency = {
-			default = 24;
-			coerce = function(value)
-				const n = tonumber(value)
-				return math.clamp(math.floor((n or 24) + 0.5), 1, 128)
-			end;
-		};
-		saveInstancePrepassRateGap = {
-			default = 0.12;
-			coerce = function(value)
-				return math.max(0, tonumber(value) or 0.12)
-			end;
-		};
-		saveInstancePrepassApiUrl = {
-			default = "https://api.lua.expert/decompile";
-			coerce = function(value)
-				if type(value) ~= "string" then
-					value = tostring(value or "")
-				end
-				value = value:match("^%s*(.-)%s*$") or value
-				return value ~= "" and value or "https://api.lua.expert/decompile"
-			end;
-		};
-		saveInstancePrepassMaxScripts = {
-			default = 6000;
-			coerce = function(value)
-				return math.max(1, math.floor((tonumber(value) or 6000) + 0.5))
-			end;
-		};
 		saveInstanceSaveCacheInterval = {
 			default = 56320;
 			coerce = function(value)
@@ -5303,12 +5323,6 @@ NAmanage.NASettingsGetSchema=function()
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceUseUGCValidationService = {
-			default = true;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		saveInstanceIsolateStarterPlayer = {
@@ -5359,18 +5373,6 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
-		saveInstanceIgnoreSharedStrings = {
-			default = true;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
-			end;
-		};
-		saveInstanceSharedStringOverwrite = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
 		saveInstanceTreatUnionsAsParts = {
 			default = false;
 			coerce = function(value)
@@ -5378,12 +5380,6 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		fullMapStreamingEnabled = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceSetStreaming = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
@@ -5437,20 +5433,8 @@ NAmanage.NASettingsGetSchema=function()
 				return math.max(0, tonumber(value) or 5)
 			end;
 		};
-		saveInstanceNeutralizeLighting = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceExportObj = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
 		saveInstanceDecompileIgnore = {
-			default = "Chat,CoreGui,CorePackages";
+			default = "TextChatService";
 			coerce = function(value)
 				if type(value) ~= "string" then
 					value = tostring(value or "")
