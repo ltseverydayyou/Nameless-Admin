@@ -4426,7 +4426,7 @@ NAmanage.GetBasicInfoSnapshot = function()
 
 	local qualitySetting = "Auto"
 	local okUGS, userGameSettings = pcall(function()
-		return UserSettings():GetService("UserGameSettings")
+		return __lt.cv(UserSettings():GetService("UserGameSettings"))
 	end)
 	if okUGS and userGameSettings then
 		const savedQuality = userGameSettings.SavedQualityLevel

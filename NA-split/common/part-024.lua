@@ -3443,7 +3443,7 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 	local tp = Services.TeleportService
 	if not tp then
 		local okTp, resolvedTp = pcall(function()
-			return game.TeleportService or game:GetService("TeleportService")
+			return SafeGetService("TeleportService")
 		end)
 		if okTp and resolvedTp then
 			Services.TeleportService = resolvedTp

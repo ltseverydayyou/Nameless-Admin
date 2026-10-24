@@ -369,18 +369,26 @@ NAmanage.NoEffects.Stop = function()
 	return true
 end
 
-NAmanage.NoEffects.Start = function()
+NAmanage.StartClearLighting = function(mode)
 	const light, world = Services.Lighting, Services.Workspace
 	if not (light and world) then return false end
 	const st = NAmanage._ensureL()
-	if st.ne and st.ne.enabled then
-		if st.ne.scan then st.ne.scan() end
+	const fogOnly = mode == "nf"
+	const field = fogOnly and "nf" or "ne"
+	const current = st[field]
+	if current and current.enabled then
+		if current.scan then current.scan() end
 		return true
 	end
-	st.cancelFor("ne")
+	if fogOnly then
+		NAmanage.NoEffects.Stop()
+	else
+		NAmanage.NoFog.Stop()
+		st.cancelFor("ne")
+	end
 	if st.disableNM then st.disableNM() end
-	const ne = {enabled = true, cache = {}, conns = {}, camConns = {}}
-	st.ne = ne
+	const ne = {enabled = true, sticky = fogOnly, cache = {}, conns = {}, camConns = {}}
+	st[field] = ne
 	const function scope(inst)
 		return inst == light or inst:IsDescendantOf(light)
 			or (ne.camera ~= nil and inst:IsDescendantOf(ne.camera))
@@ -391,7 +399,8 @@ NAmanage.NoEffects.Start = function()
 		ne.cache[inst] = nil
 		for _, conn in rec.conns do conn:Disconnect() end
 		table.clear(rec.conns)
-		if restore then
+		const keepFog = fogOnly and inst == light and ((st.fb and st.fb.enabled) or (st.nb and st.nb.enabled))
+		if restore and not keepFog then
 			for prop, value in rec.saved do
 				if st.safeGet(inst, prop) ~= value then
 					st.safeSet(inst, prop, value)
@@ -435,7 +444,7 @@ NAmanage.NoEffects.Start = function()
 	const function scan(root)
 		if not root then return end
 		watch(root)
-		for _, inst in root:GetDescendants() do watch(inst) end
+		for _, inst in NAmanage.QueryDescendants(root, "PostEffect, Atmosphere") do watch(inst) end
 	end
 	const function camera()
 		if not ne.enabled then return end
@@ -460,19 +469,37 @@ NAmanage.NoEffects.Start = function()
 		camera()
 	end
 	ne.stop = function()
-		ne.enabled = false
+		ne.enabled, ne.sticky = false, false
 		for _, conn in ne.conns do conn:Disconnect() end
 		for _, conn in ne.camConns do conn:Disconnect() end
 		table.clear(ne.conns)
 		table.clear(ne.camConns)
 		for inst in ne.cache do drop(inst, true) end
 		ne.camera, ne.scan, ne.stop = nil, nil, nil
-		if st.ne == ne then st.ne = nil end
+		if st[field] == ne then st[field] = nil end
 	end
 	ne.conns[1] = light.DescendantAdded:Connect(watch)
 	ne.conns[2] = light.DescendantRemoving:Connect(removed)
 	ne.conns[3] = world:GetPropertyChangedSignal("CurrentCamera"):Connect(camera)
 	ne.scan()
+	return true
+end
+
+NAmanage.NoEffects.Start = function()
+	return NAmanage.StartClearLighting("ne")
+end
+
+NAmanage.NoFog = {}
+
+NAmanage.NoFog.Start = function()
+	return NAmanage.StartClearLighting("nf")
+end
+
+NAmanage.NoFog.Stop = function()
+	const st = _na_env._LState
+	const nf = st and st.nf
+	if not nf or not nf.stop then return false end
+	nf.stop()
 	return true
 end
 
@@ -510,105 +537,16 @@ cmd.add({"noeffect","noeffects","cleareffects","disableeffects"},{"noeffect","Di
 	NAmanage.NoEffects.Clear()
 end)
 
-cmd.add({"loopnofog","lnofog","lnf","loopnf"},{"loopnofog","See clearly forever!"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	if st.disableNM then st.disableNM() end
-	st.nf = st.nf or {init=false,enabled=false,baselineFogEnd=st.safeGet(Services.Lighting,"FogEnd") or 100000,baselineFogStart=st.safeGet(Services.Lighting,"FogStart") or 0,cache=NAmanage.ensureWeakKeyTable(nil),sticky=false}
-	const nf = st.nf
-	nf.cache = NAmanage.ensureWeakKeyTable(nf.cache)
-	const function cacheOnce(inst, props)
-		if nf.cache[inst] then return end
-		const saved = {}
-		for _,p in props do const v = st.safeGet(inst,p); if v~=nil then saved[p]=v end end
-		nf.cache[inst]=saved
-	end
-	const function disableEffect(inst)
-		if inst and inst:IsA("PostEffect") then
-			cacheOnce(inst,{"Enabled"})
-			if st.safeGet(inst,"Enabled") ~= false then st.safeSet(inst,"Enabled",false) end
-		end
-		if inst and inst:IsA("Atmosphere") then
-			cacheOnce(inst,{"Density","Haze","Glare"})
-			for _, prop in {"Density","Haze","Glare"} do
-				if st.safeGet(inst,prop) ~= 0 then st.safeSet(inst,prop,0) end
-			end
-		end
-	end
-	const function enforceNoFog()
-		if not (st.nf and st.nf.enabled) then return end
-		if st.safeGet(Services.Lighting,"FogEnd") ~= 786543 then st.safeSet(Services.Lighting,"FogEnd",786543) end
-		if st.safeGet(Services.Lighting,"FogStart") ~= 0 then
-			st.safeSet(Services.Lighting,"FogStart",0)
-		end
-		for inst,_ in nf.cache do
-			if inst and inst.Parent then
-				disableEffect(inst)
-			end
-		end
-	end
-	if not nf.init then
-		nf.init = true
-		local scanAccumulator = 0
-		st.hook("nf_prop_end", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
-				if st.nf and st.nf.enabled then
-					if st.safeGet(Services.Lighting,"FogEnd") ~= 786543 then st.safeSet(Services.Lighting,"FogEnd",786543) end
-				end
-			end) end)
-		st.hook("nf_prop_start", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogStart"):Connect(function()
-				if st.nf and st.nf.enabled then
-					if st.safeGet(Services.Lighting,"FogStart") ~= 0 then st.safeSet(Services.Lighting,"FogStart",0) end
-				end
-			end) end)
-		st.hook("nf_added", function() return NAmanage.descAdd(Services.Lighting, function(inst)
-				if not (st.nf and st.nf.enabled) then return end
-				disableEffect(inst)
-			end) end)
-		st.hook("nf_loop", function() return Services.RunService.Heartbeat:Connect(function(dt)
-				if not (st.nf and st.nf.enabled) then return end
-				scanAccumulator += dt
-				if scanAccumulator < 0.1 then return end
-				scanAccumulator = 0
-				enforceNoFog()
-			end) end)
-	end
-	if not nf.enabled then
-		nf.baselineFogEnd = st.safeGet(Services.Lighting,"FogEnd") or nf.baselineFogEnd
-		nf.baselineFogStart = st.safeGet(Services.Lighting,"FogStart") or nf.baselineFogStart
-	end
-	nf.enabled = true
-	enforceNoFog()
-	nf.sticky = true
-	st.safeSet(Services.Lighting,"FogEnd",786543)
-	st.safeSet(Services.Lighting,"FogStart",0)
-	for _,v in NAmanage.QueryDescendants(Services.Lighting, "Instance") do disableEffect(v) end
+NAmanage.RegisterUnloadCleanup("nofog_restore", function()
+	NAmanage.NoFog.Stop()
+end, 120)
+
+cmd.add({"loopnofog","lnofog","lnf","loopnf"},{"loopnofog","Keeps fog and haze disabled, including effects added later"},function()
+	NAmanage.NoFog.Start()
 end)
 
-cmd.add({"unloopnofog","unlnofog","unlnf","unloopnf","unnf"},{"unloopnofog","No more sight."},function()
-	if not Services.Lighting then return end
-	const st = _na_env._LState
-	if not st or not st.nf then return end
-	st.nf.sticky = false
-	st.nf.enabled = false
-	if not ((st.fb and st.fb.enabled) or (st.nb and st.nb.enabled)) then
-		if st.safeSet then
-			st.safeSet(Services.Lighting,"FogEnd",st.nf.baselineFogEnd or 100000)
-			if st.safeGet(Services.Lighting,"FogStart")~=nil then
-				st.safeSet(Services.Lighting,"FogStart",st.nf.baselineFogStart or 0)
-			end
-		end
-	end
-	const cache = st.nf.cache
-	if cache then
-		for inst,saved in cache do
-			if inst and inst.Parent and saved then
-				for p,v in saved do
-					st.safeSet(inst,p,v)
-				end
-			end
-			cache[inst] = nil
-		end
-	end
+cmd.add({"unloopnofog","unlnofog","unlnf","unloopnf","unnf"},{"unloopnofog","Stops clearing fog and restores the previous settings"},function()
+	NAmanage.NoFog.Stop()
 end)
 
 cmd.add({"nofog"},{"nofog","Removes all fog from the game"},function()

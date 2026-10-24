@@ -7053,6 +7053,30 @@
       "desc": "Sets all proximity prompts MaxActivationDistance to math.huge"
     },
     {
+      "name": "holdinteract",
+      "aliases": [
+        "holdinteract",
+        "holdautointeract",
+        "holdprompts",
+        "holdpp"
+      ],
+      "usage": "holdinteract (holdautointeract,holdprompts,holdpp)",
+      "args": "",
+      "desc": "Hold a prompt's assigned key or gamepad button to keep interacting with visible prompts, respecting their hold duration"
+    },
+    {
+      "name": "unholdinteract",
+      "aliases": [
+        "unholdinteract",
+        "unholdautointeract",
+        "unholdprompts",
+        "unholdpp"
+      ],
+      "usage": "unholdinteract (unholdautointeract,unholdprompts,unholdpp)",
+      "args": "",
+      "desc": "Stops hold auto interact and cancels active prompt holds"
+    },
+    {
       "name": "instantproximityprompts",
       "aliases": [
         "instantproximityprompts",
@@ -8657,7 +8681,7 @@
       ],
       "usage": "loopnofog",
       "args": "",
-      "desc": "See clearly forever!"
+      "desc": "Keeps fog and haze disabled, including effects added later"
     },
     {
       "name": "unloopnofog",
@@ -8670,7 +8694,7 @@
       ],
       "usage": "unloopnofog",
       "args": "",
-      "desc": "No more sight."
+      "desc": "Stops clearing fog and restores the previous settings"
     },
     {
       "name": "nofog",

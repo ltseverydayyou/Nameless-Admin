@@ -1904,7 +1904,8 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 			if huiOk and typeof(hui) == "Instance" then
 				StatusGui.Parent = hui
 			else
-				local CoreGui = game:GetService("CoreGui")
+				local SR = __NAServiceResolver or loadstring(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"))()
+				local CoreGui = SR.cs("CoreGui", cloneref or SR.cr)
 				local RobloxGui = CoreGui:FindFirstChild("RobloxGui")
 				StatusGui.Parent = RobloxGui or CoreGui
 			end
@@ -2179,7 +2180,7 @@ NAmanage.GetSaveInstancePlaceName = NAmanage.GetSaveInstancePlaceName or functio
 
 	local placeName = "UnknownPlace"
 	local okInfo, info = pcall(function()
-		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+		return __lt.cm("MarketplaceService", "GetProductInfo", game.PlaceId)
 	end)
 	if okInfo and type(info) == "table" and type(info.Name) == "string" and info.Name ~= "" then
 		placeName = info.Name
@@ -2975,14 +2976,14 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 	end
 
 	csp.lines = function(list)
-		return Concat(list, "\n")
+		return NAmanage.ResolverCode..Concat(list, "\n")
 	end
 
 	csp.mkTeleport = function()
 		local dat, err = csp.get()
 		if not dat then return nil, err end
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local ch = lp.Character or lp.CharacterAdded:Wait()",
 			"ch:PivotTo("..csp.cf(dat.piv)..")",
@@ -2993,8 +2994,8 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 		local dat, err = csp.get()
 		if not dat then return nil, err end
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
-			"local TweenService = game:GetService(\"TweenService\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
+			"local TweenService = SR.cs(\"TweenService\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local ch = lp.Character or lp.CharacterAdded:Wait()",
 			"local root = ch:WaitForChild(\"HumanoidRootPart\")",
@@ -3009,7 +3010,7 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 		local dat, err = csp.get()
 		if not dat then return nil, err end
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local ch = lp.Character or lp.CharacterAdded:Wait()",
 			"local hum = ch:FindFirstChildOfClass(\"Humanoid\") or ch:WaitForChild(\"Humanoid\")",
@@ -3022,8 +3023,8 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 		local dat, err = csp.get()
 		if not dat then return nil, err end
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
-			"local RunService = game:GetService(\"RunService\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
+			"local RunService = SR.cs(\"RunService\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local ch = lp.Character or lp.CharacterAdded:Wait()",
 			"local root = ch:WaitForChild(\"HumanoidRootPart\")",
@@ -3042,9 +3043,9 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 
 	csp.mkGame = function()
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
-			"local TeleportService = game:GetService(\"TeleportService\")",
-			"local ExperienceService = game:GetService(\"ExperienceService\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
+			"local TeleportService = SR.cs(\"TeleportService\", cloneref or SR.cr)",
+			"local ExperienceService = SR.cs(\"ExperienceService\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local params = { placeId = "..tostring(PlaceId).." }",
 			"local usedFallback = false",
@@ -3058,9 +3059,9 @@ NAmanage.CopyScriptsPlugin = NAmanage.CopyScriptsPlugin or {}
 	csp.mkServer = function()
 		const instanceId = Format("%q", tostring(JobId or ""))
 		return csp.lines({
-			"local Players = game:GetService(\"Players\")",
-			"local TeleportService = game:GetService(\"TeleportService\")",
-			"local ExperienceService = game:GetService(\"ExperienceService\")",
+			"local Players = SR.cs(\"Players\", cloneref or SR.cr)",
+			"local TeleportService = SR.cs(\"TeleportService\", cloneref or SR.cr)",
+			"local ExperienceService = SR.cs(\"ExperienceService\", cloneref or SR.cr)",
 			"local lp = Players.LocalPlayer",
 			"local params = { placeId = "..tostring(PlaceId)..", gameInstanceId = "..instanceId.." }",
 			"local usedFallback = false",

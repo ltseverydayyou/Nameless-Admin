@@ -4,6 +4,8 @@ local __NA_SPLIT_CONFIG = {
 	sourceTag = __NA_SPLIT_SOURCE_TAG;
 }
 
+local __NARootResolver
+
 --!nonstrict
 -- © 2026 Nameless Admin. All rights reserved. Do not copy, paste, redistribute, or claim as your own.
 
@@ -119,7 +121,7 @@ local function __NARootReportError(rawError, tracebackText, context, fn, options
 	end)
 	local platform = "Unknown"
 	pcall(function()
-		local uis = game:GetService("UserInputService")
+		local uis = __NARootResolver and __NARootResolver.cs("UserInputService", __NARootResolver.cr)
 		if uis and type(uis.GetPlatform) == "function" then
 			platform = tostring(uis:GetPlatform())
 		end
@@ -261,27 +263,102 @@ if __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
 	return
 end
 
-local function __NA_SPLIT_WAIT_READY()
-	if type(task) ~= "table" or type(task.wait) ~= "function" then
-		return false, "task.wait unavailable during startup"
+local function __NA_SPLIT_RESOLVER()
+	local function valid(sr)
+		return type(sr) == "table" and type(sr.cs) == "function" and type(sr.gs) == "function"
+			and type(sr.cv) == "function" and type(sr.cm) == "function"
 	end
+	local function accept(sr, source)
+		if not valid(sr) then return nil end
+		__NARootResolver = sr
+		__NA_SPLIT_CONFIG.serviceResolver = sr
+		__NA_SPLIT_CONFIG.resolverSource = source
+		rawset(__NA_GLOBAL_ENV, "serviceResolver", sr)
+		return sr
+	end
+	if valid(__NARootResolver) then return __NARootResolver end
+	local cached = rawget(__NA_GLOBAL_ENV, "serviceResolver")
+	if valid(cached) then return accept(cached) end
+	local url = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"
+	local loader = rawget(__NARootHost, "loadstring") or loadstring or load
+	local setter = rawget(__NARootHost, "setfenv") or setfenv
+	if type(loader) ~= "function" or type(setter) ~= "function" then
+		error("ServiceResolver private loader unavailable", 0)
+	end
+	local lastErr
+	local function compile(source)
+		if type(source) ~= "string" or source == "" then return nil end
+		local ok, chunk = pcall(loader, source, "@ServiceResolver.luau")
+		if not ok or type(chunk) ~= "function" then lastErr = chunk; return nil end
+		local base = type(getfenv) == "function" and getfenv(1) or __NARootHost
+		local env = setmetatable({ game = game }, { __index = function(_, key)
+			local value = __NARootHost[key]
+			if value ~= nil then return value end
+			return base[key]
+		end })
+		env._G, env.shared = env, {}
+		env.getgenv = function() return env end
+		local bound, err = pcall(setter, chunk, env)
+		if not bound then lastErr = err; return nil end
+		local ran, sr = pcall(chunk)
+		if ran and valid(sr) then return accept(sr, source) end
+		lastErr = ran and "ServiceResolver returned an invalid API" or sr
+		return nil
+	end
+	if type(readfile) == "function" then
+		for _, root in { "NA-split-gitlab/common/", "Nameless-Admin/NA-split-gitlab/common/", "Nameless Admin/NA-split-gitlab/common/" } do
+			for _, suffix in { "", ".backup" } do
+				local ok, data = pcall(readfile, root..".modules/serviceResolver.cache"..suffix)
+				local prefix = url.."\n"
+				if ok and type(data) == "string" and data:sub(1, #prefix) == prefix then
+					local sr = compile(data:sub(#prefix + 1))
+					if sr then return sr end
+				end
+			end
+		end
+	end
+	local req = rawget(__NARootHost, "request") or rawget(__NARootHost, "http_request") or request or http_request
+		or (type(syn) == "table" and syn.request)
+	if type(req) == "function" then
+		local ok, res = pcall(req, { Url = url; Method = "GET"; Timeout = 5; })
+		local status = type(res) == "table" and tonumber(res.StatusCode or res.statusCode or res.Status)
+		local source = type(res) == "table" and (res.Body or res.body) or (type(res) == "string" and res)
+		if ok and (not status or (status >= 200 and status < 400)) then
+			local sr = compile(source)
+			if sr then return sr end
+		end
+		if not ok then lastErr = res end
+	end
+	local ok, source = pcall(function() return game:HttpGet(url) end)
+	if ok then
+		local sr = compile(source)
+		if sr then return sr end
+	else lastErr = source end
+	error("ServiceResolver unavailable: "..tostring(lastErr or "no valid cached or downloaded source"), 0)
+end
+
+local function __NA_SPLIT_WAIT_READY()
+	local ok, sr = pcall(__NA_SPLIT_RESOLVER)
+	if not ok then return false, tostring(sr) end
 	local deadline = os.clock() + 90
 	local function waitFor(check, stage)
-		while os.clock() < deadline do
+		while true do
 			local ok, ready = pcall(check)
 			if ok and ready then return true end
-			task.wait(0.15)
+			if os.clock() >= deadline then return false, stage.." readiness timed out" end
+			if type(task) ~= "table" or type(task.wait) ~= "function" then
+				return false, "task.wait unavailable while waiting for "..stage
+			end
+			task.wait(0.03)
 		end
-		return false, stage.." readiness timed out"
 	end
-	local ready, err = waitFor(function() return game:IsLoaded() end, "game")
-	if not ready then return false, err end
-	local players = game:GetService("Players")
-	ready, err = waitFor(function() return players.LocalPlayer end, "LocalPlayer")
+	local players = sr.cs("Players", sr.cr)
+	local world = sr.cs("Workspace", sr.cr)
+	local ready, err = waitFor(function() return players.LocalPlayer end, "LocalPlayer")
 	if not ready then return false, err end
 	ready, err = waitFor(function() return players.LocalPlayer:FindFirstChildOfClass("PlayerGui") end, "PlayerGui")
 	if not ready then return false, err end
-	ready, err = waitFor(function() return workspace.CurrentCamera end, "CurrentCamera")
+	ready, err = waitFor(function() return world.CurrentCamera end, "CurrentCamera")
 	if not ready then return false, err end
 	return true
 end

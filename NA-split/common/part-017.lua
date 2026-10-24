@@ -178,8 +178,212 @@ do
 	NAmanage.RegisterUnloadCleanup("instantprompts_stop", NAmanage.InstantProximityPromptsDisable)
 	NAmanage.RegisterUnloadCleanup("fastprompts_restore", NAmanage.FastProximityPromptsDisable)
 
+	do
+		const uis = Services.UserInputService
+		const gui = SafeGetService("GuiService")
+		const state = { active = false; focus = true; prompts = NAmanage.ensureWeakKeyTable(); keys = {} }
+		NAStuff.holdInteract = state
+
+		const function release(pp, rec, pause)
+			const holding = rec.holding
+			rec.holding, rec.kind, rec.key = false, nil, nil
+			rec.ready = os.clock() + (pause or 0)
+			if holding then pcall(pp.InputHoldEnd, pp) end
+		end
+
+		const function clear()
+			NAlib.disconnect("holdinteract_step")
+			table.clear(state.keys)
+			for pp, rec in state.prompts do
+				if rec.holding then release(pp, rec) end
+			end
+		end
+
+		NAmanage.HoldInteractDisable = function()
+			state.active = false
+			NAlib.disconnect("holdinteract")
+			clear()
+		end
+
+		const function blocked()
+			return not state.focus or uis:GetFocusedTextBox() ~= nil or gui.MenuIsOpen
+		end
+
+		const function mark(input, down)
+			const kind = input.UserInputType
+			if kind ~= Enum.UserInputType.Keyboard and kind.Name:sub(1, 7) ~= "Gamepad" then return false end
+			const key = input.KeyCode
+			if key == Enum.KeyCode.Unknown then return false end
+			local keys = state.keys[kind]
+			if down then
+				if not keys then keys = {}; state.keys[kind] = keys end
+				keys[key] = true
+			elseif keys then
+				keys[key] = nil
+				if not next(keys) then state.keys[kind] = nil end
+			end
+			return true
+		end
+
+		const function seed()
+			if blocked() then return end
+			for _, input in uis:GetKeysPressed() do mark(input, true) end
+			for _, pad in uis:GetConnectedGamepads() do
+				for _, input in uis:GetGamepadState(pad) do
+					if uis:IsGamepadButtonDown(pad, input.KeyCode) then mark(input, true) end
+				end
+			end
+		end
+
+		const function held(pp)
+			for kind, keys in state.keys do
+				const keyboard = kind == Enum.UserInputType.Keyboard
+				const key = keyboard and pp.KeyboardKeyCode or pp.GamepadKeyCode
+				if key ~= Enum.KeyCode.Unknown and keys[key] then
+					if keyboard and uis:IsKeyDown(key) or not keyboard and uis:IsGamepadButtonDown(kind, key) then
+						return kind, key
+					end
+					keys[key] = nil
+				end
+			end
+			return nil
+		end
+
+		const function visible(pp)
+			if not pps.Enabled or not pp.Parent or not pp.Enabled or not pp:IsDescendantOf(Services.Workspace) then return false end
+			const camera = Services.Workspace.CurrentCamera
+			const pos = NAmanage.PromptWorldPosition(pp)
+			const char = rPlayer.Character
+			const root = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+			if not camera or not pos or not root or (root.Position - pos).Magnitude > pp.MaxActivationDistance + 0.01 then return false end
+			const point, shown = camera:WorldToViewportPoint(pos)
+			return shown and point.Z > 0
+		end
+
+		const function track(pp)
+			local rec = state.prompts[pp]
+			if not rec then
+				rec = { holding = false; ready = 0 }
+				state.prompts[pp] = rec
+			end
+			return rec
+		end
+
+		const function step()
+			if not state.active or blocked() then clear(); return end
+			const now = os.clock()
+			local busy = false
+			for pp, rec in state.prompts do
+				if not pp.Parent or not pp:IsDescendantOf(Services.Workspace) then
+					state.prompts[pp] = nil
+					release(pp, rec)
+					continue
+				end
+				const kind, key = held(pp)
+				if kind then busy = true end
+				if not kind or not visible(pp) then
+					if rec.holding then release(pp, rec) end
+					continue
+				end
+				if rec.holding and (rec.kind ~= kind or rec.key ~= key) then release(pp, rec) end
+				if not rec.holding and now >= rec.ready then
+					rec.holding, rec.kind, rec.key = true, kind, key
+					if not pcall(pp.InputHoldBegin, pp) then release(pp, rec, 0.25) end
+				end
+			end
+			if not busy then NAlib.disconnect("holdinteract_step") end
+		end
+
+		const function wake()
+			if not state.active or blocked() or not next(state.keys) or NAlib.isConnected("holdinteract_step") then return end
+			local elapsed = 0
+			NAlib.connect("holdinteract_step", Services.RunService.Heartbeat:Connect(function(dt)
+				elapsed += dt
+				if elapsed < 0.03 then return end
+				elapsed = 0
+				step()
+			end))
+		end
+
+		NAlib.connect("holdinteract_shown", pps.PromptShown:Connect(function(pp)
+			track(pp)
+			wake()
+		end))
+		NAlib.connect("holdinteract_shown", pps.PromptHidden:Connect(function(pp)
+			const rec = state.prompts[pp]
+			state.prompts[pp] = nil
+			if rec then release(pp, rec) end
+		end))
+
+		NAmanage.RegisterUnloadCleanup("holdinteract_stop", function()
+			NAmanage.HoldInteractDisable()
+			NAlib.disconnect("holdinteract_shown")
+			table.clear(state.prompts)
+		end)
+
+		cmd.add({"holdinteract","holdautointeract","holdprompts","holdpp"},{"holdinteract (holdautointeract,holdprompts,holdpp)","Hold a prompt's assigned key or gamepad button to keep interacting with visible prompts, respecting their hold duration"},function()
+			NAmanage.HoldInteractDisable()
+			NAmanage.InstantProximityPromptsDisable()
+			NAmanage.FastProximityPromptsDisable()
+			NAmanage.MultiPromptsDisable()
+			state.active, state.focus = true, true
+
+			NAlib.connect("holdinteract", uis.InputBegan:Connect(function(input)
+				if not blocked() and mark(input, true) then wake() end
+			end))
+			NAlib.connect("holdinteract", uis.InputEnded:Connect(function(input)
+				if mark(input, false) then step() end
+			end))
+			NAlib.connect("holdinteract", uis.TextBoxFocused:Connect(clear))
+			NAlib.connect("holdinteract", uis.WindowFocusReleased:Connect(function()
+				state.focus = false
+				clear()
+			end))
+			NAlib.connect("holdinteract", uis.WindowFocused:Connect(function() state.focus = true end))
+			NAlib.connect("holdinteract", gui.MenuOpened:Connect(clear))
+			NAlib.connect("holdinteract", rPlayer.CharacterRemoving:Connect(clear))
+			NAlib.connect("holdinteract", pps:GetPropertyChangedSignal("Enabled"):Connect(function()
+				if not pps.Enabled then clear() end
+			end))
+			NAlib.connect("holdinteract", pps.PromptButtonHoldBegan:Connect(function(pp, player)
+				if not state.active or blocked() or (player and player ~= rPlayer) then return end
+				local kind, key = held(pp)
+				if not kind then seed(); kind, key = held(pp) end
+				if not kind then return end
+				const rec = track(pp)
+				rec.holding, rec.kind, rec.key = true, kind, key
+				wake()
+			end))
+			NAlib.connect("holdinteract", pps.PromptButtonHoldEnded:Connect(function(pp, player)
+				const rec = state.prompts[pp]
+				if not state.active or not rec or not rec.holding or (player and player ~= rPlayer) then return end
+				rec.holding, rec.kind, rec.key = false, nil, nil
+				rec.ready = os.clock() + 0.15
+				wake()
+			end))
+			NAlib.connect("holdinteract", pps.PromptTriggered:Connect(function(pp, player)
+				if not state.active or blocked() or (player and player ~= rPlayer) then return end
+				if not held(pp) then seed() end
+				if not held(pp) then return end
+				const rec = track(pp)
+				rec.holding = true
+				release(pp, rec, 0.15)
+				wake()
+			end))
+
+			seed()
+			wake()
+			DebugNotif("Hold a prompt's key to keep interacting; release it to stop",2)
+		end)
+
+		cmd.add({"unholdinteract","unholdautointeract","unholdprompts","unholdpp"},{"unholdinteract (unholdautointeract,unholdprompts,unholdpp)","Stops hold auto interact and cancels active prompt holds"},function()
+			NAmanage.HoldInteractDisable()
+		end)
+	end
+
 	cmd.add({"instantproximityprompts","instantpp","ipp"},{"instantproximityprompts (instantpp,ipp)","Fires a proximity prompt as soon as you begin holding it"},function()
 		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
+		NAmanage.HoldInteractDisable()
 		NAmanage.InstantProximityPromptsDisable()
 		NAmanage.FastProximityPromptsDisable()
 		const state = NAStuff.instantProximityPrompts
@@ -198,6 +402,7 @@ do
 
 	cmd.add({"multiprompts","multiproximityprompts","multipp"},{"multiprompts (multiproximityprompts,multipp)","Trigger one prompt to fire the other visible prompts in your viewport"},function()
 		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
+		NAmanage.HoldInteractDisable()
 		NAmanage.MultiPromptsDisable()
 		const state = NAStuff.multiProximityPrompts
 		NAlib.connect("multiprompts_events", pps.PromptShown:Connect(function(pp) state.shown[pp] = true end))
@@ -246,6 +451,7 @@ cmd.add({"fastprompts","fastproximityprompts","fastpp"},{"fastprompts [speed] (f
 	if multiplier <= 0 then
 		return DoNotif("Prompt speed multiplier must be greater than 0",3)
 	end
+	NAmanage.HoldInteractDisable()
 	NAmanage.InstantProximityPromptsDisable()
 	NAmanage.FastProximityPromptsDisable()
 	const state = NAStuff.fastProximityPrompts

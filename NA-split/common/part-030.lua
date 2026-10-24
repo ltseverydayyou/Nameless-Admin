@@ -1,11 +1,7 @@
 NAmanage.InitWindowTools = function()
 	if NAStuff.WindowTools and not NAStuff.WindowTools.dead then return NAStuff.WindowTools end
 	const function service(name)
-		if type(cloneref) == "function" then
-			const ok, obj = pcall(function() return cloneref(game:GetService(name)) end)
-			if ok and obj then return obj end
-		end
-		return game:GetService(name)
+		return SafeGetService(name)
 	end
 	const UIS = service("UserInputService")
 	const Http = service("HttpService")
@@ -175,7 +171,9 @@ NAmanage.InitWindowTools = function()
 	end
 	T.pathCode = function(path)
 		if not path then return "" end
-		local code = path.root == "PlayerGui" and 'game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")' or path.root == "Character" and 'game:GetService("Players").LocalPlayer.Character' or 'game:GetService('..string.format("%q", path.root)..')'
+		const root = (path.root == "PlayerGui" or path.root == "Character") and "Players" or path.root
+		const base = NAmanage.ServiceCode(root)
+		local code = path.root == "PlayerGui" and base..'.LocalPlayer:FindFirstChildOfClass("PlayerGui")' or path.root == "Character" and base..'.LocalPlayer.Character' or base
 		for _, seg in path.segs do code ..= ':FindFirstChild('..string.format("%q", seg.name)..')' end
 		return code
 	end
@@ -195,7 +193,7 @@ NAmanage.InitWindowTools = function()
 		local obj
 		if path.root == "PlayerGui" then obj = player:FindFirstChildOfClass("PlayerGui")
 		elseif path.root == "Character" then obj = player.Character
-		else pcall(function() obj = game:GetService(path.root) end) end
+		else pcall(function() obj = service(path.root) end) end
 		for _, seg in path.segs do
 			if not obj or type(seg) ~= "table" then return nil end
 			local found, nth = nil, 0

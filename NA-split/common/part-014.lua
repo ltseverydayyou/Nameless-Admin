@@ -4059,17 +4059,17 @@ cmd.add({"volume","vol"},{"volume <0-10> (vol)","Changes your volume"},function(
 	end
 	numberValue = numberValue / 10
 	const amount = math.clamp(numberValue, 0, 1)
-	UserSettings():GetService("UserGameSettings").MasterVolume = amount
+	__lt.cv(UserSettings():GetService("UserGameSettings")).MasterVolume = amount
 end,true)
 
 cmd.add({"perfstats"},{"perfstats <on/off>","Shows or hides performance stats"},function(t)
-	const s=UserSettings():GetService("UserGameSettings")
+	const s=__lt.cv(UserSettings():GetService("UserGameSettings"))
 	const a=tostring(t or ""):lower()
 	pcall(function() s.PerformanceStatsVisible=(a=="on" or a=="true" or a=="1") end)
 end,true)
 
 cmd.add({"preftransparency","prefalpha"},{"preftransparency <0-15>","Preferred UI transparency"},function(v)
-	const s=UserSettings():GetService("UserGameSettings")
+	const s=__lt.cv(UserSettings():GetService("UserGameSettings"))
 	const n=math.clamp(tonumber(v) or 0,0,15)
 	pcall(function() s.PreferredTransparency=n end)
 end,true)

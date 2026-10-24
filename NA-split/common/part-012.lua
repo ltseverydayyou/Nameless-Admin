@@ -2502,7 +2502,7 @@ cmd.add({"antiafk","noafk"},{"antiafk (noafk)","Prevents you from being kicked f
 		return DebugNotif("Anti AFK is already enabled")
 	end
 
-	const antiAFKPlayers = game:GetService("Players")
+	const antiAFKPlayers = SafeGetService("Players")
 	local created, antiAFKVIM = pcall(function()
 		return Instance.new("VirtualInputManager")
 	end)
@@ -4177,7 +4177,7 @@ function UpdateAutoRotate(BOOL)
 	humanoid.AutoRotate=BOOL
 end
 
-GameSettings = UserSettings():GetService("UserGameSettings")
+GameSettings = __lt.cv(UserSettings():GetService("UserGameSettings"))
 
 OriginalRotationType = nil
 ShiftLockEnabled = false

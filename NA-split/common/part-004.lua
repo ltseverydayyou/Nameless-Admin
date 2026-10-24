@@ -2289,9 +2289,8 @@ NAAssetsLoading.startStartupFetch("ui", function()
 	return ok, body, err
 end)
 
-NAmanage.MarkStartupStage("engine", "waiting for engine")
-NAAssetsLoading.setStatus("waiting for engine")
-if not game:IsLoaded() then game.Loaded:Wait() end
+NAmanage.MarkStartupStage("engine", "initializing interface")
+NAAssetsLoading.setStatus("initializing interface")
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("engine") end
 
 NAmanage.MarkStartupStage("notifications", "loading notifications")
@@ -2923,7 +2922,7 @@ end)
 
 NAmanage.jlPhys = function()
 	local okSettings, net = pcall(function()
-		return settings():GetService("NetworkSettings")
+		return __lt.cv(settings():GetService("NetworkSettings"))
 	end)
 	if okSettings and net then
 		local okValue, value = pcall(function()
@@ -2992,7 +2991,7 @@ NAmanage.jlCfg = NAmanage.jlNorm()
 
 NAmanage.logApply = function()
 	local okSettings, net = pcall(function()
-		return settings():GetService("NetworkSettings")
+		return __lt.cv(settings():GetService("NetworkSettings"))
 	end)
 	if okSettings and net then
 		pcall(function()

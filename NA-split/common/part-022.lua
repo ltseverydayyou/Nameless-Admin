@@ -4570,7 +4570,7 @@ NAmanage.CmdInputMeasureTextWidth = function(box, value)
 	end
 	local service = nil
 	pcall(function()
-		service = __lt.cloneref and __lt.cloneref(game:GetService("TextService")) or game:GetService("TextService")
+		service = SafeGetService("TextService")
 	end)
 	if service and service.GetTextSize then
 		local ok, size = pcall(function()

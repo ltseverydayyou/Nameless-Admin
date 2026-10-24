@@ -233,7 +233,7 @@ NAmanage.RemovePlexityGradients = function()
 	local core = Services.CoreGui
 	if typeof(core) ~= "Instance" then
 		pcall(function()
-			core = game:GetService("CoreGui")
+			core = SafeGetService("CoreGui")
 		end)
 	end
 	if typeof(core) ~= "Instance" then
@@ -302,7 +302,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local runService = Services.RunService
 	if typeof(runService) ~= "Instance" then
 		pcall(function()
-			runService = game:GetService("RunService")
+			runService = SafeGetService("RunService")
 		end)
 	end
 	if typeof(runService) == "Instance" then
@@ -315,7 +315,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local inputService = Services.UserInputService
 	if typeof(inputService) ~= "Instance" then
 		pcall(function()
-			inputService = game:GetService("UserInputService")
+			inputService = SafeGetService("UserInputService")
 		end)
 	end
 	if typeof(inputService) == "Instance" then
@@ -328,7 +328,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local playersService = Services.Players
 	if typeof(playersService) ~= "Instance" then
 		pcall(function()
-			playersService = game:GetService("Players")
+			playersService = SafeGetService("Players")
 		end)
 	end
 	if typeof(playersService) == "Instance" then

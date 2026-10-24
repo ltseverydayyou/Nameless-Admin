@@ -1389,7 +1389,7 @@ cmd.add({"rjre","rejoinrefresh"},{"rjre (rejoinrefresh)","Rejoins and teleports 
 		if keepCF then
 			const tpScript = Format([[
 local s,err = pcall(function()
-	repeat Wait() until game:IsLoaded()
+	local Wait = task.wait
 	local function naPrivateRoot()
 		local env = (getgenv and getgenv()) or _G or {}
 		local dbg = rawget(env, "debug") or debug
@@ -1410,28 +1410,14 @@ local s,err = pcall(function()
 		local root = type(registry) == "table" and rawget(registry, "__nameless_admin_private") or nil
 		return type(root) == "table" and root or nil
 	end
-	local function resolveService(name)
-		local svc = game:FindService(name)
-		if svc then
-			return svc
-		end
-		local okNew, newSvc = pcall(Instance.new, name)
-		if okNew and newSvc then
-			return newSvc
-		end
-	end
-	local plrs
-	if type(cloneref) == "function" then
-		local okRef, ref = pcall(function()
-			return cloneref(resolveService("Players"))
-		end)
-		if okRef and ref then
-			plrs = ref
-		end
-	end
-	plrs = plrs or resolveService("Players")
-	if not plrs then return end
+	local SR = __NAServiceResolver or loadstring(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"))()
+	local plrs = SR.cs("Players", cloneref or SR.cr)
 	local lp = plrs.LocalPlayer
+	local deadline = os.clock() + 30
+	while not lp and os.clock() < deadline do
+		Wait(0.05)
+		lp = plrs.LocalPlayer
+	end
 	if not lp then return end
 
 	local gb
@@ -2869,7 +2855,7 @@ cmd.add({"nofall","nofalldamage","antifall","nofalldmg"},{"nofall [limit] [slow]
 
 	NAStuff._noFall = st
 
-	const plr = LocalPlayer or (Services.Players and Services.Players.LocalPlayer) or game:GetService("Players").LocalPlayer
+	const plr = LocalPlayer or (Services.Players and Services.Players.LocalPlayer) or SafeGetService("Players").LocalPlayer
 
 	const function getv(root)
 		local ok, v = pcall(function()
@@ -4795,7 +4781,7 @@ do
 		end)
 		if option("lowQuality", true) then
 			pcall(function() change(settings().Rendering, "QualityLevel", Enum.QualityLevel.Level01) end)
-			pcall(function() change(UserSettings():GetService("UserGameSettings"), "SavedQualityLevel", Enum.SavedQualitySetting.QualityLevel1) end)
+			pcall(function() change(__lt.cv(UserSettings():GetService("UserGameSettings")), "SavedQualityLevel", Enum.SavedQualitySetting.QualityLevel1) end)
 		end
 		if option("disableShadows", true) then change(Services.Lighting, "GlobalShadows", false) end
 		const terrain = world:FindFirstChildOfClass("Terrain")
@@ -5144,7 +5130,7 @@ NAmanage.EngineSettings.getService = function(serviceName)
 		return NAmanage.EngineSettings._serviceCache[key] or nil
 	end
 	local ok, service = pcall(function()
-		return settings():GetService(serviceName)
+		return __lt.cv(settings():GetService(serviceName))
 	end)
 	if ok and service then
 		NAmanage.EngineSettings._serviceCache[key] = service
@@ -5404,13 +5390,13 @@ cmd.add({"quality","qualitylevel"},{"quality <1-21>","Manage rendering quality s
 end)
 
 cmd.add({"logphysics"}, {"logphysics", "Enable Physics Error Logging"}, function()
-	settings():GetService("NetworkSettings").PrintPhysicsErrors = true
+	__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = true
 	NAmanage.jlCfg.PhysicsLog = true
 	NAmanage.jlSave()
 end)
 
 cmd.add({"nologphysics"}, {"nologphysics", "Disable Physics Error Logging"}, function()
-	settings():GetService("NetworkSettings").PrintPhysicsErrors = false
+	__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = false
 	NAmanage.jlCfg.PhysicsLog = false
 	NAmanage.jlSave()
 end)

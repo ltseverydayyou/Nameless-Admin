@@ -6221,31 +6221,8 @@ NAmanage._ensureL=function()
 		end
 		st.disableNF = function(force)
 			const nf = st.nf
-			if not nf then return end
-			if not force and nf.sticky then return end
-			const wasEnabled = nf.enabled
-			if wasEnabled then
-				nf.enabled = false
-			end
-			if force then nf.sticky = false end
-			if not wasEnabled then return end
-			if not ((st.fb and st.fb.enabled) or (st.nb and st.nb.enabled)) then
-				if st.safeSet then
-					if nf.baselineFogEnd~=nil then st.safeSet(Services.Lighting,"FogEnd",nf.baselineFogEnd) end
-					if st.safeGet(Services.Lighting,"FogStart")~=nil and nf.baselineFogStart~=nil then st.safeSet(Services.Lighting,"FogStart",nf.baselineFogStart) end
-				end
-			end
-			const cache = nf.cache
-			if cache then
-				for inst,saved in cache do
-					if inst and inst.Parent and saved then
-						for p,v in saved do
-							st.safeSet(inst,p,v)
-						end
-					end
-					cache[inst] = nil
-				end
-			end
+			if not nf or (not force and nf.sticky) then return end
+			if type(nf.stop) == "function" then nf.stop() end
 		end
 		st.disableFB = function()
 			if st.fb and st.fb.enabled then

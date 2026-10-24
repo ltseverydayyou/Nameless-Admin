@@ -12918,7 +12918,7 @@ NAStuff.ExecutorCodec.PrometheusObfuscate = function(source)
 			end
 			local generatedId
 			pcall(function()
-				generatedId = game:GetService("HttpService"):GenerateGUID(false):gsub("[^%w%-]", "")
+				generatedId = __lt.cm("HttpService", "GenerateGUID", false):gsub("[^%w%-]", "")
 			end)
 			if type(generatedId) ~= "string" or generatedId == "" then
 				generatedId = tostring(os.time()).."-"..tostring(math.floor((os.clock() * 1000000) % 1000000000)).."-"..tostring(math.random(1, 999999999))

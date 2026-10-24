@@ -842,7 +842,10 @@ _na_boot.httpGet = function(url, opts)
 	error(lastErr or "HTTP request failed", 2)
 end
 
-_na_boot.bootstrapRemoteSources = {}
+_na_boot.bootstrapRemoteSources = { serviceResolver = type(_na_boot.splitConfig) == "table" and _na_boot.splitConfig.resolverSource or nil }
+if type(_na_boot.splitConfig) == "table" and type(_na_boot.splitConfig.serviceResolver) == "table" then
+	_na_boot.privateRoot.serviceResolver = _na_boot.splitConfig.serviceResolver
+end
 _na_boot.getBootstrapRemoteSource = function(key, url)
 	const memo = _na_boot.bootstrapRemoteSources[key]
 	if type(memo) == "string" and memo ~= "" then
@@ -990,6 +993,14 @@ pcall(function()
 end)
 
 table.clear(_na_boot.bootstrapRemoteSources)
+if type(_na_boot.splitConfig) == "table" then _na_boot.splitConfig.resolverSource = nil end
+do
+	const world = __lt.cs("Workspace", __lt.cr)
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
+		rawset(target, "workspace", world)
+		rawset(target, "Workspace", world)
+	end
+end
 
 NAbegin=tick()
 CMDAUTOFILL={}
@@ -2827,11 +2838,13 @@ NAmanage._le0 = NAmanage._le0 or { 127, 116, 125, 131, 69 }
 NAmanage._cf2 = NAmanage._cf2 or { 138, 132, 124, 135, 127, 136, 127, 66, 131, 143, 115, 138 }
 NAmanage._lx0 = NAmanage._lx0 or { 126, 139, 136, 122 }
 
+NAmanage.ResolverCode = "local SR = __NAServiceResolver or loadstring(game:HttpGet(\"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau\"))()\n"
+NAmanage.ServiceCode = function(name)
+	return "(function() "..NAmanage.ResolverCode.."return SR.cs("..Format("%q", name)..", cloneref or SR.cr) end)()"
+end
+
 NAmanage.NA_getServiceRef = function(name)
-	if type(cloneref) == "function" and type(__lt.cs) == "function" then
-		return __lt.cs(name, cloneref)
-	end
-	return __lt.gs(name)
+	return __lt.cs(name, type(cloneref) == "function" and cloneref or __lt.cr)
 end
 NAmanage.NA_getServiceRaw = NAmanage.NA_getServiceRaw or function(name)
 	return __lt.gs(name)
@@ -5652,7 +5665,7 @@ NAmanage.ResolveExperienceService = NAmanage.ResolveExperienceService or functio
 		return service
 	end
 	local ok, resolved = pcall(function()
-		return game.ExperienceService or game:GetService("ExperienceService")
+		return SafeGetService("ExperienceService")
 	end)
 	if ok and resolved then
 		Services.ExperienceService = resolved
@@ -5832,7 +5845,7 @@ NAmanage.ExperienceDebugSnapshot = NAmanage.ExperienceDebugSnapshot or function(
 	local service = Services.ExperienceService
 	if not service then
 		local ok, resolved = pcall(function()
-			return game.ExperienceService or game:GetService("ExperienceService")
+			return SafeGetService("ExperienceService")
 		end)
 		if ok and resolved then
 			Services.ExperienceService = resolved
@@ -5888,7 +5901,7 @@ NAmanage.ExperienceDebugConnect = NAmanage.ExperienceDebugConnect or function()
 	local service = Services.ExperienceService
 	if not service then
 		pcall(function()
-			service = game.ExperienceService or game:GetService("ExperienceService")
+			service = SafeGetService("ExperienceService")
 		end)
 		if service then Services.ExperienceService = service end
 	end

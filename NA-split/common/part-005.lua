@@ -568,7 +568,7 @@ NAmanage.ApplyClientIDSpoof = NAmanage.ApplyClientIDSpoof or function(opts)
 		service = Services.RbxAnalyticsService
 	else
 		pcall(function()
-			service = game:GetService("RbxAnalyticsService")
+			service = SafeGetService("RbxAnalyticsService")
 		end)
 	end
 	local directTarget = service and service.GetClientId or nil

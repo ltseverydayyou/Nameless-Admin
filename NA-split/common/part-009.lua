@@ -2025,7 +2025,7 @@ NAmanage.InstallNoTweenHook = function()
 	const getNamecall = type(host) == "table" and rawget(host, "getnamecallmethod") or getnamecallmethod
 	const makeClosure = type(host) == "table" and rawget(host, "newcclosure") or newcclosure
 	local tweenService
-	pcall(function() tweenService = game:GetService("TweenService") end)
+	pcall(function() tweenService = SafeGetService("TweenService") end)
 	tweenService = tweenService or Services.TweenService
 	const target = tweenService and tweenService.Create
 	const hookVersion = 4
@@ -3891,7 +3891,7 @@ cmd.add({"ibtools"}, {"ibtools", "Load the iBuild Tools helper tool"}, function(
 				DoNotif("No deleted parts to export.", 3)
 				return
 			end
-			const lines = { 'local Workspace = game:GetService("Workspace")' }
+			const lines = { NAmanage.ResolverCode, 'local Workspace = SR.cs("Workspace", cloneref or SR.cr)' }
 			for _, data in state.saveHistory do
 				const pos = data.position
 				const vec = NAmanage.NAibtoolsVectorString(pos)

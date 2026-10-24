@@ -4504,15 +4504,6 @@ NAFFlags.autoApplyWithRetry = function(opts)
 	SpawnCall(function()
 		local success = runAttempts(initialDelays)
 		if not success then
-			local okLoaded, loaded = pcall(function()
-				return game:IsLoaded()
-			end)
-			if not (okLoaded and loaded) then
-				pcall(function()
-					game.Loaded:Wait()
-				end)
-			end
-
 			success = runAttempts(postLoadDelays) or success
 		end
 
@@ -5556,9 +5547,10 @@ const function getIntegrationTeleportScript()
 		return ""
 	end
 	return Concat({
-		'local Players = game:GetService("Players")',
-		'local TeleportService = game:GetService("TeleportService")',
-		'local ExperienceService = game:GetService("ExperienceService")',
+		NAmanage.ResolverCode,
+		'local Players = SR.cs("Players", cloneref or SR.cr)',
+		'local TeleportService = SR.cs("TeleportService", cloneref or SR.cr)',
+		'local ExperienceService = SR.cs("ExperienceService", cloneref or SR.cr)',
 		'local lp = Players.LocalPlayer',
 		'local params = { placeId = '..placeId..', gameInstanceId = '..Format("%q", jobId)..' }',
 		'local usedFallback = false',
