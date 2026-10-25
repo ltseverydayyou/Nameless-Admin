@@ -1873,7 +1873,7 @@ end)
 
 NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_synsaveinstance_v1"
+	const cacheKey = "__na_synsaveinstance_v3"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -1896,20 +1896,38 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		end
 		text = text:gsub("^\239\187\191", "")
 		if text:match("^%s*<") then
-			loadErr = "the download returned HTML instead of Luau"
-			return
+			error("SynSaveInstance returned HTML instead of Luau", 0)
 		end
+		text = text:gsub("local GLOBAL_ENV =", "local __ssiSR = ...\nlocal GLOBAL_ENV =", 1)
+		text = text:gsub("local USSI = GLOBAL_ENV%.USSI", 'local USSI = type(GLOBAL_ENV.USSI) == "table" and GLOBAL_ENV.USSI or nil', 1)
+		text = text:gsub('game:GetService%("CoreGui"%)', '__ssiSR.cs("CoreGui", __ssiSR.cr)')
+		text = text:gsub('[Ss]cript[Cc]ache%s*=%s*"DecompileJobless"%s*,?', "", 1)
+		text = text:gsub("local DecompileJobless = OPTIONS%.DecompileJobless%s*\n", "local DecompileJobless = OPTIONS.DecompileJobless == true\n", 1)
+		local clean = [[
+			if not DecompileJobless and type(ldeccache) == "table" then
+				for key, code in ldeccache do
+					if type(code) == "string" and code:match("^%s*%-%-%s*Not found in already decompiled ScriptCache%s*$") then
+						ldeccache[key] = nil
+					end
+				end
+			end
+		]]
+		text = text:gsub("(local ldeccache = ScriptCache and USSI%.ScriptCache)", function(line) return line.."\n"..clean end, 1)
+		text = text:gsub("(local ldeccache = GLOBAL_ENV%.USSI_scriptcache)", function(line) return line.."\n"..clean end, 1)
 		text = text:gsub("StatusGui%.Parent%s*=%s*global_container%.gethui%(%s*%)", [[
-			local huiOk, hui = pcall(global_container.gethui)
-			if huiOk and typeof(hui) == "Instance" then
+			local ok, hui = pcall(global_container.gethui)
+			if ok and typeof(hui) == "Instance" then
 				StatusGui.Parent = hui
 			else
-				local SR = __NAServiceResolver or loadstring(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"))()
-				local CoreGui = SR.cs("CoreGui", cloneref or SR.cr)
-				local RobloxGui = CoreGui:FindFirstChild("RobloxGui")
-				StatusGui.Parent = RobloxGui or CoreGui
+				local CoreGui = __ssiSR.cs("CoreGui", __ssiSR.cr)
+				StatusGui.Parent = CoreGui:FindFirstChild("RobloxGui") or CoreGui
 			end
-			]], 1)
+		]], 1)
+		local patched
+		text, patched = text:gsub("\nend%s*\nreturn synsaveinstance%s*$", "\n\tif not ok then error(err, 0) end\n\treturn true\nend\n\nreturn synsaveinstance\n", 1)
+		if patched ~= 1 then
+			error("SynSaveInstance changed its entry point. Please report this error.", 0)
+		end
 		for attempt = 1, 2 do
 			local ok, fn, err
 			if attempt == 1 then
@@ -1939,7 +1957,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		error("failed to compile SynSaveInstance: "..tostring(loadErr), 0)
 	end
 
-	const synSaveInstance = chunk()
+	const synSaveInstance = chunk(__lt)
 	if type(synSaveInstance) ~= "function" then
 		error("failed to load SynSaveInstance")
 	end
@@ -2049,57 +2067,76 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		return true
 	end
 
-	const function wrappedSaveInstance(parameter1, parameter2, parameter3)
-		local firstArgument
-		local secondArgument
-
-		if type(parameter1) == "table" and parameter2 == nil and parameter3 == nil then
-			firstArgument = parameter1
-		elseif isInstanceArray(parameter1) and type(parameter2) == "table" and parameter3 == nil then
-			firstArgument = parameter1
-			secondArgument = parameter2
-		elseif typeof(parameter1) == "Instance" then
-			const options = {}
-			if type(parameter2) == "table" and parameter3 == nil then
-				mergeOptions(options, parameter2)
-			elseif type(parameter3) == "table" then
-				mergeOptions(options, parameter3)
+	local function fixFlags(opts)
+		local defs = { DecompileJobless = false, scriptcache = true }
+		for key, def in defs do
+			local value = opts[key]
+			for name, item in opts do
+				if type(name) == "string" and name ~= key and name:lower() == key:lower() then
+					if value == nil then value = item end
+					opts[name] = nil
+				end
 			end
-			if type(parameter2) == "string" and parameter2 ~= "" then
-				options.FilePath = parameter2
+			if value == nil then
+				value = def
+			elseif type(value) == "string" then
+				local text = value:lower():match("^%s*(.-)%s*$")
+				value = text == "true" or text == "on" or text == "1"
+			elseif type(value) == "number" then
+				value = value ~= 0
 			end
-			firstArgument = parameter1
-			secondArgument = options
-		else
-			const options = {}
-			if type(parameter2) == "table" then
-				mergeOptions(options, parameter2)
-			end
-			if type(parameter3) == "table" then
-				mergeOptions(options, parameter3)
-			end
-			if type(parameter1) == "string" and parameter1 ~= "" then
-				options.FilePath = parameter1
-			end
-			firstArgument = options
+			opts[key] = value == true
 		end
+	end
 
-		const clientState = captureClientState()
-		local ok, result
-		if secondArgument ~= nil then
-			ok, result = pcall(synSaveInstance, firstArgument, secondArgument)
-		else
-			ok, result = pcall(synSaveInstance, firstArgument)
+	local saving = false
+	const function wrappedSaveInstance(param1, param2, param3)
+		if saving then error("SynSaveInstance is already saving", 0) end
+		const opts = {}
+		local objs
+		if typeof(param1) == "Instance" then
+			objs = param1
+		elseif type(param1) == "table" then
+			if typeof(param1[1]) == "Instance" then
+				if not isInstanceArray(param1) then error("The selection contains a non-instance value", 0) end
+				objs = param1
+			else
+				mergeOptions(opts, param1)
+			end
+		elseif type(param1) == "string" and param1 ~= "" then
+			opts.FilePath = param1
 		end
-		restoreClientState(clientState)
-		Defer(restoreClientState, clientState)
-		Delay(1, restoreClientState, clientState)
-
-		if not ok then
-			error(result, 0)
+		if type(param2) == "string" and param2 ~= "" then opts.FilePath = param2 end
+		mergeOptions(opts, param2)
+		mergeOptions(opts, param3)
+		if typeof(objs) == "Instance" then
+			opts.Object = objs
+		elseif type(objs) == "table" then
+			opts.ExtraInstances = objs
+			opts.IsModel = true
+			opts.mode = "custom"
 		end
-
-		return result
+		if opts.Object ~= nil then
+			if opts.Object == game then
+				opts.Object = nil
+				opts.IsModel = false
+				opts.mode = "full"
+			elseif opts.mode == nil or opts.mode == "optimized" then
+				opts.mode = "full"
+			end
+		end
+		fixFlags(opts)
+		if opts.CompressionMode == "none" then opts.CompressionMode = false end
+		if opts.SafeMode == nil then opts.SafeMode = false end
+		if opts.KillAllScripts == nil then opts.KillAllScripts = false end
+		saving = true
+		const state = captureClientState()
+		const ok, result = pcall(synSaveInstance, opts)
+		saving = false
+		restoreClientState(state)
+		if not ok then error(result, 0) end
+		if result ~= true then error("Saving stopped before completion. Check F9 for the save error.", 0) end
+		return true
 	end
 
 	if type(cacheHost) == "table" then
@@ -2123,7 +2160,7 @@ NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v1")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v3")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
@@ -2364,6 +2401,9 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 		for key, value in extra do
 			options[key] = value
 		end
+	end
+	if type(extra) ~= "table" or extra.DecompileJobless == nil then
+		options.DecompileJobless = cfg.decompileJobless == true
 	end
 	avoidSaveOverwrite(options)
 	return options
@@ -2696,7 +2736,7 @@ NAmanage.BuildSaveInstanceTab = NAmanage.BuildSaveInstanceTab or function()
 	flag("Decompile Scripts", "decompile", "saveInstanceDecompile", true)
 	flag("Use Script Cache", "scriptCache", "saveInstanceScriptCache", true)
 	flag("Recover Scripts From Assets", "recoverScriptsFromAssets", "saveInstanceRecoverScriptsFromAssets", true)
-	flag("Decompile Jobless", "decompileJobless", "saveInstanceDecompileJobless", false)
+	flag("Cached Scripts Only", "decompileJobless", "saveInstanceDecompileJobless", false)
 	flag("Save Bytecode", "saveBytecode", "saveInstanceSaveBytecode", false)
 	numberField("Decompile Timeout (s)", "decompileTimeout", "saveInstanceDecompileTimeout", 10, 1, 120)
 	numberField("Bytecode Timeout (s)", "bytecodeTimeout", "saveInstanceBytecodeTimeout", 3, 1, 120)
@@ -3111,16 +3151,22 @@ NAStuff.srv = NAStuff.srv or {}
 NAStuff.srvWorker = NAStuff.srvWorker or "https://solaraserverhop.ltseverydayyou.workers.dev"
 
 NAStuff.srv.b = {
+	"https://games.roblox.com",
 	"https://games.rotunnel.com",
 	"https://games.roproxy.com",
-	"https://games.roblox.com",
 }
 
 NAStuff.srv.latency = type(NAStuff.srv.latency) == "table" and NAStuff.srv.latency or {}
 NAStuff.srv.latency.cfg = {
 	rovalraBase = "https://apis.rovalra.com";
+	betterBase = "https://api2.betterroblox.com";
+	betterPages = 4;
 	datacentersUrl = "https://apis.rovalra.com/v1/datacenters/list";
 	geolocationUrl = "https://ipapi.co/json/";
+	geolocationFallback = "https://ipwho.is/";
+	hopPageLimit = 4;
+	regionCityLimit = 8;
+	detailLimit = 200;
 	modelTtl = 900;
 	regionTtl = 45;
 	publicPageLimit = 25;
@@ -3167,14 +3213,19 @@ NAStuff.srv.j = function(self, s)
 end
 
 NAStuff.srv.get = function(self, url)
+	self.backoff = self.backoff or {}
+	const host = tostring(url):match("^https?://([^/]+)") or tostring(url)
+	if (self.backoff[host] or 0) > tick() then return nil end
 	local ok, body = NAmanage.HttpGet(url, {
-		timeout = 6,
-		maxAttempts = 5,
+		timeout = 5,
+		maxAttempts = 1,
 		Headers = { Accept = "application/json" },
 	})
 	if ok and type(body) == "string" and #body > 0 then
+		self.backoff[host] = nil
 		return body
 	end
+	self.backoff[host] = tick() + 15
 end
 
 NAStuff.srv.extractLatLon = function(self, location)
@@ -3216,20 +3267,10 @@ NAStuff.srv.getCurrentRealPing = function(self)
 	return nil
 end
 
-NAStuff.srv.getCurrentServerCity = function(self)
-	if tostring(game.JobId or "") == "" then
-		return nil
-	end
-	const cfg = self.latency.cfg
-	const url = cfg.rovalraBase.."/v1/servers/details?place_id="..tostring(game.PlaceId).."&server_ids="..Services.HttpService:UrlEncode(tostring(game.JobId))
-	const decoded = self:j(self:get(url))
-	if type(decoded) == "table" and type(decoded.servers) == "table" and type(decoded.servers[1]) == "table" then
-		const city = decoded.servers[1].city
-		if city ~= nil and tostring(city) ~= "" then
-			return tostring(city)
-		end
-	end
-	return nil
+NAStuff.srv.getCurrentServerCity = function(self, provider)
+	if tostring(game.JobId or "") == "" then return nil end
+	const detail = self:getServerDetail(game.PlaceId, game.JobId, false, provider)
+	return detail and detail.city or nil
 end
 
 
@@ -3286,13 +3327,14 @@ NAStuff.srv.normalizeDetail = function(self, raw)
 		city = raw.city and tostring(raw.city) or nil;
 		regionName = raw.region and tostring(raw.region) or nil;
 		country = raw.country and tostring(raw.country) or nil;
+		countryCode = raw.region_code and tostring(raw.region_code) or nil;
 		ipAddress = raw.ip_address and tostring(raw.ip_address) or nil;
 		datacenterId = raw.datacenter_id;
 		regionLabel = #locationParts > 0 and Concat(locationParts, ", ") or nil;
 	}
 end
 
-NAStuff.srv.fetchDetails = function(self, placeId, serverIds, force)
+NAStuff.srv.fetchRoDetails = function(self, placeId, serverIds, force)
 	const pid = tonumber(placeId) or tonumber(PlaceId)
 	if type(serverIds) ~= "table" or #serverIds == 0 then return {} end
 	const results = {}
@@ -3301,7 +3343,7 @@ NAStuff.srv.fetchDetails = function(self, placeId, serverIds, force)
 	for _, rawId in serverIds do
 		const id = tostring(rawId or "")
 		if id ~= "" then
-			const key = tostring(pid).."|"..id
+			const key = "rovalra|"..tostring(pid).."|"..id
 			const cached = self.detailsCache[key]
 			if not force and type(cached) == "table" and now - (tonumber(cached.at) or 0) < self.detailsTtl and type(cached.data) == "table" then
 				results[id] = cached.data
@@ -3321,8 +3363,9 @@ NAStuff.srv.fetchDetails = function(self, placeId, serverIds, force)
 			for _, raw in decoded.servers do
 				const detail = self:normalizeDetail(raw)
 				if detail then
+					detail.provider = "RoValra"
 					results[detail.id] = detail
-					self.detailsCache[tostring(pid).."|"..detail.id] = { at = tick(); data = detail }
+					self.detailsCache["rovalra|"..tostring(pid).."|"..detail.id] = { at = tick(); data = detail }
 				end
 			end
 		end
@@ -3331,10 +3374,193 @@ NAStuff.srv.fetchDetails = function(self, placeId, serverIds, force)
 	return results
 end
 
-NAStuff.srv.getServerDetail = function(self, placeId, serverId, force)
+NAStuff.srv.better = type(NAStuff.srv.better) == "table" and NAStuff.srv.better or {
+	dcs = {}; at = 0; indexes = {};
+}
+
+NAStuff.srv.matchLocation = function(self, location, query)
+	if type(location) ~= "table" then return false end
+	local needle = Lower(tostring(query or "")):gsub("[,;/_%-]+", " "):match("^%s*(.-)%s*$")
+	const aliases = {
+		germany = "de"; deutschland = "de"; usa = "us"; uk = "gb";
+		["united states"] = "us"; ["united kingdom"] = "gb"; ffm = "frankfurt";
+	}
+	needle = aliases[needle] or needle
+	if needle == "" then return false end
+	const country = Lower(tostring(location.countryCode or location.country or ""))
+	const text = Lower(Concat({location.city or "", location.region or location.regionName or "", location.country or "", country}, " "))
+	for token in needle:gmatch("%S+") do
+		if token == "hessen" then token = "hesse" end
+		if #token == 2 and (token == "de" or token == "us" or token == "gb") then
+			if country ~= token then return false end
+		elseif not text:find(token, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+NAStuff.srv.getBetterDcs = function(self, force)
+	const state = self.better
+	if not force and tick() - state.at < 900 and next(state.dcs) then return state.dcs end
+	if not force and state.failedAt and tick() - state.failedAt < 20 then return state.dcs end
+	const raw = self:j(self:get(self.latency.cfg.betterBase.."/servers/datacenters"))
+	if type(raw) ~= "table" then state.failedAt = tick() return state.dcs end
+	const dcs = {}
+	for key, dc in raw do
+		const id = type(dc) == "table" and (tonumber(dc.id) or tonumber(key))
+		const loc = type(dc) == "table" and dc.location
+		if id and id > 0 and type(loc) == "table" and loc.city then dcs[id] = loc end
+	end
+	if next(dcs) then
+		state.dcs = dcs
+		state.at = tick()
+		state.failedAt = nil
+	else
+		state.failedAt = tick()
+	end
+	return state.dcs
+end
+
+NAStuff.srv.normalizeBetter = function(self, raw, dcs)
+	if type(raw) ~= "table" then return nil end
+	const loc = dcs[tonumber(raw.datacenter or raw.datacenterId)]
+	if type(loc) ~= "table" then return nil end
+	const detail = self:normalizeDetail({
+		id = raw.id or raw.serverId;
+		first_seen = raw.firstSeen;
+		datacenter_id = raw.datacenter or raw.datacenterId;
+		city = loc.city; region = loc.region;
+		country = loc.country; region_code = loc.country;
+	})
+	if detail then
+		detail.provider = "BetterBLOX"
+		detail.latitude, detail.longitude = self:extractLatLon(loc)
+	end
+	return detail
+end
+
+NAStuff.srv.getBetterIndex = function(self, placeId, dcIds, force)
+	const pid = tonumber(placeId) or tonumber(PlaceId)
+	const filter = type(dcIds) == "table" and Concat(dcIds, ",") or ""
+	const key = tostring(pid).."|"..filter
+	const cached = self.better.indexes[key]
+	if not force and cached and tick() - cached.at < (cached.failed and 15 or 60) then return cached.data end
+	const out, seen = {}, {}
+	local cursor
+	local failed = false
+	for page = 1, self.latency.cfg.betterPages do
+		local url = self.latency.cfg.betterBase.."/servers/place/"..tostring(pid).."?limit=500"
+		if filter ~= "" then url ..= "&region="..Services.HttpService:UrlEncode(filter) end
+		if cursor then url ..= "&cursor="..Services.HttpService:UrlEncode(cursor) end
+		const data = self:j(self:get(url))
+		const rows = type(data) == "table" and (data.servers or data.data)
+		if type(rows) ~= "table" then failed = true break end
+		for _, raw in rows do
+			const id = type(raw) == "table" and tostring(raw.id or "")
+			if id and id ~= "" and not out[id] then out[id] = raw end
+		end
+		cursor = data.nextPageCursor
+		if not cursor or cursor == "" or seen[cursor] then break end
+		seen[cursor] = true
+		Wait(self.latency.cfg.requestDelay)
+	end
+	local count = 0
+	for name, cache in self.better.indexes do
+		count += 1
+		if tick() - cache.at > 180 then self.better.indexes[name] = nil end
+	end
+	if count >= 12 then self.better.indexes = {} end
+	self.better.indexes[key] = { at = tick(); data = out; failed = failed }
+	return out
+end
+
+NAStuff.srv.fetchBetterDetails = function(self, placeId, serverIds, force)
+	const pid = tonumber(placeId) or tonumber(PlaceId)
+	const results = {}
+	if type(serverIds) ~= "table" or #serverIds == 0 then return results end
+	const dcs = self:getBetterDcs(force)
+	if not next(dcs) then return results end
+	if #serverIds <= 3 then
+		for _, rawId in serverIds do
+			const id = tostring(rawId)
+			const key = "betterblox|"..tostring(pid).."|"..id
+			const cached = self.detailsCache[key]
+			if not force and cached and tick() - cached.at < (cached.data and 60 or 15) then
+				if cached.data then results[id] = cached.data end
+			else
+				const url = self.latency.cfg.betterBase.."/servers/place/"..tostring(pid).."/server/"..Services.HttpService:UrlEncode(id)
+				const data = self:j(self:get(url))
+				const detail = type(data) == "table" and self:normalizeBetter(data.server, dcs) or nil
+				if detail then results[id] = detail end
+				self.detailsCache[key] = {at = tick(); data = detail or false}
+			end
+		end
+	else
+		const index = self:getBetterIndex(pid, nil, force)
+		for _, rawId in serverIds do
+			const id = tostring(rawId)
+			const detail = self:normalizeBetter(index[id], dcs)
+			if detail then results[id] = detail end
+		end
+	end
+	return results
+end
+
+NAStuff.srv.fetchDetails = function(self, placeId, serverIds, force, provider)
+	if type(serverIds) ~= "table" or #serverIds == 0 then return {} end
+	const api = Lower(tostring(provider or "auto"))
+	if api == "betterblox" or api == "better" or api == "bb" then
+		return self:fetchBetterDetails(placeId, serverIds, force)
+	end
+	const out = self:fetchRoDetails(placeId, serverIds, force)
+	if api == "rovalra" then return out end
+	const missing = {}
+	for _, rawId in serverIds do
+		const id = tostring(rawId)
+		const detail = out[id]
+		if not detail or not detail.city or detail.city == "Unknown" then missing[#missing + 1] = id end
+	end
+	const more = self:fetchBetterDetails(placeId, missing, force)
+	for id, detail in more do
+		const prior = out[id]
+		if prior then
+			for key, value in detail do prior[key] = value end
+		else
+			out[id] = detail
+		end
+	end
+	return out
+end
+
+NAStuff.srv.pickBetterRegion = function(self, placeId, query)
+	const dcs = self:getBetterDcs(false)
+	const dcIds = {}
+	for id, loc in dcs do
+		if self:matchLocation(loc, query) then dcIds[#dcIds + 1] = tostring(id) end
+	end
+	if #dcIds == 0 then return nil, "BetterBLOX has no matching datacenter" end
+	table.sort(dcIds)
+	const raw = self:getBetterIndex(placeId, dcIds, false)
+	if not next(raw) then return nil, "BetterBLOX has no indexed servers in this region" end
+	const servers = self:collect(placeId, "low", self.latency.cfg.hopPageLimit)
+	const matches = {}
+	for _, server in servers do
+		const detail = self:normalizeBetter(raw[server.id], dcs)
+		if detail then
+			for key, value in detail do server[key] = value end
+			server.region = detail.city or detail.regionName or detail.country
+			matches[#matches + 1] = server
+		end
+	end
+	self:sortCandidates(matches, "low")
+	return matches[1], #matches == 0 and "no joinable server matched BetterBLOX's region list" or nil
+end
+
+NAStuff.srv.getServerDetail = function(self, placeId, serverId, force, provider)
 	const id = tostring(serverId or "")
 	if id == "" then return nil end
-	const map = self:fetchDetails(placeId, { id }, force)
+	const map = self:fetchDetails(placeId, { id }, force, provider)
 	return map[id]
 end
 
@@ -3386,11 +3612,11 @@ end
 NAStuff.srv.resolveRegionQuery = function(self, query)
 	const raw = tostring(query or ""):match("^%s*(.-)%s*$") or ""
 	if raw == "" then return nil end
-	self:refreshLatencyModel(false)
+	const ready, model = self:refreshLatencyModel(false, "rovalra")
 	const needle = Lower(raw)
 	local best = nil
 	local bestRank = math.huge
-	for _, dc in self.latency.model.datacenters do
+	for _, dc in model.datacenters do
 		const city = tostring(dc.city or "")
 		const country = tostring(dc.country or "")
 		const cityLower = Lower(city)
@@ -3399,9 +3625,10 @@ NAStuff.srv.resolveRegionQuery = function(self, query)
 		if cityLower == needle then score = 0
 		elseif countryLower == needle then score = 1
 		elseif cityLower:find(needle, 1, true) then score = 2
-		elseif countryLower:find(needle, 1, true) then score = 3 end
+		elseif countryLower:find(needle, 1, true) then score = 3
+		elseif self:matchLocation(dc, raw) then score = 4 end
 		if score ~= nil then
-			const rank = tonumber(self.latency.model.cityRank[city]) or math.huge
+			const rank = tonumber(model.cityRank[city]) or math.huge
 			if not best or score < best.score or (score == best.score and rank < bestRank) then
 				best = { city = city; country = country; score = score }
 				bestRank = rank
@@ -3411,23 +3638,24 @@ NAStuff.srv.resolveRegionQuery = function(self, query)
 	return best or { city = raw; country = nil; score = 9 }
 end
 
-NAStuff.srv.matchPublicByIds = function(self, placeId, orderedIds, mode)
+NAStuff.srv.matchPublicByIds = function(self, placeId, orderedIds, mode, provider)
 	const pid = tonumber(placeId) or tonumber(PlaceId)
 	if type(orderedIds) ~= "table" or #orderedIds == 0 then return nil, "no servers returned" end
 	const _, byId = self:collect(pid, mode == "fullest" and "high" or "low", self.latency.cfg.publicPageLimit)
 	for _, id in orderedIds do
 		const server = byId[tostring(id)]
 		if server then
-			local details = self:fetchDetails(pid, { tostring(id) }, false)
+			local details = self:fetchDetails(pid, { tostring(id) }, false, provider)
 			const detail = details[tostring(id)]
 			if detail then
 				for k, v in detail do server[k] = v end
 				if detail.city then server.region = detail.city end
 				if detail.regionLabel then server.regionLabel = detail.regionLabel end
 			end
-			if self:refreshLatencyModel(false) and server.city then
-				server.regionRank = self.latency.model.cityRank[server.city]
-				server.latency = self.latency.model.cityPing[server.city]
+			const ready, model = self:refreshLatencyModel(false, provider)
+			if ready and server.city then
+				server.regionRank = model.cityRank[server.city]
+				server.latency = model.cityPing[server.city]
 				server.latencyEstimated = tonumber(server.latency) ~= nil
 			end
 			if not tonumber(server.latency) and (tonumber(server.ping) or 0) > 0 then
@@ -3482,7 +3710,7 @@ NAStuff.srv.pickOldestVersion = function(self, placeId)
 	return server, err, version
 end
 
-NAStuff.srv.pickRegion = function(self, placeId, query)
+NAStuff.srv.pickRoRegion = function(self, placeId, query)
 	const pid = tonumber(placeId) or tonumber(PlaceId)
 	const resolved = self:resolveRegionQuery(query)
 	if not resolved then return nil, "region is required" end
@@ -3497,7 +3725,7 @@ NAStuff.srv.pickRegion = function(self, placeId, query)
 		const id = tostring(entry.server_id or entry.id or "")
 		if id ~= "" and not (pid == tonumber(game.PlaceId) and id == tostring(game.JobId)) then ids[#ids + 1] = id end
 	end
-	local server, err = self:matchPublicByIds(pid, ids, "low")
+	local server, err = self:matchPublicByIds(pid, ids, "low", "rovalra")
 	if server then
 		server.region = server.city or resolved.city
 		server.regionLabel = server.regionLabel or resolved.city
@@ -3505,20 +3733,35 @@ NAStuff.srv.pickRegion = function(self, placeId, query)
 	return server, err, resolved
 end
 
-NAStuff.srv.refreshLatencyModel = function(self, force)
+NAStuff.srv.pickRegion = function(self, placeId, query, provider)
+	const api = Lower(tostring(provider or "auto"))
+	if api == "betterblox" then return self:pickBetterRegion(placeId, query) end
+	const server, err, resolved = self:pickRoRegion(placeId, query)
+	if server or api == "rovalra" then return server, err, resolved end
+	const fallback, why = self:pickBetterRegion(placeId, query)
+	return fallback, why or err, resolved
+end
+
+NAStuff.srv.refreshLatencyModel = function(self, force, provider)
 	const latency = self.latency
 	const cfg = latency.cfg
-	const model = latency.model
+	const api = Lower(tostring(provider or "auto"))
+	latency.models = latency.models or {}
+	if not latency.models[api] then
+		latency.models[api] = { ready = false; loading = false; updatedAt = 0 }
+	end
+	const model = latency.models[api]
+	if api == "auto" then latency.model = model end
 	const now = tick()
 	if not force and model.ready == true and now - (tonumber(model.updatedAt) or 0) < cfg.modelTtl then
-		return true
+		return true, model
 	end
 	if model.loading == true then
 		const started = tick()
 		while model.loading == true and tick() - started < 10 do
 			Wait(0.05)
 		end
-		return model.ready == true
+		return model.ready == true, model
 	end
 
 	model.loading = true
@@ -3535,7 +3778,7 @@ NAStuff.srv.refreshLatencyModel = function(self, force)
 		model.cityRank = {}
 		model.cityPing = {}
 
-		const dcDecoded = self:j(self:get(cfg.datacentersUrl))
+		const dcDecoded = api ~= "betterblox" and self:j(self:get(cfg.datacentersUrl)) or nil
 		if type(dcDecoded) == "table" then
 			const seenCities = {}
 			for _, dc in dcDecoded do
@@ -3547,6 +3790,7 @@ NAStuff.srv.refreshLatencyModel = function(self, force)
 					model.datacenters[#model.datacenters + 1] = {
 						city = tostring(city);
 						country = tostring(location.country or "");
+						region = tostring(location.region or "");
 						lat = lat;
 						lon = lon;
 					}
@@ -3554,7 +3798,27 @@ NAStuff.srv.refreshLatencyModel = function(self, force)
 			end
 		end
 
-		const geoDecoded = self:j(self:get(cfg.geolocationUrl))
+		if api ~= "rovalra" then
+			for _, loc in self:getBetterDcs(false) do
+				local lat, lon = self:extractLatLon(loc)
+				local found = false
+				for _, dc in model.datacenters do
+					if Lower(dc.city) == Lower(tostring(loc.city)) then found = true break end
+				end
+				if lat and lon and not found then
+					model.datacenters[#model.datacenters + 1] = {
+						city = tostring(loc.city); region = tostring(loc.region or "");
+						country = tostring(loc.country or ""); lat = lat; lon = lon;
+					}
+				end
+			end
+
+		end
+		local geoDecoded = self:j(self:get(cfg.geolocationUrl))
+		local geoLat, geoLon = self:extractLatLon(geoDecoded)
+		if not geoLat or not geoLon then
+			geoDecoded = self:j(self:get(cfg.geolocationFallback))
+		end
 		if type(geoDecoded) == "table" then
 			local lat, lon = self:extractLatLon(geoDecoded)
 			if lat and lon then
@@ -3563,7 +3827,7 @@ NAStuff.srv.refreshLatencyModel = function(self, force)
 			end
 		end
 
-		model.currentServerCity = self:getCurrentServerCity()
+		model.currentServerCity = self:getCurrentServerCity(api)
 		if not model.origin and model.currentServerCity then
 			for _, dc in model.datacenters do
 				if dc.city == model.currentServerCity then
@@ -3618,7 +3882,7 @@ NAStuff.srv.refreshLatencyModel = function(self, force)
 	if not okRefresh then
 		model.ready = false
 	end
-	return model.ready == true
+	return model.ready == true, model
 end
 
 NAStuff.srv.pg = function(self, cid, mode, placeId)
@@ -3770,13 +4034,15 @@ end
 NAStuff.srv.pickLatency = function(self, placeId, mode)
 	const pid = tonumber(placeId) or tonumber(PlaceId)
 	mode = mode == "low" and "low" or mode == "high" and "high" or "ping"
-	const servers, byId = self:collect(pid, mode, self.latency.cfg.publicPageLimit)
+	const servers, byId = self:collect(pid, mode, self.latency.cfg.hopPageLimit)
 	if #servers == 0 then
 		return nil, "no joinable public servers"
 	end
 
-	if self:refreshLatencyModel(false) then
-		for _, cityInfo in self.latency.model.cityOrder do
+	const ready, model = self:refreshLatencyModel(false, "rovalra")
+	if ready then
+		for index, cityInfo in model.cityOrder do
+			if index > self.latency.cfg.regionCityLimit then break end
 			const ids = self:regionIds(pid, cityInfo.city)
 			const matches = {}
 			for id in ids do
@@ -3802,8 +4068,34 @@ NAStuff.srv.pickLatency = function(self, placeId, mode)
 	if fallback then
 		fallback.latency = tonumber(fallback.ping) or 0
 		fallback.latencyEstimated = false
+		if mode == "ping" and fallback.latency <= 0 then
+			return nil, "no latency data is available for these servers"
+		end
 	end
 	return fallback, fallback and nil or "no joinable public servers"
+end
+
+NAStuff.srv.pickHybrid = function(self, placeId, mode, provider)
+	const pid = tonumber(placeId) or tonumber(PlaceId)
+	const servers = self:collect(pid, mode, self.latency.cfg.hopPageLimit)
+	if #servers == 0 then return nil, "no joinable public servers" end
+	self:enrichLatencyList(pid, servers, provider)
+	const function ping(srv)
+		const n = tonumber(srv.latency) or tonumber(srv.ping)
+		return n and n > 0 and n or math.huge
+	end
+	table.sort(servers, function(a, b)
+		if mode == "low" and a.playing ~= b.playing then return a.playing < b.playing end
+		const ap, bp = ping(a), ping(b)
+		if ap ~= bp then return ap < bp end
+		if a.playing ~= b.playing then return a.playing > b.playing end
+		return tostring(a.id) < tostring(b.id)
+	end)
+	const server = servers[1]
+	if mode == "ping" and ping(server) == math.huge then
+		return nil, "no latency data is available for these servers"
+	end
+	return server
 end
 
 NAStuff.srv.latencyText = function(self, server, fallbackLatency)
@@ -3817,7 +4109,7 @@ NAStuff.srv.latencyText = function(self, server, fallbackLatency)
 	return text
 end
 
-NAStuff.srv.enrichLatencyList = function(self, placeId, servers)
+NAStuff.srv.enrichLatencyList = function(self, placeId, servers, provider)
 	const pid = tonumber(placeId) or tonumber(PlaceId)
 	if type(servers) ~= "table" or #servers == 0 then return servers, false end
 	const ids = {}
@@ -3825,7 +4117,7 @@ NAStuff.srv.enrichLatencyList = function(self, placeId, servers)
 	for _, server in servers do
 		if type(server) == "table" and server.id then
 			const id = tostring(server.id)
-			ids[#ids + 1] = id
+			if #ids < self.latency.cfg.detailLimit then ids[#ids + 1] = id end
 			byId[id] = server
 			server.region = nil
 			server.regionLabel = nil
@@ -3834,8 +4126,8 @@ NAStuff.srv.enrichLatencyList = function(self, placeId, servers)
 			server.latencyEstimated = false
 		end
 	end
-	const detailMap = self:fetchDetails(pid, ids, false)
-	const modelReady = self:refreshLatencyModel(false)
+	const detailMap = self:fetchDetails(pid, ids, false, provider)
+	const modelReady, model = self:refreshLatencyModel(false, provider)
 	local mapped = 0
 	for id, detail in detailMap do
 		const server = byId[id]
@@ -3844,29 +4136,14 @@ NAStuff.srv.enrichLatencyList = function(self, placeId, servers)
 			server.region = detail.city or detail.regionName or detail.country
 			server.regionLabel = detail.regionLabel or server.region
 			if modelReady and detail.city then
-				server.regionRank = self.latency.model.cityRank[detail.city]
-				server.latency = self.latency.model.cityPing[detail.city]
+				server.regionRank = model.cityRank[detail.city]
+				server.latency = model.cityPing[detail.city]
 				server.latencyEstimated = tonumber(server.latency) ~= nil
 			end
 			mapped += 1
 		end
 	end
-	if modelReady and mapped < #servers then
-		for _, cityInfo in self.latency.model.cityOrder do
-			const regionIds = self:regionIds(pid, cityInfo.city)
-			for id in regionIds do
-				const server = byId[id]
-				if server and not server.region then
-					server.region = cityInfo.city
-					server.regionLabel = cityInfo.city
-					server.regionRank = cityInfo.rank
-					server.latency = cityInfo.latency
-					server.latencyEstimated = true
-				end
-			end
-			Wait(self.latency.cfg.requestDelay)
-		end
-	end
+
 	for _, server in servers do
 		if type(server) == "table" and not tonumber(server.latency) then
 			const rawPing = tonumber(server.ping) or 0
@@ -3909,7 +4186,7 @@ NAmanage.ServerhopLegacyPick = function(mode)
 	mode = mode == "low" and "low" or mode == "high" and "high" or "ping"
 	local pageLimit = 4
 	if type(NAStuff.srv.latency) == "table" and type(NAStuff.srv.latency.cfg) == "table" then
-		pageLimit = tonumber(NAStuff.srv.latency.cfg.publicPageLimit) or pageLimit
+		pageLimit = tonumber(NAStuff.srv.latency.cfg.hopPageLimit) or pageLimit
 	end
 	local servers = NAStuff.srv:collect(PlaceId, mode, pageLimit)
 	if type(servers) ~= "table" or #servers == 0 then
@@ -3927,6 +4204,9 @@ NAmanage.ServerhopLegacyPick = function(mode)
 		end)
 	end
 	const server = servers[1]
+	if mode == "ping" and (not server or (tonumber(server.ping) or 0) <= 0) then
+		return nil, "Roblox did not report a valid ping for these servers"
+	end
 	if server then
 		server.latency = tonumber(server.ping) or 0
 		server.latencyEstimated = false
@@ -4022,73 +4302,91 @@ NAmanage.PingServerhopRoValra = function()
 	})
 end
 
-NAmanage.ServerhopMethodPicker = function(title, description, legacyCallback, rovalraCallback)
+NAmanage.ServerhopHybrid = function(mode, title, provider)
+	const api = provider or "auto"
+	const label = api == "betterblox" and "BetterBLOX" or "Auto Regions"
+	DebugNotif("Searching with "..label)
+	const server, err = NAStuff.srv:pickHybrid(PlaceId, mode, api)
+	if not server then
+		DebugNotif("No server found: "..tostring(err or "unknown"))
+		return false, err
+	end
+	return NAmanage.RoValraHopServer(server, title or "SERVER HOP", label)
+end
+
+NAmanage.ServerhopChoices = function(mode, title)
+	const items = {
+		{ Text = "Roblox API", Key = "roblox", Callback = function()
+			return NAmanage.ServerhopLegacyServer(mode, title, "Roblox API")
+		end },
+		{ Text = "Auto Regions", Key = "auto", Callback = function()
+			return NAmanage.ServerhopHybrid(mode, title, "auto")
+		end },
+		{ Text = "RoValra", Key = "rovalra", Callback = function()
+			if mode == "low" then return NAmanage.SmallServerhopRoValra() end
+			if mode == "ping" then return NAmanage.PingServerhopRoValra() end
+			return NAmanage.ServerhopAdvanced()
+		end },
+		{ Text = "BetterBLOX", Key = "betterblox", Callback = function()
+			return NAmanage.ServerhopHybrid(mode, title, "betterblox")
+		end },
+	}
+	if mode == "high" then
+		table.insert(items, 1, { Text = "Roblox Default", Key = "default", Callback = NAmanage.ServerhopDefault })
+	end
+	local picked = false
+	for _, item in items do
+		const run = item.Callback
+		item.Callback = function(...)
+			if picked then return false end
+			picked = true
+			return run(...)
+		end
+	end
+	return items
+end
+
+NAmanage.ServerhopResolveMethod = function(method, mode, title)
+	const key = Lower(tostring(method or "")):gsub("[%s_%-%+]+", "")
+	const aliases = {
+		legacy = "roblox"; old = "roblox"; api = "roblox";
+		advanced = "rovalra"; high = "rovalra"; rivalra = "rovalra";
+		hybrid = "auto"; combined = "auto"; robloxrovalra = "auto";
+		bb = "betterblox"; better = "betterblox";
+	}
+	local choice = aliases[key] or key
+	if mode == "high" and (key == "legacy" or key == "old") then choice = "default" end
+	if choice == "default" and mode ~= "high" then choice = "roblox" end
+	const items = NAmanage.ServerhopChoices(mode, title)
+	if choice ~= "" then
+		for _, item in items do
+			if item.Key == choice then return item.Callback() end
+		end
+		DoNotif("Choose auto, rovalra, betterblox, or roblox"..(mode == "high" and " (or default)." or "."), 4, "Serverhop")
+		return false
+	end
 	const show = Window or DoWindow
 	if type(show) == "function" then
 		show({
-			Title = tostring(title or "Serverhop"),
-			Description = tostring(description or "Choose how servers are selected.").." Legacy uses Roblox server data directly. RoValra resolves region and latency data in the background and can take a little longer.",
-			Buttons = {
-				{ Text = "Legacy", Callback = legacyCallback },
-				{ Text = "RoValra", Callback = rovalraCallback },
-			},
+			Title = title or "Serverhop",
+			Description = "Auto Regions uses both location APIs. You can also choose RoValra or BetterBLOX separately. Roblox API has reported ping without server locations."..(mode == "high" and " Roblox Default lets Roblox choose the server." or ""),
+			Buttons = items,
 		})
 		return true
 	end
-	return rovalraCallback()
+	return NAmanage.ServerhopHybrid(mode, title, "auto")
 end
 
-NAmanage.ServerhopResolveMethod = function(method, title, description, legacyCallback, rovalraCallback, usage)
-	const normalizedMethod = Lower(tostring(method or "")):gsub("[%s_%-%+]+", "")
-	if normalizedMethod == "legacy" or normalizedMethod == "old" or normalizedMethod == "default" then
-		return legacyCallback()
-	end
-	if normalizedMethod == "rovalra" or normalizedMethod == "advanced" or normalizedMethod == "high" then
-		return rovalraCallback()
-	end
-	if normalizedMethod ~= "" then
-		DoNotif(tostring(usage or "Usage: serverhop [legacy/rovalra]"), 4, "Serverhop")
-		return false
-	end
-	return NAmanage.ServerhopMethodPicker(title, description, legacyCallback, rovalraCallback)
-end
-
-cmd.add({"serverhop","shop"},{"serverhop [default/advanced] (shop)","serverhop using Roblox's default handling or NA's advanced RoValra method"},function(method)
-	Wait()
-	const normalizedMethod = Lower(tostring(method or "")):gsub("[%s_%-%+]+", "")
-	if normalizedMethod == "default" or normalizedMethod == "legacy" or normalizedMethod == "old" then
-		return NAmanage.ServerhopDefault()
-	end
-	if normalizedMethod == "advanced" or normalizedMethod == "rovalra" or normalizedMethod == "high" then
-		return NAmanage.ServerhopAdvanced()
-	end
-	if normalizedMethod ~= "" then
-		DoNotif("Usage: serverhop [default/advanced]", 4, "Serverhop")
-		return false
-	end
-	const show = Window or DoWindow
-	if type(show) == "function" then
-		show({
-			Title = "Serverhop",
-			Description = "Choose the original serverhop method. Default lets Roblox handle the teleport/server selection and may return you to the same server. Advanced uses RoValra-assisted server selection.",
-			Buttons = {
-				{ Text = "Default", Callback = NAmanage.ServerhopDefault },
-				{ Text = "Advanced", Callback = NAmanage.ServerhopAdvanced },
-			},
-		})
-		return true
-	end
-	return NAmanage.ServerhopAdvanced()
+cmd.add({"serverhop","shop"},{"serverhop [auto/rovalra/betterblox/roblox/default] (shop)","Choose automatic regions, RoValra, BetterBLOX, or Roblox server selection"},function(method)
+	return NAmanage.ServerhopResolveMethod(method, "high", "Serverhop")
 end)
 
-cmd.add({"smallserverhop","sshop"},{"smallserverhop [legacy/rovalra] (sshop)","serverhop to a small server using Roblox data or RoValra"},function(method)
-	Wait()
-	return NAmanage.ServerhopResolveMethod(method, "Small Serverhop", "Legacy chooses the smallest server from Roblox's public server data. RoValra chooses a small server inside the best-latency region.", NAmanage.SmallServerhopLegacy, NAmanage.SmallServerhopRoValra, "Usage: smallserverhop [legacy/rovalra]")
+cmd.add({"smallserverhop","sshop"},{"smallserverhop [auto/rovalra/betterblox/roblox] (sshop)","Find a small server using your chosen location API or Roblox data"},function(method)
+	return NAmanage.ServerhopResolveMethod(method, "low", "Small Serverhop")
 end)
 
-cmd.add({"pingserverhop","pshop"},{"pingserverhop [legacy/rovalra] (pshop)","serverhop by Roblox-reported ping or RoValra estimated latency"},function(method)
-	Wait()
-	return NAmanage.ServerhopResolveMethod(method, "Ping Serverhop", "Legacy sorts by Roblox's reported server ping. RoValra estimates the best region and latency before choosing.", NAmanage.PingServerhopLegacy, NAmanage.PingServerhopRoValra, "Usage: pingserverhop [legacy/rovalra]")
+cmd.add({"pingserverhop","pshop"},{"pingserverhop [auto/rovalra/betterblox/roblox] (pshop)","Find a low-ping server with automatic regions, RoValra, BetterBLOX, or reported Roblox ping"},function(method)
+	return NAmanage.ServerhopResolveMethod(method, "ping", "Ping Serverhop")
 end)
 
 NAmanage.RoValraHopServer = function(server, action, detailPrefix)
@@ -4137,13 +4435,43 @@ cmd.add({"oldversionhop","ovhop"},{"oldversionhop (ovhop)","serverhop to the old
 	NAmanage.RoValraHopServer(server, "OLD VERSION SERVER HOP", "Oldest active version "..tostring(version or server.placeVersion or "?"))
 end)
 
-cmd.add({"regionhop","rhop"},{"regionhop <region/city> (rhop)","serverhop to a public server in a requested RoValra region"},function(...)
-	const query = Concat({...}, " "):match("^%s*(.-)%s*$") or ""
-	if query == "" then DoNotif("Usage: regionhop <region/city>", 4, "Serverhop") return end
-	Wait()
-	local server, err, resolved = NAStuff.srv:pickRegion(PlaceId, query)
-	if not server then DebugNotif("No server found for region "..query..": "..tostring(err or "unknown")) return end
-	NAmanage.RoValraHopServer(server, "REGION SERVER HOP", "Region: "..tostring((resolved and resolved.city) or query))
+cmd.add({"regionhop","rhop"},{"regionhop <region/city> [auto/rovalra/betterblox] (rhop)","Join a region using RoValra, BetterBLOX, or automatic fallback"},function(...)
+	const args = {...}
+	local method = ""
+	if #args > 1 then
+		local last = Lower(tostring(args[#args]))
+		if last == "bb" or last == "better" then last = "betterblox" end
+		if last == "hybrid" then last = "auto" end
+		if last == "auto" or last == "rovalra" or last == "betterblox" then method = last table.remove(args) end
+	end
+	const query = Concat(args, " "):match("^%s*(.-)%s*$") or ""
+	if query == "" then DoNotif("Usage: regionhop <region/city> [auto/rovalra/betterblox]", 4, "Serverhop") return end
+	const function hop(api)
+		const server, err = NAStuff.srv:pickRegion(PlaceId, query, api)
+		if not server then DebugNotif("No server found for "..query..": "..tostring(err or "unknown")) return false, err end
+		return NAmanage.RoValraHopServer(server, "REGION SERVER HOP", "Region: "..query.." | "..tostring(server.provider or api))
+	end
+	if method ~= "" then return hop(method) end
+	const show = Window or DoWindow
+	if type(show) == "function" then
+		local picked = false
+		const function choose(api)
+			if picked then return false end
+			picked = true
+			return hop(api)
+		end
+		show({
+			Title = "Region Serverhop",
+			Description = "Find a server in "..query..". Auto tries RoValra and then BetterBLOX. Frankfurt, Hesse, and DE are supported.",
+			Buttons = {
+				{ Text = "Auto", Callback = function() return choose("auto") end },
+				{ Text = "RoValra", Callback = function() return choose("rovalra") end },
+				{ Text = "BetterBLOX", Callback = function() return choose("betterblox") end },
+			},
+		})
+		return true
+	end
+	return hop("auto")
 end)
 
 cmd.add({"autorejoin", "autorj"}, {"autorejoin (autorj)", "Rejoins the server if you get kicked / disconnected"}, function()

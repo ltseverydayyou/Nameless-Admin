@@ -3985,9 +3985,9 @@
         "serverhop",
         "shop"
       ],
-      "usage": "serverhop [default/advanced] (shop)",
-      "args": "[default/advanced]",
-      "desc": "serverhop using Roblox's default handling or NA's advanced RoValra method"
+      "usage": "serverhop [auto/rovalra/betterblox/roblox/default] (shop)",
+      "args": "[auto/rovalra/betterblox/roblox/default]",
+      "desc": "Choose Roblox, RoValra, BetterBLOX, or automatic region-based hopping"
     },
     {
       "name": "smallserverhop",
@@ -3995,9 +3995,9 @@
         "smallserverhop",
         "sshop"
       ],
-      "usage": "smallserverhop [legacy/rovalra] (sshop)",
-      "args": "[legacy/rovalra]",
-      "desc": "serverhop to a small server using Roblox data or RoValra"
+      "usage": "smallserverhop [auto/rovalra/betterblox/roblox] (sshop)",
+      "args": "[auto/rovalra/betterblox/roblox]",
+      "desc": "Find a small server through Roblox, RoValra, BetterBLOX, or auto regions"
     },
     {
       "name": "pingserverhop",
@@ -4005,9 +4005,9 @@
         "pingserverhop",
         "pshop"
       ],
-      "usage": "pingserverhop [legacy/rovalra] (pshop)",
-      "args": "[legacy/rovalra]",
-      "desc": "serverhop by Roblox-reported ping or RoValra estimated latency"
+      "usage": "pingserverhop [auto/rovalra/betterblox/roblox] (pshop)",
+      "args": "[auto/rovalra/betterblox/roblox]",
+      "desc": "Find low-ping servers using Roblox, RoValra, BetterBLOX, or auto regions"
     },
     {
       "name": "oldserverhop",
@@ -4055,9 +4055,9 @@
         "regionhop",
         "rhop"
       ],
-      "usage": "regionhop <region/city> (rhop)",
-      "args": "<region/city>",
-      "desc": "serverhop to a public server in a requested RoValra region"
+      "usage": "regionhop <region/city> [auto/rovalra/betterblox] (rhop)",
+      "args": "<region/city> [auto/rovalra/betterblox]",
+      "desc": "Join a region or city using RoValra, BetterBLOX, or automatic fallback"
     },
     {
       "name": "autorejoin",
