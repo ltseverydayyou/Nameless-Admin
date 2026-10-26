@@ -3053,8 +3053,8 @@ NAStuff.SaveInstanceConfig = {
 	mode = tostring(NAmanage.NASettingsGet("saveInstanceMode") or "optimized");
 	decompile = NAmanage.NASettingsGet("saveInstanceDecompile") ~= false;
 	scriptCache = NAmanage.NASettingsGet("saveInstanceScriptCache") ~= false;
-	decompileTimeout = math.clamp(tonumber(NAmanage.NASettingsGet("saveInstanceDecompileTimeout")) or 10, 1, 120);
-	bytecodeTimeout = math.clamp(tonumber(NAmanage.NASettingsGet("saveInstanceBytecodeTimeout")) or 3, 1, 120);
+	decompileTimeout = tonumber(NAmanage.NASettingsGet("saveInstanceDecompileTimeout")) or 10;
+	bytecodeTimeout = tonumber(NAmanage.NASettingsGet("saveInstanceBytecodeTimeout")) or 3;
 	recoverScriptsFromAssets = NAmanage.NASettingsGet("saveInstanceRecoverScriptsFromAssets") ~= false;
 	decompileJobless = NAmanage.NASettingsGet("saveInstanceDecompileJobless") == true;
 	saveBytecode = NAmanage.NASettingsGet("saveInstanceSaveBytecode") == true;
@@ -3090,7 +3090,7 @@ NAStuff.SaveInstanceConfig = {
 	decompileIgnore = tostring(NAmanage.NASettingsGet("saveInstanceDecompileIgnore") or "TextChatService");
 	ignoreList = tostring(NAmanage.NASettingsGet("saveInstanceIgnoreList") or "CoreGui,CorePackages");
 	ignoreProperties = tostring(NAmanage.NASettingsGet("saveInstanceIgnoreProperties") or "");
-	notCreatableFixes = tostring(NAmanage.NASettingsGet("saveInstanceNotCreatableFixes") or "Player,PlayerScripts,PlayerGui,TouchTransmitter");
+	notCreatableFixes = tostring(NAmanage.NASettingsGet("saveInstanceNotCreatableFixes") or "");
 	extraOptionsJson = tostring(NAmanage.NASettingsGet("saveInstanceExtraOptionsJson") or "");
 	fileNameFormat = tostring(NAmanage.NASettingsGet("saveInstanceFileNameFormat") or "{placeName}_{timestamp}");
 }

@@ -1871,9 +1871,124 @@ cmd.add({"unlockiconposition","unlockicon"},{"unlockiconposition","Unlocks the N
 	end
 end)
 
+do
+	local names, aliases, flips = {}, {}, {}
+	for _, key in {
+		"mode", "Binary", "CompressionMode", "CompressionLevel", "FilePath", "SafeMode", "KillAllScripts",
+		"BoostFPS", "Object", "IsModel", "ShowStatus", "ReadMe", "Decompile", "SaveBytecode", "DecompileTimeout",
+		"BytecodeTimeout", "DecompileIgnore", "SourceCache", "DecompileJobless", "scriptcache", "RecoverScriptsFromAssets",
+		"IsolatePlayers", "IsolateLocalPlayer", "IsolateLocalPlayerCharacter", "IsolateStarterPlayer", "SavePlayerCharacters",
+		"NilInstances", "ExtraInstances", "IgnoreList", "IgnoreSpecialProperties", "AlternativeWritefile", "Anonymous",
+		"RiskyServicesDisabled", "AvoidFileOverwrite", "AntiIdle", "CopyToClipboard", "Callback", "IgnoreProperties",
+		"IgnoreNotArchivable", "SaveNotCreatable", "NotCreatableFixes", "NilInstancesFixes", "IgnoreDefaultProperties",
+		"IgnorePropertiesOfNotScriptsOnScriptsMode", "IgnoreDefaultPlayerScripts", "SaveCacheInterval", "SharedBinaryStrings",
+		"TreatUnionsAsParts", "ShutdownWhenDone", "__DEBUG_MODE"
+	} do names[key:lower()] = key end
+	for key, value in {
+		Clipboard = "CopyToClipboard"; DecompileScripts = "Decompile"; EmbedBytecode = "SaveBytecode";
+		FileName = "FilePath"; IgnoreArchivable = "IgnoreNotArchivable"; IgnoreDefaultProps = "IgnoreDefaultProperties";
+		InstancesBlacklist = "IgnoreList"; IsolatePlayerGui = "IsolateLocalPlayer"; Path = "FilePath";
+		SaveCharacters = "SavePlayerCharacters"; SaveLocalPlayer = "IsolateLocalPlayer"; SaveNilInstances = "NilInstances";
+		SaveNonCreatable = "SaveNotCreatable"; SavePlayerGui = "IsolateLocalPlayer"; SavePlayers = "IsolatePlayers";
+		ShowProgress = "ShowStatus"; StatusText = "ShowStatus"; timeout = "DecompileTimeout"; Debug = "__DEBUG_MODE";
+	} do aliases[key:lower()] = value end
+	for key, value in {
+		DisableCompression = "CompressionMode"; noscripts = "Decompile"; NullifyScripts = "Decompile";
+		RemovePlayerCharacters = "SavePlayerCharacters"; RemovePlayers = "IsolatePlayers"; XML = "Binary";
+	} do flips[key:lower()] = value end
+	local function asBool(value, key)
+		if type(value) == "boolean" then return value end
+		if value == 1 then return true elseif value == 0 then return false end
+		if type(value) == "string" then
+			local text = value:match("^%s*(.-)%s*$"):lower()
+			if text == "true" or text == "on" or text == "1" then return true end
+			if text == "false" or text == "off" or text == "0" then return false end
+		end
+		error(key.." must be true or false", 0)
+	end
+	local function copy(value, seen)
+		if type(value) ~= "table" then return value end
+		seen = seen or {}
+		if seen[value] then return seen[value] end
+		local out = {}
+		seen[value] = out
+		for key, child in value do out[key] = copy(child, seen) end
+		return out
+	end
+	NAmanage.MergeSaveOptions = function(target, source, loose)
+		if source == nil then return target end
+		if type(source) ~= "table" then error("Save options must be a table", 0) end
+		local keys = {}
+		for key in source do
+			if type(key) ~= "string" then error("Save option names must be strings", 0) end
+			keys[#keys + 1] = key
+		end
+		table.sort(keys)
+		for pass = 1, 3 do
+			for _, key in keys do
+				local low = key:lower()
+				local name = names[low] or aliases[low] or flips[low]
+				if not name then
+					if not loose then error("Unknown SynSaveInstance option: "..key, 0) end
+				else
+					local rank = names[low] and (key == name and 3 or 2) or 1
+					if rank == pass then
+						local value = source[key]
+						if flips[low] then value = not asBool(value, key) end
+						target[name] = copy(value)
+					end
+				end
+			end
+		end
+		return target
+	end
+	NAmanage.FixSaveOptions = function(opts)
+		for _, key in {
+			"Binary", "SafeMode", "KillAllScripts", "BoostFPS", "IsModel", "ShowStatus", "ReadMe", "Decompile",
+			"SaveBytecode", "DecompileJobless", "scriptcache", "RecoverScriptsFromAssets", "IsolatePlayers",
+			"IsolateLocalPlayer", "IsolateLocalPlayerCharacter", "IsolateStarterPlayer", "SavePlayerCharacters",
+			"NilInstances", "IgnoreSpecialProperties", "AlternativeWritefile", "AvoidFileOverwrite", "AntiIdle",
+			"CopyToClipboard", "IgnoreNotArchivable", "SaveNotCreatable", "IgnoreDefaultProperties",
+			"IgnorePropertiesOfNotScriptsOnScriptsMode", "IgnoreDefaultPlayerScripts", "SharedBinaryStrings",
+			"TreatUnionsAsParts", "ShutdownWhenDone"
+		} do if opts[key] ~= nil then opts[key] = asBool(opts[key], key) end end
+		for _, key in { "DecompileTimeout", "BytecodeTimeout", "CompressionLevel", "SaveCacheInterval" } do
+			if opts[key] ~= nil then
+				local num = tonumber(opts[key])
+				if not num or num ~= num or math.abs(num) == math.huge then error(key.." must be a finite number", 0) end
+				if key == "CompressionLevel" then num = math.clamp(math.floor(num), -7, 22)
+				elseif key == "SaveCacheInterval" then num = math.max(0, math.floor(num))
+				elseif num ~= -1 and num <= 0 then error(key.." must be greater than 0, or -1 to disable the timeout", 0) end
+				opts[key] = num
+			end
+		end
+		local comp = opts.CompressionMode
+		if type(comp) == "string" then comp = comp:match("^%s*(.-)%s*$"):lower() end
+		if comp == "none" or comp == "off" then comp = false elseif comp == true then comp = "zstd" end
+		if comp ~= nil and comp ~= false and comp ~= "zstd" and comp ~= "lz4" then error("CompressionMode must be zstd, lz4, or false", 0) end
+		opts.CompressionMode = comp
+		if opts.mode ~= nil then
+			if type(opts.mode) ~= "string" then error("mode must be a string", 0) end
+			opts.mode = opts.mode:match("^%s*(.-)%s*$"):lower()
+		end
+		for _, key in { "DecompileIgnore", "IgnoreList", "IgnoreProperties", "ExtraInstances", "NotCreatableFixes", "NilInstancesFixes", "RiskyServicesDisabled" } do
+			if opts[key] ~= nil and type(opts[key]) ~= "table" then error(key.." must be a list or map", 0) end
+		end
+		for key, kind in { Anonymous = "table"; __DEBUG_MODE = "function" } do
+			if opts[key] ~= nil and type(opts[key]) ~= kind then opts[key] = asBool(opts[key], key) end
+		end
+		if opts.FilePath ~= nil and opts.FilePath ~= false and type(opts.FilePath) ~= "string" then error("FilePath must be a string or false", 0) end
+		if opts.Object ~= nil and opts.Object ~= false and typeof(opts.Object) ~= "Instance" then error("Object must be an Instance or false", 0) end
+		if opts.Callback ~= nil and opts.Callback ~= false and type(opts.Callback) ~= "function" then error("Callback must be a function or false", 0) end
+		if opts.SourceCache ~= nil and opts.SourceCache ~= false and type(opts.SourceCache) ~= "table" then error("SourceCache must be a table or false", 0) end
+		if opts.DecompileJobless then opts.scriptcache = true end
+		return opts
+	end
+end
+
 NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_synsaveinstance_v3"
+	const cacheKey = "__na_synsaveinstance_v4"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -1963,13 +2078,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	end
 
 	const function mergeOptions(target, sourceOptions)
-		if type(sourceOptions) ~= "table" then
-			return
-		end
-
-		for key, value in sourceOptions do
-			target[key] = value
-		end
+		return NAmanage.MergeSaveOptions(target, sourceOptions)
 	end
 
 	const function getLocalHumanoid()
@@ -2067,27 +2176,6 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		return true
 	end
 
-	local function fixFlags(opts)
-		local defs = { DecompileJobless = false, scriptcache = true }
-		for key, def in defs do
-			local value = opts[key]
-			for name, item in opts do
-				if type(name) == "string" and name ~= key and name:lower() == key:lower() then
-					if value == nil then value = item end
-					opts[name] = nil
-				end
-			end
-			if value == nil then
-				value = def
-			elseif type(value) == "string" then
-				local text = value:lower():match("^%s*(.-)%s*$")
-				value = text == "true" or text == "on" or text == "1"
-			elseif type(value) == "number" then
-				value = value ~= 0
-			end
-			opts[key] = value == true
-		end
-	end
 
 	local saving = false
 	const function wrappedSaveInstance(param1, param2, param3)
@@ -2112,6 +2200,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		if typeof(objs) == "Instance" then
 			opts.Object = objs
 		elseif type(objs) == "table" then
+			opts.Object = nil
 			opts.ExtraInstances = objs
 			opts.IsModel = true
 			opts.mode = "custom"
@@ -2125,10 +2214,10 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 				opts.mode = "full"
 			end
 		end
-		fixFlags(opts)
-		if opts.CompressionMode == "none" then opts.CompressionMode = false end
+		NAmanage.FixSaveOptions(opts)
 		if opts.SafeMode == nil then opts.SafeMode = false end
 		if opts.KillAllScripts == nil then opts.KillAllScripts = false end
+		NAmanage.AvoidSaveOverwrite(opts)
 		saving = true
 		const state = captureClientState()
 		const ok, result = pcall(synSaveInstance, opts)
@@ -2160,7 +2249,7 @@ NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v3")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v4")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
@@ -2284,9 +2373,16 @@ NAmanage.TrimSaveInstanceText = NAmanage.TrimSaveInstanceText or function(value,
 end
 
 NAmanage.ParseSaveInstanceList = NAmanage.ParseSaveInstanceList or function(value)
+	if type(value) == "table" then return value end
+	const raw = NAmanage.TrimSaveInstanceText(value, "")
+	if raw:match("^[%[{]") then
+		const ok, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, raw)
+		if not ok or type(data) ~= "table" then error("Save instance list/map JSON is invalid", 0) end
+		return data
+	end
 	const out = {}
 	const seen = {}
-	for _, entry in string.split(tostring(value or ""), ",") do
+	for _, entry in string.split(raw, ",") do
 		const clean = tostring(entry):match("^%s*(.-)%s*$") or ""
 		if clean ~= "" and not seen[clean] then
 			seen[clean] = true
@@ -2311,8 +2407,8 @@ NAmanage.DecodeSaveInstanceExtraOptions = NAmanage.DecodeSaveInstanceExtraOption
 end
 
 
-	local function avoidSaveOverwrite(options)
-		if options.AvoidFileOverwrite ~= true or type(options.FilePath) ~= "string" or type(isfile) ~= "function" then
+	NAmanage.AvoidSaveOverwrite = function(options)
+		if options.CopyToClipboard or options.Callback or options.AvoidFileOverwrite ~= true or type(options.FilePath) ~= "string" or type(isfile) ~= "function" then
 			return
 		end
 		local path = options.FilePath
@@ -2352,8 +2448,8 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 		mode = (cfg.mode == "full" or cfg.mode == "scripts") and cfg.mode or "optimized";
 		Decompile = cfg.decompile ~= false;
 		scriptcache = cfg.scriptCache ~= false;
-		DecompileTimeout = math.clamp(tonumber(cfg.decompileTimeout) or 10, 1, 120);
-		BytecodeTimeout = math.clamp(tonumber(cfg.bytecodeTimeout) or 3, 1, 120);
+		DecompileTimeout = tonumber(cfg.decompileTimeout) or 10;
+		BytecodeTimeout = tonumber(cfg.bytecodeTimeout) or 3;
 		DecompileJobless = cfg.decompileJobless == true;
 		SaveBytecode = cfg.saveBytecode == true;
 		RecoverScriptsFromAssets = cfg.recoverScriptsFromAssets ~= false;
@@ -2375,15 +2471,16 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 		AlternativeWritefile = cfg.alternativeWritefile ~= false;
 		IgnoreDefaultPlayerScripts = cfg.ignoreDefaultPlayerScripts == true;
 		TreatUnionsAsParts = cfg.treatUnionsAsParts == true;
-		NotCreatableFixes = NAmanage.ParseSaveInstanceList(cfg.notCreatableFixes);
 		Binary = cfg.binary ~= false;
-		CompressionMode = cfg.compressionMode == "none" and false or (cfg.compressionMode == "lz4" and "lz4" or "zstd");
+		CompressionMode = cfg.compressionMode;
 		CompressionLevel = math.clamp(math.floor((tonumber(cfg.compressionLevel) or 9) + 0.5), -7, 22);
 		SharedBinaryStrings = cfg.sharedBinaryStrings == true;
 		CopyToClipboard = cfg.copyToClipboard == true;
 		AvoidFileOverwrite = cfg.avoidFileOverwrite ~= false;
 		FilePath = NAmanage.FormatSaveInstanceFileName(cfg.fileNameFormat);
 	}
+	const fixes = NAmanage.ParseSaveInstanceList(cfg.notCreatableFixes)
+	if next(fixes) and cfg.notCreatableFixes ~= "Player,PlayerScripts,PlayerGui,TouchTransmitter" then options.NotCreatableFixes = fixes end
 	local executorName = ""
 	pcall(function()
 		if type(identifyexecutor) == "function" then
@@ -2393,19 +2490,10 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 	if executorName == "Fluxus" and extra == nil then
 		options.IgnoreSpecialProperties = true
 	end
-	const extraOptions = NAmanage.DecodeSaveInstanceExtraOptions(cfg.extraOptionsJson)
-	for key, value in extraOptions do
-		options[key] = value
-	end
-	if type(extra) == "table" then
-		for key, value in extra do
-			options[key] = value
-		end
-	end
-	if type(extra) ~= "table" or extra.DecompileJobless == nil then
-		options.DecompileJobless = cfg.decompileJobless == true
-	end
-	avoidSaveOverwrite(options)
+	NAmanage.MergeSaveOptions(options, NAmanage.DecodeSaveInstanceExtraOptions(cfg.extraOptionsJson))
+	NAmanage.MergeSaveOptions(options, extra)
+	NAmanage.FixSaveOptions(options)
+	NAmanage.AvoidSaveOverwrite(options)
 	return options
 end
 
@@ -2711,7 +2799,11 @@ NAmanage.BuildSaveInstanceTab = NAmanage.BuildSaveInstanceTab or function()
 	const function numberField(title, key, setting, fallback, minVal, maxVal)
 		NAgui.addInput(title, tostring(fallback), tostring(cfg[key] or fallback), function(value)
 			local result = tonumber(value) or fallback
-			result = maxVal and math.clamp(result, minVal, maxVal) or math.max(minVal, result)
+			if minVal == -1 then
+				if result ~= -1 and (result <= 0 or result ~= result or result == math.huge) then result = fallback end
+			else
+				result = maxVal and math.clamp(result, minVal, maxVal) or math.max(minVal, result)
+			end
 			setValue(key, setting, result)
 		end)
 	end
@@ -2738,18 +2830,18 @@ NAmanage.BuildSaveInstanceTab = NAmanage.BuildSaveInstanceTab or function()
 	flag("Recover Scripts From Assets", "recoverScriptsFromAssets", "saveInstanceRecoverScriptsFromAssets", true)
 	flag("Cached Scripts Only", "decompileJobless", "saveInstanceDecompileJobless", false)
 	flag("Save Bytecode", "saveBytecode", "saveInstanceSaveBytecode", false)
-	numberField("Decompile Timeout (s)", "decompileTimeout", "saveInstanceDecompileTimeout", 10, 1, 120)
-	numberField("Bytecode Timeout (s)", "bytecodeTimeout", "saveInstanceBytecodeTimeout", 3, 1, 120)
-	textField("Decompile Ignore", "TextChatService", "decompileIgnore", "saveInstanceDecompileIgnore", "TextChatService")
+	numberField("Decompile Timeout (s, -1 = off)", "decompileTimeout", "saveInstanceDecompileTimeout", 10, -1)
+	numberField("Bytecode Timeout (s, -1 = off)", "bytecodeTimeout", "saveInstanceBytecodeTimeout", 3, -1)
+	textField("Decompile Ignore (list or JSON)", "TextChatService", "decompileIgnore", "saveInstanceDecompileIgnore", "")
 
 	NAgui.addSection("Instances")
-	textField("Ignore List", "CoreGui,CorePackages", "ignoreList", "saveInstanceIgnoreList", "CoreGui,CorePackages")
+	textField("Ignore List (list or JSON)", "CoreGui,CorePackages", "ignoreList", "saveInstanceIgnoreList", "")
 	textField("Ignore Properties", "PropertyA,PropertyB", "ignoreProperties", "saveInstanceIgnoreProperties", "")
-	textField("Not Creatable Fixes", "Player,PlayerScripts,...", "notCreatableFixes", "saveInstanceNotCreatableFixes", "Player,PlayerScripts,PlayerGui,TouchTransmitter")
-	numberField("Save Cache Interval", "saveCacheInterval", "saveInstanceSaveCacheInterval", 56320, 0)
+	textField("Class Fixes (blank = defaults)", "List or JSON map", "notCreatableFixes", "saveInstanceNotCreatableFixes", "")
+	numberField("XML Buffer Size (bytes)", "saveCacheInterval", "saveInstanceSaveCacheInterval", 56320, 0)
 	flag("Save Nil Instances", "nilInstances", "saveInstanceNilInstances", false)
-	flag("Ignore Default Properties", "ignoreDefaultProperties", "saveInstanceIgnoreDefaultProperties", true)
-	flag("Ignore Not Archivable", "ignoreNotArchivable", "saveInstanceIgnoreNotArchivable", true)
+	flag("Ignore Default Properties (XML)", "ignoreDefaultProperties", "saveInstanceIgnoreDefaultProperties", true)
+	flag("Save Non-Archivable Objects", "ignoreNotArchivable", "saveInstanceIgnoreNotArchivable", true)
 	flag("Ignore Non-Script Props In Scripts Mode", "ignorePropertiesOfNotScriptsOnScriptsMode", "saveInstanceIgnorePropertiesOfNotScriptsOnScriptsMode", false)
 	flag("Ignore Special Properties", "ignoreSpecialProperties", "saveInstanceIgnoreSpecialProperties", false)
 	flag("Isolate StarterPlayer", "isolateStarterPlayer", "saveInstanceIsolateStarterPlayer", false)

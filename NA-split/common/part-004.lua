@@ -5184,7 +5184,9 @@ NAmanage.NASettingsGetSchema=function()
 		saveInstanceBytecodeTimeout = {
 			default = 3;
 			coerce = function(value)
-				return math.clamp(tonumber(value) or 3, 1, 120)
+				const n = tonumber(value)
+				if n == -1 then return -1 end
+				return n and n == n and n > 0 and n < math.huge and n or 3
 			end;
 		};
 		saveInstanceCompressionLevel = {
@@ -5196,7 +5198,8 @@ NAmanage.NASettingsGetSchema=function()
 		saveInstanceCompressionMode = {
 			default = "zstd";
 			coerce = function(value)
-				local selected = tostring(value or ""):lower()
+				if value == false then return "none" end
+				local selected = tostring(value or ""):match("^%s*(.-)%s*$"):lower()
 				return (selected == "none" or selected == "lz4") and selected or "zstd"
 			end;
 		};
@@ -5270,8 +5273,8 @@ NAmanage.NASettingsGetSchema=function()
 			default = 10;
 			coerce = function(value)
 				const n = tonumber(value)
-				if not n then return 10 end
-				return math.clamp(math.floor(n + 0.5), 1, 120)
+				if n == -1 then return -1 end
+				return n and n == n and n > 0 and n < math.huge and n or 10
 			end;
 		};
 		saveInstanceDecompileJobless = {
@@ -5460,11 +5463,12 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		saveInstanceNotCreatableFixes = {
-			default = "Player,PlayerScripts,PlayerGui,TouchTransmitter";
+			default = "";
 			coerce = function(value)
 				if type(value) ~= "string" then
 					value = tostring(value or "")
 				end
+				if value == "Player,PlayerScripts,PlayerGui,TouchTransmitter" then return "" end
 				return value:match("^%s*(.-)%s*$") or value
 			end;
 		};
