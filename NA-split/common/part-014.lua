@@ -470,7 +470,7 @@ cmd.add({"undance"},{"undance","Stops the dance command"},function()
 end)
 
 cmd.add({"animspoofer","animationspoofer","spoofanim","animspoof"},{"animspoofer (animationspoofer, spoofanim, animspoof)","Loads up an animation spoofer,spoofs animations that use rbxassetid"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/Animation%20Spoofer")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/Animation%20Spoofer")
 end)
 
 cmd.add({"badgeviewer", "badgeview", "bviewer","badgev","bv"},{"badgeviewer (badgeview, bviewer, badgev, bv)","loads up a badge viewer UI that views all badges in the game you're in"},function()
@@ -2550,11 +2550,11 @@ cmd.add({"placename","pname"},{"placename (pname)","Copies the game's place name
 end)
 
 cmd.add({"gameinfo","ginfo"},{"gameinfo (ginfo)","shows info about the game you're playing"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/GameInfo.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/GameInfo.lua")
 end)
 
 cmd.add({"userpreview","userp","upreview"},{"userpreview","show info about a user you name"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/UserInfo.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UserInfo.luau")
 end)
 
 cmd.add({"copyname", "cname"}, {"copyname <player> (cname)", "Copies the username of the target"}, function(...)

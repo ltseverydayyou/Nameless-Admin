@@ -16650,7 +16650,7 @@ end
 NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	if not (NAUIMANAGER and NAUIMANAGER.ExecutorFrame) then
 		local ok, err = pcall(function()
-			NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAexecutor.lua")
+			NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/NAexecutor.lua")
 		end)
 		if not ok then
 			DoNotif("Executor UI unavailable: "..tostring(err), 3)

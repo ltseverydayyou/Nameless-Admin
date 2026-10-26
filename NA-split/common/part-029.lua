@@ -1795,7 +1795,7 @@ originalIO.runNACHAT=function()
 		end
 
 		local __NAChatEnv = _na_boot.hostEnv
-		local INTEGRATION_URL = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatIntegrationUrl")) or "https://gitlab.com/ltseverydayyou/Open-Cheating-Network/-/raw/main/Client/NewClient.luau"
+		local INTEGRATION_URL = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatIntegrationUrl")) or "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/NewClient.luau"
 		local connect
 
 		originalIO.setStatus = function(t, c)
@@ -4609,7 +4609,7 @@ originalIO.runNACHAT=function()
 		end
 
 		local function fetchIntegrationBody()
-			local canonical = "https://gitlab.com/ltseverydayyou/Open-Cheating-Network/-/raw/main/Client/NewClient.luau"
+			local canonical = "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/NewClient.luau"
 			local configured = tostring(INTEGRATION_URL or "")
 			local urls = {}
 			if configured ~= "" then
@@ -5682,7 +5682,7 @@ originalIO.runNACHAT=function()
 				if NAChat.service and NAChat.service.Init then
 					local initCallOk, initResult, initMessage = pcall(NAChat.service.Init, {
 						serverUrl = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatServerUrl")) or "wss://sydney-nextel-heath-thriller.trycloudflare.com/axxum",
-						endpointConfigUrl = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")) or "https://gitlab.com/ltseverydayyou/Open-Cheating-Network/-/raw/main/Client/endpoint.txt",
+						endpointConfigUrl = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")) or "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/endpoint.txt",
 						endpointDiscovery = not (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatServerUrl")),
 						endpointRefreshInterval = 15,
 						heartbeatInterval = 10,

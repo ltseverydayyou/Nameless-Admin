@@ -7,7 +7,7 @@ local function getImageAsset(fileName, fallback)
 	local assetsRoot = "Nameless-Admin";
 	local assetsFolder = assetsRoot .. "/Assets";
 	local assetPath = assetsFolder .. "/" .. fileName;
-	local assetUrl = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAimages/" .. fileName;
+	local assetUrl = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAimages/" .. fileName;
 	local function safeCall(fn, ...)
 		if type(fn) ~= "function" then
 			return nil;

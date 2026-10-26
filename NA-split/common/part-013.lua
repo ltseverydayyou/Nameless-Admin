@@ -3023,7 +3023,7 @@ cmd.add({"unadmin"},{"unadmin <player>","removes someone from being admin"},func
 end,true)
 
 cmd.add({"partname","partpath","partgrabber"},{"partname (partpath,partgrabber)","gives a ui and allows you click on a part to grab it's path"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/PartGrabber.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/PartGrabber.lua")
 end)
 
 cmd.add({"jobid"},{"jobid","Copies your job id"},function()
@@ -6365,8 +6365,8 @@ cmd.add({"unhide", "show"}, {"show <player> (unhide)", "places the selected play
 end, true)
 
 cmd.add({"aimbot","aimbotui","aimbotgui"},{"aimbot (aimbotui,aimbotgui)","aimbot and yeah"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NewAimbot.lua")
-	--NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/Aimbot.lua",true)
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/NewAimbot.lua")
+	--NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Aimbot.lua",true)
 end)
 
 NAmanage.toolCache = NAmanage.ensureWeakKeyTable(NAmanage.toolCache or {})

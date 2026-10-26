@@ -2606,6 +2606,12 @@ NAmanage.HttpRepo.urls = function(url)
 		end
 	end
 	local query = table.concat(args, "&")
+	local name = base:match("^https://gitlab%.com/ltseverydayyou/(.+)$")
+	local ref, file = path:match("^([^/]+)/(.+)$")
+	if name and (ref == "main" or ref == "master") then
+		local root = "https://ltseverydayyou.gitlab.io/" .. (name == "ltseverydayyou.gitlab.io" and "" or name .. "/")
+		return nil, root .. file .. (query ~= "" and "?" .. query or "")
+	end
 	return base.."/-/blob/"..path.."?format=json&viewer=simple"..(query ~= "" and "&"..query or ""),
 		base.."/-/raw/"..path..(query ~= "" and "?"..query or "")
 end

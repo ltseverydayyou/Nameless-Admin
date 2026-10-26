@@ -9575,7 +9575,7 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				originalText = {},
 				refreshQueued = false,
 				reapplyQueued = false,
-				catalogUrl = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/buildericons/icons.json",
+				catalogUrl = "https://ltseverydayyou.gitlab.io/.well-known/buildericons/icons.json",
 				catalogPlaceholder = "Select BuilderIcon",
 				catalogLoadingLabel = "Loading BuilderIcons...",
 				catalogEntries = {},
@@ -14057,8 +14057,8 @@ NAStuff.GitHubCommitHeaders = {
 }
 
 NAStuff.RobloxVersionEndpoints = {
-	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
-	"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/.well-known/weao/versions.json";
+	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
+	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
 	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
 }
 

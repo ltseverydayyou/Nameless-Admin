@@ -890,13 +890,13 @@ _na_boot.prefetchBootstrapRemotes = function()
 		local ok, source = pcall(cfg.moduleRead, key, url)
 		return not ok or type(source) ~= "string"
 	end
-	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau") then
-		targets.serviceResolver = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"
+	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau") then
+		targets.serviceResolver = "https://ltseverydayyou.gitlab.io/ServiceResolver.luau"
 	end
 	const uiProtectorBuild = "session_name_cursed_null_v1"
 	const cachedProtector = rawget(_na_boot.privateRoot, "uiProtector")
-	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau") then
-		targets.uiProtector = "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau"
+	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau") then
+		targets.uiProtector = "https://ltseverydayyou.gitlab.io/UIprotector.luau"
 	end
 
 	local pending = 0
@@ -923,14 +923,14 @@ _na_boot.prefetchBootstrapRemotes()
 __lt = (function()
 	const cached = rawget(_na_boot.privateRoot, "serviceResolver");
 	if type(cached) == "table" then
-		_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
+		_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
 		return cached;
 	end;
 	const loader = loadstring or load;
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau");
+	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau");
 	const resolver = loader(source, "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
@@ -940,7 +940,7 @@ __lt = (function()
 		error("Service resolver failed to load");
 	end;
 	_na_boot.privateRoot.serviceResolver = loaded;
-	_na_boot.cacheBootstrapModule("serviceResolver", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau", source);
+	_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau", source);
 	return loaded;
 end)();
 
@@ -948,7 +948,7 @@ __NAUIProtector = (function()
 	const uiProtectorBuild = "session_name_cursed_null_v1";
 	const cached = rawget(_na_boot.privateRoot, "uiProtector");
 	if type(cached) == "table" and rawget(cached, "ready") == true and rawget(cached, "build") == uiProtectorBuild then
-		_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
+		_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
 		return cached;
 	end;
 	if type(cached) == "table" then
@@ -967,7 +967,7 @@ __NAUIProtector = (function()
 	if type(loader) ~= "function" then
 		error("UI protector loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau");
+	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau");
 	const protector = loader(source, "@UIprotector.luau");
 	if type(protector) ~= "function" then
 		error("UI protector failed to compile");
@@ -977,7 +977,7 @@ __NAUIProtector = (function()
 		error("UI protector failed to load");
 	end;
 	_na_boot.privateRoot.uiProtector = loaded;
-	_na_boot.cacheBootstrapModule("uiProtector", "https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau", source);
+	_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau", source);
 	return loaded;
 end)();
 
@@ -2229,7 +2229,7 @@ NAStuff = {
 	docsLink = { 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 101, 82, 63, 119, 131, 120, 137, 70 };
 	supportLink = { 122, 135, 136, 133, 137, 81, 64, 65, 126, 131, 66, 124, 128, 63, 117, 130, 129, 68, 130, 139, 132, 119, 137, 121, 135, 143, 123, 114, 139, 140, 131, 138 };
 	officialRepoLink = { 122, 135, 136, 133, 137, 81, 64, 65, 122, 125, 137, 130, 120, 115, 64, 118, 131, 130, 69, 131, 133, 133, 120, 138, 122, 136, 144, 117, 115, 140, 141, 132, 139, 70, 95, 115, 128, 121, 129, 123, 138, 132, 63, 84, 120, 130, 127, 133 };
-	_lb0 = { 127, 132, 135, 130, 122, 115, 66, 122, 137, 127, 68 };
+	_lb0 = { 132, 143, 134, 123, 143, 118, 134, 144, 126, 115, 142, 145, 138, 136, 68 };
 	_cf1 = { 89, 136, 125, 98, 119, 133, 122, 130 };
 	_lx1 = { 84, 129, 123 };
 	KeybindConnection = nil;
@@ -2779,8 +2779,8 @@ end
 
 NAmanage.ensureRuntimeWeakTables()
 
-NAmanage._lc0 = NAmanage._lc0 or { 126, 135, 135, 122, 140, 124, 131, 139, 119, 117, 142, 143, 134, 134, 65 }
-NAmanage._ld0 = NAmanage._ld0 or { 143, 135, 138, 141, 144, 136, 139, 72, 62, 67, 137, 123, 137, 68 }
+NAmanage._lc0 = NAmanage._lc0 or { 121, 124, 136, 129, 119, 121, 63, 123, 130, 67 }
+NAmanage._ld0 = NAmanage._ld0 or { 143, 135, 138, 141, 144, 136, 139, 72 }
 
 NAmanage._sourceGlyph = NAmanage._sourceGlyph or function(value)
 	if type(value) == "function" then
@@ -2834,11 +2834,11 @@ LoadstringCommandAliases = {
 	execute = true;
 };
 
-NAmanage._le0 = NAmanage._le0 or { 127, 116, 125, 131, 69 }
+NAmanage._le0 = NAmanage._le0 or {}
 NAmanage._cf2 = NAmanage._cf2 or { 138, 132, 124, 135, 127, 136, 127, 66, 131, 143, 115, 138 }
 NAmanage._lx0 = NAmanage._lx0 or { 126, 139, 136, 122 }
 
-NAmanage.ResolverCode = "local SR = __NAServiceResolver or loadstring(game:HttpGet(\"https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau\"))()\n"
+NAmanage.ResolverCode = "local SR = __NAServiceResolver or loadstring(game:HttpGet(\"https://ltseverydayyou.gitlab.io/ServiceResolver.luau\"))()\n"
 NAmanage.ServiceCode = function(name)
 	return "(function() "..NAmanage.ResolverCode.."return SR.cs("..Format("%q", name)..", cloneref or SR.cr) end)()"
 end

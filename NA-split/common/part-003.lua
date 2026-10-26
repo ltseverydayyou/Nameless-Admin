@@ -105,7 +105,7 @@ NAmanage.getNAImageAssetSourceUrl = NAmanage.getNAImageAssetSourceUrl or functio
 	if type(fileName) ~= "string" or fileName == "" then
 		return nil
 	end
-	return "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAimages/"..fileName
+	return "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAimages/"..fileName
 end
 
 NAmanage.getNAImageAssetCandidatePaths = NAmanage.getNAImageAssetCandidatePaths or function(keyOrFile)
@@ -964,7 +964,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 	}
 	const NAFontSrc = {
 		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAfonts&ref=main&per_page=100",
-		raw = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NAfonts/",
+		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAfonts/",
 	}
 
 	const function clearFontChoices()
@@ -3071,7 +3071,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 
 	NAStuff.IconSrc = NAStuff.IconSrc or {
 		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAicons&ref=main&per_page=100";
-		raw = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NAicons/";
+		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAicons/";
 	}
 
 	NAStuff.CustomIcon = NAStuff.CustomIcon or {}
@@ -4804,14 +4804,14 @@ do
 end
 
 if _na_env.NATestingVer then
-	opt.loaderUrl="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NA%20testing.lua"
+	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
 	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
 	local __NAUIHost = _na_boot.hostEnv
-	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUITEST.lua"
+	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua"
 else
-	opt.loaderUrl="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/Source.lua"
+	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
 	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
-	opt.NAUILOADER="https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUI.lua"
+	opt.NAUILOADER="https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua"
 end
 
 NAmanage.centerFrame = function(f)

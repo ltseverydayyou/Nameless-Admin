@@ -3197,7 +3197,7 @@ cmd.add({"unautopatchtool", "unapt"}, {"unautopatchtool (unapt)", "Restores valu
 	DoNotif("Auto Patch Tool disabled. Restored "..tostring(restored).." recorded value(s).", 4, "Auto Patch Tool")
 end)
 
-NAStuff.TailSwayURL = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/TailSway.luau"
+NAStuff.TailSwayURL = "https://ltseverydayyou.gitlab.io/uuuuuuu/TailSway.luau"
 
 cmd.add({"tailsway", "tailwag", "tailwagging", "tailswaying"}, {"tailsway (tailwag, tailwagging, tailswaying)", "Load the TailSway physics/wagging script"}, function()
 	local okRun, errRun = NAmanage.RunURL(NAStuff.TailSwayURL, true, "@TailSway.luau")
@@ -3301,7 +3301,7 @@ cmd.add({"scriptlogger", "sslogger", "securescriptslogger", "securelogger"}, {"s
 	DoNotif(message, 6, "SecureScripts Logger")
 end)
 
-NAStuff.TASCreatorUrl = "https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/TAS.luau"
+NAStuff.TASCreatorUrl = "https://ltseverydayyou.gitlab.io/uuuuuuu/TAS.luau"
 
 NAmanage.RunTASCreator = function(fileName, opts)
 	opts = type(opts) == "table" and opts or {}
@@ -5181,15 +5181,15 @@ cmd.add({"teleportgui","tpui","universeviewer","uviewer"},{"teleportgui","Open t
 end)
 
 cmd.add({"imagescanner","imgscanner","imgscan","imgs","images"},{"imagescanner","Gives an UI that grabs all images on the game"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/ImageScanner.lua");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ImageScanner.lua");
 end)
 
 cmd.add({"audiologger","alogger","audiol","alog","al"},{"audiologger","Gives an UI that grabs all audios on the game"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/AudioLogger.luau");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AudioLogger.luau");
 end)
 
 cmd.add({"serverremotespy","srs","sremotespy"},{"serverremotespy (srs,sremotespy)","Gives an UI that logs all the remotes being called from the server (thanks SolSpy lol)"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/Server%20Spy.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Server%20Spy.lua")
 end)
 
 NAmanage.RunSmokeRepo = NAmanage.RunSmokeRepo or function(fileName)
@@ -5217,7 +5217,7 @@ NAmanage.RunSmokeRepo = NAmanage.RunSmokeRepo or function(fileName)
 		DoNotif("Wait for your current smoke tool to unequip, then try again.", 3)
 		return
 	end
-	const url = "https://gitlab.com/ltseverydayyou/NA-Plugins/-/raw/main/"..clean
+	const url = "https://ltseverydayyou.gitlab.io/NA-Plugins/"..clean
 	local ok, err = pcall(function()
 		NAmanage.RunURL(url)
 	end)

@@ -783,7 +783,7 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 end
 
 NAStuff.deltaReminderDisabled = NAmanage.NASettingsGet("deltaReminderDisabledV2") == true
-NAStuff.deltaScriptSource = "loadstring(game:HttpGet(\"https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/DeltaCustomizationModule.luau\"))();"
+NAStuff.deltaScriptSource = "loadstring(game:HttpGet(\"https://ltseverydayyou.gitlab.io/uuuuuuu/DeltaCustomizationModule.luau\"))();"
 NAStuff.deltaExecutor = typeof(NAStuff.deltaExecutor) == "boolean" and NAStuff.deltaExecutor or nil
 
 function NAmanage.isDeltaExecutor(forceRefresh)
@@ -809,7 +809,7 @@ end
 
 function NAmanage.deltaRun()
 	local ok, err = pcall(function()
-		NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/DeltaCustomizationModule.luau")
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DeltaCustomizationModule.luau")
 	end)
 	if ok then
 		DoNotif("Loaded the Delta customization helper.", 3)

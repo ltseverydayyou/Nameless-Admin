@@ -409,11 +409,11 @@ cmd.add({"unspam","unlag","unchatspam","unanimlag","unremotespam"},{"unspam","St
 end)
 
 cmd.add({"UNCTest","UNC"},{"UNCTest (UNC)","Test how many functions your executor supports"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/UNC%20test")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UNC%20test")
 end)
 
 cmd.add({"vulnerabilitytest","vulntest"},{"vulnerabilitytest (vulntest)","Test if your executor is Vulnerable"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/VulnTest.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/VulnTest.lua")
 end)
 
 cmd.add({"respawn", "re"}, {"respawn (re)", "Respawn your character"}, function()
@@ -1821,11 +1821,11 @@ cmd.add({"2016"},{"2016","Makes your Pedoblox CoreGui look like the 2016 CoreGui
 end)
 
 cmd.add({"f3x","fex"},{"f3x (fex)","F3X for client"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/F3X.luau", true, "@F3X.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/F3X.luau", true, "@F3X.luau")
 end)
 
 cmd.add({"telekinesis"},{"telekinesis","tool that controls unanchored parts (depending if you have ownership of that part)"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/Telekinesis.luau", true, "@Telekinesis.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Telekinesis.luau", true, "@Telekinesis.luau")
 end)
 
 
@@ -3025,19 +3025,19 @@ cmd.add({"thru"},{"thru <distance>","Move forward by distance"},function(distanc
 end)
 
 cmd.add({"olddex"},{"olddex","Using this you can see the parts / guis / scripts etc with this. A really good and helpful script."},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/DexByMoonMobile")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DexByMoonMobile")
 end)
 
 cmd.add({"dex"},{"dex","Better version of dex"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/DexPlusBackup.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DexPlusBackup.luau")
 end)
 
 cmd.add({"minimap"},{"minimap","just a minimap lol"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/minimap.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/minimap.luau")
 end)
 
 cmd.add({"animationplayer","animplayer", "aplayer","animp"},{"animationplayer","dropdown menu with all the animations the game has to be played"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/AnimPlayer.luau");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AnimPlayer.luau");
 end)
 
 cmd.add({"decompiler"},{"decompiler","Choose lua.expert or Luacid to decompile LocalScript/ModuleScript bytecode"},function()
@@ -3143,7 +3143,7 @@ cmd.add({"decompiler"},{"decompiler","Choose lua.expert or Luacid to decompile L
 			};
 		};
 	})
-	--NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/WompWomp.lua")
+	--NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WompWomp.lua")
 end)
 
 cmd.add({"getidfromusername","gidu"},{"getidfromusername (gidu)","Copy a user's UserId by Username"}, function(thingy)
@@ -3862,7 +3862,7 @@ end)
 cmd.add({"gravitygun"},{"gravitygun","Probably the best gravity gun script thats fe"},function()
 	Wait();
 	DoNotif("Wait a few seconds for it to load",2.5)
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/gravity%20gun")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/gravity%20gun")
 end)
 
 originalIO.setWorkspaceLocked=function(flag)
@@ -4218,7 +4218,7 @@ end
 
 cmd.add({"shiftlock","sl"}, {"shiftlock (sl)", "Toggles shiftlock"}, function()
 	if IsOnMobile then
-		NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/shiftlock")
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/shiftlock")
 	else
 		EnableShiftLock()
 	end

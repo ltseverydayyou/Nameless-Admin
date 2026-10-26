@@ -3911,7 +3911,7 @@ cmd.add({"unswim"}, {"unswim","Stops the swim script"}, function()
 end);
 
 cmd.add({"punch"},{"punch","punch tool that flings"},function()
-	NAmanage.RunURL('https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/puncher.luau')
+	NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/puncher.luau')
 end)
 
 cmd.add({"tpua","bringua"},{"tpua <player|npc:filter>","Brings every unanchored part on the map to a player or NPC"},function(...)
@@ -4022,7 +4022,7 @@ cmd.add({"noblackholefollow","nobhf","nobhpull","stopbhf"},{"noblackholefollow",
 end,true)
 
 cmd.add({"swordfighter", "sfighter", "swordf", "swordbot", "sf"},{"swordfighter (sfighter, swordf, swordbot, sf)", "Activates a sword fighting bot that engages in automated PvP combat"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/Sword%20Fight%20Bot")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Sword%20Fight%20Bot")
 end)
 
 NAmanage.CreateBox = function(part, color, transparency, customName)

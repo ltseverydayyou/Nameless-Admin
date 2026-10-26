@@ -3034,7 +3034,7 @@ cmd.add({"networkpause","enablenetworkpause","nw","npause"},{"networkpause (enab
 end)
 
 cmd.add({"wallwalk"},{"wallwalk","Makes you walk on walls"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/WallWalk.lua") -- backup cause i don't trust pastebin
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WallWalk.lua") -- backup cause i don't trust pastebin
 end)
 
 hiddenGUIS = hiddenGUIS or {}
@@ -3437,19 +3437,19 @@ cmd.add({"notepad","npad"},{"notepad","integrated notepad"},function()
 end)
 
 cmd.add({"rc7"},{"rc7","RC7 Internal UI"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/rc%20sexy%207")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/rc%20sexy%207")
 end)
 
 cmd.add({"scriptviewer","viewscripts"},{"scriptviewer (viewscripts)","Can view scripts made by 0866"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/scriptviewer",true)
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/scriptviewer",true)
 end)
 
 cmd.add({"moduleeditor","moduletable","modulartable","mtable","mt"},{"moduleeditor","loads the module editor UI"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/ModuleEditor.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ModuleEditor.lua")
 end)
 
 cmd.add({"upvalueeditor","upvaleditor","uveditor","upeditor","uve"},{"upvalueeditor","loads the upvalue editor UI"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/UpvalueEditor.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UpvalueEditor.lua")
 end)
 
 cmd.add({"hydroxide","hydro"},{"hydroxide (hydro)","executes hydroxide"},function()
@@ -3471,7 +3471,7 @@ cmd.add({"hydroxide","hydro"},{"hydroxide (hydro)","executes hydroxide"},functio
 end)
 
 cmd.add({"remotespy","simplespy","rspy"},{"remotespy (simplespy,rspy)","executes simplespy that supports both pc and mobile"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/SimpleSpyRework.luau")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/SimpleSpyRework.luau")
 end)
 
 cmd.add({"cobaltspy","cobalt","cspy"},{"cobaltspy (cobalt,cspy)"},function()
@@ -3479,7 +3479,7 @@ cmd.add({"cobaltspy","cobalt","cspy"},{"cobaltspy (cobalt,cspy)"},function()
 end)
 
 cmd.add({"turtlespy","tspy"},{"turtlespy (tspy)","executes Turtle Spy that supports both pc and mobile"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/Turtle%20Spy.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Turtle%20Spy.lua")
 end)
 
 cmd.add({"gravity","grav"},{"gravity <amount> (grav)","sets game gravity to whatever u want"},function(...)

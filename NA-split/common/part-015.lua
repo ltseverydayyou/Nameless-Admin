@@ -1987,7 +1987,7 @@ cmd.add({"untrussjump","untj","untrussj"},{"untrussjump","Disable trussjump"},fu
 end)
 
 cmd.add({"chattranslate","ctranslate","chatt"},{"chattranslate","the very old chat translator came back after years"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/translatoooor");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/translatoooor");
 end)
 
 standParts = {}
@@ -3562,15 +3562,15 @@ cmd.add({"serverlist","serverlister","slist"},{"serverlist (serverlister,slist)"
 end)
 
 cmd.add({"keyboard"},{"keyboard","provides a keyboard gui for mobile users"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/VirtualKeyboard.lua");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/VirtualKeyboard.lua");
 end)
 
 cmd.add({"autoclicker"},{"autoclicker","provides a autoclicker gui"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/AutoClicker.luau");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AutoClicker.luau");
 end)
 
 cmd.add({"backpack"},{"backpack","provides a custom backpack gui"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/mobileBACKPACK.lua");
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/mobileBACKPACK.lua");
 end)
 
 cmd.add({"unloadbackpack","unbackpack"},{"unloadbackpack (unbackpack)","unloads the custom backpack gui"},function()

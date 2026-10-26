@@ -12,7 +12,7 @@ local __lt = (function()
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	local resolver = loader(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"), "@ServiceResolver.luau");
+	local resolver = loader(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"), "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
 	end;
@@ -40,7 +40,7 @@ local __NAUIProtector = (function()
 		return nil;
 	end;
 	local okSource, source = pcall(function()
-		return game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/UIprotector.luau");
+		return game:HttpGet("https://ltseverydayyou.gitlab.io/UIprotector.luau");
 	end);
 	if not okSource or type(source) ~= "string" or source == "" then
 		return nil;
@@ -324,14 +324,14 @@ local App = {
 			name = "Nameless Admin",
 			label = "Stable",
 			path = "Source.lua",
-			headRaw = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/Source.lua"
+			headRaw = "https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
 		},
 		test = {
 			key = "test",
 			name = "NA Testing",
 			label = "Development",
 			path = "NA testing.lua",
-			headRaw = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NA%20testing.lua"
+			headRaw = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
 		}
 	},
 	Theme = {

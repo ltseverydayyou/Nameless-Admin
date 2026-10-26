@@ -1,0 +1,23 @@
+stages: [deploy]
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $LOCAL_PAGES == "1"'
+    - when: never
+
+deploy-pages-local:
+  stage: deploy
+  tags: ["$PAGES_RUNNER_TAG"]
+  variables:
+    GIT_STRATEGY: empty
+  script:
+    - if (!(Test-Path -LiteralPath $env:PAGES_SOURCE -PathType Container)) { throw "Pages source directory is missing" }
+    - New-Item -ItemType Directory -Path public -Force | Out-Null
+    - Get-ChildItem -LiteralPath $env:PAGES_SOURCE -Force | Copy-Item -Destination public -Recurse -Force
+    - if (!(Test-Path -LiteralPath public/index.html -PathType Leaf)) { throw "Pages index is missing" }
+  pages:
+    publish: public
+    expire_in: never
+  artifacts:
+    paths: [public/]
+    expire_in: 1 day

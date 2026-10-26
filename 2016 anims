@@ -12,7 +12,7 @@ local __lt = (function()
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	local resolver = loader(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"), "@ServiceResolver.luau");
+	local resolver = loader(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"), "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
 	end;
@@ -604,5 +604,5 @@ else
 end;
 ((ClonedService("Players")).LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid")).Died:Connect(function()
 	wait(1);
-	(loadstring(game:HttpGet("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/2016%20anims")))();
+	(loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/Nameless-Admin/2016%20anims")))();
 end);

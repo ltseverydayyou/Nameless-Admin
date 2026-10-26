@@ -1410,7 +1410,7 @@ local s,err = pcall(function()
 		local root = type(registry) == "table" and rawget(registry, "__nameless_admin_private") or nil
 		return type(root) == "table" and root or nil
 	end
-	local SR = __NAServiceResolver or loadstring(game:HttpGet("https://gitlab.com/ltseverydayyou/ltseverydayyou.gitlab.io/-/raw/main/ServiceResolver.luau"))()
+	local SR = __NAServiceResolver or loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"))()
 	local plrs = SR.cs("Players", cloneref or SR.cr)
 	local lp = plrs.LocalPlayer
 	local deadline = os.clock() + 30
@@ -4523,7 +4523,7 @@ cmd.addPatched({"breaklayeredclothing","blc"},{"breaklayeredclothing (blc)","Str
 		end
 	end
 	Noclipping=NAlib.reconnect("breaklayeredclothing_noclip", Services.RunService.PreSimulation:Connect(NoclipLoop))
-	NAmanage.RunURL('https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/leg%20resize')
+	NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/leg%20resize')
 end)
 
 do

@@ -1075,7 +1075,7 @@ cmd.add({"oganims"},{"oganims","Old animations from 2007"},function()
 end)
 
 cmd.add({"fakechat"},{"fakechat","Fake a chat gui"},function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/fake%20chatte")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/fake%20chatte")
 end)
 
 cmd.add({"fpscap"},{"fpscap <number>","Sets the fps cap to whatever you want"},function(arg)
@@ -2835,7 +2835,7 @@ cmd.add({"oofspam"},{"oofspam","Spams oof"},function()
 end)
 
 cmd.add({"httpspy"},{"httpspy","HTTP Spy"},function()
-	NAmanage.RunURL('https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/httpspy.lua')
+	NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/httpspy.lua')
 end)
 
 cmd.add({"keystroke"},{"keystroke","Executes a keystroke ui script"},function()

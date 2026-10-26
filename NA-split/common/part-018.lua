@@ -2319,7 +2319,7 @@ cmd.add({"console", "debug"}, {"console [roblox|custom] (debug)", "Opens develop
 end)
 
 cmd.add({"oldconsole", "olddebug"}, {"oldconsole", "opens old version of the developer console"}, function()
-	NAmanage.RunURL("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/OldConsole.lua")
+	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/OldConsole.lua")
 end)
 
 cmd.add({"exportconsole", "consoleexport", "conexport"}, {"exportconsole [txt|json] (consoleexport, conexport)", "Exports the current NA Console records with timestamps, duplicate counts, and structured context"}, function(formatName)

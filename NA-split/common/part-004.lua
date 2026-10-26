@@ -1769,8 +1769,8 @@ end
 
 NAAssetsLoading.moduleModes = {}
 NAAssetsLoading.uiModuleUrls = {
-	NAUI = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUI.lua";
-	NAUITEST = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NAUITEST.lua";
+	NAUI = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua";
+	NAUITEST = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua";
 }
 
 NAAssetsLoading.uiModuleKey = function(url)
@@ -1867,8 +1867,8 @@ NAAssetsLoading.fetchNAStuffJson = function(timeoutSeconds)
 	timeoutSeconds = math.clamp(tonumber(timeoutSeconds) or NAAssetsLoading.githubTimeoutSeconds or 5, 0.5, 30)
 	const deadline = os.clock() + timeoutSeconds
 	const urls = {
-		"https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NA%20stuff.json";
-		"https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/NA%20stuff.json";
+		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
+		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
 	}
 	local lastErr = nil
 	for _, url in urls do
@@ -2271,7 +2271,7 @@ NAAssetsLoading.awaitStartupFetch = function(key, timeoutSeconds)
 	end
 	return state.a, state.b, state.c
 end
-NAAssetsLoading.notificationUrl = "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/raw/main/NamelessAdminNotifications.lua"
+NAAssetsLoading.notificationUrl = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NamelessAdminNotifications.lua"
 NAAssetsLoading.startStartupFetch("notifications", function()
 	return NAAssetsLoading.fetchCachedScript("NamelessAdminNotifications", NAAssetsLoading.notificationUrl)
 end)
@@ -2892,10 +2892,10 @@ SpawnCall(function()
 	_na_env.__NA_FUNCTION_FIXER_LOADED = true
 
 	if NAAssetsLoading and NAAssetsLoading.httpGetImportant then
-		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/functionFixer.lua")
+		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua")
 	else
 		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = pcall(function()
-			return NAmanage.HttpGetOrError("https://gitlab.com/ltseverydayyou/uuuuuuu/-/raw/main/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
+			return NAmanage.HttpGetOrError("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 		end)
 	end
 	if not _na_env.__NA_FUNCTION_FIXER_OK or type(_na_env.__NA_FUNCTION_FIXER_SOURCE) ~= "string" or _na_env.__NA_FUNCTION_FIXER_SOURCE == "" then
