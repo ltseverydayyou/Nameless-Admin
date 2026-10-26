@@ -286,7 +286,7 @@ do
 					continue
 				end
 				if rec.holding and (rec.kind ~= kind or rec.key ~= key) then release(pp, rec) end
-				if not rec.holding and now >= rec.ready then
+				if not rec.holding and now >= rec.ready and not NAmanage.IsAutomaticPrompt(pp) then
 					rec.holding, rec.kind, rec.key = true, kind, key
 					if not pcall(pp.InputHoldBegin, pp) then release(pp, rec, 0.25) end
 				end
@@ -323,9 +323,6 @@ do
 
 		cmd.add({"holdinteract","holdautointeract","holdprompts","holdpp"},{"holdinteract (holdautointeract,holdprompts,holdpp)","Hold a prompt's assigned key or gamepad button to keep interacting with visible prompts, respecting their hold duration"},function()
 			NAmanage.HoldInteractDisable()
-			NAmanage.InstantProximityPromptsDisable()
-			NAmanage.FastProximityPromptsDisable()
-			NAmanage.MultiPromptsDisable()
 			state.active, state.focus = true, true
 
 			NAlib.connect("holdinteract", uis.InputBegan:Connect(function(input)
@@ -346,7 +343,7 @@ do
 				if not pps.Enabled then clear() end
 			end))
 			NAlib.connect("holdinteract", pps.PromptButtonHoldBegan:Connect(function(pp, player)
-				if not state.active or blocked() or (player and player ~= rPlayer) then return end
+				if not state.active or blocked() or (player and player ~= rPlayer) or NAmanage.IsAutomaticPrompt(pp) then return end
 				local kind, key = held(pp)
 				if not kind then seed(); kind, key = held(pp) end
 				if not kind then return end
@@ -383,9 +380,7 @@ do
 
 	cmd.add({"instantproximityprompts","instantpp","ipp"},{"instantproximityprompts (instantpp,ipp)","Fires a proximity prompt as soon as you begin holding it"},function()
 		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
-		NAmanage.HoldInteractDisable()
 		NAmanage.InstantProximityPromptsDisable()
-		NAmanage.FastProximityPromptsDisable()
 		const state = NAStuff.instantProximityPrompts
 		state.active = true
 		const epoch = state.epoch
@@ -402,7 +397,6 @@ do
 
 	cmd.add({"multiprompts","multiproximityprompts","multipp"},{"multiprompts (multiproximityprompts,multipp)","Trigger one prompt to fire the other visible prompts in your viewport"},function()
 		if type(fireproximityprompt) ~= "function" then return DoNotif("Your executor does not support fireproximityprompt",3) end
-		NAmanage.HoldInteractDisable()
 		NAmanage.MultiPromptsDisable()
 		const state = NAStuff.multiProximityPrompts
 		NAlib.connect("multiprompts_events", pps.PromptShown:Connect(function(pp) state.shown[pp] = true end))
@@ -451,8 +445,6 @@ cmd.add({"fastprompts","fastproximityprompts","fastpp"},{"fastprompts [speed] (f
 	if multiplier <= 0 then
 		return DoNotif("Prompt speed multiplier must be greater than 0",3)
 	end
-	NAmanage.HoldInteractDisable()
-	NAmanage.InstantProximityPromptsDisable()
 	NAmanage.FastProximityPromptsDisable()
 	const state = NAStuff.fastProximityPrompts
 	state.multiplier = multiplier
