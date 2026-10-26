@@ -219,81 +219,59 @@ NAmanage.PartESP_UpdateEntry = function(entry, force, rootPart)
 	end
 end
 
+NAmanage.PartESP_TryUpdate = function(entry, force, rootPart)
+	if not entry or entry.removed then return true end
+	const ok, err = pcall(NAmanage.PartESP_UpdateEntry, entry, force, rootPart)
+	if ok then
+		entry.updateError = nil
+	else
+		entry.updateError = tostring(err)
+	end
+	return ok
+end
+
 NAmanage.PartESP_UpdateTexts = function(force)
 	const entries = NAStuff.partESPEntries
-	if not entries then
-		return
-	end
-	const interval = 0.05
-	if not force then
-		const now = tick()
-		const nextUpdate = NAStuff.partESPLastUpdate or 0
-		if now < nextUpdate then
-			return
-		end
-		NAStuff.partESPLastUpdate = now + interval
-	else
-		NAStuff.partESPLastUpdate = tick() + interval
-	end
-	local rootPart = nil
-	if NAStuff.ESP_ShowPartDistance == true then
-		const plr = Services.Players.LocalPlayer
-		const char = plr and plr.Character
-		rootPart = char and getRoot(char)
-	end
+	if not entries then return end
+	const now = tick()
+	if not force and now < (NAStuff.partESPLastUpdate or 0) then return end
+	NAStuff.partESPLastUpdate = now + 0.05
 	if next(entries) == nil then
 		NAStuff.partESPUpdateCursor = nil
 		NAmanage.PartESP_StopHeartbeat()
 		return
 	end
-	local hasEntry = false
+	local rootPart
+	if NAStuff.ESP_ShowPartDistance == true then
+		const plr = Services.Players.LocalPlayer
+		const char = plr and plr.Character
+		rootPart = char and getRoot(char)
+	end
 	if force then
-		for _, entry in entries do
-			if entry and not entry.removed then
-				hasEntry = true
-				NAmanage.PartESP_UpdateEntry(entry, force, rootPart)
-			end
+		for _, entry in table.clone(entries) do
+			NAmanage.PartESP_TryUpdate(entry, true, rootPart)
 		end
 	else
 		const perStep = math.clamp(math.max(math.floor(tonumber(NAStuff.ESP_PartUpdatePerStep) or 48), math.ceil((tonumber(NAStuff.partESPActiveCount) or 0) / 12)), 1, 256)
-		local cursor = NAStuff.partESPUpdateCursor
-		local startCursor = cursor
-		local wrapped = false
-		local processed = 0
-		while processed < perStep do
-			if cursor ~= nil and entries[cursor] == nil then
-				cursor = nil
-				startCursor = nil
-			end
-			local key, entry = next(entries, cursor)
-			if key == nil then
-				if processed > 0 and (startCursor == nil or wrapped) then
-					break
-				end
-				wrapped = true
-				key, entry = next(entries, nil)
-				if key == nil then
-					cursor = nil
-					break
-				end
-				if startCursor ~= nil and key == startCursor then
-					break
-				end
-			end
-			cursor = key
-			processed += 1
-			if entry and not entry.removed then
-				hasEntry = true
-				NAmanage.PartESP_UpdateEntry(entry, false, rootPart)
-			end
-			if entries[key] == nil then
-				cursor = nil
-				startCursor = nil
-			end
+		local key = NAStuff.partESPUpdateCursor
+		if key == nil or entries[key] == nil then key = next(entries) end
+		const firstKey = key
+		const pass = (tonumber(NAStuff.partESPUpdatePass) or 0) + 1
+		NAStuff.partESPUpdatePass = pass
+		for _ = 1, perStep do
+			if key == nil then break end
+			const entry = entries[key]
+			if entry and entry.updatePass == pass then break end
+			if entry then entry.updatePass = pass end
+			NAStuff.partESPUpdateCursor = next(entries, key) or next(entries)
+			NAmanage.PartESP_TryUpdate(entry, false, rootPart)
+			key = NAStuff.partESPUpdateCursor
+			if key == firstKey then break end
+			if key ~= nil and entries[key] == nil then key = next(entries) end
 		end
-		NAStuff.partESPUpdateCursor = cursor
 	end
-	if not hasEntry and next(entries) == nil then
+	if next(entries) == nil then
+		NAStuff.partESPUpdateCursor = nil
 		NAmanage.PartESP_StopHeartbeat()
 	end
 end
@@ -391,7 +369,7 @@ NAmanage.PartESP_RegisterEntry = function(entry)
 		end)
 	end
 	NAmanage.PartESP_StartHeartbeat()
-	NAmanage.PartESP_UpdateEntry(entry, true)
+	NAmanage.PartESP_TryUpdate(entry, true)
 end
 
 NAmanage.PartESP_UnregisterEntry = function(entry)
@@ -424,10 +402,13 @@ NAmanage.PartESP_UnregisterEntry = function(entry)
 		entry.updateKey = nil
 	end
 	if entry.entryKey and NAStuff.partESPEntries then
+		const entries = NAStuff.partESPEntries
 		if NAStuff.partESPUpdateCursor == entry.entryKey then
-			NAStuff.partESPUpdateCursor = nil
+			local nextKey = entries[entry.entryKey] and next(entries, entry.entryKey) or nil
+			nextKey = nextKey or next(entries)
+			NAStuff.partESPUpdateCursor = nextKey ~= entry.entryKey and nextKey or nil
 		end
-		NAStuff.partESPEntries[entry.entryKey] = nil
+		entries[entry.entryKey] = nil
 	end
 	if entry._partESPCounted then
 		entry._partESPCounted = nil
