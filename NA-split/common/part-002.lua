@@ -2433,6 +2433,7 @@ NAmanage.HttpShouldRetry = NAmanage.HttpShouldRetry or function(response, err)
 		or text:find("timed out", 1, true) ~= nil
 		or text:find("timeout", 1, true) ~= nil
 		or text:find("temporarily unavailable", 1, true) ~= nil
+		or text:find("empty http response", 1, true) ~= nil
 end
 
 NAmanage.HttpDelayForAttempt = NAmanage.HttpDelayForAttempt or function(attempt, response, opts)
@@ -2586,7 +2587,61 @@ NAmanage.HttpRequest = NAmanage.HttpRequest or function(requestData, opts)
 	return false, lastResponse, lastErr or "request failed"
 end
 
-NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
+NAmanage.HttpRepo = NAmanage.HttpRepo or {}
+NAmanage.HttpRepo.urls = function(url)
+	if type(url) ~= "string" then return nil end
+	local base, tail = url:match("^(https://gitlab%.com/.-)/%-/raw/(.+)$")
+	if not base then
+		base, tail = url:match("^(https://gitlab%.com/.-)/%-/blob/(.+)$")
+	end
+	if not base then return nil end
+	tail = tail:match("^[^#]+")
+	local path = tail:match("^([^?#]+)")
+	if not path or not path:find("/", 1, true) then return nil end
+	local args = {}
+	for arg in tail:gmatch("[?&]([^&#]+)") do
+		local key = arg:match("^([^=]+)")
+		if key ~= "format" and key ~= "viewer" then
+			args[#args + 1] = arg
+		end
+	end
+	local query = table.concat(args, "&")
+	return base.."/-/blob/"..path.."?format=json&viewer=simple"..(query ~= "" and "&"..query or ""),
+		base.."/-/raw/"..path..(query ~= "" and "?"..query or "")
+end
+NAmanage.HttpRepo.source = function(body, svc)
+	if not svc then return nil, "JSON decoder unavailable" end
+	local ok, data = pcall(svc.JSONDecode, svc, body)
+	if not ok or type(data) ~= "table" then return nil, "invalid GitLab file page" end
+	if data.binary == true or data.render_error then return nil, "GitLab file page cannot display this file" end
+	local markup = type(data.html) == "string" and data.html:match("<pre[^>]*>%s*<code[^>]*>(.-)</code>%s*</pre>")
+	if not markup then return nil, "GitLab file page has no source" end
+	local src = markup:gsub("<[^>]*>", "")
+	local names = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = utf8.char(160) }
+	src = src:gsub("&([#%w]+);", function(entity)
+		local num = entity:match("^#[xX](%x+)$")
+		local cp = num and tonumber(num, 16) or tonumber(entity:match("^#(%d+)$"))
+		if cp and cp <= 1114111 and (cp < 55296 or cp > 57343) then return utf8.char(cp) end
+		return names[entity] or "&"..entity..";"
+	end)
+	local size = tonumber(data.size)
+	if not size then return nil, "GitLab file page is missing its source size" end
+	if #src ~= size then
+		local _, lines = src:gsub("\n", "")
+		if #src + 1 == size then
+			src = src.."\n"
+		elseif #src + lines == size then
+			src = src:gsub("\n", "\r\n")
+		elseif #src + lines + 2 == size then
+			src = src:gsub("\n", "\r\n").."\r\n"
+		else
+			return nil, "GitLab file page source is incomplete"
+		end
+	end
+	return src
+end
+
+NAmanage.HttpGetRaw = NAmanage.HttpGetRaw or function(url, opts)
 	opts = type(opts) == "table" and opts or {}
 	if type(url) ~= "string" or url == "" then
 		return false, nil, "missing url"
@@ -2613,7 +2668,7 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	end
 
 	const maxAttempts = math.clamp(math.floor(tonumber(opts.maxAttempts or opts.retries) or NAmanage.HttpDefaults.maxAttempts), 1, 10)
-	local lastErr = requestErr
+	local lastErr = type(requestErr) == "string" and requestErr:find("%S") and requestErr or nil
 	for attempt = 1, maxAttempts do
 		local okGet, body = NAmanage.IOCall(function()
 			if opts.noCache ~= nil then
@@ -2624,8 +2679,17 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 		if okGet and type(body) == "string" and body ~= "" then
 			return true, body, nil, body
 		end
-		lastErr = tostring(body or lastErr or "request failed")
-		if not NAmanage.HttpShouldRetry(nil, lastErr) then
+		const getErr = not okGet and body ~= nil and tostring(body) or nil
+		if getErr and getErr:find("%S") then
+			if type(requestErr) == "string" and requestErr:find("%S") and getErr ~= requestErr then
+				lastErr = requestErr.."; HttpGet: "..getErr
+			else
+				lastErr = getErr
+			end
+		elseif not lastErr then
+			lastErr = okGet and "empty HTTP response" or "HTTP request failed"
+		end
+		if not NAmanage.HttpShouldRetry(response, lastErr) then
 			break
 		end
 		if attempt < maxAttempts then
@@ -2635,12 +2699,28 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	return false, nil, lastErr or "request failed", response
 end
 
+NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
+	local page, raw = NAmanage.HttpRepo.urls(url)
+	if not page then return NAmanage.HttpGetRaw(url, opts) end
+	local ok, body, err, res = NAmanage.HttpGetRaw(page, opts)
+	if ok then
+		local source, why = NAmanage.HttpRepo.source(body, Services.HttpService)
+		if source then return true, source, nil, res end
+		err = why
+	end
+	local rawOk, rawBody, rawErr, rawRes = NAmanage.HttpGetRaw(raw, opts)
+	if rawOk then return true, rawBody, nil, rawRes end
+	return false, nil, "GitLab page: "..tostring(err or "request failed").."; raw: "..tostring(rawErr or "request failed"), rawRes or res
+end
+
 NAmanage.HttpGetOrError = NAmanage.HttpGetOrError or function(url, opts)
 	local ok, body, err = NAmanage.HttpGet(url, opts)
 	if ok and type(body) == "string" then
 		return body
 	end
-	error(tostring(err or "HTTP request failed"), 2)
+	local reason = tostring(err or "")
+	if not reason:find("%S") then reason = "HTTP request failed" end
+	error(Format("HTTP GET %s failed: %s", tostring(url), reason), 2)
 end
 
 NAmanage.HttpPost = NAmanage.HttpPost or function(url, body, opts)

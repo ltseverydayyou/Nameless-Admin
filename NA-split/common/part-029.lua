@@ -4618,44 +4618,15 @@ originalIO.runNACHAT=function()
 			if configured ~= canonical then
 				urls[#urls + 1] = canonical
 			end
-
-			local rq = request or http_request or (syn and syn.request) or opt.NAREQUEST
 			local errors = {}
-			local stamp = tostring(os.time()).."-"..tostring(math.floor((os.clock() % 1) * 1000000))
-
-			for _, baseUrl in urls do
-				local sep = baseUrl:find("?", 1, true) and "&" or "?"
-				local url = baseUrl..sep.."na_chat="..stamp
-
-				if type(rq) == "function" then
-					local ok, res = pcall(rq, {
-						Url = url,
-						Method = "GET",
-						Headers = {
-							["Cache-Control"] = "no-cache",
-							["Pragma"] = "no-cache"
-						}
-					})
-					if ok and type(res) == "table" then
-						local body = res.Body or res.body
-						local status = tonumber(res.StatusCode or res.statusCode or res.Status)
-						if type(body) == "string" and body ~= "" and (not status or status < 400) then
-							return true, body
-						end
-						errors[#errors + 1] = "request status="..tostring(status or "?")
-					else
-						errors[#errors + 1] = "request error="..tostring(res)
-					end
-				end
-
-				local ok, body = pcall(game.HttpGet, game, url)
+			for _, url in urls do
+				local ok, body, err = NAAssetsLoading.fetchCachedScript("NAChatIntegration", url)
 				if ok and type(body) == "string" and body ~= "" then
-					return true, body
+					return true, body, url
 				end
-				errors[#errors + 1] = "HttpGet error="..tostring(body)
+				errors[#errors + 1] = url..": "..tostring(err or body or "fetch failed")
 			end
-
-			return false, (#errors > 0 and table.concat(errors, " | ") or "failed to fetch IntegrationService script")
+			return false, table.concat(errors, " | ")
 		end
 
 		local function loadService()
@@ -4663,7 +4634,7 @@ originalIO.runNACHAT=function()
 				return true
 			end
 
-			local ok, payload = fetchIntegrationBody()
+			local ok, payload, sourceUrl = fetchIntegrationBody()
 			if not ok then
 				local detail = tostring(payload or "fetch failed")
 				originalIO.setStatus("NA Chat: integration fetch failed", STATUS_COLORS.err)
@@ -4672,7 +4643,7 @@ originalIO.runNACHAT=function()
 			end
 
 			local okLoad, res = pcall(function()
-				local chunk, err = loadstring(payload)
+				local chunk, err = loadstring(payload, "@NAChatIntegration")
 				assert(chunk, err or "loadstring failed")
 				return chunk()
 			end)
@@ -4686,6 +4657,7 @@ originalIO.runNACHAT=function()
 						warn("[NA Chat] ServiceResolver injection failed: "..tostring(injectErr))
 					end
 				end
+				NAAssetsLoading.writeCachedScript("NAChatIntegration", sourceUrl, payload)
 				NAChat.service = res
 				return true
 			end

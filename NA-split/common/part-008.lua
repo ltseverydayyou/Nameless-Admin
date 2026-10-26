@@ -70,18 +70,39 @@ NAmanage.LoadPlugins = function(opts)
 		if #buf > 0 then out[#out+1] = buf end
 		return out
 	end
+	const remoteSrc = {}
 	const function fetchRem(url, method)
 		if type(url) ~= "string" or url == "" then
-			return nil
+			return nil, "missing plugin url"
 		end
-		local ok, result = NAmanage.HttpGet(url, {
-			noCache = method == "HttpGetAsync" and nil or true,
+		if remoteSrc[url] then return remoteSrc[url] end
+		local hash = 5381
+		for i = 1, #url do
+			hash = (hash * 33 + string.byte(url, i)) % 4294967296
+		end
+		const key = Format("plugin_%08x", hash)
+		const cached = NAAssetsLoading.readCachedScript(key, url)
+		local ok, result, err = NAmanage.HttpGet(url, {
+			noCache = if method == "HttpGetAsync" then nil else true,
 			timeout = 10,
+			maxAttempts = cached and 1 or nil,
 		})
 		if ok and type(result) == "string" and result ~= "" then
-			return result
+			local valid, chunk, why = pcall(loadstring, result, "@"..url)
+			if valid and type(chunk) == "function" then
+				remoteSrc[url] = result
+				NAAssetsLoading.writeCachedScript(key, url, result)
+				return result
+			end
+			err = why or chunk or "plugin source failed to compile"
 		end
-		return nil
+		if cached then
+			remoteSrc[url] = cached
+			return cached
+		end
+		err = tostring(err or "")
+		if not err:find("%S") then err = "empty HTTP response" end
+		return nil, Format("HTTP GET %s failed: %s", url, err)
 	end
 
 	const function stripPluginScanText(content)
@@ -177,20 +198,22 @@ NAmanage.LoadPlugins = function(opts)
 			return true
 		end
 		const seenRemote = {}
+		local lastErr
 		const loadPat = "loadstring%s*%(%s*game[:%.]([%w_]+)%s*%(%s*(['\"])(.-)%2"
 		for method, _, url in content:gmatch(loadPat) do
 			if url and url ~= "" and not seenRemote[url] then
 				const methodLow = method and method:lower() or ""
 				if methodLow == "httpget" or methodLow == "httpgetasync" then
 					seenRemote[url] = true
-					const remote = fetchRem(url, method)
+					local remote, err = fetchRem(url, method)
 					if remote and hasNAPluginCommandAPI(remote) then
 						return true
 					end
+					lastErr = err or lastErr
 				end
 			end
 		end
-		return false
+		return false, lastErr
 	end
 
 	const function isIYPlugin(content)
@@ -687,18 +710,25 @@ NAmanage.LoadPlugins = function(opts)
 			return
 		end
 
-		local success, content = NACaller(readfile, file)
+		local success, content = NACaller({ context = "Plugin read: "..file }, readfile, file)
 		if not (success and content) then
 			DoWindow("[Plugin Read Error] Failed to read '"..file.."'")
 			return
 		end
 
-		if mode == "na" and not isNAPlugin(content) then
-			DoWindow("skipped '"..file.."' (no plugin command API found)")
-			return
+		if mode == "na" then
+			local valid, err = isNAPlugin(content)
+			if not valid then
+				if err then
+					NAmanage.NACallerReportExternalError(err, err, nil, { context = "Plugin download: "..file })
+				else
+					DoWindow("skipped '"..file.."' (no plugin command API found)")
+				end
+				return
+			end
 		end
 
-		local func, loadErr = loadstring(content)
+		local func, loadErr = loadstring(content, "@"..file)
 		if not func then
 			DoWindow("[Plugin Load Error] '"..file.."': "..tostring(loadErr))
 			return
@@ -1043,10 +1073,15 @@ NAmanage.LoadPlugins = function(opts)
 			return nil
 		end
 		function gameProxy:HttpGet(url, second)
-			return NAmanage.HttpGetOrError(url, { noCache = type(second) == "boolean" and second or nil, timeout = 10 })
+			const body = remoteSrc[url]
+			if body then
+				remoteSrc[url] = nil
+				return body
+			end
+			return NAmanage.HttpGetOrError(url, { noCache = if type(second) == "boolean" then second else nil, timeout = 10 })
 		end
 		function gameProxy:HttpGetAsync(url, second)
-			return NAmanage.HttpGetOrError(url, { noCache = type(second) == "boolean" and second or nil, timeout = 10 })
+			return gameProxy.HttpGet(self, url, second)
 		end
 		const pluginGameAllowedMembers = {
 			PlaceId = true;
@@ -1981,7 +2016,7 @@ NAmanage.LoadPlugins = function(opts)
 
 		const prevSkipAdd = cmds._skipAutoSuffix
 		cmds._skipAutoSuffix = true
-		local ok, execRes = NACaller(func)
+		local ok, execRes = NACaller({ context = "Plugin load: "..file }, func)
 		cmds._skipAutoSuffix = prevSkipAdd
 		if not ok then
 			DoWindow("[Plugin Error] '"..file.."' => "..tostring(execRes))
@@ -2070,6 +2105,7 @@ NAmanage.LoadPlugins = function(opts)
 	for _, file in filesIY do
 		loadPluginFile(file, "iy")
 	end
+	table.clear(remoteSrc)
 
 	const staleKeys = {}
 	for key in NAmanage._pluginCommandRecords do
