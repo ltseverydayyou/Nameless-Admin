@@ -1084,6 +1084,14 @@ NAmanage.LoadESPSettings = function(opts)
 		ESP_ShowName = true;
 		ESP_ShowHealth = true;
 		ESP_ShowDistance = true;
+		ESP_ShowAccountAge = false;
+		ESP_ShowCreatedDate = false;
+		ESP_ShowUserId = false;
+		ESP_ShowRigType = false;
+		ESP_ShowWalkSpeed = false;
+		ESP_ShowMoveSpeed = false;
+		ESP_ShowJump = false;
+		ESP_ShowTool = false;
 		ESP_RenderMode = "Highlight";
 		ESP_PartRenderMode = "BoxHandleAdornment";
 		ESP_LabelTextSize = 12;
@@ -1285,6 +1293,14 @@ NAmanage.LoadESPSettings = function(opts)
 	NAStuff.ESP_ShowName         = d.ESP_ShowName
 	NAStuff.ESP_ShowHealth       = d.ESP_ShowHealth
 	NAStuff.ESP_ShowDistance     = d.ESP_ShowDistance
+	NAStuff.ESP_ShowAccountAge = d.ESP_ShowAccountAge == true
+	NAStuff.ESP_ShowCreatedDate = d.ESP_ShowCreatedDate == true
+	NAStuff.ESP_ShowUserId = d.ESP_ShowUserId == true
+	NAStuff.ESP_ShowRigType = d.ESP_ShowRigType == true
+	NAStuff.ESP_ShowWalkSpeed = d.ESP_ShowWalkSpeed == true
+	NAStuff.ESP_ShowMoveSpeed = d.ESP_ShowMoveSpeed == true
+	NAStuff.ESP_ShowJump = d.ESP_ShowJump == true
+	NAStuff.ESP_ShowTool = d.ESP_ShowTool == true
 	NAStuff.ESP_ShowPartDistance = d.ESP_ShowPartDistance
 	NAStuff.ESP_RenderMode       = mode
 	NAStuff.ESP_PartRenderMode   = partMode
@@ -1465,6 +1481,14 @@ NAmanage.SaveESPSettings = function(opts)
 		ESP_ShowName = (NAStuff.ESP_ShowName ~= false);
 		ESP_ShowHealth = (NAStuff.ESP_ShowHealth ~= false);
 		ESP_ShowDistance = (NAStuff.ESP_ShowDistance ~= false);
+		ESP_ShowAccountAge = NAStuff.ESP_ShowAccountAge == true;
+		ESP_ShowCreatedDate = NAStuff.ESP_ShowCreatedDate == true;
+		ESP_ShowUserId = NAStuff.ESP_ShowUserId == true;
+		ESP_ShowRigType = NAStuff.ESP_ShowRigType == true;
+		ESP_ShowWalkSpeed = NAStuff.ESP_ShowWalkSpeed == true;
+		ESP_ShowMoveSpeed = NAStuff.ESP_ShowMoveSpeed == true;
+		ESP_ShowJump = NAStuff.ESP_ShowJump == true;
+		ESP_ShowTool = NAStuff.ESP_ShowTool == true;
 		ESP_ShowPartDistance = (NAStuff.ESP_ShowPartDistance == true);
 		ESP_RenderMode = mode;
 		ESP_PartRenderMode = partMode;

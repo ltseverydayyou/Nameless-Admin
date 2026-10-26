@@ -12399,6 +12399,26 @@ NAgui.addToggle("Show Distance In Label", (NAStuff.ESP_ShowDistance ~= false), f
 	NAmanage.SaveESPSettings()
 end)
 
+for _, field in {
+	{ "Show Account Age (days) In Label", "ESP_ShowAccountAge" };
+	{ "Show Account Creation Date In Label", "ESP_ShowCreatedDate" };
+	{ "Show User ID In Label", "ESP_ShowUserId" };
+	{ "Show Rig Type In Label", "ESP_ShowRigType" };
+	{ "Show Walk Speed In Label", "ESP_ShowWalkSpeed" };
+	{ "Show Movement Speed In Label", "ESP_ShowMoveSpeed" };
+	{ "Show Jump Power/Height In Label", "ESP_ShowJump" };
+	{ "Show Equipped Tool In Label", "ESP_ShowTool" };
+} do
+	const key = field[2]
+	NAgui.addToggle(field[1], NAStuff[key] == true, function(state)
+		NAStuff[key] = state == true
+		NAmanage.SaveESPSettings()
+		for _, data in espCONS do
+			if data.isNPC ~= true then data.next = 0 end
+		end
+	end)
+end
+
 NAgui.addSection("Label Appearance")
 
 NAgui.addSlider("Label Text Size", 8, 72, NAgui.sanitizeLabelSize(NAStuff.ESP_LabelTextSize), 1, " px", function(v)

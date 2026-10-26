@@ -2189,6 +2189,106 @@ NAmanage.ESP_ReconcilePlayers = function(now)
 	end
 end
 
+do
+	const cache = NAmanage.ensureWeakKeyTable()
+	local live, busy, nextReq = true, false, 0
+	NAmanage.ESP_GetAccountInfo = function(player)
+		if not live or not player or not player.Parent or (NAStuff.ESP_ShowAccountAge ~= true and NAStuff.ESP_ShowCreatedDate ~= true) then return nil end
+		const uid = tonumber(player.UserId)
+		if not uid or uid <= 0 then return nil end
+		local rec = cache[player]
+		if not rec or rec.uid ~= uid then
+			rec = { uid = uid; retry = 0 }
+			cache[player] = rec
+		end
+		const now = os.clock()
+		if not rec.created and not busy and now >= nextReq and now >= rec.retry then
+			busy, rec.loading = true, true
+			Spawn(function()
+				if not live or not player.Parent or (NAStuff.ESP_ShowAccountAge ~= true and NAStuff.ESP_ShowCreatedDate ~= true) then
+					rec.loading, busy = false, false
+					return
+				end
+				local ok, stamp, date = pcall(function()
+					const body = NAmanage.HttpGetOrError("https://users.roblox.com/v1/users/"..tostring(uid), { timeout = 8; maxAttempts = 1 })
+					const info = Services.HttpService:JSONDecode(body)
+					if type(info) ~= "table" or tonumber(info.id) ~= uid or type(info.created) ~= "string" then error("Invalid player profile", 0) end
+					const created = DateTime.fromIsoDate(info.created)
+					if not created then error("Invalid account creation date", 0) end
+					return created.UnixTimestamp, info.created:sub(1, 10)
+				end)
+				if live and cache[player] == rec then
+					rec.loading = false
+					rec.retry = os.clock() + 300
+					rec.failed = not ok
+					if ok then rec.created, rec.date = stamp, date end
+					const data = player.Character and espCONS[player.Character]
+					if data then data.next = 0 end
+				end
+				busy, nextReq = false, os.clock() + 0.35
+			end)
+		end
+		return rec
+	end
+	NAmanage.RegisterUnloadCleanup("esp_account_info", function()
+		live = false
+		table.clear(cache)
+	end)
+end
+
+NAmanage.ESP_BuildLabelText = function(model, owner, dist, teamName, isNPC, root)
+	const pieces, extra = {}, {}
+	const player = not isNPC and owner ~= nil
+	const needHum = NAStuff.ESP_ShowHealth ~= false or (player and (NAStuff.ESP_ShowRigType == true or NAStuff.ESP_ShowWalkSpeed == true or NAStuff.ESP_ShowJump == true))
+	const hum = needHum and getPlrHum(model) or nil
+	if NAStuff.ESP_ShowName ~= false then
+		const name = owner and nameChecker(owner) or model.Name
+		if name and name ~= "" then pieces[#pieces + 1] = name end
+	end
+	if NAStuff.ESP_ShowHealth ~= false then
+		const hp = hum and math.floor(hum.Health) or nil
+		const max = hum and math.floor(hum.MaxHealth) or nil
+		if hp and max then pieces[#pieces + 1] = tostring(hp).."/"..tostring(max).." HP" end
+	end
+	if NAStuff.ESP_ShowTeamText ~= false and teamName and teamName ~= "None" then pieces[#pieces + 1] = teamName end
+	if NAStuff.ESP_ShowDistance ~= false and dist then pieces[#pieces + 1] = tostring(dist).." studs" end
+	const override = owner and NAmanage.ESP_GetPlayerLabelOverrideText and NAmanage.ESP_GetPlayerLabelOverrideText(owner)
+	if override then pieces[#pieces + 1] = override end
+	if player then
+		if NAStuff.ESP_ShowAccountAge == true or NAStuff.ESP_ShowCreatedDate == true then
+			local age = tonumber(owner.AccountAge)
+			if age and (age < 0 or age ~= age or age == math.huge) then age = nil end
+			const localAge = owner == Services.Players.LocalPlayer
+			local info
+			if NAStuff.ESP_ShowCreatedDate == true or (NAStuff.ESP_ShowAccountAge == true and (not age or (age == 0 and not localAge))) then info = NAmanage.ESP_GetAccountInfo(owner) end
+			if info and info.created then age = math.max(0, math.floor((os.time() - info.created) / 86400)) end
+			if NAStuff.ESP_ShowAccountAge == true then
+				const known = age and (age > 0 or localAge or (info and info.created))
+				extra[#extra + 1] = "Age: "..(known and (tostring(math.floor(age)).."d") or (info and not info.failed and "..." or "N/A"))
+			end
+			if NAStuff.ESP_ShowCreatedDate == true then extra[#extra + 1] = "Created: "..(info and info.date or (info and not info.failed and "..." or "N/A")) end
+		end
+		if NAStuff.ESP_ShowUserId == true then extra[#extra + 1] = "ID: "..tostring(owner.UserId) end
+		if hum and NAStuff.ESP_ShowRigType == true then extra[#extra + 1] = "Rig: "..hum.RigType.Name end
+		if hum and NAStuff.ESP_ShowWalkSpeed == true then extra[#extra + 1] = Format("Walk: %.1f", hum.WalkSpeed) end
+		if root and NAStuff.ESP_ShowMoveSpeed == true then extra[#extra + 1] = Format("Move: %.1f studs/s", root.AssemblyLinearVelocity.Magnitude) end
+		if hum and NAStuff.ESP_ShowJump == true then
+			extra[#extra + 1] = hum.UseJumpPower and Format("Jump power: %.1f", hum.JumpPower) or Format("Jump height: %.1f", hum.JumpHeight)
+		end
+		if NAStuff.ESP_ShowTool == true then
+			const tool = model:FindFirstChildOfClass("Tool")
+			extra[#extra + 1] = "Tool: "..(tool and tool.Name:gsub("[%c]", " ") or "None")
+		end
+	end
+	local text = Concat(pieces, " | ")
+	for i = 1, #extra, 3 do
+		const row = Concat(extra, " | ", i, math.min(i + 2, #extra))
+		text = text ~= "" and (text.."\n"..row) or row
+	end
+	return text
+end
+
+
 NAmanage.ESP_UpdateOne = function(model, now, localRoot)
 	const data = espCONS[model]
 	if not data then return end
@@ -2412,33 +2512,13 @@ NAmanage.ESP_UpdateOne = function(model, now, localRoot)
 		end
 	end
 
-	local pieces
+	local text
 	if wantLabel then
-		pieces = {}
-		if NAStuff.ESP_ShowName ~= false then
-			const nm = owner and nameChecker(owner) or model.Name
-			if nm and nm ~= "" then pieces[#pieces + 1] = nm end
-		end
-		if NAStuff.ESP_ShowHealth ~= false then
-			const hum = getPlrHum(model)
-			const h = hum and math.floor(hum.Health) or nil
-			const m = hum and math.floor(hum.MaxHealth) or nil
-			if h and m then pieces[#pieces + 1] = tostring(h) .. "/" .. tostring(m) .. " HP" end
-		end
-		if (NAStuff.ESP_ShowTeamText ~= false) and teamName and teamName ~= "None" then
-			pieces[#pieces + 1] = teamName
-		end
-		if (NAStuff.ESP_ShowDistance ~= false) and dist then
-			pieces[#pieces + 1] = tostring(dist) .. " studs"
-		end
-		const overrideText = owner and NAmanage.ESP_GetPlayerLabelOverrideText and NAmanage.ESP_GetPlayerLabelOverrideText(owner)
-		if overrideText then
-			pieces[#pieces + 1] = overrideText
-		end
+		text = NAmanage.ESP_BuildLabelText(model, owner, dist, teamName, isNPC, rootPart)
 	end
 
-	if wantLabel and pieces and #pieces > 0 and labelOnScreen then
-		const txt = Concat(pieces, " | ")
+	if wantLabel and text and text ~= "" and labelOnScreen then
+		const txt = text
 		const txtColor = labelColor
 		if NAgui.espUsesDrawing(renderTarget) and NAmanage.DrawingTextSupported() then
 			NAmanage.ESP_EnsureLabel(model)
@@ -2446,8 +2526,8 @@ NAmanage.ESP_UpdateOne = function(model, now, localRoot)
 				NAmanage.ESP_EnsureLabel(model)
 				const label = data.textLabel
 				if label then
-					NAgui.applyLabelStyle(label)
 					if label.Text ~= txt then label.Text = txt end
+					NAgui.applyLabelStyle(label)
 					if label.TextColor3 ~= txtColor then label.TextColor3 = txtColor end
 				end
 			end
@@ -2455,12 +2535,12 @@ NAmanage.ESP_UpdateOne = function(model, now, localRoot)
 			NAmanage.ESP_EnsureLabel(model)
 			const label = data.textLabel
 			if label then
-				NAgui.applyLabelStyle(label)
 				if label.Text ~= txt then label.Text = txt end
+				NAgui.applyLabelStyle(label)
 				if label.TextColor3 ~= txtColor then label.TextColor3 = txtColor end
 			end
 		end
-	elseif wantLabel and pieces and #pieces > 0 then
+	elseif wantLabel and text and text ~= "" then
 		if data.billboard and not drawingPlayers then
 			pcall(function()
 				data.billboard.Enabled = true
