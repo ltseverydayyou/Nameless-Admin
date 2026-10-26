@@ -74,14 +74,12 @@ splitting a monolith again:
 python tools/build_split_na.py --refresh-metadata
 ```
 
-Run the regression suite with Luau tools on `PATH`, or supply their paths:
+Check source compilation with:
 
 ```text
-python tests/na_split_regression.py --luau /path/to/luau --compiler /path/to/luau-compile
+python tools/check_ui_prompt_changes.py --compiler /path/to/luau-compile
 ```
 
-The suite uses the pinned pre-audit commit for comparisons, so that commit must
-be available in the local Git history. `--baseline` can select another baseline.
 See [the audit notes](../docs/na-split-performance-audit.md) for coverage and
 [client results](../docs/na-split-client-results.md) for pinned captures,
 measurement limits, and instructions for the optional client probe.
