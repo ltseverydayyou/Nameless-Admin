@@ -20,20 +20,6 @@ NAgui.addTab(NA_TABS.TAB_SAVE_INSTANCE, { order = 3.5, textIcon = "arrow-down-to
 NAgui.addTab(NA_TABS.TAB_ENGINE_SETTINGS, { order = 4.5, textIcon = "three-sliders-horizontal" })
 NAgui.setTab(NA_TABS.TAB_GENERAL)
 
-NAgui.addSection("Window Tools")
-NAgui.addButton("Action Recorder", function()
-	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("ActionRecorder") end
-end)
-NAgui.addButton("Interaction Browser", function()
-	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("InteractionBrowser") end
-end)
-NAgui.addButton("Game Profiles", function()
-	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("GameProfiles") end
-end)
-NAgui.addButton("Asset Browser", function()
-	if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("AssetBrowser") end
-end)
-
 NAgui.addSection("Prefix Settings")
 
 NAgui.prfxKeyNaem=function(keyName)
@@ -6939,10 +6925,10 @@ if NAStuff.WindowAppearance.initialized ~= true then
 	NAStuff.WindowAppearance.source = tostring(NAmanage.NASettingsGet("windowBackgroundSource") or "")
 	NAStuff.WindowAppearance.localPath = tostring(NAmanage.NASettingsGet("windowBackgroundLocalPath") or "")
 	NAStuff.WindowAppearance.scaleMode = tostring(NAmanage.NASettingsGet("windowBackgroundScaleMode") or "Crop")
-	NAStuff.WindowAppearance.imageTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundTransparency")) or 0.3
+	NAStuff.WindowAppearance.imageTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundTransparency")) or 0
 	NAStuff.WindowAppearance.topbarTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundTopbarTransparency")) or 0.3
-	NAStuff.WindowAppearance.containerTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundContainerTransparency")) or 0.42
-	NAStuff.WindowAppearance.elementTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundElementTransparency")) or 0
+	NAStuff.WindowAppearance.containerTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundContainerTransparency")) or 1
+	NAStuff.WindowAppearance.elementTransparency = tonumber(NAmanage.NASettingsGet("windowBackgroundElementTransparency")) or 0.75
 	NAStuff.WindowAppearance.pendingInput = NAStuff.WindowAppearance.source
 	NAStuff.WindowAppearance.entries = {}
 	NAStuff.WindowAppearance.index = 0
@@ -7142,25 +7128,51 @@ NAmanage.WindowAppearance.ensureLayer = function(frame)
 		end
 		image = Instance.new("ImageLabel")
 		image.Name = "NAWindowBackground"
-		image.Parent = frame
 		image.BackgroundTransparency = 1
 		image.BorderSizePixel = 0
 		image.Position = UDim2.fromScale(0, 0)
 		image.Size = UDim2.fromScale(1, 1)
-		image.ZIndex = 0
 		image.Active = false
 		image.Selectable = false
-		image:SetAttribute("NAWindowBackgroundLayer", true)
 		const corner = Instance.new("UICorner", image)
-		const shellCorner = frame:FindFirstChildWhichIsA("UICorner")
-		corner.CornerRadius = shellCorner and shellCorner.CornerRadius or UDim.new(0, 6)
+		const edge = frame:FindFirstChildWhichIsA("UICorner")
+		corner.CornerRadius = edge and edge.CornerRadius or UDim.new(0, 6)
+		image.Parent = frame
 	end
+	image.ZIndex = 0
 	image.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	const obsoleteOverlay = image:FindFirstChild("NALightnessOverlay")
-	if obsoleteOverlay then
-		obsoleteOverlay:Destroy()
+	image:SetAttribute("NAWindowBackgroundLayer", true)
+	const oldShade = image:FindFirstChild("NALightnessOverlay")
+	if oldShade then
+		oldShade:Destroy()
 	end
-	return image
+	local shade = image:FindFirstChild("NAWindowShade")
+	if not (shade and shade:IsA("Frame")) then
+		if shade then
+			shade:Destroy()
+		end
+		shade = Instance.new("Frame")
+		shade.Name = "NAWindowShade"
+		shade.BackgroundTransparency = 1
+		shade.BorderSizePixel = 0
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.Active = false
+		shade.Selectable = false
+		const edge = image:FindFirstChildWhichIsA("UICorner")
+		Instance.new("UICorner", shade).CornerRadius = edge and edge.CornerRadius or UDim.new(0, 6)
+		shade.Parent = image
+	end
+	shade.ZIndex = 0
+	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	shade:SetAttribute("NAWindowBackgroundLayer", true)
+	return image, shade
+end
+
+NAmanage.WindowAppearance.isContentSurface = function(item)
+	return item:GetAttribute("NAWindowContentSurface") == true
+		or item.Name == "Pages"
+		or item.Name == "SidebarSurface"
+		or item.Name == "TabContainer"
 end
 
 NAmanage.WindowAppearance.captureTransparency = function(item)
@@ -7224,11 +7236,17 @@ NAmanage.WindowAppearance.applyElementSurface = function(item, enabled)
 	if type(original) ~= "number" then
 		return
 	end
+	local target = original
 	if enabled then
-		const amount = math.clamp(tonumber(NAStuff.WindowAppearance.elementTransparency) or 0, 0, 1)
-		item.BackgroundTransparency = original + ((1 - original) * amount)
-	else
-		item.BackgroundTransparency = original
+		if NAmanage.WindowAppearance.isContentSurface(item) then
+			target = 1
+		else
+			const amount = math.clamp(tonumber(NAStuff.WindowAppearance.elementTransparency) or 0.75, 0, 1)
+			target = original + ((1 - original) * amount)
+		end
+	end
+	if item.BackgroundTransparency ~= target then
+		item.BackgroundTransparency = target
 	end
 end
 
@@ -7241,33 +7259,53 @@ NAmanage.WindowAppearance.ensureElementRegistry = function(frame)
 		return registry
 	end
 	registry = {
-		items = {};
-		seen = setmetatable({}, { __mode = "k" });
+		items = setmetatable({}, { __mode = "k" });
 	}
 	NAmanage.WindowAppearance.elementRegistry[frame] = registry
-	for _, item in frame:GetDescendants() do
+	for _, item in NAmanage.QueryDescendants(frame, "GuiObject") do
 		if NAmanage.WindowAppearance.isElementSurface(item, frame) then
-			registry.seen[item] = true
-			registry.items[#registry.items + 1] = item
+			registry.items[item] = true
 			NAmanage.WindowAppearance.captureElementTransparency(item)
 		end
 	end
 	registry.connection = frame.DescendantAdded:Connect(function(item)
+		if not item:IsA("GuiObject") then
+			return
+		end
 		Defer(function()
-			if not (item and item.Parent and frame.Parent) then
+			if registry.closed or not (item.Parent and frame.Parent and item:IsDescendantOf(frame)) then
 				return
 			end
-			if registry.seen[item] or not NAmanage.WindowAppearance.isElementSurface(item, frame) then
+			if registry.items[item] or not NAmanage.WindowAppearance.isElementSurface(item, frame) then
 				return
 			end
-			registry.seen[item] = true
-			registry.items[#registry.items + 1] = item
+			registry.items[item] = true
 			NAmanage.WindowAppearance.captureElementTransparency(item)
-			local isChatFrame = NAUIMANAGER and frame == NAUIMANAGER.NAchatFrame
-			NAmanage.WindowAppearance.applyElementSurface(item, not isChatFrame and NAStuff.WindowAppearance.enabled == true and typeof(NAStuff.WindowAppearance.runtimeAsset) == "string" and NAStuff.WindowAppearance.runtimeAsset ~= "")
+			NAmanage.WindowAppearance.applyElementSurface(item, NAStuff.WindowAppearance.enabled == true and typeof(NAStuff.WindowAppearance.runtimeAsset) == "string" and NAStuff.WindowAppearance.runtimeAsset ~= "")
 		end)
 	end)
+	registry.cleanup = frame.Destroying:Connect(function()
+		registry.closed = true
+		registry.connection:Disconnect()
+		registry.cleanup:Disconnect()
+		table.clear(registry.items)
+		NAmanage.WindowAppearance.elementRegistry[frame] = nil
+	end)
 	return registry
+end
+
+NAmanage.WindowAppearance.setElementSurface = function(item, value, frame)
+	if not (item and item:IsA("GuiObject")) then return end
+	const base = math.clamp(tonumber(value) or 0, 0, 1)
+	if item:GetAttribute("NAOriginalElementBackgroundTransparency") ~= base then
+		item:SetAttribute("NAOriginalElementBackgroundTransparency", base)
+	end
+	if frame and frame:IsA("GuiObject") then
+		const registry = NAmanage.WindowAppearance.ensureElementRegistry(frame)
+		if registry then registry.items[item] = true end
+	end
+	const state = NAStuff.WindowAppearance or {}
+	NAmanage.WindowAppearance.applyElementSurface(item, state.enabled == true and typeof(state.runtimeAsset) == "string" and state.runtimeAsset ~= "")
 end
 
 NAmanage.WindowAppearance.applyElementSurfaces = function(frame, enabled)
@@ -7275,17 +7313,12 @@ NAmanage.WindowAppearance.applyElementSurfaces = function(frame, enabled)
 	if type(registry) ~= "table" then
 		return
 	end
-	local writeIndex = 0
-	for i = 1, #registry.items do
-		const item = registry.items[i]
-		if item and item.Parent then
-			writeIndex += 1
-			registry.items[writeIndex] = item
+	for item in registry.items do
+		if item.Parent and item:IsDescendantOf(frame) then
 			NAmanage.WindowAppearance.applyElementSurface(item, enabled)
+		else
+			registry.items[item] = nil
 		end
-	end
-	for i = #registry.items, writeIndex + 1, -1 do
-		registry.items[i] = nil
 	end
 end
 
@@ -7294,41 +7327,44 @@ NAmanage.WindowAppearance.applyFrame = function(frame)
 		return
 	end
 	const state = NAStuff.WindowAppearance
-	const isChatFrame = NAUIMANAGER and frame == NAUIMANAGER.NAchatFrame
-	const image = NAmanage.WindowAppearance.ensureLayer(frame)
+	const image, shade = NAmanage.WindowAppearance.ensureLayer(frame)
 	const topbar = frame:FindFirstChild("Topbar")
 	const container = frame:FindFirstChild("Container")
+	NAmanage.WindowAppearance.captureTransparency(frame)
 	NAmanage.WindowAppearance.captureTransparency(topbar)
 	NAmanage.WindowAppearance.captureTransparency(container)
 
 	if state.enabled and typeof(state.runtimeAsset) == "string" and state.runtimeAsset ~= "" then
+		const alpha = math.clamp(tonumber(state.imageTransparency) or 0, 0, 1)
+		const dim = 1 - math.clamp(tonumber(state.containerTransparency) or 1, 0, 1)
+		image.BackgroundColor3 = frame.BackgroundColor3
+		image.BackgroundTransparency = math.clamp(tonumber(frame:GetAttribute("NAOriginalBackgroundTransparency")) or 0, 0, 1)
+		if frame.BackgroundTransparency ~= 1 then
+			frame.BackgroundTransparency = 1
+		end
 		image.Image = state.runtimeAsset
 		image.ImageColor3 = Color3.fromRGB(255, 255, 255)
-		local imageTransparency = tonumber(state.imageTransparency) or 0.3
-		if isChatFrame then
-			imageTransparency = math.max(imageTransparency, 0.62)
-		end
-		image.ImageTransparency = math.clamp(imageTransparency, 0, 1)
+		image.ImageTransparency = alpha
 		image.ScaleType = NAmanage.WindowAppearance.scaleType(state.scaleMode)
 		image.TileSize = UDim2.fromOffset(160, 160)
 		image.Visible = true
-		if isChatFrame then
-			NAmanage.WindowAppearance.restoreTransparency(topbar)
-			NAmanage.WindowAppearance.restoreTransparency(container)
-			NAmanage.WindowAppearance.applyElementSurfaces(frame, false)
-		else
-			if topbar and topbar:IsA("GuiObject") then
-				topbar.BackgroundTransparency = math.clamp(tonumber(state.topbarTransparency) or 0.3, 0, 1)
+		shade.BackgroundTransparency = 1 - (dim * (1 - alpha))
+		shade.Visible = alpha < 1 and dim > 0
+		if topbar and topbar:IsA("GuiObject") then
+			const value = math.clamp(tonumber(state.topbarTransparency) or 0.3, 0, 1)
+			if topbar.BackgroundTransparency ~= value then
+				topbar.BackgroundTransparency = value
 			end
-			if container and container:IsA("GuiObject") then
-				container.BackgroundTransparency = math.clamp(tonumber(state.containerTransparency) or 0.42, 0, 1)
-			end
-			NAmanage.WindowAppearance.applyElementSurfaces(frame, true)
 		end
+		if container and container:IsA("GuiObject") and container.BackgroundTransparency ~= 1 then
+			container.BackgroundTransparency = 1
+		end
+		NAmanage.WindowAppearance.applyElementSurfaces(frame, true)
 	else
 		image.Visible = false
 		image.Image = ""
-		image.ImageColor3 = Color3.fromRGB(255, 255, 255)
+		shade.Visible = false
+		NAmanage.WindowAppearance.restoreTransparency(frame)
 		NAmanage.WindowAppearance.restoreTransparency(topbar)
 		NAmanage.WindowAppearance.restoreTransparency(container)
 		NAmanage.WindowAppearance.applyElementSurfaces(frame, false)
@@ -7350,10 +7386,10 @@ NAmanage.WindowAppearance.save = function()
 		windowBackgroundSource = tostring(state.source or "");
 		windowBackgroundLocalPath = tostring(state.localPath or "");
 		windowBackgroundScaleMode = tostring(state.scaleMode or "Crop");
-		windowBackgroundTransparency = math.clamp(tonumber(state.imageTransparency) or 0.3, 0, 1);
+		windowBackgroundTransparency = math.clamp(tonumber(state.imageTransparency) or 0, 0, 1);
 		windowBackgroundTopbarTransparency = math.clamp(tonumber(state.topbarTransparency) or 0.3, 0, 1);
-		windowBackgroundContainerTransparency = math.clamp(tonumber(state.containerTransparency) or 0.42, 0, 1);
-		windowBackgroundElementTransparency = math.clamp(tonumber(state.elementTransparency) or 0, 0, 1);
+		windowBackgroundContainerTransparency = math.clamp(tonumber(state.containerTransparency) or 1, 0, 1);
+		windowBackgroundElementTransparency = math.clamp(tonumber(state.elementTransparency) or 0.75, 0, 1);
 	}
 	for key, value in values do
 		const def = schema[key]
@@ -8070,8 +8106,8 @@ NAgui.addDropdown("Window Background Scale", { "Crop", "Fit", "Stretch", "Tile" 
 	NAmanage.WindowAppearance.refreshInfo()
 end)
 
-NAgui.addSlider("NA Window Background Transparency", 0, 1, NAStuff.WindowAppearance.imageTransparency or 0.3, 0.05, "", function(value)
-	NAStuff.WindowAppearance.imageTransparency = math.clamp(tonumber(value) or 0.3, 0, 1)
+NAgui.addSlider("Window Background Opacity", 0, 100, (1 - (NAStuff.WindowAppearance.imageTransparency or 0)) * 100, 1, "%", function(value)
+	NAStuff.WindowAppearance.imageTransparency = 1 - (math.clamp(tonumber(value) or 100, 0, 100) / 100)
 	NAmanage.WindowAppearance.applyAll()
 	NAmanage.WindowAppearance.scheduleSave()
 end)
@@ -8082,14 +8118,14 @@ NAgui.addSlider("Window Topbar Transparency", 0, 1, NAStuff.WindowAppearance.top
 	NAmanage.WindowAppearance.scheduleSave()
 end)
 
-NAgui.addSlider("Window Container Transparency", 0, 1, NAStuff.WindowAppearance.containerTransparency or 0.42, 0.05, "", function(value)
-	NAStuff.WindowAppearance.containerTransparency = math.clamp(tonumber(value) or 0.42, 0, 1)
+NAgui.addSlider("Window Background Dimming", 0, 100, (1 - (NAStuff.WindowAppearance.containerTransparency or 1)) * 100, 1, "%", function(value)
+	NAStuff.WindowAppearance.containerTransparency = 1 - (math.clamp(tonumber(value) or 0, 0, 100) / 100)
 	NAmanage.WindowAppearance.applyAll()
 	NAmanage.WindowAppearance.scheduleSave()
 end)
 
-NAgui.addSlider("Window UI Element Transparency", 0, 1, NAStuff.WindowAppearance.elementTransparency or 0, 0.05, "", function(value)
-	NAStuff.WindowAppearance.elementTransparency = math.clamp(tonumber(value) or 0, 0, 1)
+NAgui.addSlider("Window UI Element Transparency", 0, 1, NAStuff.WindowAppearance.elementTransparency or 0.75, 0.05, "", function(value)
+	NAStuff.WindowAppearance.elementTransparency = math.clamp(tonumber(value) or 0.75, 0, 1)
 	NAmanage.WindowAppearance.applyAll()
 	NAmanage.WindowAppearance.scheduleSave()
 end)

@@ -1586,31 +1586,30 @@ originalIO.runNACHAT=function()
 
 		local function queueUsersListRefresh()
 			usersViewCache.dirty = true
-			if queuedUsersRefresh then
-				return
-			end
+			usersViewCache.pending = true
+			usersUpdateGeneration += 1
+			if queuedUsersRefresh or usersViewportQueued or usersViewCache.rendering then return end
 			queuedUsersRefresh = true
-			Delay(0.02, function()
+			Defer(function()
+				usersViewCache.pending = false
+				if type(updateUsersList)=="function" and not isChatUiSuppressed() and NAChat.activeTab=="users" then updateUsersList(NAChat.users or {}) end
 				queuedUsersRefresh = false
-				if type(updateUsersList) == "function" and (not isChatUiSuppressed()) and NAChat.activeTab == "users" then
-					updateUsersList(NAChat.users or {})
-				end
+				if usersViewCache.pending then queueUsersListRefresh() end
 			end)
 		end
 
 		local function queueUsersViewportRefresh()
-			if queuedUsersRefresh or usersViewportQueued then
-				return
-			end
+			usersViewCache.pending = true
+			usersUpdateGeneration += 1
+			if queuedUsersRefresh or usersViewportQueued or usersViewCache.rendering then return end
 			usersViewportQueued = true
-			Delay(0.03, function()
+			Defer(function()
+				usersViewCache.pending = false
+				if type(updateUsersList)=="function" and not isChatUiSuppressed() and NAChat.activeTab=="users" then updateUsersList(NAChat.users or {}) end
 				usersViewportQueued = false
-				if type(updateUsersList) == "function" and (not isChatUiSuppressed()) and NAChat.activeTab == "users" then
-					updateUsersList(NAChat.users or {})
-				end
+				if usersViewCache.pending then queueUsersViewportRefresh() end
 			end)
 		end
-
 
 		local function queueStatusLabelRefresh()
 			if queuedStatusRefresh then
@@ -1882,6 +1881,8 @@ originalIO.runNACHAT=function()
 		NAStuff.NAChatRuntime = type(NAStuff.NAChatRuntime) == "table" and NAStuff.NAChatRuntime or {}
 		NAStuff.NAChatRuntime.SettingsColor2Input = nil
 		NAStuff.NAChatRuntime.VirtualQueued = false
+		NAStuff.NAChatRuntime.VirtualRendering = false
+		NAStuff.NAChatRuntime.VirtualPending = false
 		NAStuff.NAChatRuntime.VirtualForceBottom = false
 		NAStuff.NAChatRuntime.VirtualGeneration = 0
 		NAStuff.NAChatRuntime.VirtualLayoutDirty = true
@@ -2226,10 +2227,23 @@ originalIO.runNACHAT=function()
 
 		local syncChatEntryTranslation
 
+		NAmanage.NAChat_SetSurface = function(item, value)
+			const appearance = NAmanage.WindowAppearance
+			if appearance and type(appearance.setElementSurface) == "function" then
+				appearance.setElementSurface(item, value, chatFrame)
+			elseif item.BackgroundTransparency ~= value then
+				item.BackgroundTransparency = value
+			end
+		end
+
 		local function refreshChatEntry(entry)
+			const rev=NAStuff.NAChatRuntime.RenderRevision
 			NAmanage.StreamerTrackIdentity(entry)
 			local lbl = entry and entry.frame
+			entry._naEstimateRevision = nil
 			if not (lbl and lbl.Parent) then
+				entry.virtualHeight = nil
+				NAStuff.NAChatRuntime.VirtualLayoutDirty = true
 				return
 			end
 
@@ -2325,9 +2339,10 @@ originalIO.runNACHAT=function()
 
 			local newHeight = NAmanage.NAChat_MeasureEntryHeight and NAmanage.NAChat_MeasureEntryHeight(entry)
 				or (avatarUserId and (compact and 36 or 40) or (compact and 20 or 24))
+			if entry.frame ~= lbl or not lbl.Parent then return end
 			local previousHeight = tonumber(entry.virtualHeight)
 			entry.virtualHeight = newHeight
-			entry._naRenderRevision = NAStuff.NAChatRuntime.RenderRevision
+			entry._naRenderRevision = rev
 			lbl.Size = UDim2.new(1, -6, 0, newHeight)
 			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8)
 			if textTarget ~= messageLabel then
@@ -2358,11 +2373,12 @@ originalIO.runNACHAT=function()
 			local info = type(entry.translationInfo) == "table" and entry.translationInfo or {}
 			entry.translationInfo = info
 			info.onDisplay = function(activeLabel)
-				if not entry or not activeLabel or not activeLabel.Parent then
+				if entry.frame ~= lbl or not lbl.Parent or not activeLabel or not activeLabel.Parent or not activeLabel:IsDescendantOf(lbl) then
 					return
 				end
 				local previousHeight = tonumber(entry.virtualHeight)
 				local newHeight = NAmanage.NAChat_MeasureEntryHeight and NAmanage.NAChat_MeasureEntryHeight(entry) or previousHeight
+				if entry.frame ~= lbl or not lbl.Parent then return end
 				if newHeight and newHeight > 0 then
 					entry.virtualHeight = newHeight
 					local frame = entry.frame
@@ -2580,35 +2596,62 @@ originalIO.runNACHAT=function()
 			end)
 		end
 
-		NAmanage.NAChat_MakeLabel = function(entry, rowY)
-			if not (entry and chatScroll) then
-				return nil
+		NAmanage.NAChat_MakeLabel = function(entry, rowY, gen)
+			if not (entry and chatScroll and chatScroll.Parent) then return nil end
+			const rt = NAStuff.NAChatRuntime
+			if gen and rt.VirtualGeneration ~= gen then return nil end
+			if entry.frame and entry.frame.Parent == chatScroll then
+				const lbl = entry.frame
+				lbl.Position = UDim2.new(0,3,0,math.max(0,tonumber(rowY) or 0))
+				NAmanage.NAChat_SetSurface(lbl,0.05)
+				if entry._naRenderRevision ~= rt.RenderRevision then refreshChatEntry(entry) end
+				if entry.frame ~= lbl or not lbl.Parent or (gen and rt.VirtualGeneration ~= gen) then return nil end
+				return lbl
 			end
-			if entry.frame and entry.frame.Parent then
-				entry.frame.Position = UDim2.new(0, 3, 0, math.max(0, tonumber(rowY) or 0))
-				if entry._naRenderRevision ~= NAStuff.NAChatRuntime.RenderRevision then
-					refreshChatEntry(entry)
-				end
-				return entry.frame
-			end
-			local lbl = InstanceNew("TextButton", chatScroll)
-			entry.frame = lbl
-			lbl.Size = UDim2.new(1, -6, 0, tonumber(entry.virtualHeight) or 24)
-			lbl.Position = UDim2.new(0, 3, 0, math.max(0, tonumber(rowY) or 0))
+			if entry.frame then NAmanage.NAChat_ReleaseLabel(entry) end
+			const lbl = InstanceNew("TextButton")
+			lbl.Name = "NAChatMessage"
+			lbl.Visible = false
+			lbl.Size = UDim2.new(1,-6,0,tonumber(entry.virtualHeight) or 24)
+			lbl.Position = UDim2.new(0,3,0,math.max(0,tonumber(rowY) or 0))
 			lbl.BackgroundColor3 = CHAT_SURFACE
 			lbl.BackgroundTransparency = 0.05
 			lbl.BorderSizePixel = 0
 			lbl.ClipsDescendants = true
-			lbl.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+			lbl.FontFace = Font.new("rbxasset://fonts/families/Roboto.json",Enum.FontWeight.Regular,Enum.FontStyle.Normal)
 			lbl.Text = ""
 			lbl.LayoutOrder = entry.order or 0
 			lbl.AutoButtonColor = false
-			local cr = InstanceNew("UICorner", lbl)
-			cr.CornerRadius = UDim.new(0, 8)
-			ensureChatStroke(lbl, Color3.fromRGB(69, 72, 96), 0.72)
+			lbl:SetAttribute("NAChatMessageRow",true)
+			const cr = InstanceNew("UICorner",lbl)
+			cr.CornerRadius = UDim.new(0,8)
+			ensureChatStroke(lbl,Color3.fromRGB(69,72,96),0.72)
+			entry.frame = lbl
+			lbl.Parent = chatScroll
+			NAmanage.NAChat_SetSurface(lbl,0.05)
+			bindMessageContextMenu(entry,lbl)
 			refreshChatEntry(entry)
-			bindMessageContextMenu(entry, lbl)
+			if entry.frame ~= lbl or not lbl.Parent or (gen and rt.VirtualGeneration ~= gen) then return nil end
 			return lbl
+		end
+
+		NAmanage.NAChat_ReleaseLabel = function(entry)
+			const frame = entry and entry.frame
+			if not frame then return end
+			entry.frame = nil
+			const label = frame:FindFirstChild("MessageText")
+			if label then rainbowLabels[label] = nil end
+			const info = entry.translationInfo
+			if type(info) == "table" then
+				const bound = info.boundLabel
+				if bound and bound:IsDescendantOf(frame) then
+					const tr = NAStuff.ChatTranslator
+					if tr and tr.messages and tr.messages[bound] == info then tr.messages[bound] = nil end
+					info.boundLabel = nil
+				end
+				info.onDisplay = nil
+			end
+			frame:Destroy()
 		end
 
 		local function conversationKey(groupId)
@@ -2617,16 +2660,10 @@ originalIO.runNACHAT=function()
 
 		local function clearConversationView()
 			hideMessageContextMenu()
+			NAStuff.NAChatRuntime.VirtualGeneration += 1
 			for _, history in conversationHistory do
 				for _, entry in history do
-					if entry.frame then
-						local messageLabel = entry.frame:FindFirstChild("MessageText")
-						if messageLabel then
-							rainbowLabels[messageLabel] = nil
-						end
-						pcall(function() entry.frame:Destroy() end)
-						entry.frame = nil
-					end
+					NAmanage.NAChat_ReleaseLabel(entry)
 				end
 			end
 			NAStuff.NAChatRuntime.VirtualActive = {}
@@ -2716,11 +2753,15 @@ originalIO.runNACHAT=function()
 			local padding = 8
 			local width = NAmanage.NAChat_GetMessageMeasureWidth(entry)
 			local textSize = NAmanage.NAChat_GetMessageTextSize()
+			const rt = NAStuff.NAChatRuntime
+			const rev=rt.RenderRevision
+			const content = virtualMeasureText(entry)
+			if entry._naHeightRevision == rev and entry._naHeightText == content and entry._naHeightWidth == width and entry._naHeightSize == textSize and entry._naHeightMin == minHeight then return entry._naHeightValue end
 			local measuredY = 0
 			local textService = Services.TextService
 			if textService then
 				const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(chatScroll) or 1)
-				local ok, bounds = pcall(textService.GetTextSize, textService, virtualMeasureText(entry), math.max(1, textSize * scale), Enum.Font.Roboto, Vector2.new(math.max(1, width * scale), 1000000))
+				local ok, bounds = pcall(textService.GetTextSize, textService, content, math.max(1, textSize * scale), Enum.Font.Roboto, Vector2.new(math.max(1, width * scale), 1000000))
 				if ok and bounds then
 					measuredY = (tonumber(bounds.Y) or 0) / scale
 				end
@@ -2728,12 +2769,16 @@ originalIO.runNACHAT=function()
 			if measuredY <= 0 then
 				local charsPerLine = math.max(8, math.floor(width / math.max(5, textSize * 0.54)))
 				local lines = 0
-				for line in (virtualMeasureText(entry).."\n"):gmatch("(.-)\n") do
+				for line in (content.."\n"):gmatch("(.-)\n") do
 					lines += math.max(1, math.ceil(#line / charsPerLine))
 				end
 				measuredY = math.max(textSize, lines * (textSize + 2))
 			end
-			return math.max(minHeight, math.ceil(measuredY + padding))
+			const height = math.max(minHeight,math.ceil(measuredY+padding))
+			entry._naHeightRevision,entry._naHeightText = rev,content
+			entry._naHeightWidth,entry._naHeightSize,entry._naHeightMin = width,textSize,minHeight
+			entry._naHeightValue = height
+			return height
 		end
 
 		NAmanage.NAChat_EstimatedHeight = function(entry)
@@ -2741,6 +2786,8 @@ originalIO.runNACHAT=function()
 			if cached and cached > 0 then
 				return cached
 			end
+			const rt = NAStuff.NAChatRuntime
+			if entry._naEstimateRevision == rt.RenderRevision and entry._naEstimateHeight then return entry._naEstimateHeight end
 			local compact = NAmanage.NAChat_GetCompactMessages()
 			local hasAvatar = NAmanage.NAChat_GetEntryAvatarUserId(entry) ~= nil
 			local base = hasAvatar and (compact and 36 or 40) or (compact and 20 or 24)
@@ -2751,7 +2798,9 @@ originalIO.runNACHAT=function()
 			for line in (virtualMeasureText(entry).."\n"):gmatch("(.-)\n") do
 				lines += math.max(1, math.ceil(#line / charsPerLine))
 			end
-			return math.max(base, base + math.max(0, lines - 1) * (textSize + 2))
+			const height = math.max(base,base+math.max(0,lines-1)*(textSize+2))
+			entry._naEstimateRevision,entry._naEstimateHeight = rt.RenderRevision,height
+			return height
 		end
 
 		NAmanage.NAChat_BuildVirtualLayout = function(history)
@@ -2772,114 +2821,164 @@ originalIO.runNACHAT=function()
 		end
 
 		NAmanage.NAChat_UpdateVirtualized = function(forceBottom)
-			if not chatScroll or not chatScroll.Parent or NAChat.activeTab ~= "chat" then return end
+			if not chatScroll or not chatScroll.Parent or NAChat.activeTab ~= "chat" then return false end
 			const rt = NAStuff.NAChatRuntime
-			if NAmanage.GetAttr(chatScroll, "NAManualCanvasSize") ~= true then
-				NAmanage.SetAttr(chatScroll, "NAManualCanvasSize", true)
-				chatScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
-				if chatLayout and chatLayout.Parent == chatScroll then
-					rt.RowGap = math.max(0, chatLayout.Padding.Offset + chatLayout.Padding.Scale * NAmanage.NAChat_GetViewportHeight())
-					chatLayout.Parent = nil
-				end
-			end
-			rt.VirtualGeneration += 1
-			const gen = rt.VirtualGeneration
-			const history = conversationHistory[NAChat.activeConversation] or {}
-			const view = NAmanage.NAChat_GetViewportHeight()
-			local y = NAmanage.NAChat_GetCanvasY()
-			local pin, pinGap
-			if rt.VirtualLayoutHistory == history and rt.VirtualEntries then
-				const i = NAmanage.virtRange(rt.VirtualOffsets, rt.VirtualHeights, y, y)
-				pin = rt.VirtualEntries[i]
-				if pin then pinGap = y - rt.VirtualOffsets[i] end
-			end
-			local changed = rt.VirtualLayoutDirty or rt.VirtualLayoutHistory ~= history or rt.VirtualCount ~= #history
-			if changed then NAmanage.NAChat_BuildVirtualLayout(history) end
-			const pinIndex = pin and table.find(history, pin)
-			const function resolveY()
-				if forceBottom then
-					y = math.max(0, rt.VirtualTotalHeight - view)
-				elseif pinIndex and changed then
-					y = rt.VirtualOffsets[pinIndex] + math.min(pinGap, rt.VirtualHeights[pinIndex] - 1)
-				end
-				y = math.clamp(y, 0, math.max(0, rt.VirtualTotalHeight - view))
-			end
-			resolveY()
-			const buffer = math.max(120, math.min(360, view * 0.5))
-			const measured = {}
-			local first, last
-			while true do
-				first, last = NAmanage.virtRange(rt.VirtualOffsets, rt.VirtualHeights, math.max(0, y - buffer), y + view + buffer)
-				local resized = false
-				for i = first, last do
-					const entry = history[i]
-					if not measured[entry] and (not entry.virtualHeight or entry._naRenderRevision ~= rt.RenderRevision) then
-						measured[entry] = true
-						const height = NAmanage.NAChat_MeasureEntryHeight(entry)
-						entry.virtualHeight = height
-						if height ~= rt.VirtualHeights[i] then resized = true end
-					end
-				end
-				if not resized then break end
-				changed = true
-				NAmanage.NAChat_BuildVirtualLayout(history)
-				resolveY()
-			end
-			const alive = {}
-			const active = rt.VirtualActive
-			local resized = false
-			for i = first, last do
-				const entry = history[i]
-				alive[entry], active[entry] = true, true
-				NAmanage.NAChat_MakeLabel(entry, rt.VirtualOffsets[i])
-				if entry.virtualHeight ~= rt.VirtualHeights[i] then resized = true end
-			end
-			if rt.VirtualGeneration ~= gen then return end
-			for entry in active do
-				if not alive[entry] then
-					const frame = entry.frame
-					if frame then
-						const label = frame:FindFirstChild("MessageText")
-						if label then rainbowLabels[label] = nil end
-						frame:Destroy()
-					end
-					entry.frame = nil
-					active[entry] = nil
-				end
-			end
-			if resized then
-				changed = true
-				NAmanage.NAChat_BuildVirtualLayout(history)
-				resolveY()
-				for i = first, last do
-					const frame = history[i].frame
-					if frame then frame.Position = UDim2.new(0, 3, 0, rt.VirtualOffsets[i]) end
-				end
+			if rt.VirtualRendering then
 				NAmanage.NAChat_QueueVirtualRefresh(forceBottom)
+				return false
 			end
-			const size = UDim2.new(0, 0, 0, rt.VirtualTotalHeight)
-			if chatScroll.CanvasSize ~= size then chatScroll.CanvasSize = size end
-			if forceBottom or changed then NAmanage.NAChat_SetCanvasY(y) end
-			if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
-				NAmanage.CustomScroll.refreshByTarget(chatScroll)
+			rt.VirtualRendering = true
+			const ok, err = pcall(function()
+				const gen = rt.VirtualGeneration
+				const convo = NAChat.activeConversation
+				const history = conversationHistory[convo] or {}
+				const count = #history
+				const function valid()
+					if NAStuff.NAChatRuntime ~= rt or rt.VirtualGeneration ~= gen or NAChat.activeTab ~= "chat" or NAChat.activeConversation ~= convo or not chatScroll.Parent or (conversationHistory[convo] and conversationHistory[convo] ~= history) or #history ~= count then
+						rt.VirtualLayoutDirty = true
+						return false
+					end
+					return true
+				end
+				if NAmanage.GetAttr(chatScroll,"NAManualCanvasSize") ~= true then
+					NAmanage.SetAttr(chatScroll,"NAManualCanvasSize",true)
+					chatScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
+					if chatLayout and chatLayout.Parent == chatScroll then
+						rt.RowGap = math.max(0,chatLayout.Padding.Offset+chatLayout.Padding.Scale*NAmanage.NAChat_GetViewportHeight())
+						chatLayout.Parent = nil
+					end
+				end
+				const view = NAmanage.NAChat_GetViewportHeight()
+				const startY = NAmanage.NAChat_GetCanvasY()
+				local y = startY
+				local pin,pinGap
+				if rt.VirtualLayoutHistory == history and rt.VirtualEntries then
+					const i = NAmanage.virtRange(rt.VirtualOffsets,rt.VirtualHeights,y,y)
+					pin = rt.VirtualEntries[i]
+					if pin then pinGap = y-rt.VirtualOffsets[i] end
+				end
+				local changed = rt.VirtualLayoutDirty or rt.VirtualLayoutHistory ~= history or rt.VirtualCount ~= count
+				if changed then NAmanage.NAChat_BuildVirtualLayout(history) end
+				if not valid() then return end
+				const pinIndex = pin and table.find(history,pin)
+				const function resolveY()
+					if forceBottom then
+						y = math.max(0,rt.VirtualTotalHeight-view)
+					elseif pinIndex and changed then
+						y = rt.VirtualOffsets[pinIndex]+math.min(pinGap,rt.VirtualHeights[pinIndex]-1)
+					end
+					y = math.clamp(y,0,math.max(0,rt.VirtualTotalHeight-view))
+				end
+				resolveY()
+				const buffer = math.max(160,math.min(480,view*0.75))
+				local first,last
+				const measured = {}
+				for pass=1,3 do
+					first,last = NAmanage.virtRange(rt.VirtualOffsets,rt.VirtualHeights,math.max(0,y-buffer),y+view+buffer)
+					local resized = false
+					for i=first,last do
+						if not valid() then return end
+						const entry = history[i]
+						if entry and not measured[entry] and (not entry.virtualHeight or entry._naHeightRevision ~= rt.RenderRevision) then
+							measured[entry] = true
+							const height = NAmanage.NAChat_MeasureEntryHeight(entry)
+							if not valid() then return end
+							entry.virtualHeight = height
+							if height ~= rt.VirtualHeights[i] then resized = true end
+						end
+					end
+					if not resized then break end
+					changed = true
+					NAmanage.NAChat_BuildVirtualLayout(history)
+					if not valid() then return end
+					resolveY()
+				end
+				first,last = NAmanage.virtRange(rt.VirtualOffsets,rt.VirtualHeights,math.max(0,y-buffer),y+view+buffer)
+				const wanted = {}
+				for i=first,last do if history[i] then wanted[history[i]] = true end end
+				const active = rt.VirtualActive
+				for entry in active do
+					if not wanted[entry] then
+						NAmanage.NAChat_ReleaseLabel(entry)
+						active[entry] = nil
+					end
+				end
+				local resized = false
+				for i=first,last do
+					if not valid() then return end
+					const entry = history[i]
+					if entry then
+						active[entry] = true
+						NAmanage.NAChat_MakeLabel(entry,rt.VirtualOffsets[i],gen)
+						if not valid() then return end
+						if entry.virtualHeight ~= rt.VirtualHeights[i] then resized = true end
+					end
+				end
+				if resized then
+					changed = true
+					NAmanage.NAChat_BuildVirtualLayout(history)
+					if not valid() then return end
+					resolveY()
+				end
+				if math.abs(NAmanage.NAChat_GetCanvasY()-startY)>0.5 then
+					NAmanage.NAChat_QueueVirtualRefresh(false)
+					return
+				end
+				const owned = {}
+				for i=first,last do
+					const entry = history[i]
+					const frame = entry and entry.frame
+					if frame and frame.Parent == chatScroll then
+						frame.Position = UDim2.new(0,3,0,rt.VirtualOffsets[i])
+						frame.Size = UDim2.new(1,-6,0,rt.VirtualHeights[i])
+						owned[frame] = true
+					end
+				end
+				for _,frame in chatScroll:GetChildren() do
+					if frame:GetAttribute("NAChatMessageRow")==true and not owned[frame] then frame:Destroy() end
+				end
+				rt.VirtualSettingCanvas = true
+				const size = UDim2.new(0,0,0,rt.VirtualTotalHeight)
+				if chatScroll.CanvasSize ~= size then chatScroll.CanvasSize = size end
+				if forceBottom or changed then NAmanage.NAChat_SetCanvasY(y) end
+				rt.VirtualSettingCanvas = false
+				if not valid() then return end
+				for frame in owned do frame.Visible = true end
+				if resized then NAmanage.NAChat_QueueVirtualRefresh(forceBottom) end
+				if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then NAmanage.CustomScroll.refreshByTarget(chatScroll) end
+			end)
+			rt.VirtualRendering = false
+			rt.VirtualSettingCanvas = false
+			if not ok then
+				rt.VirtualLayoutDirty = true
+				warn("[NA Chat] Message render failed:",tostring(err))
 			end
+			if rt.VirtualPending and not rt.VirtualQueued then NAmanage.NAChat_QueueVirtualRefresh(false) end
+			return ok
 		end
 
 		NAmanage.NAChat_QueueVirtualRefresh = function(forceBottom)
 			const rt = NAStuff.NAChatRuntime
+			rt.VirtualGeneration += 1
+			rt.VirtualPending = true
 			if forceBottom then
 				rt.VirtualForceBottom = true
 				rt.VirtualForceY = NAmanage.NAChat_GetCanvasY()
 			end
-			if rt.VirtualQueued then return end
+			if rt.VirtualQueued or rt.VirtualRendering then return end
 			rt.VirtualQueued = true
 			Defer(function()
-				rt.VirtualQueued = false
-				if not chatScroll or not chatScroll.Parent or NAStuff.NAChatRuntime ~= rt then return end
-				const bottom = rt.VirtualForceBottom and NAmanage.NAChat_GetCanvasY() >= (rt.VirtualForceY or 0) - 1
+				if not chatScroll or not chatScroll.Parent or NAStuff.NAChatRuntime ~= rt then
+					rt.VirtualQueued = false
+					return
+				end
+				const bottom = rt.VirtualForceBottom and NAmanage.NAChat_GetCanvasY()>=(rt.VirtualForceY or 0)-1
 				rt.VirtualForceBottom = false
+				rt.VirtualPending = false
 				rt.VirtualLastRefresh = os.clock()
 				NAmanage.NAChat_UpdateVirtualized(bottom)
+				rt.VirtualQueued = false
+				if rt.VirtualPending then NAmanage.NAChat_QueueVirtualRefresh(false) end
 			end)
 		end
 
@@ -2890,6 +2989,8 @@ originalIO.runNACHAT=function()
 				for _, entry in history do
 					entry.virtualHeight = nil
 					entry._naRenderRevision = nil
+					entry._naHeightRevision = nil
+					entry._naEstimateRevision = nil
 				end
 			end
 		end
@@ -4034,7 +4135,7 @@ originalIO.runNACHAT=function()
 			end
 		end
 
-		updateUsersList = function(list)
+		NAmanage.NAChat_RenderUsersList = function(list)
 			if not usersScroll then
 				return
 			end
@@ -4101,11 +4202,13 @@ originalIO.runNACHAT=function()
 				local present = {}
 				local filteredSeen = {}
 				for _, info in list do
+					if usersUpdateGeneration ~= myGeneration then return end
 					local serverUsername = (type(info) == "table" and info.username) or tostring(info)
 					local userId = type(info) == "table" and tonumber(info.userId) or nil
 					local displayName = type(info) == "table" and tostring(info.displayName or "") or ""
 					local fallbackUsername = tostring(serverUsername or "")
 					local verifiedUsername = getVerifiedUsernameCached(userId)
+					if usersUpdateGeneration ~= myGeneration then return end
 					local canonicalUsername = verifiedUsername or fallbackUsername
 					local gameStatus = type(info) == "table" and tostring(info.game or "") or ""
 					local executorName = type(info) == "table" and tostring(info.executor or "") or ""
@@ -4182,7 +4285,19 @@ originalIO.runNACHAT=function()
 
 			local alive = {}
 
+			for matchOrdinal=virtualFirst,virtualLast do
+				const row=filteredRows[matchOrdinal]
+				if row then alive[row.uidKey]=true end
+			end
+			for key,fr in userFrames do
+				if not alive[key] then
+					if fr then fr:Destroy() end
+					userFrames[key],userFrameState[key]=nil,nil
+				end
+			end
+
 			for matchOrdinal = virtualFirst, virtualLast do
+				if usersUpdateGeneration ~= myGeneration then return end
 				local row = filteredRows[matchOrdinal]
 				if not row then
 					continue
@@ -4235,13 +4350,20 @@ originalIO.runNACHAT=function()
 
 				local fr = userFrames[uidKey]
 				if fr and fr.Parent and userFrameState[uidKey] == rowSignature then
-					fr.Visible = true
 					fr.Position = UDim2.new(0, 3, 0, rowY)
+					NAmanage.NAChat_SetSurface(fr,0.03)
+					for _,name in {"JoinButton","DMButton"} do
+						const button=fr:FindFirstChild(name)
+						if button then NAmanage.NAChat_SetSurface(button,0.04) end
+					end
+					fr.Visible=true
 					continue
 				end
 
 				if not (fr and fr.Parent) then
-					fr = InstanceNew("Frame", usersScroll)
+					if fr then fr:Destroy() end
+					fr = InstanceNew("Frame")
+					fr.Visible = false
 					fr.ClipsDescendants = true
 					userFrames[uidKey] = fr
 					local cr = InstanceNew("UICorner", fr)
@@ -4287,15 +4409,13 @@ originalIO.runNACHAT=function()
 					execLbl.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
 					execLbl.TextSize = 11
 				end
-				userFrameState[uidKey] = rowSignature
-
 				fr.Name = keyBase
-				fr.Visible = true
+				fr.Visible = false
 				fr:SetAttribute("NAChatUserId", userId)
 				fr.BackgroundColor3 = CHAT_SURFACE
 				fr.Size = UDim2.new(1, -6, 0, rowHeight)
 				fr.Position = UDim2.new(0, 3, 0, rowY)
-				fr.BackgroundTransparency = 0.03
+				NAmanage.NAChat_SetSurface(fr,0.03)
 
 				local avatar = fr:FindFirstChild("Avatar")
 				local nameLbl = fr:FindFirstChild("NameLabel")
@@ -4471,6 +4591,15 @@ originalIO.runNACHAT=function()
 					end
 				end
 
+				if usersUpdateGeneration ~= myGeneration then return end
+				NAmanage.NAChat_SetSurface(fr,0.03)
+				for _,name in {"JoinButton","DMButton"} do
+					const button=fr:FindFirstChild(name)
+					if button then NAmanage.NAChat_SetSurface(button,0.04) end
+				end
+				userFrameState[uidKey]=rowSignature
+				if fr.Parent ~= usersScroll then fr.Parent=usersScroll end
+				fr.Visible=true
 			end
 
 			if usersUpdateGeneration ~= myGeneration then
@@ -4494,6 +4623,25 @@ originalIO.runNACHAT=function()
 				NAmanage.CustomScroll.refreshByTarget(usersScroll)
 			end
 
+		end
+
+		updateUsersList = function(list)
+			if usersViewCache.rendering then
+				usersUpdateGeneration += 1
+				usersViewCache.pendingList = list
+				return
+			end
+			usersViewCache.rendering = true
+			const ok,err = pcall(NAmanage.NAChat_RenderUsersList,list)
+			usersViewCache.rendering = false
+			if not ok then warn("[NA Chat] User render failed:",tostring(err)) end
+			const pending = usersViewCache.pendingList
+			usersViewCache.pendingList = nil
+			if pending then
+				Defer(function() updateUsersList(pending) end)
+			elseif usersViewCache.pending and not queuedUsersRefresh and not usersViewportQueued then
+				queueUsersViewportRefresh()
+			end
 		end
 
 		originalIO.setHiddenState = function(newHidden, skipRemote)
@@ -4759,6 +4907,7 @@ originalIO.runNACHAT=function()
 					chatLayout.Parent = nil
 				end
 				chatScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+					if NAStuff.NAChatRuntime.VirtualSettingCanvas then return end
 					NAmanage.NAChat_QueueVirtualRefresh(false)
 				end)
 				NAStuff.NAChatRuntime.VirtualWidth = NAmanage.GetLogicalWindowSize(chatScroll).X

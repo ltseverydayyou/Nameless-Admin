@@ -3422,7 +3422,7 @@ NAmanage.getAllTabWrapper = function(page, createIfMissing)
 	const ml = InstanceNew("UIListLayout");
 	ml.FillDirection = Enum.FillDirection.Vertical;
 	ml.SortOrder = Enum.SortOrder.LayoutOrder;
-	ml.Padding = UDim.new(0, 6);
+	ml.Padding = UDim.new(0, 3);
 	ml.Parent = merged;
 	return merged;
 end;

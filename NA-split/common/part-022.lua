@@ -226,18 +226,24 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 		listLayout = InstanceNew("UIListLayout")
 		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		listLayout.Padding = UDim.new(0, 5)
+		listLayout.Padding = UDim.new(0, 3)
 		listLayout.Parent = list
 	end
 
-	collapsedHeight = tonumber((opts and opts.CollapsedHeight) or (opts and opts.collapsedHeight)) or 45
+	collapsedHeight = tonumber((opts and opts.CollapsedHeight) or (opts and opts.collapsedHeight)) or dropdown.Size.Y.Offset
 	openHeight = tonumber((opts and opts.OpenHeight) or (opts and opts.openHeight)) or 180
-	collapsedHeight = math.max(36, math.floor(collapsedHeight + 0.5))
+	collapsedHeight = math.max(28, math.floor(collapsedHeight + 0.5))
 	openHeight = math.max(collapsedHeight + 20, math.floor(openHeight + 0.5))
 
 	list.Visible = false
-	list.Position = UDim2.new(0, 5, 0, 38)
-	list.Size = UDim2.new(1, -10, 1, -42)
+	list.Position = UDim2.new(0, 5, 0, collapsedHeight + 2)
+	list.Size = UDim2.new(1, -10, 1, -collapsedHeight - 6)
+	if title then
+		title.Position = UDim2.new(title.Position.X.Scale, title.Position.X.Offset, 0, collapsedHeight * 0.5)
+	end
+	if toggle then
+		toggle.Position = UDim2.new(toggle.Position.X.Scale, toggle.Position.X.Offset, 0, collapsedHeight * 0.5)
+	end
 	list.ScrollBarImageTransparency = 1
 	dropdown.Size = UDim2.new(1, -10, 0, collapsedHeight)
 	interact.AnchorPoint = Vector2.new(0, 0)
@@ -396,7 +402,7 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 
 	const function makeFallbackTemplate()
 		const row = InstanceNew("Frame")
-		row.Size = UDim2.new(1, -8, 0, 32)
+		row.Size = UDim2.new(1, -8, 0, 28)
 		row.BackgroundColor3 = unselectedColor
 		row.BorderSizePixel = 0
 		const c = InstanceNew("UICorner")

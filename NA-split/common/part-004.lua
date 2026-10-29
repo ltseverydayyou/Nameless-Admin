@@ -4492,10 +4492,10 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		windowBackgroundTransparency = {
-			default = 0.3;
+			default = 0;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0.3 end
+				if n == nil then return 0 end
 				return n
 			end;
 		};
@@ -4508,18 +4508,18 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		windowBackgroundContainerTransparency = {
-			default = 0.42;
+			default = 1;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0.42 end
+				if n == nil then return 1 end
 				return n
 			end;
 		};
 		windowBackgroundElementTransparency = {
-			default = 0;
+			default = 0.75;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0 end
+				if n == nil then return 0.75 end
 				return n
 			end;
 		};
