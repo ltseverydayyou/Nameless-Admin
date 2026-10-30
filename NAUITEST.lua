@@ -6858,4 +6858,111 @@ do
 end
 
 
+do
+	const panel = Color3.fromRGB(31, 32, 42)
+	const ink = Color3.fromRGB(245, 246, 250)
+	const accent = Color3.fromRGB(155, 100, 255)
+	const font = Font.new("rbxasset://fonts/families/Roboto.json")
+	const function make(class, parent, name, props)
+		const obj = Instance.new(class)
+		obj.Name = name
+		for key, value in props do obj[key] = value end
+		obj.Parent = parent
+		return obj
+	end
+	const function text(parent, name, value, class)
+		const obj = make(class or "TextLabel", parent, name, {
+			BackgroundTransparency = class and 0 or 1, BackgroundColor3 = panel, BorderSizePixel = 0,
+			Text = value, TextSize = 11, FontFace = font, TextColor3 = ink,
+			TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, 0, 0, 22), ZIndex = 7,
+		})
+		if class then make("UICorner", obj, "Corner", { CornerRadius = UDim.new(0, 6) }) end
+		if class == "TextBox" then
+			obj.ClearTextOnFocus = false
+			obj.PlaceholderText = value
+			obj.Text = ""
+			make("UIPadding", obj, "Padding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
+		end
+		return obj
+	end
+	for _, data in {
+		{ "EmotePicker", "Emote Picker", "Search catalog emotes", { "Play", "Set slot", "Open wheel", "Stop", "Clear slot", "Restore" }, { "1", "2", "3", "4", "5", "6", "7", "8" } },
+		{ "AnimationPicker", "Animation Picker", "Search animation packs", { "Preview", "Apply type", "Apply pack", "Stop", "Reset type", "Reset all" }, { "All", "Idle", "Walk", "Run", "Jump", "Fall", "Climb", "Swim", "Swim idle", "Mood", "Sit" } },
+	} do
+		const win = G2L["1"]:FindFirstChild("Notepad"):Clone()
+		win.Name = data[1]
+		win.Size = UDim2.fromOffset(680, 560)
+		win.Position = UDim2.fromScale(0.5, 0.5)
+		win.AnchorPoint = Vector2.new(0.5, 0.5)
+		win.Visible = false
+		win.ZIndex = 3
+		for _, obj in win:GetChildren() do
+			if obj.Name ~= "Topbar" and obj.Name ~= "Container" and obj.Name ~= "NAWindowBackground" and not obj:IsA("UICorner") and not obj:IsA("UIStroke") and not obj:IsA("UIGradient") then obj:Destroy() end
+		end
+		const top = win.Topbar
+		top.Size = UDim2.new(1, 0, 0, 36)
+		top.Active = true
+		top.ZIndex = 4
+		top.Title.Text = data[2]
+		top.Title.TextWrapped = false
+		top.Title.Size = UDim2.new(1, -116, 1, 0)
+		for _, obj in top:GetDescendants() do if obj:IsA("GuiObject") then obj.ZIndex = 5 end end
+		const body = win.Container
+		body:ClearAllChildren()
+		body.AnchorPoint = Vector2.zero
+		body.Position = UDim2.fromOffset(8, 42)
+		body.Size = UDim2.new(1, -16, 1, -50)
+		body.BackgroundTransparency = 1
+		body.Visible = true
+		body.ZIndex = 5
+		const search = text(body, "Search", data[3], "TextBox")
+		search.Size = UDim2.new(1, -78, 0, 26)
+		const submit = text(body, "SearchButton", "Search", "TextButton")
+		submit.Position = UDim2.new(1, -72, 0, 0)
+		submit.Size = UDim2.fromOffset(72, 26)
+		const status = text(body, "Status", "Ready")
+		status.TextXAlignment = Enum.TextXAlignment.Left
+		status.Position = UDim2.fromOffset(0, 30)
+		status.Size = UDim2.new(1, data[1] == "AnimationPicker" and -180 or -106, 0, 20)
+		if data[1] == "AnimationPicker" then
+			const mode = text(body, "Mode", "Packs", "TextButton")
+			mode.Position = UDim2.new(1, -174, 0, 29)
+			mode.Size = UDim2.fromOffset(68, 22)
+		end
+		for i, name in { "Previous", "Next" } do
+			const btn = text(body, name, i == 1 and "Prev" or "Next", "TextButton")
+			btn.Position = UDim2.new(1, i == 1 and -100 or -48, 0, 29)
+			btn.Size = UDim2.fromOffset(48, 22)
+		end
+		const list = make("ScrollingFrame", body, "Results", {
+			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = accent,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y,
+			Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -184), ZIndex = 6,
+		})
+		make("UIGridLayout", list, "Grid", { CellSize = UDim2.new(0.25, -6, 0, 90), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+		const controls = make("Frame", body, "Controls", { BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -122), Size = UDim2.new(1, 0, 0, 122), ZIndex = 6 })
+		const selected = text(controls, "Selected", "Select an item")
+		selected.TextXAlignment = Enum.TextXAlignment.Left
+		selected.Size = UDim2.new(1, 0, 0, 16)
+		const selectors = make("Frame", controls, "Selectors", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 19), Size = UDim2.new(1, 0, 0, 46), ZIndex = 6 })
+		for i, label in data[5] do text(selectors, "Choice"..i, label, "TextButton") end
+		const info = text(controls, "Current", "")
+		info.TextXAlignment = Enum.TextXAlignment.Left
+		for i, label in data[4] do text(controls, "Action"..i, label, "TextButton") end
+		const templates = make("Folder", win, "Templates", {})
+		const card = text(templates, "Card", "", "TextButton")
+		card.Visible = false
+		card.Size = UDim2.fromOffset(90, 90)
+		make("ImageLabel", card, "Preview", { BackgroundTransparency = 1, Image = "", Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -30), ScaleType = Enum.ScaleType.Fit, ZIndex = 8 })
+		const name = text(card, "ItemName", "Item")
+		name.Position = UDim2.new(0, 4, 1, -26)
+		name.Size = UDim2.new(1, -8, 0, 24)
+		name.TextWrapped = true
+		name.TextTruncate = Enum.TextTruncate.None
+		name.ZIndex = 8
+		for _, obj in win:GetDescendants() do if obj:IsA("UICorner") then obj.CornerRadius = UDim.new(0, 6) end end
+		win.Parent = G2L["1"]
+	end
+end
+
 return G2L["1"];

@@ -3733,6 +3733,16 @@ NAgui.SettingsBuildStep = NAgui.SettingsBuildStep or function()
 		state.lastYield = now
 		lastYield = now
 	end
+	if type(NAmanage.StartupWorkStep) == "function" then
+		if NAmanage.StartupWorkStep() then
+			state.lastYield = os.clock()
+			const perf = NAStuff and NAStuff.StartupPerformance
+			if type(perf) == "table" and perf.finished ~= true then
+				perf.settingsYields = (tonumber(perf.settingsYields) or 0) + 1
+			end
+		end
+		return
+	end
 	const userActive = state.userInteracted == true
 	const lowEnd = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
 	const batch = math.max(2, math.min(math.floor(tonumber(state.batch) or 12), lowEnd and 3 or 6))

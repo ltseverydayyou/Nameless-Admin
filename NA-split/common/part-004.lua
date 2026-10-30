@@ -2576,6 +2576,7 @@ NAmanage.FinishStartupPerformance = NAmanage.FinishStartupPerformance or functio
 		return
 	end
 	perf.finished = true
+	NAStuff._startupWorkBudget = nil
 	perf.finishedStatus = tostring(statusText or "ready")
 	perf.totalElapsed = os.clock() - (tonumber(perf.started) or os.clock())
 	perf.elapsed = tonumber(perf.readyElapsed) or perf.totalElapsed

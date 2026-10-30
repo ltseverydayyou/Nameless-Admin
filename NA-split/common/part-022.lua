@@ -1783,12 +1783,6 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAmanage.centerFrame(NAUIMANAGER.WaypointFrame)
 			end
 		end},
-		{name="bindd",icon="hammer-code",activeFrame="BindersFrame",func=function()
-			if NAUIMANAGER.BindersFrame then
-				NAUIMANAGER.BindersFrame.Visible=not NAUIMANAGER.BindersFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
-			end
-		end},
 		{name="executor",icon="code",activeFrame="ExecutorFrame",func=function()
 			NAmanage.Executor_Toggle()
 		end},
@@ -1814,6 +1808,18 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAmanage.PluginsWindow_Toggle()
 			elseif NAgui and NAgui.plugins then
 				NAgui.plugins()
+			end
+		end},
+		{name="emotes",icon="square-face-waving-hand",activeFrame="EmotePickerFrame",func=function()
+			if NAmanage.OpenEmotePicker then NAmanage.OpenEmotePicker() end
+		end},
+		{name="animations",icon="person-walking",activeFrame="AnimationPickerFrame",func=function()
+			if NAmanage.OpenAnimationPicker then NAmanage.OpenAnimationPicker() end
+		end},
+		{name="bindd",icon="hammer-code",activeFrame="BindersFrame",func=function()
+			if NAUIMANAGER.BindersFrame then
+				NAUIMANAGER.BindersFrame.Visible=not NAUIMANAGER.BindersFrame.Visible
+				NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
 			end
 		end},
 		{name="music",icon="music-note",activeFrame="MusicFrame",func=function()

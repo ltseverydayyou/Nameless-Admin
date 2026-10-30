@@ -2397,6 +2397,9 @@ NAmanage.GetStartupPerformanceSnapshot = function()
 		loaderTasks = copyList(perf.loaderTasks, 16),
 		uiSourceInstances = perf.uiSourceInstances,
 		instanceYields = perf.instanceYields,
+		settingsYields = perf.settingsYields,
+		workYields = perf.workYields,
+		workWaitElapsed = perf.workWaitElapsed,
 		commandYields = perf.commandYields,
 		instanceNameElapsed = perf.instanceNameElapsed,
 		instanceNameCount = perf.instanceNameCount,
@@ -7031,6 +7034,8 @@ NAmanage.WindowAppearance.targetKeys = NAmanage.WindowAppearance.targetKeys or {
 	"InteractionBrowserFrame";
 	"GameProfilesFrame";
 	"AssetBrowserFrame";
+	"EmotePickerFrame";
+	"AnimationPickerFrame";
 }
 if not table.find(NAmanage.WindowAppearance.targetKeys, "ServerListFrame") then
 	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "ServerListFrame"
@@ -7040,6 +7045,10 @@ if not table.find(NAmanage.WindowAppearance.targetKeys, "NAchatFrame") then
 end
 if not table.find(NAmanage.WindowAppearance.targetKeys, "PurchaseFrame") then
 	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "PurchaseFrame"
+end
+
+for _, key in { "EmotePickerFrame", "AnimationPickerFrame" } do
+	if not table.find(NAmanage.WindowAppearance.targetKeys, key) then table.insert(NAmanage.WindowAppearance.targetKeys, key) end
 end
 
 NAmanage.WindowAppearance.manifestPath = NAfiles.NAWINDOWBACKGROUNDPATH.."/SavedBackgrounds.json"
@@ -7281,7 +7290,7 @@ NAmanage.WindowAppearance.isElementSurface = function(item, frame)
 	if item.Name == "Topbar" or item.Name == "Container" or item.Name == "HeaderAccent" or item.Name == "HeaderDivider" then
 		return false
 	end
-	return item.BackgroundTransparency < 0.999
+	return item.BackgroundTransparency < 0.999 or type(item:GetAttribute("NAOriginalElementBackgroundTransparency")) == "number"
 end
 
 NAmanage.WindowAppearance.captureElementTransparency = function(item)
@@ -7330,11 +7339,19 @@ NAmanage.WindowAppearance.ensureElementRegistry = function(frame)
 		return nil
 	end
 	local registry = NAmanage.WindowAppearance.elementRegistry[frame]
-	if type(registry) == "table" then
+	if type(registry) == "table" and registry.kept == true then
 		return registry
 	end
+	if type(registry) == "table" then
+		registry.closed = true
+		for _, key in { "connection", "removed", "cleanup" } do
+			if registry[key] then registry[key]:Disconnect() end
+		end
+		table.clear(registry.items)
+	end
 	registry = {
-		items = setmetatable({}, { __mode = "k" });
+		items = {};
+		kept = true;
 	}
 	NAmanage.WindowAppearance.elementRegistry[frame] = registry
 	for _, item in NAmanage.QueryDescendants(frame, "GuiObject") do
@@ -7359,9 +7376,13 @@ NAmanage.WindowAppearance.ensureElementRegistry = function(frame)
 			NAmanage.WindowAppearance.applyElementSurface(item, NAStuff.WindowAppearance.enabled == true and typeof(NAStuff.WindowAppearance.runtimeAsset) == "string" and NAStuff.WindowAppearance.runtimeAsset ~= "")
 		end)
 	end)
+	registry.removed = frame.DescendantRemoving:Connect(function(item)
+		registry.items[item] = nil
+	end)
 	registry.cleanup = frame.Destroying:Connect(function()
 		registry.closed = true
 		registry.connection:Disconnect()
+		registry.removed:Disconnect()
 		registry.cleanup:Disconnect()
 		table.clear(registry.items)
 		NAmanage.WindowAppearance.elementRegistry[frame] = nil
@@ -13502,6 +13523,22 @@ end
 
 NAgui.addTab(NA_TABS.TAB_CHARACTER, { order = 6, textIcon = "circle-person" })
 NAgui.setTab(NA_TABS.TAB_CHARACTER)
+
+NAgui.addSection("Avatar Pickers")
+NAgui.addButton("Open Emote Picker", function()
+	if type(NAmanage.OpenEmotePicker) == "function" then
+		NAmanage.OpenEmotePicker()
+	else
+		DoNotif("The emote picker is still loading.", 3)
+	end
+end)
+NAgui.addButton("Open Animation Picker", function()
+	if type(NAmanage.OpenAnimationPicker) == "function" then
+		NAmanage.OpenAnimationPicker()
+	else
+		DoNotif("The animation picker is still loading.", 3)
+	end
+end)
 
 NAmanage.ApplyWalkSpeed = function(val)
 	const hum = getHum(getChar())

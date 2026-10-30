@@ -10048,6 +10048,37 @@
       "desc": "Apply a saved profile assigned to this game"
     },
     {
+      "name": "emotes",
+      "aliases": [
+        "emotes",
+        "emotepicker",
+        "emotewheel"
+      ],
+      "usage": "emotes",
+      "args": "",
+      "desc": "Browse catalog emotes, play them, and choose your eight wheel slots"
+    },
+    {
+      "name": "restoreemotes",
+      "aliases": [
+        "restoreemotes"
+      ],
+      "usage": "restoreemotes",
+      "args": "",
+      "desc": "Restore the emote wheel you had before using the picker"
+    },
+    {
+      "name": "animationpicker",
+      "aliases": [
+        "animationpicker",
+        "animpicker",
+        "animpackpicker"
+      ],
+      "usage": "animationpicker",
+      "args": "",
+      "desc": "Browse animation packs and save a full pack or mix individual movement types"
+    },
+    {
       "name": "renderstreamedregions",
       "aliases": [
         "renderstreamedregions",

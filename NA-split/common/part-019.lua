@@ -5002,6 +5002,8 @@ if not NAmanage.hasUIRefs(NAStuff.NASCREENGUI) then
 		InteractionBrowserFrame = NAStuff.NASCREENGUI:FindFirstChild("InteractionBrowser"),
 		GameProfilesFrame = NAStuff.NASCREENGUI:FindFirstChild("GameProfiles"),
 		AssetBrowserFrame = NAStuff.NASCREENGUI:FindFirstChild("AssetBrowser"),
+		EmotePickerFrame = NAStuff.NASCREENGUI:FindFirstChild("EmotePicker"),
+		AnimationPickerFrame = NAStuff.NASCREENGUI:FindFirstChild("AnimationPicker"),
 		ServerListContainer = NAStuff.NASCREENGUI:FindFirstChild("ServerList") and (NAStuff.NASCREENGUI:FindFirstChild("ServerList")):FindFirstChild("Container")
 	};
 end
@@ -5025,6 +5027,8 @@ for key, frame in {
 	InteractionBrowser = NAUIMANAGER.InteractionBrowserFrame,
 	GameProfiles = NAUIMANAGER.GameProfilesFrame,
 	AssetBrowser = NAUIMANAGER.AssetBrowserFrame,
+	EmotePicker = NAUIMANAGER.EmotePickerFrame,
+	AnimationPicker = NAUIMANAGER.AnimationPickerFrame,
 } do
 	if frame then
 		NAmanage.ProtectInstance(frame, {

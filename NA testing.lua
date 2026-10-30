@@ -500,6 +500,15 @@ if __NA_SPLIT_REMOTE_ROOT:sub(-1) ~= "/" then
 end
 
 local __NA_SPLIT_LIMITED = type(hookfunction) ~= "function" or type(getconnections) ~= "function"
+local __NA_SPLIT_FAST = __NA_SPLIT_LIMITED
+pcall(function()
+	local input = type(cloneref) == "function" and cloneref(game:GetService("UserInputService")) or game:GetService("UserInputService")
+	if input.TouchEnabled then
+		local ok, plat = pcall(input.GetPlatform, input)
+		__NA_SPLIT_FAST = __NA_SPLIT_FAST or (ok and (plat == Enum.Platform.Android or plat == Enum.Platform.IOS))
+			or not (input.KeyboardEnabled or input.MouseEnabled)
+	end
+end)
 
 local __NA_SPLIT_LOCAL_ROOTS = {
 	"NA-split-gitlab/common/";
@@ -582,22 +591,50 @@ local function __NA_SPLIT_PART_FINGERPRINT(meta, partName)
 	return nil
 end
 
+local __NA_SPLIT_HASH
+do
+	local lib = rawget(__NARootHost, "crypt") or crypt
+	local hash = type(lib) == "table" and lib.hash
+	if type(hash) == "function" then
+		local ok, sum = pcall(hash, string.char(0, 1, 127, 128, 255, 13, 10, 90), "sha1")
+		if ok and type(sum) == "string" and sum:lower() == "b524451e4442a2b1e84c59884e22562549c682e6" then
+			__NA_SPLIT_HASH = hash
+		end
+	end
+end
+
 local function __NA_SPLIT_PART_VALID(source, meta, name)
 	if type(source) ~= "string" or source == "" then return false end
 	local checks = type(meta) == "table" and meta.integrity or nil
 	if checks == nil then return true end
 	local check = type(checks) == "table" and checks[name] or nil
 	if type(check) ~= "table" or #source ~= check[1] or type(check[2]) ~= "number" then return false end
+	local fp = __NA_SPLIT_PART_FINGERPRINT(meta, name)
+	if __NA_SPLIT_HASH and fp then
+		local ok, sum = pcall(__NA_SPLIT_HASH, "blob "..#source.."\0"..source, "sha1")
+		if ok and type(sum) == "string" and #sum == 40 and sum:match("^%x+$") then
+			return sum:lower() == fp:lower()
+		end
+		__NA_SPLIT_HASH = nil
+	end
 	local a, b = 1, 0
 	local nextYield = os.clock() + 0.004
 	for start = 1, #source, 4096 do
-		for index = start, math.min(start + 4095, #source) do
-			a += string.byte(source, index)
+		local stop = math.min(start + 4095, #source)
+		local index = start
+		while index + 7 <= stop do
+			local x1, x2, x3, x4, x5, x6, x7, x8 = string.byte(source, index, index + 7)
+			b += 8 * a + 8 * x1 + 7 * x2 + 6 * x3 + 5 * x4 + 4 * x5 + 3 * x6 + 2 * x7 + x8
+			a += x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8
+			index += 8
+		end
+		for pos = index, stop do
+			a += string.byte(source, pos)
 			b += a
 		end
 		a %= 65521
 		b %= 65521
-		if start + 4095 < #source and os.clock() >= nextYield then
+		if stop < #source and os.clock() >= nextYield then
 			__NA_SPLIT_YIELD()
 			nextYield = os.clock() + 0.004
 		end
@@ -666,7 +703,7 @@ local __NA_SPLIT_REMOTE_CHANGED = __NA_SPLIT_REMOTE_META ~= nil
 local __NA_SPLIT_COUNT = math.max(0, math.floor(tonumber(
 	(__NA_SPLIT_REMOTE_META and __NA_SPLIT_REMOTE_META.count)
 		or (__NA_SPLIT_LOCAL_META and __NA_SPLIT_LOCAL_META.count)
-		or 30
+		or 32
 ) or 0))
 local __NA_SPLIT_CACHE_ROOT = __NA_SPLIT_LOCAL_ROOT or __NA_SPLIT_LOCAL_ROOTS[1]
 local __NA_SPLIT_PENDING_CACHE = {}
@@ -1057,7 +1094,7 @@ local function __NA_SPLIT_QUEUE_REFRESH(key, url, fetch)
 end
 
 local function __NA_SPLIT_REFRESH_MODULES()
-	if not __NA_SPLIT_LIMITED or not __NA_SPLIT_REMOTE_META or type(task.spawn) ~= "function" then return end
+	if not __NA_SPLIT_FAST or not __NA_SPLIT_REMOTE_META or type(task.spawn) ~= "function" then return end
 	task.spawn(function()
 		for key, record in __NA_MODULE_REFRESH do
 			if not __NA_SPLIT_OWNS() then break end
@@ -1079,7 +1116,7 @@ local function __NA_SPLIT_RUN()
 	__NA_SPLIT_CONFIG.privateRegistry = __NA_SPLIT_REG
 	__NA_SPLIT_CONFIG.cacheRoot = __NA_SPLIT_CACHE_ROOT
 	__NA_SPLIT_CONFIG.offline = __NA_SPLIT_REMOTE_META == nil
-	__NA_SPLIT_CONFIG.fastStart = __NA_SPLIT_LIMITED
+	__NA_SPLIT_CONFIG.fastStart = __NA_SPLIT_FAST
 	__NA_SPLIT_CONFIG.moduleRefresh = __NA_SPLIT_QUEUE_REFRESH
 	__NA_SPLIT_CONFIG.moduleRead = __NA_SPLIT_READ_MODULE
 	__NA_SPLIT_CONFIG.moduleWrite = __NA_SPLIT_SAVE_MODULE

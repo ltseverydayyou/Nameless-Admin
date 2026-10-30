@@ -398,13 +398,13 @@ NAmanage.abApplySaved=function(rig, opts)
 end
 
 NAmanage.abQueue=function(char, force)
-	if force ~= true and not NAmanage.abAutoEnabled() then return end
+	if force ~= true and (not NAmanage.abAutoEnabled() or (NAmanage.HasAnimationPickerSettings and NAmanage.HasAnimationPickerSettings())) then return end
 	NAStuff.abTok = (NAStuff.abTok or 0) + 1
 	const tok = NAStuff.abTok
 	for _, d in {0.15, 0.75, 1.5} do
 		Delay(d, function()
 			if NAStuff.abTok ~= tok then return end
-			if force ~= true and not NAmanage.abAutoEnabled() then return end
+			if force ~= true and (not NAmanage.abAutoEnabled() or (NAmanage.HasAnimationPickerSettings and NAmanage.HasAnimationPickerSettings())) then return end
 			const rk = NAmanage.abRig(char)
 			NAmanage.abApplySaved(rk, {char = char, silent = true, refresh = true})
 		end)

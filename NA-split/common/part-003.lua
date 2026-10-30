@@ -4948,48 +4948,52 @@ NAlib.connect("NA_startup_performance", Services.RunService.Heartbeat:Connect(fu
 	end
 end))
 
-NAmanage.StartupInstanceBudgetStep = NAmanage.StartupInstanceBudgetStep or function()
-	const buildState = NAgui and NAgui.SettingsBuildState
-	const settingsBuilding = NAStuff.SettingsBuildRunning == true or (type(buildState) == "table" and buildState.building == true)
-	const perf = NAStuff.StartupPerformance
-	const backgroundBuilding = type(perf) == "table" and perf.finished ~= true
-	if not settingsBuilding and not backgroundBuilding and (NAStuff._loadingFinalizedOnce == true or (NAAssetsLoading and NAAssetsLoading._finalized == true)) then
-		return
+NAmanage.StartupWorkStep = function()
+	const perf = NAStuff and NAStuff.StartupPerformance
+	const build = NAgui and NAgui.SettingsBuildState
+	const active = type(perf) == "table" and perf.finished ~= true
+	if not active and NAStuff.SettingsBuildRunning ~= true and not (type(build) == "table" and build.building == true)
+		and (NAStuff._loadingFinalizedOnce == true or (NAAssetsLoading and NAAssetsLoading._finalized == true)) then
+		return false
 	end
-	local state = NAStuff._startupInstanceBudget
+	local state = NAStuff._startupWorkBudget
+	const now = os.clock()
 	if type(state) ~= "table" then
-		state = { count = 0; lastYield = os.clock(); }
-		NAStuff._startupInstanceBudget = state
+		state = { count = 0; last = now; }
+		NAStuff._startupWorkBudget = state
 	end
 	state.count += 1
-	const now = os.clock()
 	const mobile = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
-	const lastFrameDt = type(perf) == "table" and tonumber(perf.lastFrameDt) or nil
-	const highFps = lastFrameDt and lastFrameDt > 0 and lastFrameDt < (1 / 240)
-	local batch
-	local budget
-	if settingsBuilding or backgroundBuilding then
-		batch = mobile and 12 or 20
-		budget = mobile and 0.0015 or 0.0025
-	else
-		batch = highFps and (mobile and 3 or 5) or (mobile and 12 or 22)
-		budget = highFps and 0.0009 or (mobile and 0.004 or 0.006)
+	const dt = active and tonumber(perf.lastFrameDt) or nil
+	local budget = mobile and 0.004 or 0.006
+	local batch = mobile and 96 or 160
+	if dt and dt > (1 / 30) then
+		budget = 0.002
+		batch = mobile and 48 or 80
+	elseif dt and dt > 0 and dt < (1 / 180) then
+		budget = 0.002
 	end
-	if state.count % batch ~= 0 and now - (tonumber(state.lastYield) or now) < budget then
-		return
+	if type(build) == "table" and build.userInteracted == true then budget = math.min(budget, 0.003) end
+	if state.count < batch and now - state.last < budget then return false end
+	if coroutine and type(coroutine.isyieldable) == "function" and not coroutine.isyieldable() then return false end
+	const start = os.clock()
+	Wait()
+	state.last = os.clock()
+	state.count = 0
+	if active then
+		perf.workYields = (tonumber(perf.workYields) or 0) + 1
+		perf.workWaitElapsed = (tonumber(perf.workWaitElapsed) or 0) + state.last - start
 	end
-	local canYield = true
-	if coroutine and type(coroutine.isyieldable) == "function" then
-		canYield = coroutine.isyieldable()
-	end
-	if canYield then
-		Wait()
-		const perf = NAStuff.StartupPerformance
-		if type(perf) == "table" then
+	return true
+end
+
+NAmanage.StartupInstanceBudgetStep = function()
+	if NAmanage.StartupWorkStep() then
+		const perf = NAStuff and NAStuff.StartupPerformance
+		if type(perf) == "table" and perf.finished ~= true then
 			perf.instanceYields = (tonumber(perf.instanceYields) or 0) + 1
 		end
 	end
-	state.lastYield = os.clock()
 end
 
 NAmanage.IsStartupBuilding = NAmanage.IsStartupBuilding or function()
