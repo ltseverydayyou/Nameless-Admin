@@ -3918,6 +3918,12 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
+		arceusReminderDisabledV2 = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
 		bloxtrapRPC = {
 			default = false;
 			coerce = function(value)

@@ -12,11 +12,6 @@ SpawnCall(function()
 	end
 
 	if NAmanage.isArceusExecutor(true) then
-		local schema = NAmanage.NASettingsGetSchema()
-		schema.arceusReminderDisabledV2 = {
-			default = false;
-			coerce = function(v) return NAmanage.NASettingsSchemaState.coerceBoolean(v, false) end;
-		}
 		NAStuff.arceusReminderDisabled = NAmanage.NASettingsGet("arceusReminderDisabledV2") == true
 		NAStuff.arceusScriptSource = 'loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusCustomizationModule.luau"))();'
 
