@@ -1,5 +1,66 @@
 SpawnCall(function()
 	Wait(0.08)
+	NAmanage.isArceusExecutor = function(force)
+		if not force and type(NAStuff.arceusExecutor) == "boolean" then return NAStuff.arceusExecutor end
+		local name = ""
+		if type(identifyexecutor) == "function" then
+			local ok, value = pcall(identifyexecutor)
+			if ok and value ~= nil then name = tostring(value):lower() end
+		end
+		NAStuff.arceusExecutor = name:find("arceus", 1, true) ~= nil
+		return NAStuff.arceusExecutor
+	end
+
+	if NAmanage.isArceusExecutor(true) then
+		local schema = NAmanage.NASettingsGetSchema()
+		schema.arceusReminderDisabledV2 = {
+			default = false;
+			coerce = function(v) return NAmanage.NASettingsSchemaState.coerceBoolean(v, false) end;
+		}
+		NAStuff.arceusReminderDisabled = NAmanage.NASettingsGet("arceusReminderDisabledV2") == true
+		NAStuff.arceusScriptSource = 'loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusCustomizationModule.luau"))();'
+
+		NAmanage.arceusRun = function()
+			local ok, err = pcall(function()
+				NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusCustomizationModule.luau")
+			end)
+			DoNotif(ok and "Loaded the Arceus customization helper." or "Failed to load Arceus customization: "..tostring(err), ok and 3 or 5)
+		end
+
+		NAmanage.arceusCopy = function()
+			if type(setclipboard) ~= "function" then
+				DoNotif("Clipboard is unavailable in this executor.", 4)
+				return false
+			end
+			local ok, err = pcall(setclipboard, NAStuff.arceusScriptSource)
+			DoNotif(ok and "Arceus customization script copied." or "Failed to copy Arceus customization: "..tostring(err), ok and 3 or 5)
+			return ok
+		end
+
+		NAmanage.arceusPopup = function()
+			if NAStuff.arceusReminderDisabled or not NAmanage.isArceusExecutor(true) then return end
+			local msg = "You're using Arceus X. Run the customization script, copy it for later, or stop showing this prompt on startup."
+			if type(Popup) ~= "function" then DoNotif(msg, 5); return end
+			Popup({
+				Title = (adminName and adminName.." Notice") or "Nameless Admin",
+				Description = msg,
+				Duration = 0,
+				Buttons = {
+					{Text = "Run Script", Callback = NAmanage.arceusRun},
+					{Text = "Copy", Callback = NAmanage.arceusCopy},
+					{Text = "Copy + Run", Callback = function() NAmanage.arceusCopy(); NAmanage.arceusRun() end},
+					{Text = "Stop Prompting", Callback = function()
+						NAStuff.arceusReminderDisabled = true
+						pcall(NAmanage.NASettingsSet, "arceusReminderDisabledV2", true)
+						DoNotif("Arceus reminder disabled. Re-enable it in Settings.", 4)
+					end},
+				},
+			})
+		end
+
+		NAmanage.arceusPopup()
+	end
+
 	const settingsBuildStart = os.clock()
 	const perf = NAStuff and NAStuff.StartupPerformance
 	if type(perf) == "table" then
@@ -618,6 +679,25 @@ if type(NAmanage.isDeltaExecutor) == "function" and NAmanage.isDeltaExecutor(tru
 	end)
 	NAmanage.RegisterToggleAutoSync("Delta Reminder", function()
 		return NAStuff.deltaReminderDisabled ~= true
+	end)
+end
+
+if type(NAmanage.isArceusExecutor) == "function" and NAmanage.isArceusExecutor() then
+	NAgui.addToggle("Arceus Reminder", NAStuff.arceusReminderDisabled ~= true, function(enabled)
+		NAStuff.arceusReminderDisabled = not enabled
+		pcall(NAmanage.NASettingsSet, "arceusReminderDisabledV2", not enabled)
+		if enabled then
+			DoNotif("Arceus customization reminder enabled.", 3)
+			Defer(function()
+				Wait(0.1)
+				NAmanage.arceusPopup()
+			end)
+		else
+			DoNotif("Arceus customization reminder disabled.", 3)
+		end
+	end)
+	NAmanage.RegisterToggleAutoSync("Arceus Reminder", function()
+		return NAStuff.arceusReminderDisabled ~= true
 	end)
 end
 
