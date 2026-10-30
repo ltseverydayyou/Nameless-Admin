@@ -1,0 +1,21 @@
+stages: [deploy]
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "api" && $LOCAL_PAGES_SH == "1" && $PAGES_RUNNER_TAG =~ /^pages-sh-[a-f0-9]+$/'
+    - when: never
+
+deploy-pages-sh:
+  stage: deploy
+  tags: ["$PAGES_RUNNER_TAG"]
+  variables:
+    GIT_STRATEGY: none
+    PAGES_UPDATER: termux-v1
+  script:
+    - test -s public/index.html
+  pages:
+    publish: public
+    expire_in: never
+  artifacts:
+    paths: [public/]
+    expire_in: 1 day
