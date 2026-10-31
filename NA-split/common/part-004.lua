@@ -801,618 +801,222 @@ NAmanage.createLoadingUI=function(text, opts)
 	end
 
 	ui.sg = InstanceNew("ScreenGui")
-	ui.sg.IgnoreGuiInset = true
-	ui.sg.ResetOnSpawn = false
-	ui.sg.DisplayOrder = 999999
-	ui.sg.ZIndexBehavior = Enum.ZIndexBehavior.Global
+	ui.sg.IgnoreGuiInset, ui.sg.ResetOnSpawn = true, false
+	ui.sg.DisplayOrder, ui.sg.ZIndexBehavior, ui.sg.Enabled = 999999, Enum.ZIndexBehavior.Global, false
 	const okProtect = pcall(function() NAgui.NaProtectUI(ui.sg) end)
-	if not okProtect then
-		ui.sg.Parent = Services.CoreGui
+	if not okProtect then ui.sg.Parent = Services.CoreGui end
+	const conns, tweens, threads = {}, {}, {}
+	local dead, closing, shown = false, false, false
+	local drag
+	const started = os.clock()
+	local fitScale = 1
+	const function make(class, parent, props)
+		const obj = InstanceNew(class)
+		for key, value in props do obj[key] = value end
+		obj.Parent = parent
+		return obj
 	end
-
-	ui.overlay = InstanceNew("Frame", ui.sg)
-	ui.overlay.Active = false
-	ui.overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	ui.overlay.BackgroundTransparency = 1
-	ui.overlay.ZIndex = -1
-	ui.overlay.Size = UDim2.fromScale(1, 1)
-	const ovGrad = InstanceNew("UIGradient", ui.overlay)
-	ovGrad.Color = ColorSequence.new(Color3.fromRGB(0, 0, 0), Color3.fromRGB(18, 18, 18))
-
-	ui.container = InstanceNew("Frame", ui.sg)
-	ui.container.ZIndex = 6
-	ui.container.AnchorPoint = Vector2.new(0.5, 0.5)
-	ui.container.Position = UDim2.fromScale(0.5, 0.55)
-	ui.container.Size = UDim2.fromOffset(420, 0)
-	ui.container.AutomaticSize = Enum.AutomaticSize.Y
-	ui.container.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
-	ui.container.BorderSizePixel = 0
-	ui.container.BackgroundTransparency = 1
-
-	const cCorner = InstanceNew("UICorner", ui.container)
-	cCorner.CornerRadius = UDim.new(0, 6)
-
-	const cStroke = InstanceNew("UIStroke", ui.container)
-	cStroke.Thickness = 1
-	cStroke.Color = Color3.fromRGB(255, 255, 255)
-	cStroke.Transparency = 0.85
-
-	const cPad = InstanceNew("UIPadding", ui.container)
-	cPad.PaddingTop = UDim.new(0, 16)
-	cPad.PaddingBottom = UDim.new(0, 18)
-	cPad.PaddingLeft = UDim.new(0, 18)
-	cPad.PaddingRight = UDim.new(0, 18)
-
-	const cLayout = InstanceNew("UIListLayout", ui.container)
-	cLayout.FillDirection = Enum.FillDirection.Vertical
-	cLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	cLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-	cLayout.Padding = UDim.new(0, 10)
-	cLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const function getLoadingViewportWidth()
-		const width = ui.sg.AbsoluteSize.X
-		if tonumber(width) and width > 0 then
-			return width
-		end
-		const cam = Services.Workspace and Services.Workspace.CurrentCamera
-		const vp = cam and cam.ViewportSize
-		if vp and vp.X and vp.X > 0 then
-			return vp.X
-		end
-		return IsOnMobile and 430 or 1280
+	const function round(obj, radius)
+		make("UICorner", obj, { CornerRadius = UDim.new(0, radius or 6) })
 	end
-
-	const function updateContainerWidth()
-		const viewportWidth = math.max(1, getLoadingViewportWidth())
-		const useMobile = IsOnMobile == true
-		const widthScale = useMobile and mobileWidthScale or wScale
-		local minWidth = useMobile and mobileMinWidth or desktopMinWidth
-		const margin = useMobile and mobileMargin or desktopMargin
-		const maxWidth = math.max(220, viewportWidth - margin)
-		if maxWidth < minWidth then
-			minWidth = maxWidth
-		end
-		local targetWidth = math.floor((viewportWidth * widthScale) + 0.5)
-		targetWidth = math.clamp(targetWidth, minWidth, maxWidth)
-		ui.container.Size = UDim2.fromOffset(targetWidth, 0)
+	const function label(parent, value, size, props)
+		const obj = make("TextLabel", parent, {
+			BackgroundTransparency = 1, Text = value, TextSize = size, Font = Enum.Font.Gotham,
+			TextColor3 = Color3.fromRGB(231, 232, 239), TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, 0, 0, size + 6), ZIndex = 8,
+		})
+		for key, v in props or {} do obj[key] = v end
+		return obj
 	end
-	updateContainerWidth()
-	NAlib.connect(widthConnName, ui.sg:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateContainerWidth))
-	if Services.Workspace and Services.Workspace.CurrentCamera then
-		NAlib.connect(widthConnName, Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateContainerWidth))
+	const function button(parent, value, props)
+		const btn = make("TextButton", parent, {
+			Text = value, TextSize = 12, Font = Enum.Font.GothamMedium, AutoButtonColor = true,
+			TextColor3 = Color3.fromRGB(227, 228, 237), BackgroundColor3 = Color3.fromRGB(35, 36, 46),
+			BorderSizePixel = 0, Size = UDim2.fromOffset(80, 28), ZIndex = 10,
+		})
+		for key, v in props or {} do btn[key] = v end
+		round(btn)
+		return btn
 	end
-	NAlib.connect(widthConnName, ui.sg.Destroying:Connect(function()
-		NAlib.disconnect(widthConnName)
-	end))
-
-	const accent = InstanceNew("Frame", ui.container)
-	accent.LayoutOrder = 0
-	accent.Size = UDim2.new(1, 0, 0, 2)
-	accent.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	accent.BorderSizePixel = 0
-	const aGrad = InstanceNew("UIGradient", accent)
-	aGrad.Color = ColorSequence.new(
-		Color3.fromRGB(0, 0, 0),
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(0, 0, 0)
-	)
-
-	ui.header = InstanceNew("Frame", ui.container)
-	ui.header.ZIndex = 7
-	ui.header.BackgroundTransparency = 1
-	ui.header.Size = UDim2.new(1, 0, 0, 30)
-	ui.header.LayoutOrder = 1
-
-	const hLayout = InstanceNew("UIListLayout", ui.header)
-	hLayout.FillDirection = Enum.FillDirection.Horizontal
-	hLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	hLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	hLayout.Padding = UDim.new(0, 8)
-	hLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const titleHolder = InstanceNew("Frame", ui.header)
-	titleHolder.LayoutOrder = 0
-	titleHolder.BackgroundTransparency = 1
-	titleHolder.Size = UDim2.new(1, -60, 1, 0)
-
-	ui.titleLabel = InstanceNew("TextLabel", titleHolder)
-	ui.titleLabel.ZIndex = 8
-	ui.titleLabel.BackgroundTransparency = 1
-	ui.titleLabel.Position = UDim2.new(0, 0, 0, 0)
-	ui.titleLabel.Size = UDim2.new(1, 0, 1, 0)
-	ui.titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	ui.titleLabel.TextYAlignment = Enum.TextYAlignment.Center
-	ui.titleLabel.Font = Enum.Font.GothamSemibold
-	ui.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.titleLabel.TextWrapped = true
-	ui.titleLabel.TextScaled = true
-	ui.titleLabel.Text = text
-
-	ui.minimizeButton = InstanceNew("TextButton", ui.header)
-	ui.minimizeButton.LayoutOrder = 1
-	ui.minimizeButton.AutoButtonColor = false
-	ui.minimizeButton.Size = UDim2.new(0, IsOnMobile and 32 or 28, 0, IsOnMobile and 28 or 24)
-	ui.minimizeButton.Text = "-"
-	ui.minimizeButton.Font = Enum.Font.GothamBold
-	ui.minimizeButton.TextScaled = true
-	ui.minimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.minimizeButton.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-	ui.minimizeButton.ZIndex = 13
-	const mCorner = InstanceNew("UICorner", ui.minimizeButton)
-	mCorner.CornerRadius = UDim.new(0, 6)
-	const mStroke = InstanceNew("UIStroke", ui.minimizeButton)
-	mStroke.Thickness = 1
-	mStroke.Color = Color3.fromRGB(255, 255, 255)
-	mStroke.Transparency = 0.7
-
-	const midFrame = InstanceNew("Frame", ui.container)
-	midFrame.BackgroundTransparency = 1
-	midFrame.LayoutOrder = 2
-	midFrame.Size = UDim2.new(1, 0, 0, 60)
-	const midLayout = InstanceNew("UIListLayout", midFrame)
-	midLayout.FillDirection = Enum.FillDirection.Vertical
-	midLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	midLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-	midLayout.Padding = UDim.new(0, 4)
-	midLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.bigPercent = InstanceNew("TextLabel", midFrame)
-	ui.bigPercent.LayoutOrder = 0
-	ui.bigPercent.ZIndex = 8
-	ui.bigPercent.BackgroundTransparency = 1
-	ui.bigPercent.Size = UDim2.new(1, 0, 0, 34)
-	ui.bigPercent.Font = Enum.Font.GothamBlack
-	ui.bigPercent.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.bigPercent.TextScaled = true
-	ui.bigPercent.TextXAlignment = Enum.TextXAlignment.Left
-	ui.bigPercent.Text = "0%"
-
-	ui.statusLabel = InstanceNew("TextLabel", midFrame)
-	ui.statusLabel.LayoutOrder = 1
-	ui.statusLabel.ZIndex = 8
-	ui.statusLabel.BackgroundTransparency = 1
-	ui.statusLabel.Size = UDim2.new(1, 0, 0, 20)
-	ui.statusLabel.Font = Enum.Font.Gotham
-	ui.statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-	ui.statusLabel.TextScaled = true
-	ui.statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-	ui.statusLabel.Text = "loading"
-
-	ui.progressHolder = InstanceNew("Frame", ui.container)
-	ui.progressHolder.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
-	ui.progressHolder.BorderSizePixel = 0
-	ui.progressHolder.LayoutOrder = 3
-	ui.progressHolder.Size = UDim2.new(1, 0, 0, 8)
-	ui.progressHolder.ZIndex = 11
-	const phCorner = InstanceNew("UICorner", ui.progressHolder)
-	phCorner.CornerRadius = UDim.new(0, 6)
-
-	ui.progressFill = InstanceNew("Frame", ui.progressHolder)
-	ui.progressFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.progressFill.BorderSizePixel = 0
-	ui.progressFill.Size = UDim2.new(0, 0, 1, 0)
-	ui.progressFill.ZIndex = 12
-	const pfCorner = InstanceNew("UICorner", ui.progressFill)
-	pfCorner.CornerRadius = UDim.new(0, 6)
-	const pfGrad = InstanceNew("UIGradient", ui.progressFill)
-	pfGrad.Color = ColorSequence.new(
-		Color3.fromRGB(210, 210, 210),
-		Color3.fromRGB(255, 255, 255)
-	)
-
-	const barRow = InstanceNew("Frame", ui.container)
-	barRow.BackgroundTransparency = 1
-	barRow.LayoutOrder = 4
-	barRow.Size = UDim2.new(1, 0, 0, 18)
-	const brLayout = InstanceNew("UIListLayout", barRow)
-	brLayout.FillDirection = Enum.FillDirection.Horizontal
-	brLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	brLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	brLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const spacer = InstanceNew("Frame", barRow)
-	spacer.LayoutOrder = 0
-	spacer.BackgroundTransparency = 1
-	spacer.Size = UDim2.new(0.7, 0, 1, 0)
-
-	ui.percentLabel = InstanceNew("TextLabel", barRow)
-	ui.percentLabel.LayoutOrder = 1
-	ui.percentLabel.ZIndex = 8
-	ui.percentLabel.BackgroundTransparency = 1
-	ui.percentLabel.Size = UDim2.new(0.3, 0, 1, 0)
-	ui.percentLabel.TextXAlignment = Enum.TextXAlignment.Right
-	ui.percentLabel.Font = Enum.Font.GothamSemibold
-	ui.percentLabel.TextColor3 = Color3.fromRGB(230, 230, 230)
-	ui.percentLabel.TextScaled = true
-	ui.percentLabel.Text = "0%"
-
-	ui.buttonRow = InstanceNew("Frame", ui.container)
-	ui.buttonRow.ZIndex = 8
-	ui.buttonRow.BackgroundTransparency = 1
-	ui.buttonRow.LayoutOrder = 5
-	ui.buttonRow.Size = UDim2.new(1, 0, 0, 30)
-	const btnLayout = InstanceNew("UIListLayout", ui.buttonRow)
-	btnLayout.FillDirection = Enum.FillDirection.Horizontal
-	btnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	btnLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	btnLayout.Padding = UDim.new(0, 8)
-	btnLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.skipButton = InstanceNew("TextButton", ui.buttonRow)
-	ui.skipButton.LayoutOrder = 0
-	ui.skipButton.ZIndex = 9
-	ui.skipButton.Size = UDim2.new(0.45, 0, 1, 0)
-	ui.skipButton.Font = Enum.Font.GothamSemibold
-	ui.skipButton.TextScaled = true
-	ui.skipButton.TextColor3 = Color3.fromRGB(0, 0, 0)
-	ui.skipButton.Text = "Skip"
-	ui.skipButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.skipButton.AutoButtonColor = false
-	const sCorner = InstanceNew("UICorner", ui.skipButton)
-	sCorner.CornerRadius = UDim.new(0, 6)
-	const sStroke = InstanceNew("UIStroke", ui.skipButton)
-	sStroke.Color = Color3.fromRGB(255, 255, 255)
-	sStroke.Transparency = 0.2
-	sStroke.Thickness = 1
-
-	ui.autoSkipButton = InstanceNew("TextButton", ui.buttonRow)
-	ui.autoSkipButton.LayoutOrder = 1
-	ui.autoSkipButton.ZIndex = 9
-	ui.autoSkipButton.Size = UDim2.new(0.55, 0, 1, 0)
-	ui.autoSkipButton.Font = Enum.Font.Gotham
-	ui.autoSkipButton.TextScaled = true
-	ui.autoSkipButton.AutoButtonColor = false
-	ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-	ui.autoSkipButton.TextColor3 = Color3.fromRGB(220, 220, 220)
-	const aCorner = InstanceNew("UICorner", ui.autoSkipButton)
-	aCorner.CornerRadius = UDim.new(0, 6)
-	const aStroke = InstanceNew("UIStroke", ui.autoSkipButton)
-	aStroke.Color = Color3.fromRGB(255, 255, 255)
-	aStroke.Transparency = 0.8
-	aStroke.Thickness = 1
-
-	ui.toast = InstanceNew("Frame", ui.sg)
-	ui.toast.AnchorPoint = Vector2.new(0.5, 0)
-	ui.toast.Position = UDim2.new(0.5, 0, 0, 8)
-	ui.toast.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
-	ui.toast.BorderSizePixel = 0
-	ui.toast.ZIndex = 50
-	ui.toast.Visible = false
-	ui.toast.AutomaticSize = Enum.AutomaticSize.XY
-	ui.toast.BackgroundTransparency = 1
-	const tCorner = InstanceNew("UICorner", ui.toast)
-	tCorner.CornerRadius = UDim.new(0, 6)
-	const tStroke = InstanceNew("UIStroke", ui.toast)
-	tStroke.Color = Color3.fromRGB(255, 255, 255)
-	tStroke.Transparency = 0.85
-	tStroke.Thickness = 1
-	const tPad = InstanceNew("UIPadding", ui.toast)
-	tPad.PaddingLeft = UDim.new(0, 12)
-	tPad.PaddingRight = UDim.new(0, 12)
-	tPad.PaddingTop = UDim.new(0, 8)
-	tPad.PaddingBottom = UDim.new(0, 8)
-	const tLayout = InstanceNew("UIListLayout", ui.toast)
-	tLayout.FillDirection = Enum.FillDirection.Vertical
-	tLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	tLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	tLayout.Padding = UDim.new(0, 4)
-	tLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.toastRow = InstanceNew("Frame", ui.toast)
-	ui.toastRow.BackgroundTransparency = 1
-	ui.toastRow.Size = UDim2.fromScale(1, 0)
-	ui.toastRow.AutomaticSize = Enum.AutomaticSize.XY
-	ui.toastRow.ZIndex = 51
-	ui.toastRow.LayoutOrder = 1
-	const trLayout = InstanceNew("UIListLayout", ui.toastRow)
-	trLayout.FillDirection = Enum.FillDirection.Horizontal
-	trLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	trLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	trLayout.Padding = UDim.new(0, 8)
-	trLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.toastLabel = InstanceNew("TextLabel", ui.toastRow)
-	ui.toastLabel.LayoutOrder = 0
-	ui.toastLabel.BackgroundTransparency = 1
-	ui.toastLabel.Font = Enum.Font.Gotham
-	ui.toastLabel.TextScaled = true
-	ui.toastLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
-	ui.toastLabel.Text = text
-	ui.toastLabel.ZIndex = 52
-	ui.toastLabel.Size = UDim2.fromOffset(180, 22)
-
-	ui.toastPercent = InstanceNew("TextLabel", ui.toastRow)
-	ui.toastPercent.LayoutOrder = 1
-	ui.toastPercent.BackgroundTransparency = 1
-	ui.toastPercent.Font = Enum.Font.Gotham
-	ui.toastPercent.TextScaled = true
-	ui.toastPercent.TextColor3 = Color3.fromRGB(230, 230, 230)
-	ui.toastPercent.Text = "0%"
-	ui.toastPercent.ZIndex = 52
-	ui.toastPercent.Size = UDim2.fromOffset(44, 22)
-
-	ui.toastOpen = InstanceNew("TextButton", ui.toastRow)
-	ui.toastOpen.LayoutOrder = 2
-	ui.toastOpen.Size = UDim2.fromOffset(72, 22)
-	ui.toastOpen.Text = "Open"
-	ui.toastOpen.TextScaled = true
-	ui.toastOpen.Font = Enum.Font.GothamSemibold
-	ui.toastOpen.TextColor3 = Color3.fromRGB(0, 0, 0)
-	ui.toastOpen.ZIndex = 52
-	ui.toastOpen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastOpen.AutoButtonColor = false
-	const toCorner = InstanceNew("UICorner", ui.toastOpen)
-	toCorner.CornerRadius = UDim.new(0, 6)
-	const toStroke = InstanceNew("UIStroke", ui.toastOpen)
-	toStroke.Thickness = 1
-	toStroke.Color = Color3.fromRGB(255, 255, 255)
-	toStroke.Transparency = 0.2
-
-	ui.toastSkip = InstanceNew("TextButton", ui.toastRow)
-	ui.toastSkip.LayoutOrder = 3
-	ui.toastSkip.Size = UDim2.fromOffset(72, 22)
-	ui.toastSkip.Text = "Skip"
-	ui.toastSkip.TextScaled = true
-	ui.toastSkip.Font = Enum.Font.GothamSemibold
-	ui.toastSkip.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastSkip.ZIndex = 52
-	ui.toastSkip.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-	ui.toastSkip.AutoButtonColor = false
-	const tsCorner = InstanceNew("UICorner", ui.toastSkip)
-	tsCorner.CornerRadius = UDim.new(0, 6)
-	const tsStroke = InstanceNew("UIStroke", ui.toastSkip)
-	tsStroke.Thickness = 1
-	tsStroke.Color = Color3.fromRGB(255, 255, 255)
-	tsStroke.Transparency = 0.4
-
-	ui.toastProgress = InstanceNew("Frame", ui.toast)
-	ui.toastProgress.BackgroundTransparency = 1
-	ui.toastProgress.Size = UDim2.new(1, 0, 0, 3)
-	ui.toastProgress.ZIndex = 49
-	ui.toastProgress.LayoutOrder = 2
-	const tpBack = InstanceNew("Frame", ui.toastProgress)
-	tpBack.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
-	tpBack.BorderSizePixel = 0
-	tpBack.ZIndex = 49
-	tpBack.Size = UDim2.new(1, 0, 1, 0)
-	const tpCorner = InstanceNew("UICorner", tpBack)
-	tpCorner.CornerRadius = UDim.new(0, 6)
-	ui.toastFill = InstanceNew("Frame", tpBack)
-	ui.toastFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastFill.BorderSizePixel = 0
-	ui.toastFill.Size = UDim2.new(0, 0, 1, 0)
-	ui.toastFill.ZIndex = 50
-	const tfCorner = InstanceNew("UICorner", ui.toastFill)
-	tfCorner.CornerRadius = UDim.new(0, 6)
-	const tfGrad = InstanceNew("UIGradient", ui.toastFill)
-	tfGrad.Color = ColorSequence.new(
-		Color3.fromRGB(210, 210, 210),
-		Color3.fromRGB(255, 255, 255)
-	)
-
-	const skipAttrKey = "SkipAssets"
-	const completedAttrKey = "Completed"
-	const completedSignalKey = (NAmanage.GetSessionAttrKey and NAmanage.GetSessionAttrKey(completedAttrKey)) or completedAttrKey
-	NAmanage.SetAttr(ui.sg, skipAttrKey, false)
-	NAmanage.SetAttr(ui.sg, completedAttrKey, false)
-	const function getSkipFlag()
-		return NAmanage.GetAttr(ui.sg, skipAttrKey) == true
+	const function on(signal, fn)
+		const conn = signal:Connect(fn)
+		table.insert(conns, conn)
+		return conn
 	end
-	const function setSkipFlag(value)
-		NAmanage.SetAttr(ui.sg, skipAttrKey, value == true)
-	end
-	const function getCompletedFlag()
-		return NAmanage.GetAttr(ui.sg, completedAttrKey) == true
-	end
-
-	const function tween(tg, info, goal)
-		const tw = __lt.cm("TweenService", "Create", tg, info, goal)
+	const function tween(obj, secs, goals, style)
+		if dead or not obj.Parent then return end
+		if tweens[obj] then tweens[obj]:Cancel() tweens[obj]:Destroy() end
+		const tw = __lt.cm("TweenService", "Create", obj, TweenInfo.new(secs, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), goals)
+		tweens[obj] = tw
 		tw:Play()
 		return tw
 	end
-
-	const function applyMinimized()
+	ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.fromRGB(8, 9, 14), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 })
+	make("UIGradient", ui.overlay, { Rotation = 35, Color = ColorSequence.new(Color3.fromRGB(13, 12, 23), Color3.fromRGB(5, 7, 12)) })
+	ui.container = make("CanvasGroup", ui.sg, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 270),
+		BackgroundColor3 = Color3.fromRGB(20, 21, 29), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 6,
+	})
+	round(ui.container, 8)
+	make("UIStroke", ui.container, { Color = Color3.fromRGB(105, 102, 134), Transparency = 0.67, Thickness = 1 })
+	make("UIGradient", ui.container, { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(244, 242, 255), Color3.fromRGB(205, 210, 235)) })
+	const scale = make("UIScale", ui.container, { Scale = 0.97 })
+	const content = make("Frame", ui.container, { Position = UDim2.fromOffset(24, 20), Size = UDim2.new(1, -48, 1, -40), BackgroundTransparency = 1, ZIndex = 7 })
+	ui.header = make("Frame", content, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), ZIndex = 7 })
+	label(ui.header, "NAMELESS ADMIN", 11, { Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(173, 160, 222), Size = UDim2.new(1, -34, 1, 0) })
+	ui.minimizeButton = button(ui.header, "−", { Position = UDim2.new(1, -26, 0, -2), Size = UDim2.fromOffset(26, 24), TextSize = 18, BackgroundTransparency = 1 })
+	label(content, "Getting things ready", 24, { Position = UDim2.fromOffset(0, 39), Font = Enum.Font.GothamSemibold })
+	ui.statusLabel = label(content, "Starting Nameless Admin...", 12, { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, -62, 0, 36), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(171, 175, 193) })
+	ui.percentLabel = label(content, "0%", 22, { Position = UDim2.new(1, -62, 0, 76), Size = UDim2.fromOffset(62, 30), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium })
+	ui.progressHolder = make("Frame", content, { Position = UDim2.fromOffset(0, 119), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = Color3.fromRGB(49, 49, 63), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 9 })
+	round(ui.progressHolder, 2)
+	ui.progressFill = make("Frame", ui.progressHolder, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(175, 151, 255), BorderSizePixel = 0, ZIndex = 10 })
+	round(ui.progressFill, 2)
+	const glow = make("UIGradient", ui.progressFill, { Color = ColorSequence.new(Color3.fromRGB(173, 149, 255), Color3.fromRGB(230, 221, 255)) })
+	const shimmer = __lt.cm("TweenService", "Create", glow, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0.8, 0) })
+	label(content, "You can keep playing while this finishes.", 11, { Position = UDim2.fromOffset(0, 136), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromRGB(142, 146, 166) })
+	ui.elapsed = label(content, "Starting...", 10, { Position = UDim2.fromOffset(0, 157), TextColor3 = Color3.fromRGB(126, 132, 153) })
+	ui.skipButton = button(content, "Skip extras", { Position = UDim2.new(0, 0, 1, -30), Size = UDim2.new(0.38, -4, 0, 30), BackgroundColor3 = Color3.fromRGB(177, 155, 248), TextColor3 = Color3.fromRGB(21, 18, 32) })
+	ui.autoSkipButton = button(content, "Auto skip: off", { Position = UDim2.new(0.38, 4, 1, -30), Size = UDim2.new(0.62, -4, 0, 30) })
+	ui.toast = make("CanvasGroup", ui.sg, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(358, 46), BackgroundColor3 = Color3.fromRGB(20, 21, 29), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20, Visible = false })
+	round(ui.toast)
+	make("UIStroke", ui.toast, { Color = Color3.fromRGB(106, 100, 138), Transparency = 0.65, Thickness = 1 })
+	ui.toastLabel = label(ui.toast, "Nameless Admin", 12, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -188, 0, 23), ZIndex = 21 })
+	ui.toastPercent = label(ui.toast, "0%", 11, { Position = UDim2.new(1, -188, 0, 9), Size = UDim2.fromOffset(38, 23), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21 })
+	ui.toastOpen = button(ui.toast, "Open", { Position = UDim2.new(1, -142, 0, 8), Size = UDim2.fromOffset(58, 26), ZIndex = 22 })
+	ui.toastSkip = button(ui.toast, "Skip", { Position = UDim2.new(1, -78, 0, 8), Size = UDim2.fromOffset(66, 26), ZIndex = 22 })
+	ui.toastFill = make("Frame", ui.toast, { Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(0, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(177, 155, 248), BorderSizePixel = 0, ZIndex = 23 })
+	const function width()
+		if dead then return end
+		const vp = ui.sg.AbsoluteSize
+		fitScale = math.clamp((vp.Y - 24) / 270, 0.4, 1)
+		if shown and not closing then scale.Scale = fitScale end
+		const maxW = math.max(180, vp.X - (IsOnMobile and mobileMargin or 40))
+		const ratio = IsOnMobile and mobileWidthScale or wScale
+		const minW = math.min(maxW, IsOnMobile and mobileMinWidth or desktopMinWidth)
+		const w = math.floor(math.clamp(vp.X * ratio, minW, math.min(maxW, math.max(minW, 520))))
+		const size = UDim2.fromOffset(w, 270)
+		if ui.container.Size ~= size then ui.container.Size = size end
+		const toastW = math.min(maxW, 358)
+		if ui.toast.Size.X.Offset ~= toastW then ui.toast.Size = UDim2.fromOffset(toastW, 46) end
+	end
+	on(ui.sg:GetPropertyChangedSignal("AbsoluteSize"), width)
+	width()
+	const skipKey, doneKey = "SkipAssets", "Completed"
+	const doneSig = NAmanage.GetSessionAttrKey and NAmanage.GetSessionAttrKey(doneKey) or doneKey
+	NAmanage.SetAttr(ui.sg, skipKey, false)
+	NAmanage.SetAttr(ui.sg, doneKey, false)
+	const function getSkipFlag() return not dead and NAmanage.GetAttr(ui.sg, skipKey) == true end
+	const function complete() return dead or closing or NAmanage.GetAttr(ui.sg, doneKey) == true end
+	const function showState(animate)
+		if dead or closing then return end
+		ui.container.Visible, ui.toast.Visible, ui.overlay.Visible = not flags.minimized, flags.minimized, not flags.minimized
+		if not shown then return end
 		if flags.minimized then
-			ui.container.Visible = false
-			ui.toast.Visible = true
-			ui.overlay.Visible = false
+			shimmer:Pause()
+			ui.toast.GroupTransparency = animate and 1 or 0
+			tween(ui.toast, 0.24, { GroupTransparency = 0 })
 		else
-			ui.container.Visible = true
-			ui.toast.Visible = false
-			ui.overlay.Visible = true
+			shimmer:Play()
+			ui.container.GroupTransparency = animate and 1 or 0
+			if animate then ui.container.Position = UDim2.new(0.5, 0, 0.5, 20) scale.Scale = 0.97 * fitScale end
+			tween(ui.container, 0.48, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) })
+			tween(scale, 0.5, { Scale = fitScale })
+			tween(ui.overlay, 0.4, { BackgroundTransparency = 0.28 })
 		end
 	end
-
-	const function setMinimizedState(state)
-		flags.minimized = state and true or false
-		applyMinimized()
-		if flags.minimized then
-			ui.overlay.BackgroundTransparency = 1
-			if ui.toast.Visible then
-				ui.toast.BackgroundTransparency = 1
-				tween(ui.toast, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
-			end
-		else
-			ui.overlay.BackgroundTransparency = 1
-			ui.container.BackgroundTransparency = 1
-			ui.container.Position = UDim2.fromScale(0.5, 0.6)
-			tween(ui.overlay, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.25})
-			tween(ui.container, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 0,
-				Position = UDim2.fromScale(0.5, 0.55)
-			})
-		end
+	const function setMinimizedState(value)
+		if dead or closing or flags.minimized == (value == true) then return end
+		flags.minimized = value == true
+		showState(true)
 	end
-
 	const function doSkip()
-		if getSkipFlag() then
-			return
-		end
-		setSkipFlag(true)
-		ui.skipButton.Text = "Skipping..."
-		ui.toastSkip.Text = "Skipping..."
+		if complete() or getSkipFlag() then return end
+		NAmanage.SetAttr(ui.sg, skipKey, true)
+		ui.skipButton.Text, ui.toastSkip.Text = "Finishing...", "Wait..."
 	end
-
-	const function updateAutoSkipButton()
-		if flags.autoSkip then
-			ui.autoSkipButton.Text = "Auto Skip: ON"
-			ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			ui.autoSkipButton.TextColor3 = Color3.fromRGB(0, 0, 0)
-		else
-			ui.autoSkipButton.Text = "Auto Skip: OFF"
-			ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-			ui.autoSkipButton.TextColor3 = Color3.fromRGB(220, 220, 220)
-		end
+	const function updateAutoSkip()
+		ui.autoSkipButton.Text = flags.autoSkip and "Auto skip: on" or "Auto skip: off"
+		ui.autoSkipButton.BackgroundColor3 = flags.autoSkip and Color3.fromRGB(65, 54, 91) or Color3.fromRGB(35, 36, 46)
 	end
-
-	const function setStatus(st)
-		const v = st or ""
-		ui.statusLabel.Text = v
+	const function setStatus(value)
+		if dead or closing then return end
+		value = tostring(value or "")
+		if ui.statusLabel.Text ~= value then ui.statusLabel.Text = value end
 	end
-
-	const function normalizePercent(pct)
-		local p = tonumber(pct) or 0
-		if p > 1 then
-			if p <= 10 then
-				p = p / 10
-			elseif p <= 100 then
-				p = p / 100
-			else
-				p = p / 100
-			end
-		end
-		return math.clamp(p, 0, 1)
-	end
-
-	const function setPercent(pct)
-		const p = normalizePercent(pct)
+	local lastP = -1
+	const function setPercent(value)
+		if dead or closing then return end
+		local p = tonumber(value) or 0
+		if p ~= p then return end
+		if p > 1 then p /= p <= 10 and 10 or 100 end
+		p = math.clamp(p, 0, 1)
+		if p == lastP then return end
+		lastP = p
 		const txt = tostring(math.floor(p * 100)).."%"
-		tween(ui.progressFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.new(p, 0, 1, 0)
-		})
-		tween(ui.toastFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.new(p, 0, 1, 0)
-		})
-		ui.percentLabel.Text = txt
-		ui.bigPercent.Text = txt
-		ui.toastPercent.Text = txt
+		ui.percentLabel.Text, ui.toastPercent.Text = txt, txt
+		tween(ui.progressFill, 0.25, { Size = UDim2.fromScale(p, 1) }, Enum.EasingStyle.Quad)
+		tween(ui.toastFill, 0.25, { Size = UDim2.new(p, 0, 0, 3) }, Enum.EasingStyle.Quad)
 	end
-
 	flags.autoSkip = NAmanage.getAutoSkipPreference()
-	updateAutoSkipButton()
-
-	ui.minimizeButton.Activated:Connect(function()
-		setMinimizedState(true)
-	end)
-
-	ui.toastOpen.Activated:Connect(function()
-		setMinimizedState(false)
-	end)
-
-	ui.skipButton.Activated:Connect(doSkip)
-	ui.toastSkip.Activated:Connect(doSkip)
-
-	ui.autoSkipButton.Activated:Connect(function()
+	updateAutoSkip()
+	on(ui.minimizeButton.Activated, function() setMinimizedState(true) end)
+	on(ui.toastOpen.Activated, function() setMinimizedState(false) end)
+	on(ui.skipButton.Activated, doSkip)
+	on(ui.toastSkip.Activated, doSkip)
+	on(ui.autoSkipButton.Activated, function()
 		flags.autoSkip = not flags.autoSkip
 		NAmanage.setAutoSkipPreference(flags.autoSkip)
-		updateAutoSkipButton()
-		if flags.autoSkip then
-			doSkip()
-		end
+		updateAutoSkip()
+		if flags.autoSkip then doSkip() end
 	end)
-
-	const function onCompletedChanged()
-		if getCompletedFlag() then
-			tween(ui.overlay, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
-			tween(ui.container, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5)})
-			tween(ui.toast, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
-			Delay(0.2, function()
-				if ui.sg.Parent then
-					ui.sg:Destroy()
-				end
-			end)
-		end
+	const function onDone()
+		if dead or closing or NAmanage.GetAttr(ui.sg, doneKey) ~= true then return end
+		closing = true
+		shimmer:Cancel()
+		ui.statusLabel.Text = "You're all set."
+		tween(ui.container, 0.24, { GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, -12) })
+		tween(scale, 0.24, { Scale = 0.985 * fitScale })
+		tween(ui.toast, 0.2, { GroupTransparency = 1 })
+		tween(ui.overlay, 0.28, { BackgroundTransparency = 1 })
+		threads.close = Delay(0.3, function() if not dead and ui.sg.Parent then ui.sg:Destroy() end end)
 	end
-	if ui.sg and ui.sg.GetAttributeChangedSignal then
-		ui.sg:GetAttributeChangedSignal(completedSignalKey):Connect(onCompletedChanged)
-	else
-		Spawn(function()
-			while ui.sg and ui.sg.Parent do
-				if getCompletedFlag() then
-					onCompletedChanged()
-					break
-				end
-				Wait(0.05)
-			end
-		end)
+	on(ui.sg:GetAttributeChangedSignal(doneSig), onDone)
+	const function cleanup()
+		if dead then return end
+		dead = true
+		shimmer:Cancel() shimmer:Destroy()
+		for _, tw in tweens do pcall(function() tw:Cancel() tw:Destroy() end) end
+		table.clear(tweens)
+		for _, conn in conns do pcall(function() conn:Disconnect() end) end
+		table.clear(conns)
+		for _, thread in threads do if thread ~= coroutine.running() then pcall(NAmanage.CancelRuntimeTask, thread) end end
+		table.clear(threads)
+		if type(drag) == "function" then pcall(drag) end
+		NAlib.disconnect(widthConnName)
 	end
-
-	if NAgui and NAgui.draggerV2 then
-		pcall(function()
-			NAgui.draggerV2(ui.container, ui.header)
-		end)
-	end
-
-	local shown = false
-	local showDelay = tonumber(opts.showDelay)
-	if showDelay == nil then
-		showDelay = 0.35
-	end
-	showDelay = math.clamp(showDelay, 0, 2)
-
+	on(ui.sg.Destroying, cleanup)
+	NAlib.connect(widthConnName, { Connected = true, Disconnect = function(self) if not self.Connected then return end self.Connected = false if not dead and ui.sg.Parent then ui.sg:Destroy() else cleanup() end end })
+	if NAgui and NAgui.draggerV2 then pcall(function() drag = NAgui.draggerV2(ui.container, ui.header) end) end
 	const function showUI()
-		if shown or getCompletedFlag() then
-			return
-		end
+		if shown or complete() then return end
 		shown = true
 		ui.sg.Enabled = true
-		applyMinimized()
-
-		if not flags.minimized then
-			ui.overlay.BackgroundTransparency = 1
-			ui.container.BackgroundTransparency = 1
-			ui.container.Position = UDim2.fromScale(0.5, 0.6)
-			tween(ui.overlay, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.25})
-			tween(ui.container, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 0,
-				Position = UDim2.fromScale(0.5, 0.55)
-			})
-		else
-			ui.toast.BackgroundTransparency = 1
-			if ui.toast.Visible then
-				tween(ui.toast, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
+		showState(true)
+	end
+	const showDelay = math.clamp(tonumber(opts.showDelay) or 0.2, 0, 2)
+	if showDelay <= 0 then showUI() else threads.show = Delay(showDelay, showUI) end
+	threads.clock = Spawn(function()
+		while not dead and not closing and ui.sg.Parent do
+			if shown then
+				const value = string.format("%.1f s", os.clock() - started)
+				if ui.elapsed.Text ~= value then ui.elapsed.Text = value end
 			end
+			Wait(0.5)
 		end
-	end
-
-	ui.sg.Enabled = false
-	if showDelay <= 0 then
-		showUI()
-	else
-		Delay(showDelay, showUI)
-	end
-
-	local pulseConn
-	if Services.RunService then
-		pulseConn = NAlib.connect("NA_LoadingPulse", Services.RunService.RenderStepped:Connect(function()
-			if ui.container and ui.container.Parent then
-				cStroke.Transparency = 0.8 + math.sin(tick() * 3) * 0.05
-			else
-				if pulseConn then
-					pulseConn:Disconnect()
-				end
-			end
-		end))
-	end
-
-	if flags.autoSkip then
-		doSkip()
-	end
-
-	return ui.sg, setStatus, setPercent, ui.sg, function()
-		return getSkipFlag()
-	end, setMinimizedState
+	end)
+	if flags.autoSkip then doSkip() end
+	return ui.sg, setStatus, setPercent, ui.sg, getSkipFlag, setMinimizedState
 end
 
 NAAssetsLoading = NAAssetsLoading or {}
@@ -1803,6 +1407,7 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 	const cfg = _na_boot.splitConfig or {}
 	const currentUI = not NAAssetsLoading.uiModuleUrls[key]
 		or type(cached) == "string" and cached:find('G2L["commands_category_filter"]', 1, true) ~= nil
+			and cached:find('"RigViewport"', 1, true) ~= nil
 	if cached and (cfg.offline == true or cfg.fastStart == true and currentUI) and force ~= true then
 		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
 			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
@@ -2036,9 +1641,10 @@ local function __NA_UI_FRAME_NEW(...)
 	local __NA_UI_NOW=os.clock()
 	local __NA_PERF=type(NAStuff)=="table" and NAStuff.StartupPerformance or nil
 	local __NA_UI_FRAME_DT=type(__NA_PERF)=="table" and tonumber(__NA_PERF.lastFrameDt) or nil
-	local __NA_UI_HIGH_FPS=__NA_UI_FRAME_DT and __NA_UI_FRAME_DT>0 and __NA_UI_FRAME_DT<(1/240)
-	local __NA_UI_BATCH=__NA_UI_HIGH_FPS and 32 or 96
-	local __NA_UI_BUDGET=__NA_UI_HIGH_FPS and 0.006 or 0.012
+	local __NA_UI_LOW_END=IsOnMobile==true
+	local __NA_UI_BATCH=__NA_UI_LOW_END and 32 or 64
+	local __NA_UI_BUDGET=math.clamp((__NA_UI_FRAME_DT and __NA_UI_FRAME_DT>0 and __NA_UI_FRAME_DT or 1/60)*0.35,0.001,0.004)
+	if __NA_UI_LOW_END then __NA_UI_BUDGET=math.min(__NA_UI_BUDGET,0.002) end
 	if __NA_UI_NEW_COUNT%__NA_UI_BATCH==0 or (__NA_UI_NOW-__NA_UI_LAST_YIELD)>=__NA_UI_BUDGET then
 		local __NA_UI_CAN_YIELD=true
 		if coroutine and type(coroutine.isyieldable)=="function" then

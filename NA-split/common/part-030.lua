@@ -1411,13 +1411,15 @@ NAmanage.InitWindowTools = function()
 		if not T.previewCam or not T.previewAt then return end
 		const center, span = T.previewAt.center, T.previewAt.span
 		const angle = math.rad(T.assets.angle)
-		const offset = Vector3.new(math.sin(angle) * span, span * 0.25, math.cos(angle) * span)
+		const front = T.previewAt.front
+		const offset = front and (front * math.cos(angle) + front:Cross(Vector3.yAxis) * math.sin(angle)) * span + Vector3.yAxis * (span * 0.25) or Vector3.new(math.sin(angle) * span, span * 0.25, math.cos(angle) * span)
 		T.previewCam.CFrame = CFrame.lookAt(center + offset, center)
 	end
 	T.preview = function()
 		const w = T.wins.AssetBrowser
 		const item = T.assets.sel
 		if not item then return false, "Select an asset first." end
+		if item.kind == "Animations" then T.assets.angle = 0 end
 		T.stopPreview()
 		const ticket = T.previewId
 		if item.kind == "Images" then
@@ -1501,7 +1503,14 @@ NAmanage.InitWindowTools = function()
 			part.Parent = model model.Parent = world
 		end
 		const cf, size = model:GetBoundingBox()
-		T.previewAt = { center = cf.Position, span = math.max(size.Magnitude * 0.9, 6) }
+		const root = item.kind == "Animations" and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
+		const look = root and root.CFrame.LookVector
+		local front
+		if look then
+			const flat = Vector3.new(look.X, 0, look.Z)
+			front = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+		end
+		T.previewAt = { center = cf.Position, span = math.max(size.Magnitude * 0.9, 6), front = front }
 		T.aimPreview()
 		T.status(w.name, "Preview requested. Rotate to change the view.")
 		return true

@@ -19,14 +19,14 @@ NAmanage.InitAnimationPicker = function()
 	end
 	A.record = function(v)
 		if type(v) ~= "table" or type(v.variants) ~= "table" then return nil end
-		const out = { name = tostring(v.name or "Custom animation"):sub(1, 100), source = A.valid(v.source), variants = {} }
+		const out = { name = A.text(v.name or "Custom animation", 100), source = A.valid(v.source), variants = {} }
 		for i, row in v.variants do
 			if type(i) == "number" and i >= 1 and i <= 8 and type(row) == "table" then
 				const id = A.id(row.id)
 				if id then
 					local weight = tonumber(row.weight) or 1
 					if weight ~= weight or weight == math.huge or weight == -math.huge then weight = 1 end
-					table.insert(out.variants, { id = id, name = tostring(row.name or ("Animation"..i)):sub(1, 60), weight = math.clamp(weight, 0.001, 100) })
+					table.insert(out.variants, { id = id, name = A.text(row.name or ("Animation"..i), 60), weight = math.clamp(weight, 0.001, 100) })
 				end
 			end
 		end
@@ -36,10 +36,11 @@ NAmanage.InitAnimationPicker = function()
 		if type(readfile) ~= "function" then return end
 		for _, path in { A.path, A.path..".bak" } do
 			const ok, raw = pcall(readfile, path)
-			if ok and type(raw) == "string" and #raw < 64000 then
+			if ok and type(raw) == "string" and #raw < 524288 then
 				const good, data = pcall(Http.JSONDecode, Http, raw)
 				if good and type(data) == "table" and data.version == 1 and type(data.types) == "table" then
 					for key in names do A.over[key] = A.record(data.types[key]) end
+					A.loadExtra(data)
 					return
 				end
 			end
@@ -47,12 +48,12 @@ NAmanage.InitAnimationPicker = function()
 	end
 	A.save = function()
 		if type(writefile) ~= "function" then return false end
-		const ok, raw = pcall(Http.JSONEncode, Http, { version = 1, types = A.over })
-		if not ok then return false end
+		const ok, raw = pcall(Http.JSONEncode, Http, A.saveExtra({ version = 1, types = A.over }))
+		if not ok or #raw >= 524288 then return false end
 		if type(makefolder) == "function" then pcall(makefolder, NAfiles.NAFILEPATH or "Nameless-Admin") end
 		if type(readfile) == "function" then
 			const good, old = pcall(readfile, A.path)
-			if good and type(old) == "string" and #old < 64000 then
+			if good and type(old) == "string" and #old < 524288 then
 				const valid, prior = pcall(Http.JSONDecode, Http, old)
 				if valid and type(prior) == "table" and prior.version == 1 then pcall(writefile, A.path..".bak", old) end
 			end
@@ -60,6 +61,7 @@ NAmanage.InitAnimationPicker = function()
 		return pcall(writefile, A.path, raw)
 	end
 	A.stop = function()
+		if A.peek then A.peek.stop() end
 		A.actionTok = (A.actionTok or 0) + 1
 		if A.track then pcall(function() A.track:Stop(0.15) A.track:Destroy() end) A.track = nil end
 		if A.preview then pcall(function() A.preview:Destroy() end) A.preview = nil end
@@ -126,6 +128,7 @@ NAmanage.InitAnimationPicker = function()
 		return true
 	end
 	A.bindChar = function(char)
+		if A.char == char and A.hum and A.hum.Parent and A.animate and A.animate.Parent then return end
 		A.run("Char", function()
 			NAmanage.WaitAvatarAppearance(player, char)
 			const hum = char and (char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 8))
@@ -136,7 +139,7 @@ NAmanage.InitAnimationPicker = function()
 				A.stop() A.cancel("Restart") A.resume() A.releaseAll()
 				A.hum, A.animate, A.char = hum, animate, char
 			end
-			if next(A.over) then
+			if A.auto and next(A.over) then
 				const ok, why = A.apply()
 				if not ok then A.msg(why) end
 			end
@@ -155,10 +158,10 @@ NAmanage.InitAnimationPicker = function()
 			end
 		end
 	end
-	A.resolve = function(item, target, token)
+	A.resolve = function(item, target, token, check)
 		const out, pending, seen = {}, {}, {}
 		const function active()
-			return not A.dead and (token == nil or A.actionTok == token)
+			return not A.dead and (token == nil or A.actionTok == token) and (check == nil or check())
 		end
 		const function wanted(key)
 			return target == nil or target == "all" or key == target
@@ -260,7 +263,7 @@ NAmanage.InitAnimationPicker = function()
 		A.run("Resolve", function()
 			const ok, err = pcall(function()
 				const configs = A.resolve(item, all == true and "all" or target, token)
-				if not A.dead and A.actionTok == token then fn(configs, target) end
+				if not A.dead and A.actionTok == token then fn(configs, target, item) end
 			end)
 			A.resolving = false
 			if not ok and not A.dead then A.msg(tostring(err)) end
@@ -268,7 +271,7 @@ NAmanage.InitAnimationPicker = function()
 		return true
 	end
 	A.use = function(all)
-		return A.work(function(configs, target)
+		return A.work(function(configs, target, item)
 			local count = 0
 			const old = table.clone(A.over)
 			for key, record in configs do
@@ -277,32 +280,13 @@ NAmanage.InitAnimationPicker = function()
 			if count == 0 then A.msg("This selection has no "..(names[target] or target).." animation.") return end
 			const ok, why = A.apply()
 			if not ok then A.over = old A.msg(why) return end
-			const saved = A.save()
+			const saved = A.remember(item)
 			A.refresh()
 			A.msg("Applied "..count.." animation type"..(count == 1 and "" or "s")..(saved and ". Saved for startup and respawn." or ". File saving is unavailable."))
 		end, all)
 	end
 	A.play = function()
-		return A.work(function(configs, target)
-			local record = configs[target] or (target == "all" and (configs.idle or configs.run or configs.walk))
-			if not record and target == "all" then for _, row in configs do record = row break end end
-			if not record then A.msg("This selection has no "..(names[target] or target).." animation.") return end
-			const ready, why = A.rig()
-			if not ready then A.msg(why) return end
-			A.stop()
-			const animator = A.hum:FindFirstChildOfClass("Animator")
-			if not animator then A.msg("Your Animator is still loading.") return end
-			const anim = Instance.new("Animation")
-			anim.AnimationId = "rbxassetid://"..record.variants[1].id
-			A.preview = anim
-			const ok, track = pcall(animator.LoadAnimation, animator, anim)
-			if not ok then A.stop() A.msg(tostring(track)) return end
-			A.track = track
-			track.Priority = Enum.AnimationPriority.Action
-			track.Looped = true
-			track:Play(0.15)
-			A.msg("Previewing "..record.name..". Stop ends the preview.")
-		end)
+		return A.peekPlay()
 	end
 	A.reset = function(all)
 		A.stop()
@@ -329,8 +313,91 @@ NAmanage.InitAnimationPicker = function()
 		A.actions[2].Text = A.target == "all" and "Apply all" or "Apply type"
 		A.paint()
 	end
+	A.copySet = function(raw)
+		if type(raw) ~= "table" then return nil end
+		const out = {}
+		for key in names do out[key] = A.record(raw[key]) end
+		return out
+	end
+	A.useSet = function(raw)
+		const set = A.copySet(raw)
+		if not set then A.msg("This setup has no valid animations.") return false end
+		const old = A.over
+		A.over = set
+		const ok, why = A.apply()
+		if not ok then A.over = old A.msg(why) return false end
+		A.save() A.refresh()
+		return true
+	end
+	A.packCache = {}
+	A.findPack = function(name)
+		if A.packCache[name] then return A.packCache[name] end
+		const params = CatalogSearchParams.new()
+		params.BundleTypes = { Enum.BundleType.Animations }
+		params.SearchKeyword, params.Limit, params.CreatorName = name, 10, "Roblox"
+		const pages = AES:SearchCatalogAsync(params)
+		local found
+		for _, row in pages:GetCurrentPage() do
+			if tostring(row.Name):lower():find(name:lower(), 1, true) then
+				found = A.item(row)
+				if found then found.bundle = true found.items = row.BundledItems break end
+			end
+		end
+		pages:Destroy()
+		if not found then error("Couldn't find the "..name.." animation pack. Try again later.", 0) end
+		A.packCache[name] = found
+		return found
+	end
+	A.combo = function(row)
+		if A.resolving then A.msg("Wait for the current animation to load.") return end
+		const ready, why = A.rig()
+		if not ready then A.msg(why) return end
+		A.actionTok = (A.actionTok or 0) + 1
+		const token = A.actionTok
+		A.resolving = true
+		A.msg("Building "..row.name.."...")
+		A.run("Resolve", function()
+			const ok, err = pcall(function()
+				const packs, set = {}, {}
+				for key, pack in row.types do
+					if A.dead or A.actionTok ~= token then return end
+					if not packs[pack] then packs[pack] = A.resolve(A.findPack(pack), "all", token) end
+					if A.dead or A.actionTok ~= token then return end
+					const record = packs[pack][key]
+					if not record then error(pack.." has no "..(names[key] or key).." animation.", 0) end
+					set[key] = record
+					task.wait()
+				end
+				if not A.dead and A.actionTok == token and A.useSet(set) then A.msg(row.name.." applied. Save it with your own name to keep a copy.") end
+			end)
+			A.resolving = false
+			if not ok and not A.dead then A.msg(tostring(err)) end
+		end)
+	end
 	NAmanage.BindAvatarPickerUI(A, {
 		key = "AnimationPicker", title = "Animation Picker", choices = #keys,
+		target = function() return A.target end,
+		preview = function(item, active) return A.resolve(item, "all", nil, active) end,
+		clipName = function(key) return names[key] or key end,
+		cleanSet = A.copySet, capture = function() return A.copySet(A.over) end, restoreSet = A.useSet,
+		bind = function() if player.Character then A.bindChar(player.Character) end end,
+		accept = function(item) return A.mode == "Packs" and item.bundle or A.mode ~= "Packs" and not item.bundle and (A.target == "all" or item.assetType == types[A.target]) end,
+		recommend = function(item)
+			if A.mode == "Packs" and item and item.bundle then return AES:GetRecommendedBundlesAsync(item.id) end
+			if A.mode ~= "Packs" then return AES:GetRecommendedAssetsAsync(Enum.AvatarAssetType[types[A.target] or "IdleAnimation"], item and not item.bundle and item.id or 0) end
+			const params = CatalogSearchParams.new()
+			params.BundleTypes, params.SortType, params.Limit = { Enum.BundleType.Animations }, Enum.CatalogSortType.MostFavorited, 30
+			const pages = AES:SearchCatalogAsync(params)
+			const rows = pages:GetCurrentPage()
+			pages:Destroy()
+			return rows
+		end,
+		combos = {
+			{ name = "Agile", types = { idle = "Stylish", walk = "Ninja", run = "Ninja", jump = "Ninja", fall = "Ninja", climb = "Ninja", swim = "Ninja", swimidle = "Ninja" } },
+			{ name = "Relaxed", types = { idle = "Stylish", walk = "Stylish", run = "Bubbly", jump = "Bubbly", fall = "Stylish", climb = "Stylish", swim = "Stylish", swimidle = "Stylish" } },
+			{ name = "Mechanical", types = { idle = "Robot", walk = "Robot", run = "Robot", climb = "Robot", jump = "Levitation", fall = "Levitation", swim = "Levitation", swimidle = "Levitation" } },
+		},
+		combo = A.combo,
 		filter = function() return A.mode..":"..(A.mode == "Packs" and "all" or A.target) end,
 		params = function(params)
 			if A.mode == "Packs" then params.BundleTypes = { Enum.BundleType.Animations }
@@ -349,7 +416,7 @@ NAmanage.InitAnimationPicker = function()
 		end,
 		item = function(row)
 			const item = A.item(row)
-			if item then item.bundle = A.mode == "Packs" item.items = row.BundledItems item.assetType = row.AssetType end
+			if item then item.bundle = A.mode == "Packs" item.items = row.BundledItems item.assetType = row.AssetType or item.assetType or (A.mode ~= "Packs" and types[A.target] or nil) end
 			return item
 		end,
 		choose = function(i)
@@ -369,7 +436,7 @@ NAmanage.InitAnimationPicker = function()
 		A.stop() A.cancel("Restart") A.resume()
 		const changed = A.releaseAll()
 		if changed then A.restart() end
-		for key in A.jobs do if key ~= "Resolve" and key ~= "Restart" then A.cancel(key) end end
+		for key in A.jobs do if key ~= "Resolve" and key ~= "Restart" and key ~= "Query" then A.cancel(key) end end
 		A.unbindUI()
 		local groups = {}
 		for key in A.bags do table.insert(groups, key) end
@@ -379,8 +446,8 @@ NAmanage.InitAnimationPicker = function()
 		if A.life then A.life.Connected = false end
 	end
 	A.load()
-	A.on("Life", player.CharacterAdded, A.bindChar)
-	A.on("Life", player.CharacterAppearanceLoaded, A.bindChar)
+	A.on("Life", player.CharacterAdded, function(char) if A.activated or A.auto and next(A.over) then A.bindChar(char) end end)
+	A.on("Life", player.CharacterAppearanceLoaded, function(char) if A.activated or A.auto and next(A.over) then A.bindChar(char) end end)
 	A.on("Life", player.CharacterRemoving, function(char)
 		if A.char == char then
 			A.stop() A.cancel("Char") A.cancel("Restart") A.resume() A.releaseAll()
@@ -390,13 +457,13 @@ NAmanage.InitAnimationPicker = function()
 	A.on("Life", NAStuff.NASCREENGUI.Destroying, A.destroy)
 	A.life = { Connected = true, Disconnect = function(self) self.Connected = false A.destroy() end }
 	NAlib.connect("NAAnimationPicker", A.life)
-	if player.Character then A.bindChar(player.Character) end
+	if player.Character and A.auto and next(A.over) then A.bindChar(player.Character) end
 	return A
 end
 
 NAmanage.HasAnimationPickerSettings = function()
 	const picker = NAStuff.AnimationPicker
-	return picker and not picker.dead and next(picker.over) ~= nil or false
+	return picker and not picker.dead and ((picker.auto and next(picker.over) ~= nil) or next(picker.owned) ~= nil) or false
 end
 
 NAmanage.OpenAnimationPicker = function(force)

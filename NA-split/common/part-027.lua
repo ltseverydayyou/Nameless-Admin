@@ -7047,7 +7047,7 @@ if not table.find(NAmanage.WindowAppearance.targetKeys, "PurchaseFrame") then
 	NAmanage.WindowAppearance.targetKeys[#NAmanage.WindowAppearance.targetKeys + 1] = "PurchaseFrame"
 end
 
-for _, key in { "EmotePickerFrame", "AnimationPickerFrame" } do
+for _, key in { "EmotePickerFrame", "AnimationPickerFrame", "EmotePreviewFrame", "AnimationPreviewFrame" } do
 	if not table.find(NAmanage.WindowAppearance.targetKeys, key) then table.insert(NAmanage.WindowAppearance.targetKeys, key) end
 end
 
@@ -7967,7 +7967,7 @@ NAgui.applyMainColorToRegisteredStrokes=function(color)
 			if typeof(stroke) == "Instance" and stroke:IsA("UIStroke") and stroke.Parent then
 				writeIdx += 1
 				list[writeIdx] = stroke
-				stroke.Color = color
+				if stroke.Color ~= color then stroke.Color = color end
 			end
 		end
 		for i = writeIdx + 1, #list do
@@ -7978,7 +7978,7 @@ NAgui.applyMainColorToRegisteredStrokes=function(color)
 		for i = 1, #list do
 			const stroke = list[i]
 			if typeof(stroke) == "Instance" and stroke:IsA("UIStroke") then
-				stroke.Color = color
+				if stroke.Color ~= color then stroke.Color = color end
 			end
 		end
 	end
@@ -8004,7 +8004,7 @@ NAgui.applyMainColorToAccentSurfaces=function(color)
 		if typeof(item) == "Instance" and item:IsA("GuiObject") and item.Parent then
 			writeIndex += 1
 			NAStuff.WindowAccentSurfaces[writeIndex] = item
-			item.BackgroundColor3 = color
+			if item.BackgroundColor3 ~= color then item.BackgroundColor3 = color end
 		end
 	end
 	for i = writeIndex + 1, #NAStuff.WindowAccentSurfaces do

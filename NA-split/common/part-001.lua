@@ -3189,7 +3189,7 @@ NAmanage.InstallUIVisibilityOptimizer = NAmanage.InstallUIVisibilityOptimizer or
 	if not NAUIMANAGER or NAmanage._uiVisOptInstalled then return end
 	NAmanage._uiVisOptInstalled = true
 	NAmanage._uiVisibilityConns = NAmanage._uiVisibilityConns or {}
-	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","PurchaseFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame","ActionRecorderFrame","InteractionBrowserFrame","GameProfilesFrame","AssetBrowserFrame","EmotePickerFrame","AnimationPickerFrame"} do
+	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","PurchaseFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame","ActionRecorderFrame","InteractionBrowserFrame","GameProfilesFrame","AssetBrowserFrame","EmotePickerFrame","AnimationPickerFrame","EmotePreviewFrame","AnimationPreviewFrame"} do
 		const frame = NAUIMANAGER[name]
 		if typeof(frame) == "Instance" and frame.GetPropertyChangedSignal then
 			const function sync()

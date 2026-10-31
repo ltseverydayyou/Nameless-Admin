@@ -4702,7 +4702,7 @@ end
 
 NAmanage.clampNumber=function(value, minValue, maxValue, fallback)
 	local n = tonumber(value)
-	if n == nil then return fallback end
+	if n == nil or n ~= n or n == math.huge or n == -math.huge then return fallback end
 	if minValue and n < minValue then n = minValue end
 	if maxValue and n > maxValue then n = maxValue end
 	return n
@@ -5158,9 +5158,14 @@ NAmanage._loaderQueueProfile = NAmanage._loaderQueueProfile or function()
 	const configuredSpacing = tonumber(NAStuff and NAStuff.LoaderLaunchSpacing)
 	const lowEnd = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
 	const building = NAStuff.SettingsBuildRunning == true
-	const maxRunning = building and 1 or math.clamp(math.floor(configuredMax or (lowEnd and 2 or 4)), 1, 16)
+	const perf = NAStuff.StartupPerformance
+	const dt = type(perf) == "table" and perf.finished ~= true and tonumber(perf.lastFrameDt) or 0
+	const now = os.clock()
+	if dt and dt > 0.035 then NAmanage._loaderCoolUntil = now + 0.15 end
+	const cooling = now < (NAmanage._loaderCoolUntil or 0)
+	const maxRunning = (building or cooling) and 1 or math.clamp(math.floor(configuredMax or (lowEnd and 2 or 4)), 1, 16)
 	const maxHeavy = building and 0 or math.clamp(math.floor(configuredHeavy or 1), 1, maxRunning)
-	const launchSpacing = math.max(0, configuredSpacing ~= nil and configuredSpacing or (lowEnd and 0.04 or 0.02))
+	const launchSpacing = math.max(cooling and 0.05 or 0, configuredSpacing ~= nil and configuredSpacing or (lowEnd and 0.04 or 0.02))
 	return maxRunning, maxHeavy, launchSpacing
 end
 

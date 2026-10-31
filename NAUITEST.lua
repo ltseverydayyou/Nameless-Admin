@@ -6891,7 +6891,7 @@ do
 	} do
 		const win = G2L["1"]:FindFirstChild("Notepad"):Clone()
 		win.Name = data[1]
-		win.Size = UDim2.fromOffset(680, 560)
+		win.Size = UDim2.fromOffset(680, 600)
 		win.Position = UDim2.fromScale(0.5, 0.5)
 		win.AnchorPoint = Vector2.new(0.5, 0.5)
 		win.Visible = false
@@ -6934,13 +6934,19 @@ do
 			btn.Position = UDim2.new(1, i == 1 and -100 or -48, 0, 29)
 			btn.Size = UDim2.fromOffset(48, 22)
 		end
+		const filters = make("Frame", body, "Filters", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 24), ZIndex = 6 })
+		for i, row in { { "Source", "Catalog" }, { "Sale", "All items" }, { "Sort", "Relevant" }, { "Cost", "Any price" } } do
+			const btn = text(filters, row[1], row[2], "TextButton")
+			btn.Position = UDim2.new((i - 1) / 4, 0, 0, 0)
+			btn.Size = UDim2.new(0.25, -4, 0, 23)
+		end
 		const list = make("ScrollingFrame", body, "Results", {
 			BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = accent,
 			AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y,
-			Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -184), ZIndex = 6,
+			Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 1, -268), ZIndex = 6,
 		})
 		make("UIGridLayout", list, "Grid", { CellSize = UDim2.new(0.25, -6, 0, 90), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-		const controls = make("Frame", body, "Controls", { BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -122), Size = UDim2.new(1, 0, 0, 122), ZIndex = 6 })
+		const controls = make("ScrollingFrame", body, "Controls", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = accent, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.new(0, 0, 1, -122), Size = UDim2.new(1, 0, 0, 122), ZIndex = 6 })
 		const selected = text(controls, "Selected", "Select an item")
 		selected.TextXAlignment = Enum.TextXAlignment.Left
 		selected.Size = UDim2.new(1, 0, 0, 16)
@@ -6949,19 +6955,110 @@ do
 		const info = text(controls, "Current", "")
 		info.TextXAlignment = Enum.TextXAlignment.Left
 		for i, label in data[4] do text(controls, "Action"..i, label, "TextButton") end
+		for _, row in { { "Favorite", "☆ Favorite" }, { "SavedSets", "Saved setups" }, { "Density", "Compact cards" } } do text(controls, row[1], row[2], "TextButton") end
+		const saved = make("ScrollingFrame", body, "Saved", {
+			Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 1, -54), BackgroundColor3 = Color3.fromRGB(21, 22, 30),
+			BackgroundTransparency = 0, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = accent,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y, Visible = false, ZIndex = 16,
+		})
+		make("UICorner", saved, "Corner", { CornerRadius = UDim.new(0, 6) })
+		make("UIPadding", saved, "Pad", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
+		make("UIListLayout", saved, "Layout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+		const head = make("Frame", saved, "Header", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 26), LayoutOrder = 1, ZIndex = 17 })
+		const label = text(head, "Title", data[1] == "EmotePicker" and "Saved wheels" or "Saved animation sets")
+		label.TextXAlignment, label.TextSize, label.Size = Enum.TextXAlignment.Left, 14, UDim2.new(1, -64, 1, 0)
+		const close = text(head, "Close", "Back", "TextButton")
+		close.Position, close.Size = UDim2.new(1, -58, 0, 0), UDim2.fromOffset(58, 26)
+		const setName = text(saved, "SetName", "Name this setup", "TextBox")
+		setName.LayoutOrder, setName.Size = 2, UDim2.new(1, -4, 0, 28)
+		const setList = make("ScrollingFrame", saved, "List", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -4, 0, 126), AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = accent, LayoutOrder = 3, ZIndex = 17 })
+		make("UIListLayout", setList, "Layout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+		const template = text(saved, "Template", "Saved setup", "TextButton")
+		template.Visible, template.Size, template.ZIndex = false, UDim2.new(1, -4, 0, 26), 18
+		const setActions = make("Frame", saved, "Actions", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 26), LayoutOrder = 4, ZIndex = 17 })
+		for i, row in { { "Save", "Save current" }, { "Apply", "Apply setup" }, { "Delete", "Delete setup" } } do
+			const btn = text(setActions, row[1], row[2], "TextButton")
+			btn.Position, btn.Size = UDim2.new((i - 1) / 3, 0, 0, 0), UDim2.new(1 / 3, -4, 1, 0)
+		end
+		const heading = text(saved, "Heading", "Try a combo")
+		heading.LayoutOrder, heading.TextXAlignment = 5, Enum.TextXAlignment.Left
+		const combos = make("Frame", saved, "Combos", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 26), LayoutOrder = 6, ZIndex = 17 })
+		for i = 1, 3 do
+			const btn = text(combos, "Combo"..i, "Combo "..i, "TextButton")
+			btn.Position, btn.Size = UDim2.new((i - 1) / 3, 0, 0, 0), UDim2.new(1 / 3, -4, 1, 0)
+		end
+		const prefs = make("Frame", saved, "Prefs", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, 26), LayoutOrder = 7, ZIndex = 17 })
+		for i, row in { { "Auto", "Apply on respawn: on" }, { "Speed", "Preview speed: 1×" } } do
+			const btn = text(prefs, row[1], row[2], "TextButton")
+			btn.Position, btn.Size = UDim2.new((i - 1) / 2, 0, 0, 0), UDim2.new(0.5, -4, 1, 0)
+		end
+		const help = text(saved, "Help", "Use the same name to update a setup. Favorites, setups and preferences save on this device.")
+		help.LayoutOrder, help.Size, help.TextWrapped, help.TextTruncate = 8, UDim2.new(1, -4, 0, 32), true, Enum.TextTruncate.None
+		for _, obj in saved:GetDescendants() do if obj:IsA("GuiObject") then obj.ZIndex = (obj:IsA("TextButton") or obj:IsA("TextBox")) and 19 or 18 end end
 		const templates = make("Folder", win, "Templates", {})
 		const card = text(templates, "Card", "", "TextButton")
 		card.Visible = false
 		card.Size = UDim2.fromOffset(90, 90)
-		make("ImageLabel", card, "Preview", { BackgroundTransparency = 1, Image = "", Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -30), ScaleType = Enum.ScaleType.Fit, ZIndex = 8 })
+		make("ImageLabel", card, "Preview", { BackgroundTransparency = 1, Image = "", Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -46), ScaleType = Enum.ScaleType.Fit, ZIndex = 8 })
 		const name = text(card, "ItemName", "Item")
-		name.Position = UDim2.new(0, 4, 1, -26)
+		name.Position = UDim2.new(0, 4, 1, -42)
 		name.Size = UDim2.new(1, -8, 0, 24)
 		name.TextWrapped = true
 		name.TextTruncate = Enum.TextTruncate.None
 		name.ZIndex = 8
+		const price = text(card, "Price", "")
+		price.Position, price.Size = UDim2.new(0, 4, 1, -17), UDim2.new(1, -8, 0, 14)
+		price.TextSize, price.TextColor3, price.ZIndex = 10, Color3.fromRGB(190, 192, 205), 8
+		const favorite = text(card, "Favorite", "☆", "TextButton")
+		favorite.Position, favorite.Size, favorite.TextSize, favorite.ZIndex = UDim2.new(1, -24, 0, 2), UDim2.fromOffset(22, 22), 18, 10
+		favorite.BackgroundTransparency = 0.15
 		for _, obj in win:GetDescendants() do if obj:IsA("UICorner") then obj.CornerRadius = UDim.new(0, 6) end end
 		win.Parent = G2L["1"]
+		if data[1] == "EmotePicker" then
+			selected.Size = UDim2.new(1, -78, 0, 18)
+			const btn = text(controls, "Preview", "Preview", "TextButton")
+			btn.Position, btn.Size = UDim2.new(1, -72, 0, 0), UDim2.fromOffset(72, 18)
+			btn.Active, btn.AutoButtonColor, btn.TextTransparency = false, false, 0.5
+		end
+		const peek = G2L["1"]:FindFirstChild("Notepad"):Clone()
+		peek.Name = data[1]:gsub("Picker$", "Preview")
+		peek.Size, peek.Position, peek.AnchorPoint = UDim2.fromOffset(320, 470), UDim2.fromScale(0.5, 0.5), Vector2.zero
+		peek.Visible, peek.ZIndex = false, 3
+		for _, obj in peek:GetChildren() do
+			if obj.Name ~= "Topbar" and obj.Name ~= "Container" and obj.Name ~= "NAWindowBackground" and not obj:IsA("UICorner") and not obj:IsA("UIStroke") and not obj:IsA("UIGradient") then obj:Destroy() end
+		end
+		const bar = peek.Topbar
+		bar.Size, bar.Active, bar.ZIndex = UDim2.new(1, 0, 0, 36), true, 4
+		bar.Title.Text = data[1] == "EmotePicker" and "Emote preview" or "Animation preview"
+		bar.Title.TextWrapped, bar.Title.Size = false, UDim2.new(1, -44, 1, 0)
+		for _, obj in bar:GetDescendants() do
+			if obj.Name == "Minimize" or obj.Name == "Maximize" then obj:Destroy()
+			elseif obj:IsA("GuiObject") then obj.ZIndex = 5 end
+		end
+		const pane = peek.Container
+		pane:ClearAllChildren()
+		pane.AnchorPoint, pane.Position, pane.Size = Vector2.zero, UDim2.fromOffset(8, 42), UDim2.new(1, -16, 1, -50)
+		pane.BackgroundTransparency, pane.Visible, pane.ZIndex = 1, true, 5
+		const title = text(pane, "ItemName", "Select an item")
+		title.Size, title.TextXAlignment = UDim2.new(1, 0, 0, 20), Enum.TextXAlignment.Left
+		const clip = text(pane, "Clip", "Animation type", "TextButton")
+		clip.Position, clip.Size = UDim2.fromOffset(0, 24), UDim2.new(1, 0, 0, 22)
+		clip.Active, clip.AutoButtonColor = false, false
+		const view = make("ViewportFrame", pane, "RigViewport", {
+			Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -154), BackgroundTransparency = 1,
+			BorderSizePixel = 0, Ambient = Color3.fromRGB(180, 180, 195), LightColor = Color3.fromRGB(255, 255, 255),
+			LightDirection = Vector3.new(-1, -0.7, -1), Active = true, ZIndex = 7,
+		})
+		const note = text(pane, "Status", "Press Preview to view your selection")
+		note.Position, note.Size, note.TextSize = UDim2.new(0, 0, 1, -98), UDim2.new(1, 0, 0, 30), 10
+		note.TextWrapped, note.TextTruncate = true, Enum.TextTruncate.None
+		for i, row in { { "Left", "↶ Left" }, { "Front", "Front" }, { "Right", "Right ↷" }, { "Spin", "Spin: off" }, { "Speed", "1× speed" }, { "Pause", "Pause" } } do
+			const btn = text(pane, row[1], row[2], "TextButton")
+			btn.Position = UDim2.new(((i - 1) % 3) / 3, 0, 1, -62 + math.floor((i - 1) / 3) * 32)
+			btn.Size = UDim2.new(1 / 3, -3, 0, 26)
+		end
+		for _, obj in peek:GetDescendants() do if obj:IsA("UICorner") then obj.CornerRadius = UDim.new(0, 6) end end
+		peek.Parent = G2L["1"]
 	end
 end
 
