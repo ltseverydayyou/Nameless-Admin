@@ -1215,25 +1215,25 @@ originalIO.runNACHAT=function()
 				end
 			end
 		end
-		local groupRecords = {}
-		local groupButton = nil
-		local groupPopup = nil
-		local groupListFrame = nil
-		local groupNameInput = nil
-		local groupInviteInput = nil
-		local groupInviteButton = nil
-		local groupLeaveButton = nil
-		local groupInvitePrompt = nil
-		local groupInvitePromptTitle = nil
-		local groupInvitePromptText = nil
-		local groupInviteAcceptButton = nil
-		local groupInviteDeclineButton = nil
-		local pendingGroupInvites = {}
-		local pendingGroupInviteOrder = {}
-		local activeGroupInviteId = nil
-		local switchConversation
-		local refreshGroupPicker
-		local refreshGroupInvitePrompt
+		NAChat.groupRecords = {}
+		NAChat.groupButton = nil
+		NAChat.groupPopup = nil
+		NAChat.groupListFrame = nil
+		NAChat.groupNameInput = nil
+		NAChat.groupInviteInput = nil
+		NAChat.groupInviteButton = nil
+		NAChat.groupLeaveButton = nil
+		NAChat.groupInvitePrompt = nil
+		NAChat.groupInvitePromptTitle = nil
+		NAChat.groupInvitePromptText = nil
+		NAChat.groupInviteAcceptButton = nil
+		NAChat.groupInviteDeclineButton = nil
+		NAChat.pendingGroupInvites = {}
+		NAChat.pendingGroupInviteOrder = {}
+		NAChat.activeGroupInviteId = nil
+		NAChat.switchConversation = nil
+		NAChat.refreshGroupPicker = nil
+		NAChat.refreshGroupInvitePrompt = nil
 		local function isChatUiSuppressed()
 			return NAChat.isHidden and not NAChat.serverIsAdmin
 		end
@@ -1307,8 +1307,8 @@ originalIO.runNACHAT=function()
 			return distanceFromBottom <= threshold
 		end
 
-		local scrollSt = setmetatable({}, { __mode = "k" })
-		local scrollToBottomSoon
+		NAChat.scrollSt = setmetatable({}, { __mode = "k" })
+		NAChat.scrollToBottomSoon = nil
 
 		local function bindAutoScroll(sf, layout)
 			if not sf or not layout or sf:GetAttribute("NAChatAutoBound") then
@@ -1316,7 +1316,7 @@ originalIO.runNACHAT=function()
 			end
 			sf:SetAttribute("NAChatAutoBound", true)
 
-			scrollSt[sf] = { locked = false, pending = false, prog = false }
+			NAChat.scrollSt[sf] = { locked = false, pending = false, prog = false }
 
 			local function upd()
 				if sf:GetAttribute("NAManualCanvasSize") == true or not (sf and sf.Parent and layout and layout.Parent) then
@@ -1330,9 +1330,9 @@ originalIO.runNACHAT=function()
 				if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
 					NAmanage.CustomScroll.refreshByTarget(sf)
 				end
-				local st = scrollSt[sf]
-				if st and not st.locked and scrollToBottomSoon then
-					scrollToBottomSoon(sf)
+				local st = NAChat.scrollSt[sf]
+				if st and not st.locked and NAChat.scrollToBottomSoon then
+					NAChat.scrollToBottomSoon(sf)
 				end
 			end
 
@@ -1340,7 +1340,7 @@ originalIO.runNACHAT=function()
 			layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(upd)
 
 			sf:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-				local st = scrollSt[sf]
+				local st = NAChat.scrollSt[sf]
 				if not st or st.prog then
 					return
 				end
@@ -1358,7 +1358,7 @@ originalIO.runNACHAT=function()
 		end
 
 		local function canAutoScroll(sf)
-			local st = sf and scrollSt[sf]
+			local st = sf and NAChat.scrollSt[sf]
 			return not (st and st.locked)
 		end
 
@@ -1367,7 +1367,7 @@ originalIO.runNACHAT=function()
 				return
 			end
 
-			local st = scrollSt[scrollFrame]
+			local st = NAChat.scrollSt[scrollFrame]
 			if st then
 				st.prog = true
 			end
@@ -1386,12 +1386,12 @@ originalIO.runNACHAT=function()
 			end
 		end
 
-		scrollToBottomSoon = function(scrollFrame)
+		NAChat.scrollToBottomSoon = function(scrollFrame)
 			if not scrollFrame or not canAutoScroll(scrollFrame) then
 				return
 			end
 
-			local st = scrollSt[scrollFrame]
+			local st = NAChat.scrollSt[scrollFrame]
 			if st and st.pending then
 				return
 			end
@@ -1443,27 +1443,27 @@ originalIO.runNACHAT=function()
 			end)
 		end
 		originalIO.NAChatAuto = originalIO.NAChatAuto or {}
-		originalIO.NAChatAuto.botSoon = scrollToBottomSoon
-		local permanentFailureReason = nil
-		local usersUpdateGeneration = 0
-		local usersFetchInFlight = false
-		local userSearchTerm = ""
-		local serverUsers = {}
-		local serverUsersInit = false
-		local serverJoinNoticeAt = {}
-		local serverUserMissingAt = {}
-		local lastUserSig = nil
-		local lastUsersUpdateAt = 0
-		local userFrames = {}
-		local userFrameState = {}
-		local usersViewCache = {
+		originalIO.NAChatAuto.botSoon = NAChat.scrollToBottomSoon
+		NAChat.permanentFailureReason = nil
+		NAChat.usersUpdateGeneration = 0
+		NAChat.usersFetchInFlight = false
+		NAChat.userSearchTerm = ""
+		NAChat.serverUsers = {}
+		NAChat.serverUsersInit = false
+		NAChat.serverJoinNoticeAt = {}
+		NAChat.serverUserMissingAt = {}
+		NAChat.lastUserSig = nil
+		NAChat.lastUsersUpdateAt = 0
+		NAChat.userFrames = {}
+		NAChat.userFrameState = {}
+		NAChat.usersViewCache = {
 			source = nil,
 			search = nil,
 			rows = {},
 			present = {},
 			dirty = true,
 		}
-		local usersViewportQueued = false
+		NAChat.usersViewportQueued = false
 
 		local STATUS_COLORS = {
 			ok = Color3.fromRGB(120, 200, 140),
@@ -1472,20 +1472,20 @@ originalIO.runNACHAT=function()
 			blue = Color3.fromRGB(120, 170, 255)
 		}
 
-		local typingUsersByName = {}
-		local typingUsersById = {}
-		local verifiedNameCache = {}
-		local verifiedNameFetchInFlight = {}
-		local queuedUsersRefresh = false
-		local queuedStatusRefresh = false
-		local mutedUsers = {}
-		local clearDMTarget
-		local mentionCooldowns = {}
-		local bannedFromChat = false
-		local banNoticeShown = false
-		local muteUntil = nil
-		local muteReason = nil
-		local muteCountdownActive = false
+		NAChat.typingUsersByName = {}
+		NAChat.typingUsersById = {}
+		NAChat.verifiedNameCache = {}
+		NAChat.verifiedNameFetchInFlight = {}
+		NAChat.queuedUsersRefresh = false
+		NAChat.queuedStatusRefresh = false
+		NAChat.mutedUsers = {}
+		NAChat.clearDMTarget = nil
+		NAChat.mentionCooldowns = {}
+		NAChat.bannedFromChat = false
+		NAChat.banNoticeShown = false
+		NAChat.muteUntil = nil
+		NAChat.muteReason = nil
+		NAChat.muteCountdownActive = false
 
 		local function formatDurationSeconds(seconds)
 			local s = math.max(0, math.floor(tonumber(seconds) or 0))
@@ -1503,16 +1503,16 @@ originalIO.runNACHAT=function()
 		end
 
 		local function getMuteRemainingSeconds()
-			if type(muteUntil) ~= "number" then
+			if type(NAChat.muteUntil) ~= "number" then
 				return nil
 			end
 			local now = os.time()
-			if now >= muteUntil then
-				muteUntil = nil
-				muteReason = nil
+			if now >= NAChat.muteUntil then
+				NAChat.muteUntil = nil
+				NAChat.muteReason = nil
 				return nil
 			end
-			return muteUntil - now
+			return NAChat.muteUntil - now
 		end
 
 		local function isMuteMessage(text)
@@ -1521,13 +1521,13 @@ originalIO.runNACHAT=function()
 		end
 
 		local function ensureMuteCountdown()
-			if muteCountdownActive then
+			if NAChat.muteCountdownActive then
 				return
 			end
 			if not getMuteRemainingSeconds() then
 				return
 			end
-			muteCountdownActive = true
+			NAChat.muteCountdownActive = true
 			Spawn(function()
 				while true do
 					local left = getMuteRemainingSeconds()
@@ -1537,7 +1537,7 @@ originalIO.runNACHAT=function()
 					refreshStatus()
 					Wait(1)
 				end
-				muteCountdownActive = false
+				NAChat.muteCountdownActive = false
 				refreshStatus()
 			end)
 		end
@@ -1553,10 +1553,10 @@ originalIO.runNACHAT=function()
 		end
 
 		local function markBannedState()
-			if bannedFromChat then
+			if NAChat.bannedFromChat then
 				return
 			end
-			bannedFromChat = true
+			NAChat.bannedFromChat = true
 			NAChat.bannedFromChat = true
 			originalIO.setStatus("NA Chat: Banned", STATUS_COLORS.err)
 		end
@@ -1585,39 +1585,39 @@ originalIO.runNACHAT=function()
 		end
 
 		local function queueUsersListRefresh()
-			usersViewCache.dirty = true
-			usersViewCache.pending = true
-			usersUpdateGeneration += 1
-			if queuedUsersRefresh or usersViewportQueued or usersViewCache.rendering then return end
-			queuedUsersRefresh = true
+			NAChat.usersViewCache.dirty = true
+			NAChat.usersViewCache.pending = true
+			NAChat.usersUpdateGeneration += 1
+			if NAChat.queuedUsersRefresh or NAChat.usersViewportQueued or NAChat.usersViewCache.rendering then return end
+			NAChat.queuedUsersRefresh = true
 			Defer(function()
-				usersViewCache.pending = false
+				NAChat.usersViewCache.pending = false
 				if type(updateUsersList)=="function" and not isChatUiSuppressed() and NAChat.activeTab=="users" then updateUsersList(NAChat.users or {}) end
-				queuedUsersRefresh = false
-				if usersViewCache.pending then queueUsersListRefresh() end
+				NAChat.queuedUsersRefresh = false
+				if NAChat.usersViewCache.pending then queueUsersListRefresh() end
 			end)
 		end
 
 		local function queueUsersViewportRefresh()
-			usersViewCache.pending = true
-			usersUpdateGeneration += 1
-			if queuedUsersRefresh or usersViewportQueued or usersViewCache.rendering then return end
-			usersViewportQueued = true
+			NAChat.usersViewCache.pending = true
+			NAChat.usersUpdateGeneration += 1
+			if NAChat.queuedUsersRefresh or NAChat.usersViewportQueued or NAChat.usersViewCache.rendering then return end
+			NAChat.usersViewportQueued = true
 			Defer(function()
-				usersViewCache.pending = false
+				NAChat.usersViewCache.pending = false
 				if type(updateUsersList)=="function" and not isChatUiSuppressed() and NAChat.activeTab=="users" then updateUsersList(NAChat.users or {}) end
-				usersViewportQueued = false
-				if usersViewCache.pending then queueUsersViewportRefresh() end
+				NAChat.usersViewportQueued = false
+				if NAChat.usersViewCache.pending then queueUsersViewportRefresh() end
 			end)
 		end
 
 		local function queueStatusLabelRefresh()
-			if queuedStatusRefresh then
+			if NAChat.queuedStatusRefresh then
 				return
 			end
-			queuedStatusRefresh = true
+			NAChat.queuedStatusRefresh = true
 			Delay(0.1, function()
-				queuedStatusRefresh = false
+				NAChat.queuedStatusRefresh = false
 				if type(updateStatusLabel) == "function" then
 					updateStatusLabel()
 				end
@@ -1628,7 +1628,7 @@ originalIO.runNACHAT=function()
 			if type(userId) ~= "number" then
 				return nil
 			end
-			local cached = verifiedNameCache[userId]
+			local cached = NAChat.verifiedNameCache[userId]
 			if type(cached) == "string" and cached ~= "" then
 				return cached
 			end
@@ -1642,18 +1642,18 @@ originalIO.runNACHAT=function()
 			if getVerifiedUsernameCached(userId) then
 				return
 			end
-			if verifiedNameFetchInFlight[userId] then
+			if NAChat.verifiedNameFetchInFlight[userId] then
 				return
 			end
-			verifiedNameFetchInFlight[userId] = true
+			NAChat.verifiedNameFetchInFlight[userId] = true
 			Spawn(function()
 				local ok, name = pcall(function()
 					return Players:GetNameFromUserIdAsync(userId)
 				end)
 				if ok and type(name) == "string" and name ~= "" then
-					verifiedNameCache[userId] = name
+					NAChat.verifiedNameCache[userId] = name
 				end
-				verifiedNameFetchInFlight[userId] = nil
+				NAChat.verifiedNameFetchInFlight[userId] = nil
 				queueUsersListRefresh()
 				queueStatusLabelRefresh()
 			end)
@@ -1684,7 +1684,7 @@ originalIO.runNACHAT=function()
 				return Players:GetNameFromUserIdAsync(userId)
 			end)
 			if ok and type(name) == "string" and name ~= "" then
-				verifiedNameCache[userId] = name
+				NAChat.verifiedNameCache[userId] = name
 				return name
 			end
 			return fallback
@@ -1700,9 +1700,9 @@ originalIO.runNACHAT=function()
 
 			local seen = {}
 
-			for name, expires in typingUsersByName do
+			for name, expires in NAChat.typingUsersByName do
 				if type(expires) ~= "number" or expires <= now then
-					typingUsersByName[name] = nil
+					NAChat.typingUsersByName[name] = nil
 				else
 					local display = tostring(name)
 					if display ~= "" and not seen[display] then
@@ -1712,9 +1712,9 @@ originalIO.runNACHAT=function()
 				end
 			end
 
-			for userId, expires in typingUsersById do
+			for userId, expires in NAChat.typingUsersById do
 				if type(expires) ~= "number" or expires <= now then
-					typingUsersById[userId] = nil
+					NAChat.typingUsersById[userId] = nil
 				else
 					local display = getVerifiedUsername(userId, tostring(userId))
 					if display ~= "" and not seen[display] then
@@ -1857,8 +1857,8 @@ originalIO.runNACHAT=function()
 			local muteSuffix = ""
 			if muteLeft then
 				muteSuffix = " (muted "..formatDurationSeconds(muteLeft).." left)"
-				if type(muteReason) == "string" and muteReason ~= "" then
-					muteSuffix = muteSuffix.." - "..muteReason
+				if type(NAChat.muteReason) == "string" and NAChat.muteReason ~= "" then
+					muteSuffix = muteSuffix.." - "..NAChat.muteReason
 				end
 			end
 
@@ -2154,8 +2154,8 @@ originalIO.runNACHAT=function()
 		end
 
 		local function defaultInputPlaceholder()
-			if NAChat.activeGroupId and groupRecords[tostring(NAChat.activeGroupId)] then
-				return "Message #"..tostring(groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
+			if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
+				return "Message #"..tostring(NAChat.groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
 		end
 			if NAChat.currentDMTarget then
 				return ("DM to %s..."):format(tostring(NAChat.currentDMTarget))
@@ -3052,7 +3052,7 @@ originalIO.runNACHAT=function()
 			if key == NAChat.activeConversation and renderedConversation == key then
 				local keepBottom = shouldAutoScroll(chatScroll)
 				if keepBottom then
-					local st = scrollSt[chatScroll]
+					local st = NAChat.scrollSt[chatScroll]
 					if st then
 						st.locked = false
 					end
@@ -3074,7 +3074,7 @@ originalIO.runNACHAT=function()
 			end
 
 			local senderName = tostring(record.username or "?")
-			if mutedUsers[Lower(senderName)] then
+			if NAChat.mutedUsers[Lower(senderName)] then
 				return nil
 			end
 
@@ -3587,87 +3587,87 @@ originalIO.runNACHAT=function()
 		end
 
 		local function updateGroupButton()
-			if not groupButton then
+			if not NAChat.groupButton then
 				return
 			end
-			if NAChat.activeGroupId and groupRecords[tostring(NAChat.activeGroupId)] then
-				local group = groupRecords[tostring(NAChat.activeGroupId)]
-				groupButton.Text = "# "..tostring(group.name or "Group")
+			if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
+				local group = NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+				NAChat.groupButton.Text = "# "..tostring(group.name or "Group")
 			else
-				groupButton.Text = "Public Chat"
+				NAChat.groupButton.Text = "Public Chat"
 			end
 		end
 
-		refreshGroupPicker = function()
-			if not groupListFrame then
+		NAChat.refreshGroupPicker = function()
+			if not NAChat.groupListFrame then
 				return
 			end
-			for _, child in groupListFrame:GetChildren() do
+			for _, child in NAChat.groupListFrame:GetChildren() do
 				if child:IsA("TextButton") then
 					child:Destroy()
 				end
 			end
 
-			local publicButton = makeConversationButton(groupListFrame, "Public Chat", not NAChat.activeGroupId)
+			local publicButton = makeConversationButton(NAChat.groupListFrame, "Public Chat", not NAChat.activeGroupId)
 			MouseButtonFix(publicButton, function()
-				if switchConversation then
-					switchConversation(nil)
+				if NAChat.switchConversation then
+					NAChat.switchConversation(nil)
 				end
 			end)
 
 			local ids = {}
-			for id in groupRecords do
+			for id in NAChat.groupRecords do
 				Insert(ids, id)
 			end
 			table.sort(ids, function(a, b)
-				return tostring(groupRecords[a].name or "") < tostring(groupRecords[b].name or "")
+				return tostring(NAChat.groupRecords[a].name or "") < tostring(NAChat.groupRecords[b].name or "")
 			end)
 			for _, id in ids do
-				local group = groupRecords[id]
+				local group = NAChat.groupRecords[id]
 				local count = type(group.members) == "table" and #group.members or 0
 				local label = ("# %s  (%d)"):format(tostring(group.name or "Group"), count)
-				local button = makeConversationButton(groupListFrame, label, tostring(NAChat.activeGroupId or "") == tostring(id))
+				local button = makeConversationButton(NAChat.groupListFrame, label, tostring(NAChat.activeGroupId or "") == tostring(id))
 				MouseButtonFix(button, function()
-					if switchConversation then
-						switchConversation(id)
+					if NAChat.switchConversation then
+						NAChat.switchConversation(id)
 					end
 				end)
 			end
 
 			local buttonCount = 1 + #ids
 			local listHeight = math.min(112, math.max(30, (buttonCount * 30) + (math.max(0, buttonCount - 1) * 5)))
-			groupListFrame.Size = UDim2.new(1, -20, 0, listHeight)
+			NAChat.groupListFrame.Size = UDim2.new(1, -20, 0, listHeight)
 			local createY = 36 + listHeight + 6
-			if groupNameInput then
-				groupNameInput.Position = UDim2.new(0, 10, 0, createY)
+			if NAChat.groupNameInput then
+				NAChat.groupNameInput.Position = UDim2.new(0, 10, 0, createY)
 			end
-			local createButton = groupPopup and groupPopup:FindFirstChild("CreateGroup")
+			local createButton = NAChat.groupPopup and NAChat.groupPopup:FindFirstChild("CreateGroup")
 			if createButton then
 				createButton.Position = UDim2.new(1, -76, 0, createY)
 			end
 			local inviteY = createY + 40
-			if groupInviteInput then
-				groupInviteInput.Position = UDim2.new(0, 10, 0, inviteY)
+			if NAChat.groupInviteInput then
+				NAChat.groupInviteInput.Position = UDim2.new(0, 10, 0, inviteY)
 			end
-			if groupInviteButton then
-				groupInviteButton.Position = UDim2.new(1, -76, 0, inviteY)
+			if NAChat.groupInviteButton then
+				NAChat.groupInviteButton.Position = UDim2.new(1, -76, 0, inviteY)
 			end
 			local leaveY = inviteY + 40
-			if groupLeaveButton then
-				groupLeaveButton.Position = UDim2.new(0, 10, 0, leaveY)
-				groupLeaveButton.Size = UDim2.new(1, -20, 0, 30)
-				groupLeaveButton.Text = "Leave group"
+			if NAChat.groupLeaveButton then
+				NAChat.groupLeaveButton.Position = UDim2.new(0, 10, 0, leaveY)
+				NAChat.groupLeaveButton.Size = UDim2.new(1, -20, 0, 30)
+				NAChat.groupLeaveButton.Text = "Leave group"
 			end
-			if groupPopup then
+			if NAChat.groupPopup then
 				local bottomY = NAChat.activeGroupId and (leaveY + 40) or (createY + 40)
-				groupPopup.Size = UDim2.new(1, -16, 0, bottomY)
+				NAChat.groupPopup.Size = UDim2.new(1, -16, 0, bottomY)
 			end
 			updateGroupButton()
 		end
 
-		switchConversation = function(groupId)
+		NAChat.switchConversation = function(groupId)
 			local normalized = groupId and tostring(groupId) or nil
-			if normalized and not groupRecords[normalized] then
+			if normalized and not NAChat.groupRecords[normalized] then
 				return
 			end
 			clearComposeMode()
@@ -3677,24 +3677,24 @@ originalIO.runNACHAT=function()
 			NAChat.activeConversation = conversationKey(normalized)
 			NAChat.currentDMTarget = nil
 			if inputBox then
-				if normalized and groupRecords[normalized] then
-					inputBox.PlaceholderText = "Message #"..tostring(groupRecords[normalized].name or "group").."..."
+				if normalized and NAChat.groupRecords[normalized] then
+					inputBox.PlaceholderText = "Message #"..tostring(NAChat.groupRecords[normalized].name or "group").."..."
 				else
 					inputBox.PlaceholderText = "Send a message (/w name)..."
 				end
 			end
-			if groupInviteInput then
-				groupInviteInput.Visible = normalized ~= nil
+			if NAChat.groupInviteInput then
+				NAChat.groupInviteInput.Visible = normalized ~= nil
 			end
-			if groupInviteButton then
-				groupInviteButton.Visible = normalized ~= nil
+			if NAChat.groupInviteButton then
+				NAChat.groupInviteButton.Visible = normalized ~= nil
 			end
-			if groupLeaveButton then
-				groupLeaveButton.Visible = normalized ~= nil
+			if NAChat.groupLeaveButton then
+				NAChat.groupLeaveButton.Visible = normalized ~= nil
 			end
 			updateGroupButton()
-			if groupPopup then
-				groupPopup.Visible = false
+			if NAChat.groupPopup then
+				NAChat.groupPopup.Visible = false
 			end
 			if NAChat.activeTab ~= "chat" then
 				NAChat.activeTab = "chat"
@@ -3713,53 +3713,53 @@ originalIO.runNACHAT=function()
 				if usersSearchBox then usersSearchBox.Visible = false end
 			end
 			renderConversation()
-			if refreshGroupPicker then
-				refreshGroupPicker()
+			if NAChat.refreshGroupPicker then
+				NAChat.refreshGroupPicker()
 			end
 		end
 
 		local function removePendingGroupInvite(groupId)
 			local id = tostring(groupId or "")
-			pendingGroupInvites[id] = nil
-			for index = #pendingGroupInviteOrder, 1, -1 do
-				if pendingGroupInviteOrder[index] == id then
-					table.remove(pendingGroupInviteOrder, index)
+			NAChat.pendingGroupInvites[id] = nil
+			for index = #NAChat.pendingGroupInviteOrder, 1, -1 do
+				if NAChat.pendingGroupInviteOrder[index] == id then
+					table.remove(NAChat.pendingGroupInviteOrder, index)
 				end
 			end
-			if activeGroupInviteId == id then
-				activeGroupInviteId = nil
+			if NAChat.activeGroupInviteId == id then
+				NAChat.activeGroupInviteId = nil
 			end
-			if refreshGroupInvitePrompt then
-				refreshGroupInvitePrompt()
+			if NAChat.refreshGroupInvitePrompt then
+				NAChat.refreshGroupInvitePrompt()
 			end
 		end
 
-		refreshGroupInvitePrompt = function()
-			if not groupInvitePrompt then
+		NAChat.refreshGroupInvitePrompt = function()
+			if not NAChat.groupInvitePrompt then
 				return
 			end
-			if not activeGroupInviteId or not pendingGroupInvites[activeGroupInviteId] then
-				activeGroupInviteId = nil
-				for _, id in pendingGroupInviteOrder do
-					if pendingGroupInvites[id] then
-						activeGroupInviteId = id
+			if not NAChat.activeGroupInviteId or not NAChat.pendingGroupInvites[NAChat.activeGroupInviteId] then
+				NAChat.activeGroupInviteId = nil
+				for _, id in NAChat.pendingGroupInviteOrder do
+					if NAChat.pendingGroupInvites[id] then
+						NAChat.activeGroupInviteId = id
 						break
 					end
 				end
 			end
-			local group = activeGroupInviteId and pendingGroupInvites[activeGroupInviteId]
+			local group = NAChat.activeGroupInviteId and NAChat.pendingGroupInvites[NAChat.activeGroupInviteId]
 			if not group then
-				groupInvitePrompt.Visible = false
+				NAChat.groupInvitePrompt.Visible = false
 				return
 			end
-			groupInvitePrompt.Visible = true
-			if groupInvitePromptTitle then
-				groupInvitePromptTitle.Text = "Group invitation"
+			NAChat.groupInvitePrompt.Visible = true
+			if NAChat.groupInvitePromptTitle then
+				NAChat.groupInvitePromptTitle.Text = "Group invitation"
 			end
-			if groupInvitePromptText then
+			if NAChat.groupInvitePromptText then
 				local owner = tostring(group.owner or "Someone")
 				local name = tostring(group.name or "Group")
-				groupInvitePromptText.Text = ("%s invited you to join #%s. Join this group chat?"):format(owner, name)
+				NAChat.groupInvitePromptText.Text = ("%s invited you to join #%s. Join this group chat?"):format(owner, name)
 			end
 		end
 
@@ -3771,38 +3771,38 @@ originalIO.runNACHAT=function()
 			if not parent then
 				return
 			end
-			groupButton = parent:FindFirstChild("NAChatGroups")
-			if not groupButton then
-				groupButton = InstanceNew("TextButton", parent)
-				groupButton.Name = "NAChatGroups"
-				groupButton.Size = UDim2.new(0, 88, 0, 30)
-				groupButton.BackgroundColor3 = CHAT_OFF
-				groupButton.BackgroundTransparency = 0.04
-				groupButton.TextColor3 = Color3.fromRGB(224, 226, 238)
-				groupButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				groupButton.TextSize = 12
-				groupButton.Text = "Public Chat"
-				groupButton.AutoButtonColor = false
-				local corner = InstanceNew("UICorner", groupButton)
+			NAChat.groupButton = parent:FindFirstChild("NAChatGroups")
+			if not NAChat.groupButton then
+				NAChat.groupButton = InstanceNew("TextButton", parent)
+				NAChat.groupButton.Name = "NAChatGroups"
+				NAChat.groupButton.Size = UDim2.new(0, 88, 0, 30)
+				NAChat.groupButton.BackgroundColor3 = CHAT_OFF
+				NAChat.groupButton.BackgroundTransparency = 0.04
+				NAChat.groupButton.TextColor3 = Color3.fromRGB(224, 226, 238)
+				NAChat.groupButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+				NAChat.groupButton.TextSize = 12
+				NAChat.groupButton.Text = "Public Chat"
+				NAChat.groupButton.AutoButtonColor = false
+				local corner = InstanceNew("UICorner", NAChat.groupButton)
 				corner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(groupButton, CHAT_ACCENT, 0.22)
+				ensureChatStroke(NAChat.groupButton, CHAT_ACCENT, 0.22)
 			end
 
-			groupPopup = chatFrame:FindFirstChild("NAChatGroupPopup")
-			if not groupPopup then
-				groupPopup = InstanceNew("Frame", chatFrame)
-				groupPopup.Name = "NAChatGroupPopup"
-				groupPopup.Size = UDim2.new(1, -16, 0, 194)
-				groupPopup.Position = UDim2.new(0, 8, 0, 82)
-				groupPopup.BackgroundColor3 = CHAT_SURFACE
-				groupPopup.BackgroundTransparency = 0.02
-				groupPopup.Visible = false
-				groupPopup.ZIndex = 200
-				local popupCorner = InstanceNew("UICorner", groupPopup)
+			NAChat.groupPopup = chatFrame:FindFirstChild("NAChatGroupPopup")
+			if not NAChat.groupPopup then
+				NAChat.groupPopup = InstanceNew("Frame", chatFrame)
+				NAChat.groupPopup.Name = "NAChatGroupPopup"
+				NAChat.groupPopup.Size = UDim2.new(1, -16, 0, 194)
+				NAChat.groupPopup.Position = UDim2.new(0, 8, 0, 82)
+				NAChat.groupPopup.BackgroundColor3 = CHAT_SURFACE
+				NAChat.groupPopup.BackgroundTransparency = 0.02
+				NAChat.groupPopup.Visible = false
+				NAChat.groupPopup.ZIndex = 200
+				local popupCorner = InstanceNew("UICorner", NAChat.groupPopup)
 				popupCorner.CornerRadius = UDim.new(0, 9)
-				ensureChatStroke(groupPopup, CHAT_ACCENT, 0.08)
+				ensureChatStroke(NAChat.groupPopup, CHAT_ACCENT, 0.08)
 
-				local title = InstanceNew("TextLabel", groupPopup)
+				local title = InstanceNew("TextLabel", NAChat.groupPopup)
 				title.Size = UDim2.new(1, -20, 0, 24)
 				title.Position = UDim2.new(0, 10, 0, 8)
 				title.BackgroundTransparency = 1
@@ -3813,47 +3813,47 @@ originalIO.runNACHAT=function()
 				title.TextXAlignment = Enum.TextXAlignment.Left
 				title.ZIndex = 201
 
-				groupListFrame = InstanceNew("ScrollingFrame", groupPopup)
-				groupListFrame.Name = "GroupList"
-				groupListFrame.Size = UDim2.new(1, -20, 0, 112)
-				groupListFrame.Position = UDim2.new(0, 10, 0, 36)
-				groupListFrame.BackgroundTransparency = 1
-				groupListFrame.BorderSizePixel = 0
-				groupListFrame.ScrollBarThickness = 4
-				groupListFrame.ScrollBarImageColor3 = CHAT_ACCENT
-				groupListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
-				groupListFrame.ZIndex = 201
-				local groupLayout = InstanceNew("UIListLayout", groupListFrame)
+				NAChat.groupListFrame = InstanceNew("ScrollingFrame", NAChat.groupPopup)
+				NAChat.groupListFrame.Name = "GroupList"
+				NAChat.groupListFrame.Size = UDim2.new(1, -20, 0, 112)
+				NAChat.groupListFrame.Position = UDim2.new(0, 10, 0, 36)
+				NAChat.groupListFrame.BackgroundTransparency = 1
+				NAChat.groupListFrame.BorderSizePixel = 0
+				NAChat.groupListFrame.ScrollBarThickness = 4
+				NAChat.groupListFrame.ScrollBarImageColor3 = CHAT_ACCENT
+				NAChat.groupListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+				NAChat.groupListFrame.ZIndex = 201
+				local groupLayout = InstanceNew("UIListLayout", NAChat.groupListFrame)
 				groupLayout.Padding = UDim.new(0, 5)
 				groupLayout.SortOrder = Enum.SortOrder.LayoutOrder
 				groupLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-					groupListFrame.CanvasSize = UDim2.new(0, 0, 0, groupLayout.AbsoluteContentSize.Y + 4)
+					NAChat.groupListFrame.CanvasSize = UDim2.new(0, 0, 0, groupLayout.AbsoluteContentSize.Y + 4)
 				end)
 
-				groupNameInput = InstanceNew("TextBox", groupPopup)
-				groupNameInput.Name = "GroupNameInput"
-				groupNameInput.Size = UDim2.new(1, -86, 0, 30)
-				groupNameInput.Position = UDim2.new(0, 10, 0, 154)
-				groupNameInput.BackgroundColor3 = CHAT_OFF
-				groupNameInput.BackgroundTransparency = 0.04
-				groupNameInput.TextColor3 = Color3.fromRGB(232, 234, 244)
-				groupNameInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
-				groupNameInput.PlaceholderText = "New group name"
-				groupNameInput.Text = ""
-				groupNameInput.TextSize = 12
-				groupNameInput.ClearTextOnFocus = false
-				groupNameInput.ZIndex = 201
-				local nameCorner = InstanceNew("UICorner", groupNameInput)
+				NAChat.groupNameInput = InstanceNew("TextBox", NAChat.groupPopup)
+				NAChat.groupNameInput.Name = "GroupNameInput"
+				NAChat.groupNameInput.Size = UDim2.new(1, -86, 0, 30)
+				NAChat.groupNameInput.Position = UDim2.new(0, 10, 0, 154)
+				NAChat.groupNameInput.BackgroundColor3 = CHAT_OFF
+				NAChat.groupNameInput.BackgroundTransparency = 0.04
+				NAChat.groupNameInput.TextColor3 = Color3.fromRGB(232, 234, 244)
+				NAChat.groupNameInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
+				NAChat.groupNameInput.PlaceholderText = "New group name"
+				NAChat.groupNameInput.Text = ""
+				NAChat.groupNameInput.TextSize = 12
+				NAChat.groupNameInput.ClearTextOnFocus = false
+				NAChat.groupNameInput.ZIndex = 201
+				local nameCorner = InstanceNew("UICorner", NAChat.groupNameInput)
 				nameCorner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(groupNameInput, Color3.fromRGB(83, 85, 105), 0.45)
+				ensureChatStroke(NAChat.groupNameInput, Color3.fromRGB(83, 85, 105), 0.45)
 
-				local createButton = makeConversationButton(groupPopup, "Create", false)
+				local createButton = makeConversationButton(NAChat.groupPopup, "Create", false)
 				createButton.Name = "CreateGroup"
 				createButton.Size = UDim2.new(0, 66, 0, 30)
 				createButton.Position = UDim2.new(1, -76, 0, 154)
 				createButton.ZIndex = 202
 				MouseButtonFix(createButton, function()
-					local name = tostring(groupNameInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+					local name = tostring(NAChat.groupNameInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 					local svc = NAChat.service
 					if name == "" then
 						return
@@ -3861,7 +3861,7 @@ originalIO.runNACHAT=function()
 					if svc and svc.CreateGroup then
 						local ok, result = pcall(svc.CreateGroup, name, {})
 						if ok and result ~= false then
-							groupNameInput.Text = ""
+							NAChat.groupNameInput.Text = ""
 						else
 							originalIO.setStatus("NA Chat: group creation failed", STATUS_COLORS.err)
 						end
@@ -3870,50 +3870,50 @@ originalIO.runNACHAT=function()
 					end
 				end)
 
-				groupInviteInput = InstanceNew("TextBox", groupPopup)
-				groupInviteInput.Name = "GroupInviteInput"
-				groupInviteInput.Size = UDim2.new(1, -86, 0, 30)
-				groupInviteInput.Position = UDim2.new(0, 10, 0, 194)
-				groupInviteInput.BackgroundColor3 = CHAT_OFF
-				groupInviteInput.BackgroundTransparency = 0.04
-				groupInviteInput.TextColor3 = Color3.fromRGB(232, 234, 244)
-				groupInviteInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
-				groupInviteInput.PlaceholderText = "Invite username"
-				groupInviteInput.Text = ""
-				groupInviteInput.TextSize = 12
-				groupInviteInput.ClearTextOnFocus = false
-				groupInviteInput.Visible = false
-				groupInviteInput.ZIndex = 201
-				local inviteCorner = InstanceNew("UICorner", groupInviteInput)
+				NAChat.groupInviteInput = InstanceNew("TextBox", NAChat.groupPopup)
+				NAChat.groupInviteInput.Name = "GroupInviteInput"
+				NAChat.groupInviteInput.Size = UDim2.new(1, -86, 0, 30)
+				NAChat.groupInviteInput.Position = UDim2.new(0, 10, 0, 194)
+				NAChat.groupInviteInput.BackgroundColor3 = CHAT_OFF
+				NAChat.groupInviteInput.BackgroundTransparency = 0.04
+				NAChat.groupInviteInput.TextColor3 = Color3.fromRGB(232, 234, 244)
+				NAChat.groupInviteInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
+				NAChat.groupInviteInput.PlaceholderText = "Invite username"
+				NAChat.groupInviteInput.Text = ""
+				NAChat.groupInviteInput.TextSize = 12
+				NAChat.groupInviteInput.ClearTextOnFocus = false
+				NAChat.groupInviteInput.Visible = false
+				NAChat.groupInviteInput.ZIndex = 201
+				local inviteCorner = InstanceNew("UICorner", NAChat.groupInviteInput)
 				inviteCorner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(groupInviteInput, Color3.fromRGB(83, 85, 105), 0.45)
+				ensureChatStroke(NAChat.groupInviteInput, Color3.fromRGB(83, 85, 105), 0.45)
 
-				groupInviteButton = makeConversationButton(groupPopup, "Invite", false)
-				groupInviteButton.Name = "InviteGroup"
-				groupInviteButton.Size = UDim2.new(0, 66, 0, 30)
-				groupInviteButton.Position = UDim2.new(1, -76, 0, 194)
-				groupInviteButton.Visible = false
-				groupInviteButton.ZIndex = 202
-				MouseButtonFix(groupInviteButton, function()
+				NAChat.groupInviteButton = makeConversationButton(NAChat.groupPopup, "Invite", false)
+				NAChat.groupInviteButton.Name = "InviteGroup"
+				NAChat.groupInviteButton.Size = UDim2.new(0, 66, 0, 30)
+				NAChat.groupInviteButton.Position = UDim2.new(1, -76, 0, 194)
+				NAChat.groupInviteButton.Visible = false
+				NAChat.groupInviteButton.ZIndex = 202
+				MouseButtonFix(NAChat.groupInviteButton, function()
 					local svc = NAChat.service
-					local target = tostring(groupInviteInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+					local target = tostring(NAChat.groupInviteInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 					if svc and svc.InviteToGroup and NAChat.activeGroupId and target ~= "" then
 						local ok, result = pcall(svc.InviteToGroup, NAChat.activeGroupId, target)
 						if ok and result ~= false then
-							groupInviteInput.Text = ""
+							NAChat.groupInviteInput.Text = ""
 						else
 							originalIO.setStatus("NA Chat: invite failed", STATUS_COLORS.err)
 						end
 					end
 				end)
 
-				groupLeaveButton = makeConversationButton(groupPopup, "Leave", false)
-				groupLeaveButton.Name = "LeaveGroup"
-				groupLeaveButton.Size = UDim2.new(0, 66, 0, 30)
-				groupLeaveButton.Position = UDim2.new(1, -76, 0, 234)
-				groupLeaveButton.Visible = false
-				groupLeaveButton.ZIndex = 202
-				MouseButtonFix(groupLeaveButton, function()
+				NAChat.groupLeaveButton = makeConversationButton(NAChat.groupPopup, "Leave", false)
+				NAChat.groupLeaveButton.Name = "LeaveGroup"
+				NAChat.groupLeaveButton.Size = UDim2.new(0, 66, 0, 30)
+				NAChat.groupLeaveButton.Position = UDim2.new(1, -76, 0, 234)
+				NAChat.groupLeaveButton.Visible = false
+				NAChat.groupLeaveButton.ZIndex = 202
+				MouseButtonFix(NAChat.groupLeaveButton, function()
 					local svc = NAChat.service
 					if svc and svc.LeaveGroup and NAChat.activeGroupId then
 						local ok, result = pcall(svc.LeaveGroup, NAChat.activeGroupId)
@@ -3924,49 +3924,49 @@ originalIO.runNACHAT=function()
 				end)
 			end
 
-			if not groupInvitePrompt then
-				groupInvitePrompt = InstanceNew("Frame", chatFrame)
-				groupInvitePrompt.Name = "NAChatInvitePrompt"
-				groupInvitePrompt.Size = UDim2.new(0, 280, 0, 126)
-				groupInvitePrompt.Position = UDim2.new(1, -288, 0, 82)
-				groupInvitePrompt.BackgroundColor3 = CHAT_SURFACE
-				groupInvitePrompt.BackgroundTransparency = 0.02
-				groupInvitePrompt.Visible = false
-				groupInvitePrompt.ZIndex = 210
-				local promptCorner = InstanceNew("UICorner", groupInvitePrompt)
+			if not NAChat.groupInvitePrompt then
+				NAChat.groupInvitePrompt = InstanceNew("Frame", chatFrame)
+				NAChat.groupInvitePrompt.Name = "NAChatInvitePrompt"
+				NAChat.groupInvitePrompt.Size = UDim2.new(0, 280, 0, 126)
+				NAChat.groupInvitePrompt.Position = UDim2.new(1, -288, 0, 82)
+				NAChat.groupInvitePrompt.BackgroundColor3 = CHAT_SURFACE
+				NAChat.groupInvitePrompt.BackgroundTransparency = 0.02
+				NAChat.groupInvitePrompt.Visible = false
+				NAChat.groupInvitePrompt.ZIndex = 210
+				local promptCorner = InstanceNew("UICorner", NAChat.groupInvitePrompt)
 				promptCorner.CornerRadius = UDim.new(0, 9)
-				ensureChatStroke(groupInvitePrompt, CHAT_ACCENT, 0.08)
+				ensureChatStroke(NAChat.groupInvitePrompt, CHAT_ACCENT, 0.08)
 
-				groupInvitePromptTitle = InstanceNew("TextLabel", groupInvitePrompt)
-				groupInvitePromptTitle.Size = UDim2.new(1, -20, 0, 22)
-				groupInvitePromptTitle.Position = UDim2.new(0, 10, 0, 8)
-				groupInvitePromptTitle.BackgroundTransparency = 1
-				groupInvitePromptTitle.TextColor3 = Color3.fromRGB(238, 239, 250)
-				groupInvitePromptTitle.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				groupInvitePromptTitle.TextSize = 14
-				groupInvitePromptTitle.TextXAlignment = Enum.TextXAlignment.Left
-				groupInvitePromptTitle.ZIndex = 211
+				NAChat.groupInvitePromptTitle = InstanceNew("TextLabel", NAChat.groupInvitePrompt)
+				NAChat.groupInvitePromptTitle.Size = UDim2.new(1, -20, 0, 22)
+				NAChat.groupInvitePromptTitle.Position = UDim2.new(0, 10, 0, 8)
+				NAChat.groupInvitePromptTitle.BackgroundTransparency = 1
+				NAChat.groupInvitePromptTitle.TextColor3 = Color3.fromRGB(238, 239, 250)
+				NAChat.groupInvitePromptTitle.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+				NAChat.groupInvitePromptTitle.TextSize = 14
+				NAChat.groupInvitePromptTitle.TextXAlignment = Enum.TextXAlignment.Left
+				NAChat.groupInvitePromptTitle.ZIndex = 211
 
-				groupInvitePromptText = InstanceNew("TextLabel", groupInvitePrompt)
-				groupInvitePromptText.Size = UDim2.new(1, -20, 0, 48)
-				groupInvitePromptText.Position = UDim2.new(0, 10, 0, 34)
-				groupInvitePromptText.BackgroundTransparency = 1
-				groupInvitePromptText.TextColor3 = Color3.fromRGB(205, 208, 224)
-				groupInvitePromptText.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				groupInvitePromptText.TextSize = 12
-				groupInvitePromptText.TextWrapped = true
-				groupInvitePromptText.TextXAlignment = Enum.TextXAlignment.Left
-				groupInvitePromptText.TextYAlignment = Enum.TextYAlignment.Top
-				groupInvitePromptText.ZIndex = 211
+				NAChat.groupInvitePromptText = InstanceNew("TextLabel", NAChat.groupInvitePrompt)
+				NAChat.groupInvitePromptText.Size = UDim2.new(1, -20, 0, 48)
+				NAChat.groupInvitePromptText.Position = UDim2.new(0, 10, 0, 34)
+				NAChat.groupInvitePromptText.BackgroundTransparency = 1
+				NAChat.groupInvitePromptText.TextColor3 = Color3.fromRGB(205, 208, 224)
+				NAChat.groupInvitePromptText.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+				NAChat.groupInvitePromptText.TextSize = 12
+				NAChat.groupInvitePromptText.TextWrapped = true
+				NAChat.groupInvitePromptText.TextXAlignment = Enum.TextXAlignment.Left
+				NAChat.groupInvitePromptText.TextYAlignment = Enum.TextYAlignment.Top
+				NAChat.groupInvitePromptText.ZIndex = 211
 
-				groupInviteDeclineButton = makeConversationButton(groupInvitePrompt, "Decline", false)
-				groupInviteDeclineButton.Name = "DeclineGroupInvite"
-				groupInviteDeclineButton.Size = UDim2.new(0, 112, 0, 28)
-				groupInviteDeclineButton.Position = UDim2.new(1, -122, 1, -38)
-				groupInviteDeclineButton.TextXAlignment = Enum.TextXAlignment.Center
-				groupInviteDeclineButton.ZIndex = 212
-				MouseButtonFix(groupInviteDeclineButton, function()
-					local id = activeGroupInviteId
+				NAChat.groupInviteDeclineButton = makeConversationButton(NAChat.groupInvitePrompt, "Decline", false)
+				NAChat.groupInviteDeclineButton.Name = "DeclineGroupInvite"
+				NAChat.groupInviteDeclineButton.Size = UDim2.new(0, 112, 0, 28)
+				NAChat.groupInviteDeclineButton.Position = UDim2.new(1, -122, 1, -38)
+				NAChat.groupInviteDeclineButton.TextXAlignment = Enum.TextXAlignment.Center
+				NAChat.groupInviteDeclineButton.ZIndex = 212
+				MouseButtonFix(NAChat.groupInviteDeclineButton, function()
+					local id = NAChat.activeGroupInviteId
 					local svc = NAChat.service
 					if not id or not svc or not svc.DeclineGroupInvite then
 						return
@@ -3979,14 +3979,14 @@ originalIO.runNACHAT=function()
 					end
 				end)
 
-				groupInviteAcceptButton = makeConversationButton(groupInvitePrompt, "Accept", true)
-				groupInviteAcceptButton.Name = "AcceptGroupInvite"
-				groupInviteAcceptButton.Size = UDim2.new(0, 112, 0, 28)
-				groupInviteAcceptButton.Position = UDim2.new(0, 10, 1, -38)
-				groupInviteAcceptButton.TextXAlignment = Enum.TextXAlignment.Center
-				groupInviteAcceptButton.ZIndex = 212
-				MouseButtonFix(groupInviteAcceptButton, function()
-					local id = activeGroupInviteId
+				NAChat.groupInviteAcceptButton = makeConversationButton(NAChat.groupInvitePrompt, "Accept", true)
+				NAChat.groupInviteAcceptButton.Name = "AcceptGroupInvite"
+				NAChat.groupInviteAcceptButton.Size = UDim2.new(0, 112, 0, 28)
+				NAChat.groupInviteAcceptButton.Position = UDim2.new(0, 10, 1, -38)
+				NAChat.groupInviteAcceptButton.TextXAlignment = Enum.TextXAlignment.Center
+				NAChat.groupInviteAcceptButton.ZIndex = 212
+				MouseButtonFix(NAChat.groupInviteAcceptButton, function()
+					local id = NAChat.activeGroupInviteId
 					local svc = NAChat.service
 					if not id or not svc or not svc.AcceptGroupInvite then
 						return
@@ -4001,13 +4001,13 @@ originalIO.runNACHAT=function()
 			end
 
 			updateGroupButton()
-			refreshGroupInvitePrompt()
-			refreshGroupPicker()
-			MouseButtonFix(groupButton, function()
-				if groupPopup then
-					groupPopup.Visible = not groupPopup.Visible
-					if groupPopup.Visible then
-						refreshGroupPicker()
+			NAChat.refreshGroupInvitePrompt()
+			NAChat.refreshGroupPicker()
+			MouseButtonFix(NAChat.groupButton, function()
+				if NAChat.groupPopup then
+					NAChat.groupPopup.Visible = not NAChat.groupPopup.Visible
+					if NAChat.groupPopup.Visible then
+						NAChat.refreshGroupPicker()
 					end
 				end
 			end)
@@ -4053,35 +4053,35 @@ originalIO.runNACHAT=function()
 			end
 
 			local now = os.clock()
-			if not serverUsersInit then
-				serverUsers = newSet
-				serverUsersInit = true
+			if not NAChat.serverUsersInit then
+				NAChat.serverUsers = newSet
+				NAChat.serverUsersInit = true
 				for uid in newSet do
-					serverJoinNoticeAt[uid] = now
+					NAChat.serverJoinNoticeAt[uid] = now
 				end
 				return
 			end
 
 			for uid, name in newSet do
-				serverUserMissingAt[uid] = nil
-				if not serverUsers[uid] and (not serverJoinNoticeAt[uid] or now - serverJoinNoticeAt[uid] >= 30) then
-					serverJoinNoticeAt[uid] = now
+				NAChat.serverUserMissingAt[uid] = nil
+				if not NAChat.serverUsers[uid] and (not NAChat.serverJoinNoticeAt[uid] or now - NAChat.serverJoinNoticeAt[uid] >= 30) then
+					NAChat.serverJoinNoticeAt[uid] = now
 					if DoNotif then
 						DoNotif(("NA Chat: %s joined your server."):format(name), 5)
 					else
 						appendConversationMessage("public", ("[NA Chat] %s joined your server."):format(name), STATUS_COLORS.info, name)
 					end
 				end
-				serverUsers[uid] = name
+				NAChat.serverUsers[uid] = name
 			end
 
-			for uid in serverUsers do
+			for uid in NAChat.serverUsers do
 				if not newSet[uid] then
-					local missingAt = serverUserMissingAt[uid] or now
-					serverUserMissingAt[uid] = missingAt
+					local missingAt = NAChat.serverUserMissingAt[uid] or now
+					NAChat.serverUserMissingAt[uid] = missingAt
 					if now - missingAt >= 15 then
-						serverUsers[uid] = nil
-						serverUserMissingAt[uid] = nil
+						NAChat.serverUsers[uid] = nil
+						NAChat.serverUserMissingAt[uid] = nil
 					end
 				end
 			end
@@ -4113,12 +4113,12 @@ originalIO.runNACHAT=function()
 		end
 
 		local function requestUsersList()
-			if isChatUiSuppressed() or not NAChat.service or usersFetchInFlight then
+			if isChatUiSuppressed() or not NAChat.service or NAChat.usersFetchInFlight then
 				return
 			end
 
 			local svc = NAChat.service
-			usersFetchInFlight = true
+			NAChat.usersFetchInFlight = true
 
 			local ok, res = false, nil
 			if NAChat.serverIsAdmin and svc.GetUsersAdmin then
@@ -4126,12 +4126,12 @@ originalIO.runNACHAT=function()
 			elseif svc.GetUsers then
 				ok, res = pcall(svc.GetUsers)
 			else
-				usersFetchInFlight = false
+				NAChat.usersFetchInFlight = false
 				return
 			end
 
 			if not ok or res == false then
-				usersFetchInFlight = false
+				NAChat.usersFetchInFlight = false
 			end
 		end
 
@@ -4155,20 +4155,20 @@ originalIO.runNACHAT=function()
 			NAmanage.SetAttr(usersScroll, "NAManualCanvasSize", true)
 			usersScroll.AutomaticCanvasSize = Enum.AutomaticSize.None
 			if usersLayout and usersLayout.Parent == usersScroll then usersLayout.Parent = nil end
-			usersUpdateGeneration += 1
-			local myGeneration = usersUpdateGeneration
+			NAChat.usersUpdateGeneration += 1
+			local myGeneration = NAChat.usersUpdateGeneration
 
 			if isChatUiSuppressed() then
-				usersViewCache.dirty = true
-				usersViewCache.source = nil
+				NAChat.usersViewCache.dirty = true
+				NAChat.usersViewCache.source = nil
 				for _, v in usersScroll:GetChildren() do
 					if v:IsA("Frame") then
 						v:Destroy()
 					end
 				end
-				userFrames = {}
-				userFrameState = {}
-				usersViewCache.canvasHeight = 40
+				NAChat.userFrames = {}
+				NAChat.userFrameState = {}
+				NAChat.usersViewCache.canvasHeight = 40
 				const canvas = UDim2.new(0, 0, 0, 40)
 				if usersScroll.CanvasSize ~= canvas then usersScroll.CanvasSize = canvas end
 				NAmanage.SetLogicalCanvasPosition(usersScroll, 0, 0)
@@ -4194,21 +4194,21 @@ originalIO.runNACHAT=function()
 				return
 			end
 
-			local cacheNeedsRebuild = usersViewCache.dirty
-				or usersViewCache.source ~= list
-				or usersViewCache.search ~= userSearchTerm
+			local cacheNeedsRebuild = NAChat.usersViewCache.dirty
+				or NAChat.usersViewCache.source ~= list
+				or NAChat.usersViewCache.search ~= NAChat.userSearchTerm
 			if cacheNeedsRebuild then
 				local rows = {}
 				local present = {}
 				local filteredSeen = {}
 				for _, info in list do
-					if usersUpdateGeneration ~= myGeneration then return end
+					if NAChat.usersUpdateGeneration ~= myGeneration then return end
 					local serverUsername = (type(info) == "table" and info.username) or tostring(info)
 					local userId = type(info) == "table" and tonumber(info.userId) or nil
 					local displayName = type(info) == "table" and tostring(info.displayName or "") or ""
 					local fallbackUsername = tostring(serverUsername or "")
 					local verifiedUsername = getVerifiedUsernameCached(userId)
-					if usersUpdateGeneration ~= myGeneration then return end
+					if NAChat.usersUpdateGeneration ~= myGeneration then return end
 					local canonicalUsername = verifiedUsername or fallbackUsername
 					local gameStatus = type(info) == "table" and tostring(info.game or "") or ""
 					local executorName = type(info) == "table" and tostring(info.executor or "") or ""
@@ -4220,9 +4220,9 @@ originalIO.runNACHAT=function()
 						filteredSeen[uidKey] = true
 						present[uidKey] = true
 						local matchesSearch = true
-						if userSearchTerm ~= "" then
+						if NAChat.userSearchTerm ~= "" then
 							local haystack = Lower(tostring(canonicalUsername or "").." "..displayName.." "..fallbackUsername.." "..gameStatus.." "..executorName.." "..executorVersion.." "..deviceType)
-							matchesSearch = Find(haystack, userSearchTerm, 1, true) ~= nil
+							matchesSearch = Find(haystack, NAChat.userSearchTerm, 1, true) ~= nil
 						end
 						if matchesSearch then
 							rows[#rows + 1] = {
@@ -4243,14 +4243,14 @@ originalIO.runNACHAT=function()
 						end
 					end
 				end
-				usersViewCache.source = list
-				usersViewCache.search = userSearchTerm
-				usersViewCache.rows = rows
-				usersViewCache.present = present
-				usersViewCache.dirty = false
+				NAChat.usersViewCache.source = list
+				NAChat.usersViewCache.search = NAChat.userSearchTerm
+				NAChat.usersViewCache.rows = rows
+				NAChat.usersViewCache.present = present
+				NAChat.usersViewCache.dirty = false
 			end
-			local filteredRows = usersViewCache.rows
-			local presentKeys = usersViewCache.present
+			local filteredRows = NAChat.usersViewCache.rows
+			local presentKeys = NAChat.usersViewCache.present
 			local filteredTotal = #filteredRows
 
 			local rowHeight = 64
@@ -4270,9 +4270,9 @@ originalIO.runNACHAT=function()
 			end
 			local rowPitch = math.max(1, rowHeight + rowGap)
 			local totalHeight = filteredTotal > 0 and (filteredTotal * rowHeight + math.max(0, filteredTotal - 1) * rowGap) or 0
-			local canvasChanged = tonumber(usersViewCache.canvasHeight) ~= totalHeight
+			local canvasChanged = tonumber(NAChat.usersViewCache.canvasHeight) ~= totalHeight
 			if canvasChanged then
-				usersViewCache.canvasHeight = totalHeight
+				NAChat.usersViewCache.canvasHeight = totalHeight
 				usersScroll.CanvasSize = UDim2.new(0, 0, 0, totalHeight)
 			end
 
@@ -4289,15 +4289,15 @@ originalIO.runNACHAT=function()
 				const row=filteredRows[matchOrdinal]
 				if row then alive[row.uidKey]=true end
 			end
-			for key,fr in userFrames do
+			for key,fr in NAChat.userFrames do
 				if not alive[key] then
 					if fr then fr:Destroy() end
-					userFrames[key],userFrameState[key]=nil,nil
+					NAChat.userFrames[key],NAChat.userFrameState[key]=nil,nil
 				end
 			end
 
 			for matchOrdinal = virtualFirst, virtualLast do
-				if usersUpdateGeneration ~= myGeneration then return end
+				if NAChat.usersUpdateGeneration ~= myGeneration then return end
 				local row = filteredRows[matchOrdinal]
 				if not row then
 					continue
@@ -4348,8 +4348,8 @@ originalIO.runNACHAT=function()
 					tostring(canJoin and not isSelf),
 				}, "\0")
 
-				local fr = userFrames[uidKey]
-				if fr and fr.Parent and userFrameState[uidKey] == rowSignature then
+				local fr = NAChat.userFrames[uidKey]
+				if fr and fr.Parent and NAChat.userFrameState[uidKey] == rowSignature then
 					fr.Position = UDim2.new(0, 3, 0, rowY)
 					NAmanage.NAChat_SetSurface(fr,0.03)
 					for _,name in {"JoinButton","DMButton"} do
@@ -4365,7 +4365,7 @@ originalIO.runNACHAT=function()
 					fr = InstanceNew("Frame")
 					fr.Visible = false
 					fr.ClipsDescendants = true
-					userFrames[uidKey] = fr
+					NAChat.userFrames[uidKey] = fr
 					local cr = InstanceNew("UICorner", fr)
 					cr.CornerRadius = UDim.new(0, 9)
 					ensureChatStroke(fr, Color3.fromRGB(72, 75, 99), 0.58)
@@ -4572,7 +4572,7 @@ originalIO.runNACHAT=function()
 								return
 							end
 							if NAChat.currentDMTarget == uname then
-								clearDMTarget("NA Chat: DM cleared")
+								NAChat.clearDMTarget("NA Chat: DM cleared")
 							else
 								clearComposeMode()
 								NAChat.currentDMTarget = uname
@@ -4591,32 +4591,32 @@ originalIO.runNACHAT=function()
 					end
 				end
 
-				if usersUpdateGeneration ~= myGeneration then return end
+				if NAChat.usersUpdateGeneration ~= myGeneration then return end
 				NAmanage.NAChat_SetSurface(fr,0.03)
 				for _,name in {"JoinButton","DMButton"} do
 					const button=fr:FindFirstChild(name)
 					if button then NAmanage.NAChat_SetSurface(button,0.04) end
 				end
-				userFrameState[uidKey]=rowSignature
+				NAChat.userFrameState[uidKey]=rowSignature
 				if fr.Parent ~= usersScroll then fr.Parent=usersScroll end
 				fr.Visible=true
 			end
 
-			if usersUpdateGeneration ~= myGeneration then
+			if NAChat.usersUpdateGeneration ~= myGeneration then
 				return
 			end
 
-			for key, fr in userFrames do
+			for key, fr in NAChat.userFrames do
 				if not presentKeys[key] or not (fr and fr.Parent) then
 					if fr and fr.Parent then
 						fr:Destroy()
 					end
-					userFrames[key] = nil
-					userFrameState[key] = nil
+					NAChat.userFrames[key] = nil
+					NAChat.userFrameState[key] = nil
 				elseif not alive[key] then
 					fr:Destroy()
-					userFrames[key] = nil
-					userFrameState[key] = nil
+					NAChat.userFrames[key] = nil
+					NAChat.userFrameState[key] = nil
 				end
 			end
 			if canvasChanged and NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
@@ -4626,20 +4626,20 @@ originalIO.runNACHAT=function()
 		end
 
 		updateUsersList = function(list)
-			if usersViewCache.rendering then
-				usersUpdateGeneration += 1
-				usersViewCache.pendingList = list
+			if NAChat.usersViewCache.rendering then
+				NAChat.usersUpdateGeneration += 1
+				NAChat.usersViewCache.pendingList = list
 				return
 			end
-			usersViewCache.rendering = true
+			NAChat.usersViewCache.rendering = true
 			const ok,err = pcall(NAmanage.NAChat_RenderUsersList,list)
-			usersViewCache.rendering = false
+			NAChat.usersViewCache.rendering = false
 			if not ok then warn("[NA Chat] User render failed:",tostring(err)) end
-			const pending = usersViewCache.pendingList
-			usersViewCache.pendingList = nil
+			const pending = NAChat.usersViewCache.pendingList
+			NAChat.usersViewCache.pendingList = nil
 			if pending then
 				Defer(function() updateUsersList(pending) end)
-			elseif usersViewCache.pending and not queuedUsersRefresh and not usersViewportQueued then
+			elseif NAChat.usersViewCache.pending and not NAChat.queuedUsersRefresh and not NAChat.usersViewportQueued then
 				queueUsersViewportRefresh()
 			end
 		end
@@ -4662,7 +4662,7 @@ originalIO.runNACHAT=function()
 				usersSearchBox.TextTransparency = freezeUI and 0.5 or 0
 				if freezeUI then
 					usersSearchBox.Text = ""
-					userSearchTerm = ""
+					NAChat.userSearchTerm = ""
 				end
 			end
 			if sendBtn then
@@ -4716,11 +4716,11 @@ originalIO.runNACHAT=function()
 			if adminFrame then
 				adminFrame.Visible = (tab == "admin")
 			end
-			if groupButton then
-				groupButton.Visible = (tab == "chat")
+			if NAChat.groupButton then
+				NAChat.groupButton.Visible = (tab == "chat")
 			end
-			if groupPopup and tab ~= "chat" then
-				groupPopup.Visible = false
+			if NAChat.groupPopup and tab ~= "chat" then
+				NAChat.groupPopup.Visible = false
 			end
 
 			if usersSearchBox then
@@ -4962,8 +4962,8 @@ originalIO.runNACHAT=function()
 				usersSearchBox.ClearTextOnFocus = false
 				usersSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 					local nextTerm = Lower(usersSearchBox.Text or "")
-					if nextTerm ~= userSearchTerm then
-						userSearchTerm = nextTerm
+					if nextTerm ~= NAChat.userSearchTerm then
+						NAChat.userSearchTerm = nextTerm
 						if not isChatUiSuppressed() then
 							queueUsersListRefresh()
 						end
@@ -5039,7 +5039,7 @@ originalIO.runNACHAT=function()
 					mentioned = true
 				end
 
-				if mutedUsers[Lower(senderName)] then
+				if NAChat.mutedUsers[Lower(senderName)] then
 					return
 				end
 
@@ -5075,11 +5075,11 @@ originalIO.runNACHAT=function()
 					local canNotify = true
 					if not (isOwner or isNAadmin) then
 						local key = senderId and ("id:"..tostring(senderId)) or senderName
-						local last = mentionCooldowns[key] or 0
+						local last = NAChat.mentionCooldowns[key] or 0
 						if (now - last) < MENTION_COOLDOWN_SECONDS then
 							canNotify = false
 						else
-							mentionCooldowns[key] = now
+							NAChat.mentionCooldowns[key] = now
 						end
 					end
 					if canNotify then
@@ -5186,7 +5186,7 @@ originalIO.runNACHAT=function()
 				local isBan = isBanMessage(m)
 				if isBan then
 					markBannedState()
-					if banNoticeShown then
+					if NAChat.banNoticeShown then
 						return
 					end
 				end
@@ -5197,7 +5197,7 @@ originalIO.runNACHAT=function()
 				lastSysText, lastSysTime = m, now
 				appendConversationMessage("public", ("[System]: %s"):format(m), STATUS_COLORS.info, m)
 				if isBan then
-					banNoticeShown = true
+					NAChat.banNoticeShown = true
 				end
 			end)
 
@@ -5219,15 +5219,15 @@ originalIO.runNACHAT=function()
 					end
 					if fromId then
 						if isTyping then
-							typingUsersById[fromId] = os.clock() + 6
+							NAChat.typingUsersById[fromId] = os.clock() + 6
 						else
-							typingUsersById[fromId] = nil
+							NAChat.typingUsersById[fromId] = nil
 						end
 					else
 						if isTyping then
-							typingUsersByName[fromName] = os.clock() + 6
+							NAChat.typingUsersByName[fromName] = os.clock() + 6
 						else
-							typingUsersByName[fromName] = nil
+							NAChat.typingUsersByName[fromName] = nil
 						end
 					end
 					updateStatusLabel()
@@ -5446,18 +5446,18 @@ originalIO.runNACHAT=function()
 
 			if NAChat.service.OnGroupList then
 				NAChat.service.OnGroupList.Event:Connect(function(list)
-					groupRecords = {}
+					NAChat.groupRecords = {}
 					for _, group in list or {} do
 						if type(group) == "table" and group.id then
 							local id = tostring(group.id)
-							groupRecords[id] = group
+							NAChat.groupRecords[id] = group
 							syncGroupHistory(group)
 						end
 					end
-					if NAChat.activeGroupId and not groupRecords[tostring(NAChat.activeGroupId)] then
-						switchConversation(nil)
-					elseif refreshGroupPicker then
-						refreshGroupPicker()
+					if NAChat.activeGroupId and not NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
+						NAChat.switchConversation(nil)
+					elseif NAChat.refreshGroupPicker then
+						NAChat.refreshGroupPicker()
 					end
 				end)
 			end
@@ -5468,10 +5468,10 @@ originalIO.runNACHAT=function()
 						return
 					end
 					local id = tostring(group.id)
-					groupRecords[id] = group
+					NAChat.groupRecords[id] = group
 					syncGroupHistory(group)
-					if refreshGroupPicker then
-						refreshGroupPicker()
+					if NAChat.refreshGroupPicker then
+						NAChat.refreshGroupPicker()
 					end
 					if tostring(NAChat.activeGroupId or "") == id then
 						renderConversation(true)
@@ -5482,14 +5482,14 @@ originalIO.runNACHAT=function()
 			if NAChat.service.OnGroupRemoved then
 				NAChat.service.OnGroupRemoved.Event:Connect(function(groupId)
 					local id = tostring(groupId or "")
-					groupRecords[id] = nil
+					NAChat.groupRecords[id] = nil
 					conversationHistory[conversationKey(id)] = nil
 					removePendingGroupInvite(id)
 					if tostring(NAChat.activeGroupId or "") == id then
-						switchConversation(nil)
+						NAChat.switchConversation(nil)
 					end
-					if refreshGroupPicker then
-						refreshGroupPicker()
+					if NAChat.refreshGroupPicker then
+						NAChat.refreshGroupPicker()
 					end
 				end)
 			end
@@ -5500,12 +5500,12 @@ originalIO.runNACHAT=function()
 						return
 					end
 					local id = tostring(group.id)
-					if not pendingGroupInvites[id] then
-						pendingGroupInviteOrder[#pendingGroupInviteOrder + 1] = id
+					if not NAChat.pendingGroupInvites[id] then
+						NAChat.pendingGroupInviteOrder[#NAChat.pendingGroupInviteOrder + 1] = id
 					end
-					pendingGroupInvites[id] = group
-					if refreshGroupInvitePrompt then
-						refreshGroupInvitePrompt()
+					NAChat.pendingGroupInvites[id] = group
+					if NAChat.refreshGroupInvitePrompt then
+						NAChat.refreshGroupInvitePrompt()
 					end
 					if type(DoNotif) == "function" then
 						DoNotif(("Group invite from %s"):format(tostring(group.owner or "someone")), 4)
@@ -5624,17 +5624,17 @@ originalIO.runNACHAT=function()
 
 			NAChat.service.OnUserListUpdate.Event:Connect(function(list)
 				if NAChat.serverIsAdmin and NAChat.service and NAChat.service.OnUserListUpdateAdmin then
-					usersFetchInFlight = false
+					NAChat.usersFetchInFlight = false
 					return
 				end
 				NAChat.users = list or {}
 				for _, info in NAChat.users do NAmanage.StreamerTrackIdentity(info) end
-				usersFetchInFlight = false
-				lastUsersUpdateAt = os.clock()
+				NAChat.usersFetchInFlight = false
+				NAChat.lastUsersUpdateAt = os.clock()
 
 				local newSig = makeUserSignature(NAChat.users)
-				local changed = (newSig ~= lastUserSig)
-				lastUserSig = newSig
+				local changed = (newSig ~= NAChat.lastUserSig)
+				NAChat.lastUserSig = newSig
 
 				refreshStatus()
 
@@ -5673,17 +5673,17 @@ originalIO.runNACHAT=function()
 			if NAChat.service.OnUserListUpdateAdmin then
 				NAChat.service.OnUserListUpdateAdmin.Event:Connect(function(list)
 					if not NAChat.serverIsAdmin then
-						usersFetchInFlight = false
+						NAChat.usersFetchInFlight = false
 						return
 					end
 					NAChat.users = list or {}
 					for _, info in NAChat.users do NAmanage.StreamerTrackIdentity(info) end
-					usersFetchInFlight = false
-					lastUsersUpdateAt = os.clock()
+					NAChat.usersFetchInFlight = false
+					NAChat.lastUsersUpdateAt = os.clock()
 
 					local newSig = makeUserSignature(NAChat.users)
-					local changed = (newSig ~= lastUserSig)
-					lastUserSig = newSig
+					local changed = (newSig ~= NAChat.lastUserSig)
+					NAChat.lastUserSig = newSig
 
 					refreshStatus()
 
@@ -5800,7 +5800,7 @@ originalIO.runNACHAT=function()
 				if type(refreshAdminTabUI) == "function" then
 					refreshAdminTabUI()
 				end
-				if bannedFromChat then
+				if NAChat.bannedFromChat then
 					refreshStatus()
 					return
 				end
@@ -5821,9 +5821,9 @@ originalIO.runNACHAT=function()
 					isMute = true
 					local untilEpoch = tonumber(data["until"] or data.muted_until or data.mutedUntil)
 					if untilEpoch and untilEpoch > 0 then
-						muteUntil = untilEpoch
+						NAChat.muteUntil = untilEpoch
 						local r = tostring(data.reason or "")
-						muteReason = r ~= "" and r or nil
+						NAChat.muteReason = r ~= "" and r or nil
 						ensureMuteCountdown()
 					end
 				elseif isMuteMessage(errText) then
@@ -5837,8 +5837,8 @@ originalIO.runNACHAT=function()
 					if left then
 						text = text.." ("..formatDurationSeconds(left).." left)"
 					end
-					if type(muteReason) == "string" and muteReason ~= "" then
-						text = text.." - "..muteReason
+					if type(NAChat.muteReason) == "string" and NAChat.muteReason ~= "" then
+						text = text.." - "..NAChat.muteReason
 					end
 					originalIO.setStatus(text, STATUS_COLORS.err)
 				else
@@ -5850,7 +5850,7 @@ originalIO.runNACHAT=function()
 					lastErrText, lastErrTime = msg, now
 					appendConversationMessage("public", msg, STATUS_COLORS.err)
 					if isBan then
-						banNoticeShown = true
+						NAChat.banNoticeShown = true
 					end
 				end
 				refreshStatus()
@@ -5867,8 +5867,8 @@ originalIO.runNACHAT=function()
 				NAChat.setStatus("NA Chat: Disconnected (disabled)", STATUS_COLORS.info)
 				return
 			end
-			if permanentFailureReason then
-				permanentFailureReason = nil
+			if NAChat.permanentFailureReason then
+				NAChat.permanentFailureReason = nil
 			end
 			if NAChat.connecting then
 				return
@@ -5933,7 +5933,7 @@ originalIO.runNACHAT=function()
 					NAChat.setStatus("NA Chat: connect failed (Init)", STATUS_COLORS.err)
 
 					local permanent = false
-					permanentFailureReason = nil
+					NAChat.permanentFailureReason = nil
 
 					local reason = tostring(initErr or "unknown IntegrationService error")
 					local msg
@@ -5991,12 +5991,12 @@ originalIO.runNACHAT=function()
 			end
 		end
 
-		clearDMTarget = function(reason)
+		NAChat.clearDMTarget = function(reason)
 			local hadTarget = NAChat.currentDMTarget ~= nil
 			NAChat.currentDMTarget = nil
 			if inputBox then
-				if NAChat.activeGroupId and groupRecords[tostring(NAChat.activeGroupId)] then
-					inputBox.PlaceholderText = "Message #"..tostring(groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
+				if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
+					inputBox.PlaceholderText = "Message #"..tostring(NAChat.groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
 				else
 					inputBox.PlaceholderText = "Send a message (/w name)..."
 				end
@@ -6054,8 +6054,8 @@ originalIO.runNACHAT=function()
 			local muteLeft = getMuteRemainingSeconds()
 			if muteLeft then
 				local text = "NA Chat: Muted ("..formatDurationSeconds(muteLeft).." left)"
-				if type(muteReason) == "string" and muteReason ~= "" then
-					text = text.." - "..muteReason
+				if type(NAChat.muteReason) == "string" and NAChat.muteReason ~= "" then
+					text = text.." - "..NAChat.muteReason
 				end
 				originalIO.setStatus(text, STATUS_COLORS.err)
 				ensureMuteCountdown()
@@ -6118,7 +6118,7 @@ originalIO.runNACHAT=function()
 			end
 
 			if low == "/w" or low == "/whisper" or low == "/dm" or low == "/w off" or low == "/whisper off" or low == "/dm off" then
-				clearDMTarget("NA Chat: DM cleared")
+				NAChat.clearDMTarget("NA Chat: DM cleared")
 				clearTyping()
 				return true
 			end
@@ -6231,7 +6231,7 @@ originalIO.runNACHAT=function()
 				end
 				NAChat.connecting = false
 				NAChat.serverIsAdmin = false
-				permanentFailureReason = nil
+				NAChat.permanentFailureReason = nil
 				resetReconnectBackoff()
 				connect()
 			end)
@@ -6274,7 +6274,7 @@ originalIO.runNACHAT=function()
 						pcall(svc.Disconnect)
 					end
 					NAChat.users = {}
-					usersFetchInFlight = false
+					NAChat.usersFetchInFlight = false
 					if usersScroll then
 						updateUsersList({})
 					end
@@ -6369,7 +6369,7 @@ originalIO.runNACHAT=function()
 				refreshStatus()
 
 				local svc = NAChat.service
-				local staleUsers = lastUsersUpdateAt <= 0 or (os.clock() - lastUsersUpdateAt) >= 30
+				local staleUsers = NAChat.lastUsersUpdateAt <= 0 or (os.clock() - NAChat.lastUsersUpdateAt) >= 30
 				if staleUsers and NAChat.activeTab == "users" and svc and svc.IsConnected and svc.IsConnected() and not isChatUiSuppressed() then
 					requestUsersList()
 				end
