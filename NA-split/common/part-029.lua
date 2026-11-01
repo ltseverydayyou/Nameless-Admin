@@ -4777,6 +4777,83 @@ originalIO.runNACHAT=function()
 			return false, table.concat(errors, " | ")
 		end
 
+		local function newChatSignal()
+			local cbs = {}
+			local sig = {}
+			local evt = {}
+
+			function evt:Connect(fn)
+				assert(type(fn) == "function", "Expected a function")
+				local con = {Connected = true}
+				function con:Disconnect()
+					if self.Connected then
+						self.Connected = false
+						cbs[self] = nil
+					end
+				end
+				cbs[con] = fn
+				return con
+			end
+
+			function evt:Once(fn)
+				local con
+				con = self:Connect(function(...)
+					con:Disconnect()
+					fn(...)
+				end)
+				return con
+			end
+
+			function evt:Wait()
+				local thread = coroutine.running()
+				local con
+				con = self:Connect(function(...)
+					con:Disconnect()
+					task.spawn(thread, ...)
+				end)
+				return coroutine.yield()
+			end
+
+			function sig:Fire(...)
+				for con, fn in cbs do
+					if con.Connected then
+						task.spawn(fn, ...)
+					end
+				end
+			end
+
+			function sig:Destroy()
+				for con in cbs do
+					con:Disconnect()
+				end
+			end
+
+			sig.Event = evt
+			return sig
+		end
+
+		local function adaptChatEvents(svc)
+			local changed = 0
+			for name, ev in svc do
+				if type(name) == "string" and name:sub(1, 2) == "On" and typeof(ev) == "Instance" and ev:IsA("BindableEvent") then
+					local ok = pcall(function()
+						ev.Sandboxed = true
+						ev:Fire()
+					end)
+					if not ok then
+						svc[name] = newChatSignal()
+						pcall(function()
+							ev:Destroy()
+						end)
+						changed += 1
+					end
+				end
+			end
+			if changed > 0 then
+				warn("[NA Chat] Using sandbox-safe events (" .. changed .. ")")
+			end
+		end
+
 		local function loadService()
 			if NAChat.service then
 				return true
@@ -4797,6 +4874,7 @@ originalIO.runNACHAT=function()
 			end)
 
 			if okLoad and type(res) == "table" then
+			adaptChatEvents(res)
 				local resolver = type(__lt) == "table" and __lt or nil
 				local cloneRef = type(cloneref) == "function" and cloneref or nil
 				if type(res.SetServiceResolver) == "function" and resolver then
