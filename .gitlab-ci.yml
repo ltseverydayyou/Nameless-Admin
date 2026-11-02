@@ -24,13 +24,26 @@ extract-commands:
   script:
     - python extract_commands.py --source NA-split/common --output commands.json
     - |
-      if git diff --quiet -- commands.json; then
-        echo "commands.json is current"
+      python - <<'PY'
+      from pathlib import Path
+      from tools.build_split_na import render_manifest, loader_digest
+      common = Path("NA-split/common")
+      parts = sorted(common.glob("part-*.lua"))
+      manifest = render_manifest(
+          [(path.name, path.read_bytes()) for path in parts],
+          loader_digest(),
+          (common / "deferred.lua").read_bytes(),
+      )
+      (common / "manifest.lua").write_bytes(manifest)
+      PY
+    - |
+      if git diff --quiet -- commands.json NA-split/common/manifest.lua; then
+        echo "commands and split manifest are current"
         exit 0
       fi
       git config user.name "GitLab CI"
       git config user.email "gitlab-ci@users.noreply.gitlab.com"
-      git add -- commands.json
-      git commit -m "chore: refresh commands.json [skip ci]"
+      git add -- commands.json NA-split/common/manifest.lua
+      git commit -m "chore: refresh command catalog and split manifest [skip ci]"
       git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
       git push -o ci.skip origin "HEAD:${CI_DEFAULT_BRANCH}"
