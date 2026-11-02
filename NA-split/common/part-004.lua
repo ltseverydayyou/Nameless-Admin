@@ -822,7 +822,7 @@ NAmanage.createLoadingUI=function(text, opts)
 	const function label(parent, value, size, props)
 		const obj = make("TextLabel", parent, {
 			BackgroundTransparency = 1, Text = value, TextSize = size, Font = Enum.Font.Gotham,
-			TextColor3 = Color3.fromRGB(231, 232, 239), TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Color3.fromRGB(245, 245, 245), TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(1, 0, 0, size + 6), ZIndex = 8,
 		})
 		for key, v in props or {} do obj[key] = v end
@@ -831,11 +831,12 @@ NAmanage.createLoadingUI=function(text, opts)
 	const function button(parent, value, props)
 		const btn = make("TextButton", parent, {
 			Text = value, TextSize = 12, Font = Enum.Font.GothamMedium, AutoButtonColor = true,
-			TextColor3 = Color3.fromRGB(227, 228, 237), BackgroundColor3 = Color3.fromRGB(35, 36, 46),
+			TextColor3 = Color3.fromRGB(245, 245, 245), BackgroundColor3 = Color3.fromRGB(25, 25, 25),
 			BorderSizePixel = 0, Size = UDim2.fromOffset(80, 28), ZIndex = 10,
 		})
 		for key, v in props or {} do btn[key] = v end
 		round(btn)
+		make("UIStroke", btn, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
 		return btn
 	end
 	const function on(signal, fn)
@@ -846,59 +847,52 @@ NAmanage.createLoadingUI=function(text, opts)
 	const function tween(obj, secs, goals, style)
 		if dead or not obj.Parent then return end
 		if tweens[obj] then tweens[obj]:Cancel() tweens[obj]:Destroy() end
-		const tw = __lt.cm("TweenService", "Create", obj, TweenInfo.new(secs, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), goals)
+		const tw = __lt.cm("TweenService", "Create", obj, TweenInfo.new(secs, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goals)
 		tweens[obj] = tw
 		tw:Play()
 		return tw
 	end
-	ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.fromRGB(8, 9, 14), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 })
-	make("UIGradient", ui.overlay, { Rotation = 35, Color = ColorSequence.new(Color3.fromRGB(13, 12, 23), Color3.fromRGB(5, 7, 12)) })
+ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 })
 	ui.container = make("CanvasGroup", ui.sg, {
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 270),
-		BackgroundColor3 = Color3.fromRGB(20, 21, 29), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 6,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(400, 202),
+		BackgroundColor3 = Color3.fromRGB(14, 14, 14), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 6,
 	})
-	round(ui.container, 8)
-	make("UIStroke", ui.container, { Color = Color3.fromRGB(105, 102, 134), Transparency = 0.67, Thickness = 1 })
-	make("UIGradient", ui.container, { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(244, 242, 255), Color3.fromRGB(205, 210, 235)) })
-	const scale = make("UIScale", ui.container, { Scale = 0.97 })
-	const content = make("Frame", ui.container, { Position = UDim2.fromOffset(24, 20), Size = UDim2.new(1, -48, 1, -40), BackgroundTransparency = 1, ZIndex = 7 })
-	ui.header = make("Frame", content, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), ZIndex = 7 })
-	label(ui.header, "NAMELESS ADMIN", 11, { Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(173, 160, 222), Size = UDim2.new(1, -34, 1, 0) })
-	ui.minimizeButton = button(ui.header, "−", { Position = UDim2.new(1, -26, 0, -2), Size = UDim2.fromOffset(26, 24), TextSize = 18, BackgroundTransparency = 1 })
-	label(content, "Getting things ready", 24, { Position = UDim2.fromOffset(0, 39), Font = Enum.Font.GothamSemibold })
-	ui.statusLabel = label(content, "Starting Nameless Admin...", 12, { Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, -62, 0, 36), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(171, 175, 193) })
-	ui.percentLabel = label(content, "0%", 22, { Position = UDim2.new(1, -62, 0, 76), Size = UDim2.fromOffset(62, 30), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium })
-	ui.progressHolder = make("Frame", content, { Position = UDim2.fromOffset(0, 119), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = Color3.fromRGB(49, 49, 63), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 9 })
+	round(ui.container)
+	make("UIStroke", ui.container, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+	const content = make("Frame", ui.container, { Position = UDim2.fromOffset(18, 16), Size = UDim2.new(1, -36, 1, -32), BackgroundTransparency = 1, ZIndex = 7 })
+	ui.header = make("Frame", content, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), ZIndex = 7 })
+	label(ui.header, "Nameless Admin", 16, { Font = Enum.Font.GothamBold, Size = UDim2.new(1, -36, 1, 0) })
+	ui.minimizeButton = button(ui.header, "−", { Position = UDim2.new(1, -28, 0, 0), Size = UDim2.fromOffset(28, 26), TextSize = 18, BackgroundTransparency = 1 })
+	make("Frame", content, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.fromRGB(65, 65, 65), BorderSizePixel = 0, ZIndex = 8 })
+	ui.statusLabel = label(content, "Starting...", 12, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, -58, 0, 38), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(162, 162, 162) })
+	ui.percentLabel = label(content, "0%", 14, { Position = UDim2.new(1, -58, 0, 54), Size = UDim2.fromOffset(58, 24), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium })
+	ui.progressHolder = make("Frame", content, { Position = UDim2.fromOffset(0, 99), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(65, 65, 65), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 9 })
 	round(ui.progressHolder, 2)
-	ui.progressFill = make("Frame", ui.progressHolder, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(175, 151, 255), BorderSizePixel = 0, ZIndex = 10 })
+	ui.progressFill = make("Frame", ui.progressHolder, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 0, ZIndex = 10 })
 	round(ui.progressFill, 2)
-	const glow = make("UIGradient", ui.progressFill, { Color = ColorSequence.new(Color3.fromRGB(173, 149, 255), Color3.fromRGB(230, 221, 255)) })
-	const shimmer = __lt.cm("TweenService", "Create", glow, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0.8, 0) })
-	label(content, "You can keep playing while this finishes.", 11, { Position = UDim2.fromOffset(0, 136), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromRGB(142, 146, 166) })
-	ui.elapsed = label(content, "Starting...", 10, { Position = UDim2.fromOffset(0, 157), TextColor3 = Color3.fromRGB(126, 132, 153) })
-	ui.skipButton = button(content, "Skip extras", { Position = UDim2.new(0, 0, 1, -30), Size = UDim2.new(0.38, -4, 0, 30), BackgroundColor3 = Color3.fromRGB(177, 155, 248), TextColor3 = Color3.fromRGB(21, 18, 32) })
-	ui.autoSkipButton = button(content, "Auto skip: off", { Position = UDim2.new(0.38, 4, 1, -30), Size = UDim2.new(0.62, -4, 0, 30) })
-	ui.toast = make("CanvasGroup", ui.sg, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(358, 46), BackgroundColor3 = Color3.fromRGB(20, 21, 29), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20, Visible = false })
+	ui.elapsed = label(content, "0.0 s", 11, { Position = UDim2.fromOffset(0, 112), TextColor3 = Color3.fromRGB(162, 162, 162) })
+	ui.skipButton = button(content, "Skip extras", { Position = UDim2.new(0, 0, 1, -30), Size = UDim2.new(0.45, -4, 0, 30) })
+	ui.autoSkipButton = button(content, "Auto skip: off", { Position = UDim2.new(0.45, 4, 1, -30), Size = UDim2.new(0.55, -4, 0, 30) })
+	ui.toast = make("CanvasGroup", ui.sg, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(338, 44), BackgroundColor3 = Color3.fromRGB(14, 14, 14), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20, Visible = false })
 	round(ui.toast)
-	make("UIStroke", ui.toast, { Color = Color3.fromRGB(106, 100, 138), Transparency = 0.65, Thickness = 1 })
-	ui.toastLabel = label(ui.toast, "Nameless Admin", 12, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -188, 0, 23), ZIndex = 21 })
-	ui.toastPercent = label(ui.toast, "0%", 11, { Position = UDim2.new(1, -188, 0, 9), Size = UDim2.fromOffset(38, 23), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21 })
-	ui.toastOpen = button(ui.toast, "Open", { Position = UDim2.new(1, -142, 0, 8), Size = UDim2.fromOffset(58, 26), ZIndex = 22 })
-	ui.toastSkip = button(ui.toast, "Skip", { Position = UDim2.new(1, -78, 0, 8), Size = UDim2.fromOffset(66, 26), ZIndex = 22 })
-	ui.toastFill = make("Frame", ui.toast, { Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(0, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(177, 155, 248), BorderSizePixel = 0, ZIndex = 23 })
+	make("UIStroke", ui.toast, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+	ui.toastLabel = label(ui.toast, "Nameless Admin", 12, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -177, 0, 22), ZIndex = 21, Font = Enum.Font.GothamMedium })
+	ui.toastPercent = label(ui.toast, "0%", 11, { Position = UDim2.new(1, -177, 0, 9), Size = UDim2.fromOffset(35, 22), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21 })
+	ui.toastOpen = button(ui.toast, "Open", { Position = UDim2.new(1, -132, 0, 7), Size = UDim2.fromOffset(54, 27), ZIndex = 22, TextSize = 11 })
+	ui.toastSkip = button(ui.toast, "Skip", { Position = UDim2.new(1, -73, 0, 7), Size = UDim2.fromOffset(61, 27), ZIndex = 22, TextSize = 11 })
+	ui.toastFill = make("Frame", ui.toast, { Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(0, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 0, ZIndex = 23 })
 	const function width()
 		if dead then return end
 		const vp = ui.sg.AbsoluteSize
-		fitScale = math.clamp((vp.Y - 24) / 270, 0.4, 1)
-		if shown and not closing then scale.Scale = fitScale end
+		fitScale = math.clamp((vp.Y - 24) / 202, 0.5, 1)
 		const maxW = math.max(180, vp.X - (IsOnMobile and mobileMargin or 40))
 		const ratio = IsOnMobile and mobileWidthScale or wScale
 		const minW = math.min(maxW, IsOnMobile and mobileMinWidth or desktopMinWidth)
-		const w = math.floor(math.clamp(vp.X * ratio, minW, math.min(maxW, math.max(minW, 520))))
-		const size = UDim2.fromOffset(w, 270)
+		const w = math.floor(math.clamp(vp.X * ratio, minW, math.min(maxW, math.max(minW, 440))))
+		const size = UDim2.fromOffset(w, 202)
 		if ui.container.Size ~= size then ui.container.Size = size end
-		const toastW = math.min(maxW, 358)
-		if ui.toast.Size.X.Offset ~= toastW then ui.toast.Size = UDim2.fromOffset(toastW, 46) end
+		const toastW = math.min(maxW, 338)
+		if ui.toast.Size.X.Offset ~= toastW then ui.toast.Size = UDim2.fromOffset(toastW, 44) end
 	end
 	on(ui.sg:GetPropertyChangedSignal("AbsoluteSize"), width)
 	width()
@@ -908,21 +902,17 @@ NAmanage.createLoadingUI=function(text, opts)
 	NAmanage.SetAttr(ui.sg, doneKey, false)
 	const function getSkipFlag() return not dead and NAmanage.GetAttr(ui.sg, skipKey) == true end
 	const function complete() return dead or closing or NAmanage.GetAttr(ui.sg, doneKey) == true end
-	const function showState(animate)
+const function showState(animate)
 		if dead or closing then return end
 		ui.container.Visible, ui.toast.Visible, ui.overlay.Visible = not flags.minimized, flags.minimized, not flags.minimized
 		if not shown then return end
 		if flags.minimized then
-			shimmer:Pause()
 			ui.toast.GroupTransparency = animate and 1 or 0
-			tween(ui.toast, 0.24, { GroupTransparency = 0 })
+			tween(ui.toast, 0.16, { GroupTransparency = 0 })
 		else
-			shimmer:Play()
 			ui.container.GroupTransparency = animate and 1 or 0
-			if animate then ui.container.Position = UDim2.new(0.5, 0, 0.5, 20) scale.Scale = 0.97 * fitScale end
-			tween(ui.container, 0.48, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) })
-			tween(scale, 0.5, { Scale = fitScale })
-			tween(ui.overlay, 0.4, { BackgroundTransparency = 0.28 })
+			tween(ui.container, 0.2, { GroupTransparency = 0 })
+			tween(ui.overlay, 0.2, { BackgroundTransparency = 0.6 })
 		end
 	end
 	const function setMinimizedState(value)
@@ -937,7 +927,8 @@ NAmanage.createLoadingUI=function(text, opts)
 	end
 	const function updateAutoSkip()
 		ui.autoSkipButton.Text = flags.autoSkip and "Auto skip: on" or "Auto skip: off"
-		ui.autoSkipButton.BackgroundColor3 = flags.autoSkip and Color3.fromRGB(65, 54, 91) or Color3.fromRGB(35, 36, 46)
+		ui.autoSkipButton.BackgroundColor3 = flags.autoSkip and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(25, 25, 25)
+		ui.autoSkipButton.TextColor3 = flags.autoSkip and Color3.fromRGB(14, 14, 14) or Color3.fromRGB(245, 245, 245)
 	end
 	const function setStatus(value)
 		if dead or closing then return end
@@ -955,8 +946,8 @@ NAmanage.createLoadingUI=function(text, opts)
 		lastP = p
 		const txt = tostring(math.floor(p * 100)).."%"
 		ui.percentLabel.Text, ui.toastPercent.Text = txt, txt
-		tween(ui.progressFill, 0.25, { Size = UDim2.fromScale(p, 1) }, Enum.EasingStyle.Quad)
-		tween(ui.toastFill, 0.25, { Size = UDim2.new(p, 0, 0, 3) }, Enum.EasingStyle.Quad)
+		tween(ui.progressFill, 0.18, { Size = UDim2.fromScale(p, 1) })
+		tween(ui.toastFill, 0.18, { Size = UDim2.new(p, 0, 0, 2) })
 	end
 	flags.autoSkip = NAmanage.getAutoSkipPreference()
 	updateAutoSkip()
@@ -970,22 +961,19 @@ NAmanage.createLoadingUI=function(text, opts)
 		updateAutoSkip()
 		if flags.autoSkip then doSkip() end
 	end)
-	const function onDone()
+const function onDone()
 		if dead or closing or NAmanage.GetAttr(ui.sg, doneKey) ~= true then return end
 		closing = true
-		shimmer:Cancel()
-		ui.statusLabel.Text = "You're all set."
-		tween(ui.container, 0.24, { GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, -12) })
-		tween(scale, 0.24, { Scale = 0.985 * fitScale })
-		tween(ui.toast, 0.2, { GroupTransparency = 1 })
-		tween(ui.overlay, 0.28, { BackgroundTransparency = 1 })
-		threads.close = Delay(0.3, function() if not dead and ui.sg.Parent then ui.sg:Destroy() end end)
+		ui.statusLabel.Text = "Ready"
+		tween(ui.container, 0.18, { GroupTransparency = 1 })
+		tween(ui.toast, 0.18, { GroupTransparency = 1 })
+		tween(ui.overlay, 0.18, { BackgroundTransparency = 1 })
+		threads.close = Delay(0.22, function() if not dead and ui.sg.Parent then ui.sg:Destroy() end end)
 	end
 	on(ui.sg:GetAttributeChangedSignal(doneSig), onDone)
 	const function cleanup()
 		if dead then return end
 		dead = true
-		shimmer:Cancel() shimmer:Destroy()
 		for _, tw in tweens do pcall(function() tw:Cancel() tw:Destroy() end) end
 		table.clear(tweens)
 		for _, conn in conns do pcall(function() conn:Disconnect() end) end
