@@ -859,6 +859,7 @@ ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.ne
 	})
 	round(ui.container)
 	make("UIStroke", ui.container, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+	const scale = make("UIScale", ui.container, { Scale = 1 })
 	const content = make("Frame", ui.container, { Position = UDim2.fromOffset(18, 16), Size = UDim2.new(1, -36, 1, -32), BackgroundTransparency = 1, ZIndex = 7 })
 	ui.header = make("Frame", content, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), ZIndex = 7 })
 	label(ui.header, "Nameless Admin", 16, { Font = Enum.Font.GothamBold, Size = UDim2.new(1, -36, 1, 0) })
@@ -885,6 +886,7 @@ ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.ne
 		if dead then return end
 		const vp = ui.sg.AbsoluteSize
 		fitScale = math.clamp((vp.Y - 24) / 202, 0.5, 1)
+		if scale.Scale ~= fitScale then scale.Scale = fitScale end
 		const maxW = math.max(180, vp.X - (IsOnMobile and mobileMargin or 40))
 		const ratio = IsOnMobile and mobileWidthScale or wScale
 		const minW = math.min(maxW, IsOnMobile and mobileMinWidth or desktopMinWidth)
