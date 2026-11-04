@@ -4890,11 +4890,11 @@ NAmanage.ServerList_Toggle = function()
 	const state = NAmanage.ServerList
 	const ui = state.ui or NAmanage.ServerList_GetUI()
 	if not (ui and ui.frame) then return false end
-	if ui.frame.Visible then
-		ui.frame.Visible = false
+	if NAgui.isWindowOpen(ui.frame) then
+		NAgui.closeWindow(ui.frame)
 		return true
 	end
-	ui.frame.Visible = true
+	NAgui.setWindowVisible(ui.frame, true)
 	NAmanage.ServerList_ApplyResponsive(true)
 	if ui.placeId and tostring(ui.placeId.Text or "") == "" then ui.placeId.Text = tostring(game.PlaceId) end
 	const pid = tonumber(ui.placeId and ui.placeId.Text) or tonumber(game.PlaceId)
@@ -5188,8 +5188,8 @@ NAmanage.SubplaceViewer_Toggle = function(forceState)
 	if not (ui and ui.frame) then DoNotif("Subplace Viewer UI unavailable.", 3) return false end
 	NAmanage.SubplaceViewer_Init()
 	local visible = forceState
-	if type(visible) ~= "boolean" then visible = not ui.frame.Visible end
-	ui.frame.Visible = visible
+	if type(visible) ~= "boolean" then visible = not NAgui.isWindowOpen(ui.frame) end
+	NAgui.setWindowVisible(ui.frame, visible)
 	if visible then
 		if NAmanage.centerFrame then pcall(NAmanage.centerFrame, ui.frame) end
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, ui.frame) end
@@ -5208,13 +5208,13 @@ NAmanage.Notepad_Toggle = function(forceState)
 	const frame = NAUIMANAGER.NotepadFrame
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not frame.Visible
+		nextState = not NAgui.isWindowOpen(frame)
 	end
 	if frame.Visible and nextState == false and type(NAmanage.Notepad_SaveFrameSize) == "function" then
 		pcall(NAmanage.Notepad_SaveFrameSize)
 	end
-	frame.Visible = nextState
-	if frame.Visible then
+	NAgui.setWindowVisible(frame, nextState)
+	if nextState then
 		if NAmanage.centerFrame then
 			pcall(NAmanage.centerFrame, frame)
 		end

@@ -1700,7 +1700,7 @@ NAmanage.Commands_SetVisible = function(visible, opts)
 		return false
 	end
 	visible = visible == true
-	frame.Visible = visible
+	NAgui.setWindowVisible(frame, visible)
 	if visible then
 		if opts.resetCanvas ~= false and NAUIMANAGER.commandsList then
 			NAUIMANAGER.commandsList.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -1730,7 +1730,7 @@ NAmanage.Commands_Toggle = function()
 	if not frame then
 		return false
 	end
-	if frame.Visible then
+	if NAgui.isWindowOpen(frame) then
 		return NAmanage.Commands_SetVisible(false, { refresh = false })
 	end
 	return NAmanage.Commands_SetVisible(true, { refresh = true; center = true; resetCanvas = true })
@@ -1740,8 +1740,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 	return {
 		{name="settings",icon="gear",activeFrame="SettingsFrame",func=function()
 			if NAUIMANAGER.SettingsFrame then
-				NAUIMANAGER.SettingsFrame.Visible=not NAUIMANAGER.SettingsFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.SettingsFrame)
+				NAgui.toggleWindow(NAUIMANAGER.SettingsFrame)
 			end
 		end},
 		{name="cmds",icon="list-bulleted",activeFrame="commandsFrame",func=function()
@@ -1753,8 +1752,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 		end},
 		{name="chatlogs",icon="speech-bubble-align-center",activeFrame="chatLogsFrame",func=function()
 			if NAUIMANAGER.chatLogsFrame then
-				NAUIMANAGER.chatLogsFrame.Visible=not NAUIMANAGER.chatLogsFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.chatLogsFrame)
+				NAgui.toggleWindow(NAUIMANAGER.chatLogsFrame)
 			end
 		end},
 		{name="nachat",icon="we-chat",activeFrame="NAchatFrame",func=function()
@@ -1762,25 +1760,22 @@ NAmanage.Topbar_BuildBaseButtons=function()
 			if not frame then
 				return
 			end
-			if frame.Visible then
-				frame.Visible = false
+			if NAgui.isWindowOpen(frame) then
+				NAgui.closeWindow(frame)
 			elseif NAgui and type(NAgui.nachat) == "function" then
 				NAgui.nachat()
 			else
-				frame.Visible = true
-				NAmanage.centerFrame(frame)
+				NAgui.setWindowVisible(frame, true)
 			end
 		end},
 		{name="console",icon="pencil-square",activeFrame="NAconsoleFrame",func=function()
 			if NAUIMANAGER.NAconsoleFrame then
-				NAUIMANAGER.NAconsoleFrame.Visible=not NAUIMANAGER.NAconsoleFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.NAconsoleFrame)
+				NAgui.toggleWindow(NAUIMANAGER.NAconsoleFrame)
 			end
 		end},
 		{name="waypp",icon="location-pin",activeFrame="WaypointFrame",func=function()
 			if NAUIMANAGER.WaypointFrame then
-				NAUIMANAGER.WaypointFrame.Visible=not NAUIMANAGER.WaypointFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.WaypointFrame)
+				NAgui.toggleWindow(NAUIMANAGER.WaypointFrame)
 			end
 		end},
 		{name="executor",icon="code",activeFrame="ExecutorFrame",func=function()
@@ -1796,8 +1791,8 @@ NAmanage.Topbar_BuildBaseButtons=function()
 		{name="ckeybinds",icon="xbox-a",activeFrame="CommandKeybindsFrame",func=function()
 			const frame = NAUIMANAGER and NAUIMANAGER.CommandKeybindsFrame
 			if frame then
-				if frame.Visible then
-					frame.Visible = false
+				if NAgui.isWindowOpen(frame) then
+					NAgui.closeWindow(frame)
 				else
 					NAgui.commandkeybinds()
 				end
@@ -1818,8 +1813,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 		end},
 		{name="bindd",icon="hammer-code",activeFrame="BindersFrame",func=function()
 			if NAUIMANAGER.BindersFrame then
-				NAUIMANAGER.BindersFrame.Visible=not NAUIMANAGER.BindersFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
+				NAgui.toggleWindow(NAUIMANAGER.BindersFrame)
 			end
 		end},
 		{name="music",icon="music-note",activeFrame="MusicFrame",func=function()
@@ -2678,7 +2672,7 @@ NAgui._bindMenuCleanup = NAgui._bindMenuCleanup or function(menu)
 	return key, cleanup
 end
 
-NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback)
+NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback, cancelled)
 	if not (key and tween and tween.Completed) then
 		if type(callback) == "function" then
 			callback()
@@ -2696,6 +2690,8 @@ NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback)
 		end
 		if state == Enum.PlaybackState.Completed and type(callback) == "function" then
 			callback()
+		elseif state ~= Enum.PlaybackState.Completed and type(cancelled) == "function" then
+			cancelled()
 		end
 	end))
 	return conn
@@ -2783,6 +2779,7 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	end
 	const function toggleMaximize()
 		if isBusy() then return end
+		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
 		const nextState = not maximized
 		if nextState then
 			if type(options.prepareMaximize) == "function" then pcall(options.prepareMaximize) end
@@ -2805,6 +2802,8 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 		}), function()
 			setBusy(false)
 			if type(options.onComplete) == "function" then pcall(options.onComplete, maximized) end
+		end, function()
+			setBusy(false)
 		end)
 	end
 
@@ -2932,6 +2931,7 @@ NAgui.menu = function(menu)
 
 	const function toggleMinimize()
 		if isAnimating then return end
+		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
 		const nextState = not minimized
 		setMinAtt(nextState)
 		isAnimating = true
@@ -3128,6 +3128,7 @@ NAgui.menuv2 = function(menu)
 	const function toggleMinimize()
 		local success, err = NACaller(function()
 			if isAnimating then return end
+			if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
 			const nextState = not minimized
 			setMinAtt(nextState)
 			isAnimating = true

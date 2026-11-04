@@ -1037,12 +1037,11 @@ NAmanage.ScriptHub_Toggle = function()
 		DoNotif("Script Hub failed to initialize.", 3, "Script Hub")
 		return false
 	end
-	if frame.Visible then
-		frame.Visible = false
+	if NAgui.isWindowOpen(frame) then
+		NAgui.closeWindow(frame)
 		return true
 	end
-	frame.Visible = true
-	NAmanage.centerFrame(frame)
+	NAgui.setWindowVisible(frame, true)
 	if NAmanage.OnUIWindowShown then
 		pcall(NAmanage.OnUIWindowShown, frame)
 	end

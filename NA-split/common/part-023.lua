@@ -16666,7 +16666,7 @@ NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	const execFrame = NAUIMANAGER.ExecutorFrame
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not execFrame.Visible
+		nextState = not NAgui.isWindowOpen(execFrame)
 	end
 	if execFrame.Visible and nextState == false then
 		if type(NAmanage.Executor_SaveFrameSize) == "function" then
@@ -16676,8 +16676,8 @@ NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 			pcall(NAStuff.ExecutorSaveTabs)
 		end
 	end
-	execFrame.Visible = nextState
-	if execFrame.Visible then
+	NAgui.setWindowVisible(execFrame, nextState)
+	if nextState then
 		if NAmanage.centerFrame then
 			pcall(NAmanage.centerFrame, execFrame)
 		end

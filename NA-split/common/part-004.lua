@@ -304,6 +304,7 @@ NAgui.dragger = function(ui, dragui)
 					end
 					touchGestureLocked = true
 				end
+				if NAgui.stopWindowMotion then NAgui.stopWindowMotion(ui) end
 				ds.owner = ui
 				ds.input = input
 				dragging = true
@@ -554,6 +555,7 @@ NAgui.draggerV2 = function(ui, dragui)
 					end
 					touchGestureLocked = true
 				end
+				if NAgui.stopWindowMotion then NAgui.stopWindowMotion(ui) end
 				ds.owner = ui
 				ds.input = input
 				dragging = true

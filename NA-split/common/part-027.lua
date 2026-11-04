@@ -6001,6 +6001,7 @@ do
 	editor.cornerHelpers = setmetatable({}, { __mode = "k" })
 	editor.strokeHelpers = setmetatable({}, { __mode = "k" })
 	editor.scaleHelpers = setmetatable({}, { __mode = "k" })
+	editor.paddingHelpers = setmetatable({}, { __mode = "k" })
 	editor.groupFrames = {}
 	editor.groupSpecs = {}
 	editor.root = nil
@@ -6053,6 +6054,7 @@ do
 		editor.cornerHelpers = setmetatable({}, { __mode = "k" })
 		editor.strokeHelpers = setmetatable({}, { __mode = "k" })
 		editor.scaleHelpers = setmetatable({}, { __mode = "k" })
+		editor.paddingHelpers = setmetatable({}, { __mode = "k" })
 		editor.groupFrames = {}
 		editor.groupSpecs = {}
 	end
@@ -6172,7 +6174,7 @@ do
 			end
 			for property, value in properties do
 				writeProperty(instance, property, value)
-				active[property] = true
+				active[property] = value
 			end
 		end
 	end
@@ -6256,14 +6258,7 @@ do
 		if not instance or not instance:IsA("GuiObject") or instance.Name:sub(1, 3) == "NA_" then
 			return false
 		end
-		if instance:FindFirstChild("IntegrationIconFrame", true) then
-			return true
-		end
-		if instance:FindFirstChildWhichIsA("GuiButton", true) then
-			return true
-		end
-		const role = classifyButton(instance)
-		return role ~= "other"
+		return instance:FindFirstChild("IntegrationIconFrame") ~= nil or instance:FindFirstChildWhichIsA("GuiButton") ~= nil
 	end
 
 	const function resolveTargets(app)
@@ -6273,37 +6268,36 @@ do
 		const menuIcon = menuHit and (menuHit:FindFirstChild("ScalingIcon", true) or menuHit:FindFirstChildWhichIsA("TextLabel", true) or menuHit:FindFirstChildWhichIsA("ImageLabel", true)) or nil
 		const unibar = app and app:FindFirstChild("UnibarLeftFrame", true) or nil
 		const unibarMenu = unibar and unibar:FindFirstChild("UnibarMenu", true) or nil
-		local holder = unibarMenu and unibarMenu:FindFirstChild("2") or nil
-		local buttonContainer = holder and holder:FindFirstChild("3") or nil
-		if not buttonContainer and unibarMenu then
-			for _, descendant in unibarMenu:GetDescendants() do
-				if descendant:IsA("GuiObject") then
-					local found = 0
+		local buttonContainer = nil
+		local bestCount = 0
+		if unibarMenu then
+			const scope = unibarMenu:FindFirstChild("Unibar", true) or unibarMenu:FindFirstChild("2") or unibarMenu
+			const candidates = { scope }
+			for _, descendant in scope:GetDescendants() do
+				candidates[#candidates + 1] = descendant
+			end
+			for _, descendant in candidates do
+				if descendant:IsA("GuiObject") and descendant.Name:sub(1, 3) ~= "NA_" then
+					local count = 0
 					for _, child in descendant:GetChildren() do
 						if isButtonFrame(child) then
-							found += 1
+							count += 1
 						end
 					end
-					if found > 0 then
+					if count > bestCount then
 						buttonContainer = descendant
-						holder = descendant.Parent
-						break
+						bestCount = count
 					end
 				end
 			end
 		end
+		const holder = buttonContainer and buttonContainer.Parent or nil
 		local background = nil
 		if holder then
-			const named = holder:FindFirstChild("2")
-			if named and named ~= buttonContainer and named:IsA("GuiObject") then
-				background = named
-			end
-			if not background then
-				for _, child in holder:GetChildren() do
-					if child ~= buttonContainer and child:IsA("GuiObject") and child:FindFirstChildOfClass("UICorner") then
-						background = child
-						break
-					end
+			for _, child in holder:GetChildren() do
+				if child ~= buttonContainer and child:IsA("GuiObject") and child.Name:sub(1, 3) ~= "NA_" and child:FindFirstChildOfClass("UICorner") then
+					background = child
+					break
 				end
 			end
 		end
@@ -6315,7 +6309,6 @@ do
 				end
 			end
 		end
-		const subMenuHost = unibarMenu and unibarMenu:FindFirstChild("SubMenuHost", true) or nil
 		return {
 			menuHolder = menuHolder;
 			triggerPoint = triggerPoint;
@@ -6323,11 +6316,12 @@ do
 			menuIcon = menuIcon;
 			unibar = unibar;
 			unibarMenu = unibarMenu;
+			unibarPadding = unibar and unibar:FindFirstChildOfClass("UIPadding") or nil;
 			holder = holder;
 			background = background;
 			buttonContainer = buttonContainer;
 			buttons = buttons;
-			subMenuHost = subMenuHost;
+			subMenuHost = unibarMenu and unibarMenu:FindFirstChild("SubMenuHost", true) or nil;
 		}
 	end
 
@@ -6435,7 +6429,7 @@ do
 		else
 			corner = getOwnedHelper(editor.cornerHelpers, object, "UICorner", "NA_TopBarAppCorner")
 			if corner then
-				corner.CornerRadius = UDim.new(0, 6)
+				corner.CornerRadius = UDim.new(0, radius)
 			end
 		end
 		const stroke = getOwnedHelper(editor.strokeHelpers, object, "UIStroke", "NA_TopBarAppStroke")
@@ -6451,62 +6445,53 @@ do
 		end
 	end
 
-	const function ensureLayout(targets, desired, ordered, buttonSize, gap, menuGap, layout)
+	const function ensureLayout(targets, desired, ordered, buttonSize, gap, layout)
 		if not targets.buttonContainer then
 			return
 		end
-		const sidePadding = 4
-		local startX = sidePadding
-		if (layout == "All Unified" or layout == "Menu + Chat + Voice") and targets.menuHit then
-			startX = math.floor(targets.menuHit.AbsolutePosition.X + buttonSize + menuGap - targets.buttonContainer.AbsolutePosition.X + 0.5)
-		end
+		const sidePadding = layout == "Controls Unified" and 4 or 0
 		local visibleCount = 0
 		for _, button in ordered do
 			want(desired, button, "Size", UDim2.fromOffset(buttonSize, buttonSize))
+			want(desired, button, "AnchorPoint", Vector2.new(0, 0))
 			if button.Visible then
-				const x = startX + visibleCount * (buttonSize + gap)
-				want(desired, button, "Position", UDim2.fromOffset(x, 0))
+				want(desired, button, "Position", UDim2.fromOffset(sidePadding + visibleCount * (buttonSize + gap), 0))
 				visibleCount += 1
 			end
 		end
-		visibleCount = math.max(1, visibleCount)
 		const width = sidePadding * 2 + visibleCount * buttonSize + math.max(0, visibleCount - 1) * gap
-		if targets.holder then
-			want(desired, targets.holder, "Size", UDim2.fromOffset(width, buttonSize))
-		end
+		want(desired, targets.holder, "AutomaticSize", Enum.AutomaticSize.None)
+		want(desired, targets.holder, "Size", UDim2.fromOffset(width, buttonSize))
 		if targets.background then
 			want(desired, targets.background, "Position", UDim2.fromOffset(0, 0))
 			want(desired, targets.background, "Size", UDim2.fromScale(1, 1))
 		end
 		want(desired, targets.buttonContainer, "Position", UDim2.fromOffset(0, 0))
 		want(desired, targets.buttonContainer, "Size", UDim2.fromScale(1, 1))
-		if targets.unibarMenu then
-			want(desired, targets.unibarMenu, "Size", UDim2.fromOffset(width, buttonSize))
-		end
+		want(desired, targets.unibarMenu, "Size", UDim2.fromOffset(width, buttonSize))
 	end
 
-	const function applyOuterSizing(targets, desired, buttonSize, verticalOffset, horizontalInset)
+	const function applyOuterSizing(targets, desired, buttonSize, menuGap, verticalOffset, horizontalInset)
 		const outerHeight = buttonSize + 4
 		if targets.menuHolder then
-			const originalPosition = baseValue(targets.menuHolder, "Position") or targets.menuHolder.Position
-			const originalSize = baseValue(targets.menuHolder, "Size") or targets.menuHolder.Size
-			const sign = targets.menuHolder.AnchorPoint.X >= 0.5 and -1 or 1
-			want(desired, targets.menuHolder, "Position", UDim2.new(originalPosition.X.Scale, horizontalInset * sign, originalPosition.Y.Scale, verticalOffset))
-			want(desired, targets.menuHolder, "Size", UDim2.new(originalSize.X.Scale, originalSize.X.Offset, 0, outerHeight))
+			want(desired, targets.menuHolder, "AnchorPoint", Vector2.new(0, 0))
+			want(desired, targets.menuHolder, "Position", UDim2.fromOffset(horizontalInset, verticalOffset))
+			want(desired, targets.menuHolder, "Size", UDim2.new(1, -horizontalInset * 2, 0, outerHeight))
 		end
 		if targets.unibar then
-			const originalPosition = baseValue(targets.unibar, "Position") or targets.unibar.Position
-			const originalSize = baseValue(targets.unibar, "Size") or targets.unibar.Size
-			const sign = targets.unibar.AnchorPoint.X >= 0.5 and -1 or 1
-			want(desired, targets.unibar, "Position", UDim2.new(originalPosition.X.Scale, horizontalInset * sign, originalPosition.Y.Scale, verticalOffset))
-			want(desired, targets.unibar, "Size", UDim2.new(originalSize.X.Scale, originalSize.X.Offset, 0, outerHeight))
+			const left = horizontalInset + buttonSize + menuGap
+			want(desired, targets.unibar, "AnchorPoint", Vector2.new(0, 0))
+			want(desired, targets.unibar, "Position", UDim2.fromOffset(left, verticalOffset))
+			want(desired, targets.unibar, "Size", UDim2.new(1, -left - horizontalInset, 0, outerHeight))
 		end
-		if targets.triggerPoint then
-			want(desired, targets.triggerPoint, "Size", UDim2.new(0, buttonSize, 1, 0))
-		end
-		if targets.menuHit then
-			want(desired, targets.menuHit, "Size", UDim2.fromOffset(buttonSize, buttonSize))
-		end
+		want(desired, targets.unibarPadding, "PaddingLeft", UDim.new(0, 0))
+		want(desired, targets.unibarPadding, "PaddingTop", UDim.new(0, 2))
+		want(desired, targets.unibarPadding, "PaddingBottom", UDim.new(0, 2))
+		want(desired, targets.triggerPoint, "Position", UDim2.fromOffset(0, 0))
+		want(desired, targets.triggerPoint, "Size", UDim2.new(0, buttonSize, 1, 0))
+		want(desired, targets.menuHit, "AnchorPoint", Vector2.new(0, 0.5))
+		want(desired, targets.menuHit, "Position", UDim2.fromScale(0, 0.5))
+		want(desired, targets.menuHit, "Size", UDim2.fromOffset(buttonSize, buttonSize))
 	end
 
 	const function iconNodes(targets)
@@ -6598,7 +6583,7 @@ do
 		frame.BackgroundTransparency = transparency
 		const corner = frame:FindFirstChildOfClass("UICorner")
 		if corner then
-			corner.CornerRadius = UDim.new(0, 6)
+			corner.CornerRadius = UDim.new(0, radius)
 		end
 		const stroke = frame:FindFirstChildOfClass("UIStroke")
 		if stroke then
@@ -6709,7 +6694,15 @@ do
 		local maxX, maxY = -math.huge, -math.huge
 		local minZ = math.huge
 		for _, member in members do
-			if member and member.Parent and member:IsA("GuiObject") and member.Visible and member.AbsoluteSize.X > 0 and member.AbsoluteSize.Y > 0 then
+			local visible = member and member.Parent and member:IsA("GuiObject") and member.Visible and member.AbsoluteSize.X > 0 and member.AbsoluteSize.Y > 0
+			local ancestor = member and member.Parent
+			while visible and ancestor do
+				if ancestor:IsA("GuiObject") and not ancestor.Visible or ancestor:IsA("ScreenGui") and not ancestor.Enabled then
+					visible = false
+				end
+				ancestor = ancestor.Parent
+			end
+			if visible then
 				const position = member.AbsolutePosition
 				const size = member.AbsoluteSize
 				minX = math.min(minX, position.X)
@@ -6726,19 +6719,14 @@ do
 	end
 
 	const function updateMoreSubMenu(targets, moreButton)
-		if not targets.subMenuHost or not moreButton or (NAStuff.RobloxTopbarMorePosition or "Original") == "Original" then
-			restoreDynamic(targets.subMenuHost, "Position")
+		if not targets.subMenuHost or not moreButton then
 			return
 		end
-		const originalMore = baseValue(moreButton, "Position") or moreButton.Position
-		const originalSubMenu = baseValue(targets.subMenuHost, "Position") or targets.subMenuHost.Position
-		const currentMore = moreButton.Position
-		setDynamic(targets.subMenuHost, "Position", UDim2.new(
-			originalSubMenu.X.Scale + currentMore.X.Scale - originalMore.X.Scale,
-			originalSubMenu.X.Offset + currentMore.X.Offset - originalMore.X.Offset,
-			originalSubMenu.Y.Scale + currentMore.Y.Scale - originalMore.Y.Scale,
-			originalSubMenu.Y.Offset + currentMore.Y.Offset - originalMore.Y.Offset
-		))
+		const padding = targets.subMenuHost:FindFirstChildOfClass("UIPadding") or getOwnedHelper(editor.paddingHelpers, targets.subMenuHost, "UIPadding", "NA_TopBarAppPadding")
+		const sidePadding = (NAStuff.RobloxTopbarLayout or "Controls Unified") == "Controls Unified" and 4 or 0
+		if padding then
+			setDynamic(padding, "PaddingLeft", UDim.new(0, math.max(0, moreButton.Position.X.Offset - sidePadding)))
+		end
 	end
 
 	updateGeometry = function()
@@ -6784,29 +6772,52 @@ do
 	end
 
 	const function relevantStructure(instance)
-		if not instance or instance.Name:sub(1, 3) == "NA_" then
-			return false
-		end
-		const name = lowerName(instance)
-		return name == "topbarapp" or name == "menuiconholder" or name == "triggerpoint" or name == "iconhitarea" or name == "unibarleftframe" or name == "unibarmenu" or name == "submenuhost" or name == "integrationiconframe" or name == "nine_dot" or name == "chat" or name == "voice" or name:find("microphone", 1, true) ~= nil or name:find("voice", 1, true) ~= nil or name:find("mic", 1, true) ~= nil
+		return instance ~= nil and instance.Name:sub(1, 3) ~= "NA_" and (instance:IsA("GuiObject") or instance:IsA("ScreenGui") or instance:IsA("UIListLayout") or instance:IsA("UIPadding"))
 	end
 
 	const function bindVisibility(targets)
 		disconnectList(editor.visibilityConnections)
-		const function bind(object)
-			if not object or not object:IsA("GuiObject") then
+		const bound = {}
+		const function bind(object, property, callback)
+			if not object then
 				return
 			end
-			editor.visibilityConnections[#editor.visibilityConnections + 1] = object:GetPropertyChangedSignal("Visible"):Connect(function()
+			local properties = bound[object]
+			if not properties then
+				properties = {}
+				bound[object] = properties
+			end
+			if properties[property] then
+				return
+			end
+			properties[property] = true
+			editor.visibilityConnections[#editor.visibilityConnections + 1] = object:GetPropertyChangedSignal(property):Connect(function()
 				if editor.enabled and not editor.applying then
-					scheduleApply()
+					callback()
 				end
 			end)
 		end
-		bind(targets.menuHit)
-		for _, button in targets.buttons do
-			bind(button)
+		for instance, properties in editor.activePatches do
+			for property in properties do
+				bind(instance, property, function()
+					const active = editor.activePatches[instance]
+					const ok, value = safeGet(instance, property)
+					if active and active[property] ~= nil and ok and value ~= active[property] then
+						scheduleApply()
+					end
+				end)
+			end
 		end
+		const objects = { targets.menuHolder, targets.triggerPoint, targets.menuHit, targets.unibar, targets.unibarMenu, targets.holder, targets.buttonContainer }
+		for _, button in targets.buttons do
+			objects[#objects + 1] = button
+		end
+		for _, object in objects do
+			bind(object, "Visible", scheduleApply)
+			bind(object, "AbsolutePosition", scheduleGeometry)
+			bind(object, "AbsoluteSize", scheduleGeometry)
+		end
+		bind(editor.app, "Enabled", scheduleGeometry)
 	end
 
 	const function bindRoot(root, app)
@@ -6866,11 +6877,13 @@ do
 			end
 			const targets = resolveTargets(app)
 			if not targets.menuHit or not targets.buttonContainer then
+				disconnectList(editor.visibilityConnections)
+				clearOwned()
+				restoreAll()
 				editor.targets = targets
 				return false
 			end
 			editor.targets = targets
-			bindVisibility(targets)
 			restoreDynamic(targets.triggerPoint, "Position")
 			restoreDynamic(targets.subMenuHost, "Position")
 			const desired = setmetatable({}, { __mode = "k" })
@@ -6881,11 +6894,12 @@ do
 			const horizontalInset = math.clamp(math.floor((tonumber(NAStuff.RobloxTopbarHorizontalInset) or 16) + 0.5), 0, 48)
 			const layout = NAStuff.RobloxTopbarLayout or "Controls Unified"
 			local ordered, moreButton = layoutButtons(targets.buttons, NAStuff.RobloxTopbarMorePosition or "Original", layout)
-			applyOuterSizing(targets, desired, buttonSize, verticalOffset, horizontalInset)
-			ensureLayout(targets, desired, ordered, buttonSize, gap, menuGap, layout)
+			applyOuterSizing(targets, desired, buttonSize, menuGap, verticalOffset, horizontalInset)
+			ensureLayout(targets, desired, ordered, buttonSize, gap, layout)
 			styleIcons(targets, desired)
 			styleLayout(targets, desired, app, ordered, moreButton)
 			applyDesired(desired)
+			bindVisibility(targets)
 			Defer(function()
 				if editor.enabled and generation == editor.generation then
 					updateGeometry()
@@ -6899,6 +6913,7 @@ do
 			return true
 		end)
 		editor.applying = false
+		editor.lastError = not ok and tostring(applied) or nil
 		return ok and applied == true
 	end
 
@@ -9685,6 +9700,9 @@ NAmanage.NAInitCoreGuiCustomization=function()
 		end)
 
 		const function initBuilderIconEditor()
+			if type(NAmanage.BuilderIconEditorUnload) == "function" then
+				NAmanage.BuilderIconEditorUnload()
+			end
 			const BuilderIconEditor = {
 				path = NAfiles.NAFILEPATH.."/BuilderIconsEditor.json",
 				default = {
@@ -9727,9 +9745,6 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				catalogFetchToken = 0,
 				overrideLeafs = {},
 			}
-			BuilderIconEditor.originalText = setmetatable(BuilderIconEditor.originalText, {
-				__mode = "k",
-			})
 			BuilderIconEditor.liveTargets = setmetatable(BuilderIconEditor.liveTargets, {
 				__mode = "k",
 			})
@@ -10011,6 +10026,7 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				if type(savedText) ~= "string" then
 					return false
 				end
+				BuilderIconEditor.liveTargets[inst] = true
 				if BuilderIconEditor.originalText[inst] == nil then
 					BuilderIconEditor.originalText[inst] = getBuilderIconText(inst)
 				end
@@ -10099,11 +10115,11 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				if BuilderIconEditor.data.enabled ~= true or not hasSavedBuilderIconOverrides() then
 					return
 				end
-				BuilderIconEditor.reapplyToken += 1
-				const token = BuilderIconEditor.reapplyToken
 				if BuilderIconEditor.reapplyQueued then
 					return
 				end
+				BuilderIconEditor.reapplyToken += 1
+				const token = BuilderIconEditor.reapplyToken
 				BuilderIconEditor.reapplyQueued = true
 				Delay(opts.delay or 0.35, function()
 					if token ~= BuilderIconEditor.reapplyToken or BuilderIconEditor.data.enabled ~= true then

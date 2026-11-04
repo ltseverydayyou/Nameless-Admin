@@ -1873,8 +1873,8 @@ NAmanage.InitWindowTools = function()
 			elseif name == "AssetBrowser" then T.initAssets(w) end
 		end
 		local show = force
-		if type(show) ~= "boolean" then show = not w.frame.Visible end
-		w.frame.Visible = show
+		if type(show) ~= "boolean" then show = not NAgui.isWindowOpen(w.frame) end
+		NAgui.setWindowVisible(w.frame, show)
 		T.refreshScroll(w)
 		if show then
 			T.fit(w)

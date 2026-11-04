@@ -4852,10 +4852,13 @@ NAmanage.centerFrame = function(f)
 		(anchor.Y - 0.5) * renderedSize.Y
 	)
 
-	f.Position = UDim2.fromScale(
+	const position = UDim2.fromScale(
 		targetAnchor.X / parentSize.X,
 		targetAnchor.Y / parentSize.Y
 	)
+	if not (NAgui and NAgui.retargetWindowMotion and NAgui.retargetWindowMotion(f, position)) then
+		f.Position = position
+	end
 	return true
 end
 

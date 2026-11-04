@@ -648,7 +648,7 @@ do
 		if NAmanage.WindowAppearance and NAmanage.WindowAppearance.applyFrame then
 			pcall(NAmanage.WindowAppearance.applyFrame, liveWin.gui)
 		end
-		if not liveWin.gui.Visible then liveWin.gui.Visible = true end
+		NAgui.setWindowVisible(liveWin.gui, true)
 		liveWin:select(kind)
 		if value and value ~= "" then live[kind]:add(value) end
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, liveWin.gui) end
@@ -663,8 +663,8 @@ do
 	NAmanage.PurchaseWindow_Open = open
 	NAmanage.PurchaseWindow_Toggle = function()
 		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
-		if frame and frame.Visible then
-			frame.Visible = false
+		if NAgui.isWindowOpen(frame) then
+			NAgui.closeWindow(frame)
 			return true
 		end
 		return open()

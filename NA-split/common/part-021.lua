@@ -921,7 +921,7 @@ NAgui.commands = function(opts)
 		return
 	end
 
-	if opts.toggle == true and cFrame.Visible then
+	if opts.toggle == true and NAgui.isWindowOpen(cFrame) then
 		if NAmanage.Commands_SetVisible then
 			NAmanage.Commands_SetVisible(false, { refresh = false })
 		else
@@ -2018,8 +2018,7 @@ NAmanage.MusicWindow_Open = NAmanage.MusicWindow_Open or function()
 	end
 	const frame = NAUIMANAGER and NAUIMANAGER.MusicFrame
 	if frame then
-		frame.Visible = true
-		NAmanage.centerFrame(frame)
+		NAgui.setWindowVisible(frame, true)
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, frame) end
 		return true
 	end
@@ -2028,8 +2027,8 @@ end
 
 NAmanage.MusicWindow_Toggle = NAmanage.MusicWindow_Toggle or function()
 	const frame = NAUIMANAGER and NAUIMANAGER.MusicFrame
-	if frame and frame.Visible then
-		frame.Visible = false
+	if NAgui.isWindowOpen(frame) then
+		NAgui.closeWindow(frame)
 		return true
 	end
 	return NAmanage.MusicWindow_Open()
@@ -2153,6 +2152,49 @@ do
 		return tween
 	end
 
+	local function openWindow(menu, rec, position, reset)
+		rec.pos = position
+		if reset then
+			menu.Position = position + UDim2.new(0, 0, 0.15, 0)
+		end
+		const epoch = rec.epoch
+		const tween = NAgui.motion(menu, TweenInfo.new(0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+			Position = position
+		})
+		tween.Completed:Once(function()
+			if rec.epoch == epoch and rec.opening then
+				rec.opening = false
+				rec.pos = nil
+			end
+		end)
+		tween:Play()
+	end
+
+	NAgui.stopWindowMotion = function(menu, finish)
+		const rec = windows[menu]
+		if not rec then return end
+		rec.closePending = false
+		if not (rec.opening or rec.closing) then return end
+		const position = rec.pos
+		rec.epoch += 1
+		rec.opening = false
+		rec.closing = false
+		rec.pos = nil
+		const slots = active[menu]
+		if slots and slots.Position then slots.Position:Cancel() end
+		if finish and position then menu.Position = position end
+	end
+
+	NAgui.retargetWindowMotion = function(menu, position)
+		const rec = windows[menu]
+		if not (rec and rec.opening) then return false end
+		if rec.pos ~= position then
+			rec.epoch += 1
+			openWindow(menu, rec, position, true)
+		end
+		return true
+	end
+
 	NAgui.bindWindowMotion = function(menu, key)
 		key = key.."_motion"
 		NAlib.disconnect(key)
@@ -2163,10 +2205,15 @@ do
 		rec = rec or { scale = scale; epoch = 0; closing = false }
 		rec.epoch += 1
 		rec.closing = false
+		rec.opening = false
+		rec.closePending = false
+		rec.shown = nil
+		rec.pos = nil
 		windows[menu] = rec
 		NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
 		NAlib.connect(key, menu.Destroying:Connect(function()
 			rec.epoch += 1
+			rec.closePending = false
 			windows[menu] = nil
 			NAlib.disconnect(key)
 		end))
@@ -2219,53 +2266,170 @@ do
 			fitHeader()
 		end
 		NAlib.connect(key, menu:GetPropertyChangedSignal("Visible"):Connect(function()
+			const shown = menu.Visible
+			if rec.shown == shown then return end
+			rec.shown = shown
 			rec.epoch += 1
+			rec.closePending = false
 			rec.closing = false
 			if not menu.Visible then
-				NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
+				rec.opening = false
+				if rec.pos then
+					const slots = active[menu]
+					if slots and slots.Position then slots.Position:Cancel() end
+					menu.Position = rec.pos
+					rec.pos = nil
+				end
 				return
 			end
-			scale.Scale = NAgui.UIMotion.isReduced() and 1 or 0.965
-			NAgui.tween(scale, "Quint", "Out", 0.28, { Scale = 1 })
+			const slots = active[menu]
+			if slots and slots.Size then
+				rec.opening = false
+				rec.pos = nil
+				return
+			end
+			rec.opening = false
+			rec.pos = nil
+			NAmanage.centerFrame(menu)
+			if NAgui.UIMotion.isReduced() then return end
+			rec.opening = true
+			openWindow(menu, rec, menu.Position, true)
 		end))
 		for _, name in { "Minimize", "Maximize", "Exit" } do
 			const button = menu:FindFirstChild(name, true)
-			if button and button:IsA("GuiButton") and (button:FindFirstChild("NAButtonMotion") or not button:FindFirstChildOfClass("UIScale")) then
-				const press = button:FindFirstChild("NAButtonMotion") or InstanceNew("UIScale", button)
-				press.Name = "NAButtonMotion"
-				const function settle(value, time) NAgui.tween(press, "Quint", "Out", time, { Scale = value }) end
-				NAlib.connect(key, button.MouseEnter:Connect(function() settle(1.04, 0.16) end))
-				NAlib.connect(key, button.MouseLeave:Connect(function() settle(1, 0.18) end))
-				NAlib.connect(key, button.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then settle(0.92, 0.09) end
-				end))
-				NAlib.connect(key, button.InputEnded:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then settle(1, 0.2) end
-				end))
+			if button and button:IsA("GuiButton") then
+				const old = button:FindFirstChild("NAButtonMotion")
+				if old then old:Destroy() end
+				if not button:FindFirstChildOfClass("UIScale") then
+					local holder = button.Parent
+					if not (holder and holder.Name == "NAButtonMotionHolder") then
+						holder = InstanceNew("Frame")
+						holder.Name = "NAButtonMotionHolder"
+						holder.BackgroundTransparency = 1
+						holder.BorderSizePixel = 0
+						holder.AnchorPoint = button.AnchorPoint
+						holder.Position = button.Position
+						holder.Size = button.Size
+						holder.LayoutOrder = button.LayoutOrder
+						holder.ZIndex = button.ZIndex
+						holder.Parent = button.Parent
+						button.AnchorPoint = Vector2.new(0.5, 0.5)
+						button.Position = UDim2.fromScale(0.5, 0.5)
+						button.Size = UDim2.fromScale(1, 1)
+						button.Parent = holder
+					end
+					const slots = active[button]
+					if slots and slots.Size then slots.Size:Cancel() end
+					const base = UDim2.fromScale(1, 1)
+					if button.Size ~= base then button.Size = base end
+					const pressOffset = UDim2.new(-0.04, -3, -0.04, -3)
+					const selectOffset = UDim2.new(0.04, 3, 0.04, 3)
+					const pressInfo = TweenInfo.new(0.06666666666666667, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+					const releaseInfo = TweenInfo.new(0.06666666666666667, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+					const selectInfo = TweenInfo.new(0.13333333333333333, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+					const deselectInfo = TweenInfo.new(0.13333333333333333, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+					local selected = false
+					local pressed
+					const function selectButton()
+						if selected then return end
+						selected = true
+						NAgui.motion(button, selectInfo, { Size = base + selectOffset }):Play()
+					end
+					const function deselectButton()
+						if not selected then return end
+						selected = false
+						NAgui.motion(button, deselectInfo, { Size = base }):Play()
+					end
+					const function releaseButton()
+						pressed = nil
+						NAgui.motion(button, releaseInfo, { Size = selected and base + selectOffset or base }):Play()
+					end
+					NAlib.connect(key, button.MouseEnter:Connect(selectButton))
+					NAlib.connect(key, button.MouseLeave:Connect(deselectButton))
+					NAlib.connect(key, button.SelectionGained:Connect(selectButton))
+					NAlib.connect(key, button.SelectionLost:Connect(deselectButton))
+					NAlib.connect(key, button.InputBegan:Connect(function(input)
+						if not button.Active or input.UserInputState ~= Enum.UserInputState.Begin then return end
+						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then
+							pressed = input
+							NAgui.motion(button, pressInfo, { Size = base + pressOffset }):Play()
+						end
+					end))
+					NAlib.connect(key, Services.UserInputService.InputEnded:Connect(function(input)
+						if input == pressed then releaseButton() end
+					end))
+					NAlib.connect(key, button:GetPropertyChangedSignal("Active"):Connect(function()
+						if not button.Active then
+							deselectButton()
+							if pressed then releaseButton() end
+						end
+					end))
+				end
 			end
 		end
 		return rec
 	end
 
 	NAgui.closeWindow = function(menu)
+		if not (menu and menu.Parent and menu.Visible) then return end
 		const rec = windows[menu]
 		if not rec or NAgui.UIMotion.isReduced() then menu.Visible = false return end
-		if rec.closing then return end
+		if rec.closing or rec.closePending then return end
+		const slots = active[menu]
+		const resize = slots and slots.Size
+		if resize and resize.PlaybackState == Enum.PlaybackState.Playing then
+			rec.closePending = true
+			resize.Completed:Once(function()
+				if not rec.closePending then return end
+				rec.closePending = false
+				if menu.Parent and menu.Visible then NAgui.closeWindow(menu) end
+			end)
+			return
+		end
+		const position = rec.opening and rec.pos or menu.Position
+		rec.pos = position
+		rec.opening = false
 		rec.closing = true
 		rec.epoch += 1
 		const epoch = rec.epoch
-		NAgui.tween(rec.scale, "Quad", "In", 0.14, { Scale = 0.975 }, function()
+		NAgui.tween(menu, "Cubic", "In", 0.15, {
+			Position = position + UDim2.new(0, 0, 0.15, 0)
+		}, function()
 			if rec.epoch == epoch and rec.closing then menu.Visible = false end
 		end)
 	end
 
 	NAgui.cancelWindowClose = function(menu)
 		const rec = windows[menu]
+		if rec then rec.closePending = false end
 		if rec and rec.closing then
 			rec.epoch += 1
 			rec.closing = false
-			NAgui.tween(rec.scale, "Quint", "Out", 0.2, { Scale = 1 })
+			rec.opening = true
+			openWindow(menu, rec, rec.pos or menu.Position, false)
 		end
+	end
+
+	NAgui.isWindowOpen = function(menu)
+		if not (menu and menu.Visible) then return false end
+		const rec = windows[menu]
+		return not (rec and (rec.closing or rec.closePending))
+	end
+
+	NAgui.setWindowVisible = function(menu, visible)
+		if not (menu and menu.Parent) then return false end
+		if visible then
+			NAgui.cancelWindowClose(menu)
+			NAmanage.centerFrame(menu)
+			if not menu.Visible then menu.Visible = true end
+		else
+			NAgui.closeWindow(menu)
+		end
+		return true
+	end
+
+	NAgui.toggleWindow = function(menu)
+		return NAgui.setWindowVisible(menu, not NAgui.isWindowOpen(menu))
 	end
 
 	NAmanage.RegisterUnloadCleanup("ui_motion", function()
@@ -2978,7 +3142,7 @@ NAmanage.PluginsWindow_SetVisible = NAmanage.PluginsWindow_SetVisible or functio
 		NAmanage.PluginsWindow_Bind()
 	end
 	visible = visible == true
-	frame.Visible = visible
+	NAgui.setWindowVisible(frame, visible)
 	if visible then
 		if NAmanage.PluginsScroll and NAmanage.PluginsScroll.scheduleRefresh then
 			NAmanage.PluginsScroll.scheduleRefresh()
@@ -3004,7 +3168,7 @@ NAmanage.PluginsWindow_Toggle = NAmanage.PluginsWindow_Toggle or function(forceS
 	end
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not frame.Visible
+		nextState = not NAgui.isWindowOpen(frame)
 	end
 	return NAmanage.PluginsWindow_SetVisible(nextState, opts)
 end

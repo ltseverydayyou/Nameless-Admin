@@ -975,16 +975,15 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 	E.open = function(force)
 		E.create()
 		local show = force
-		if type(show) ~= "boolean" then show = not E.frame.Visible end
+		if type(show) ~= "boolean" then show = not NAgui.isWindowOpen(E.frame) end
 		if show then
 			E.activated = true
 			if spec.bind then spec.bind() end
 			if not E.fitted then E.fit() end
-			if not E.placed and NAmanage.centerFrame then NAmanage.centerFrame(E.frame) E.placed = true end
+			if NAmanage.centerFrame then NAmanage.centerFrame(E.frame) end
 			E.style()
 		end
-		const changed = E.frame.Visible ~= show
-		if changed then E.frame.Visible = show end
+		NAgui.setWindowVisible(E.frame, show)
 		if show then
 			if NAmanage.OnUIWindowShown then NAmanage.OnUIWindowShown(E.frame) end
 			E.refresh() E.paint() E.fetch(false)
