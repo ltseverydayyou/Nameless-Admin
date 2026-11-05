@@ -4073,6 +4073,11 @@ end)
 
 cmd.add({"setfflag", "setff"}, {"setfflag <flag> <value> [save] (setff)", "Set a fast flag (use 'save' to store it)"}, function(flag, value, maybeSave)
 	const title = "Set Fast Flag"
+	const flags = NAmanage.NAFFlags
+	if not (flags and flags.apply and flags.setCustomFlag) then
+		DoNotif("FastFlag settings are still loading.", 3, title)
+		return
+	end
 	if not flag or flag == "" then
 		DoNotif("Usage: setfflag <flag> <value> [save]", 3, title)
 		return
@@ -4081,8 +4086,8 @@ cmd.add({"setfflag", "setff"}, {"setfflag <flag> <value> [save] (setff)", "Set a
 		DoNotif("Please provide a fast flag value", 3, title)
 		return
 	end
-	const parsedValue = NAFFlags.parseCustomValue and NAFFlags.parseCustomValue(value) or value
-	local ok, err = NAFFlags.apply(flag, parsedValue, { allowDisabled = true, silent = true })
+	const parsedValue = flags.parseCustomValue(value)
+	local ok, err = flags.apply(flag, parsedValue, { allowDisabled = true, silent = true })
 	if ok then
 		local saveRequested = false
 		if type(maybeSave) == "string" then
@@ -4091,7 +4096,7 @@ cmd.add({"setfflag", "setff"}, {"setfflag <flag> <value> [save] (setff)", "Set a
 		end
 		local suffix = ""
 		if saveRequested then
-			local savedOk, saveErr = NAFFlags.setCustomFlag(flag, parsedValue)
+			local savedOk, saveErr = flags.setCustomFlag(flag, parsedValue)
 			if not savedOk then
 				DoNotif(Format("Applied %s but could not save: %s", tostring(flag), tostring(saveErr or "unknown error")), 4, title)
 			else

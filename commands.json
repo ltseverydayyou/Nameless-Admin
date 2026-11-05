@@ -812,7 +812,7 @@
       ],
       "usage": "fpsping (pingfps)",
       "args": "",
-      "desc": "Shows the legacy FPS and ping panel"
+      "desc": "Shows FPS and ping in one strip"
     },
     {
       "name": "stats",

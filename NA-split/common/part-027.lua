@@ -68,15 +68,15 @@ SpawnCall(function()
 		end
 	end)
 	local okBuild, errBuild = pcall(function()
-NAgui.addTab(NA_TABS.TAB_ALL, { default = true, order = 0, textIcon = "grid" })
+NAgui.addTab(NA_TABS.TAB_ALL, { default = true, order = 15, textIcon = "grid" })
 NAgui.addTab(NA_TABS.TAB_GENERAL, { order = 1, textIcon = "gear" })
-NAgui.addTab(NA_TABS.TAB_AUTOMATION, { order = 2, textIcon = "cube-vertexes" })
-NAgui.addTab(NA_TABS.TAB_MANAGEMENT, { order = 3, textIcon = "nebula" })
-NAgui.addTab(NA_TABS.TAB_SAVE_INSTANCE, { order = 3.5, textIcon = "arrow-down-to-line" })
-NAgui.addTab(NA_TABS.TAB_ENGINE_SETTINGS, { order = 4.5, textIcon = "three-sliders-horizontal" })
+NAgui.addTab(NA_TABS.TAB_AUTOMATION, { order = 4, textIcon = "cube-vertexes" })
+NAgui.addTab(NA_TABS.TAB_MANAGEMENT, { order = 12, textIcon = "nebula" })
+NAgui.addTab(NA_TABS.TAB_SAVE_INSTANCE, { order = 14, textIcon = "arrow-down-to-line" })
+NAgui.addTab(NA_TABS.TAB_ENGINE_SETTINGS, { order = 10, displayText = "Performance", textIcon = "three-sliders-horizontal" })
 NAgui.setTab(NA_TABS.TAB_GENERAL)
 
-NAgui.addSection("Prefix Settings")
+NAgui.addSection("Commands")
 
 NAgui.prfxKeyNaem=function(keyName)
 	if type(keyName) ~= "string" or keyName == "" then
@@ -151,105 +151,6 @@ if FileSupport then
 	end)
 end
 
-NAgui.addSection("UI Settings")
-
-NAgui.addInput("UI Scale", "0.5 - 2.5", Format("%.2f", NAmanage.ClampUIScale(NAUIScale, 1)), function(text)
-	const parsed = tonumber(text)
-	if not parsed then
-		DoNotif("UI Scale must be a number between 0.5 and 2.5", 2)
-		if NAmanage.SyncUIScaleUI then
-			NAmanage.SyncUIScaleUI({ force = true })
-		end
-		return
-	end
-
-	const clamped = NAmanage.ApplyUIScale(parsed, { save = true, syncUI = false })
-	if clamped ~= parsed then
-		DoNotif("UI Scale clamped to "..Format("%.2f", clamped), 2)
-	else
-		DoNotif("UI Scale set to "..Format("%.2f", clamped), 2)
-	end
-
-	if NAmanage.SyncUIScaleUI then
-		NAmanage.SyncUIScaleUI({ value = clamped, force = true })
-	end
-end)
-NAgui.addToggle("Legacy Horizontal Settings Tabs", NAStuff.LegacyHorizontalSettingsTabs == true, function(v)
-	const enabled = NAmanage.SetHorizontalSettingsTabs and NAmanage.SetHorizontalSettingsTabs(v, { save = true }) or (v == true)
-	DoNotif("Settings tabs changed to "..(enabled and "horizontal" or "vertical sidebar"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Legacy Horizontal Settings Tabs", function()
-	return NAStuff.LegacyHorizontalSettingsTabs == true
-end)
-
-NAgui.addToggle("Low-End UI Mode", NAStuff.LowEndMode == true, function(v)
-	NAStuff.LowEndMode = v == true
-	pcall(NAmanage.NASettingsSet, "lowEndUiMode", NAStuff.LowEndMode)
-	if NAmanage.InstallUIVisibilityOptimizer then pcall(NAmanage.InstallUIVisibilityOptimizer) end
-	DoNotif("Low-End UI Mode "..(NAStuff.LowEndMode and "enabled" or "disabled"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Low-End UI Mode", function() return NAStuff.LowEndMode == true end)
-
-NAgui.addToggle("Custom Teleport Loading Screen", NAStuff.CustomTeleportGuiEnabled ~= false, function(v)
-	NAStuff.CustomTeleportGuiEnabled = v ~= false
-	pcall(NAmanage.NASettingsSet, "customTeleportGui", NAStuff.CustomTeleportGuiEnabled)
-	if not NAStuff.CustomTeleportGuiEnabled then
-		if type(NAmanage.GameTeleportGui_Disarm) == "function" then pcall(NAmanage.GameTeleportGui_Disarm) end
-		if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
-	elseif NAStuff.CustomTeleportGuiGameTeleportsEnabled == true and type(NAmanage.GameTeleportGui_Arm) == "function" then
-		pcall(NAmanage.GameTeleportGui_Arm)
-	end
-	DoNotif("Custom teleport loading screen "..(NAStuff.CustomTeleportGuiEnabled and "enabled" or "disabled"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Custom Teleport Loading Screen", function()
-	return NAStuff.CustomTeleportGuiEnabled ~= false
-end)
-
-NAgui.addToggle("Use Custom UI on Game Teleports", NAStuff.CustomTeleportGuiGameTeleportsEnabled == true, function(v)
-	NAStuff.CustomTeleportGuiGameTeleportsEnabled = v == true
-	pcall(NAmanage.NASettingsSet, "customTeleportGuiGameTeleports", NAStuff.CustomTeleportGuiGameTeleportsEnabled)
-	if NAStuff.CustomTeleportGuiGameTeleportsEnabled then
-		pcall(NAmanage.GameTeleportGui_Arm)
-	elseif type(NAmanage.GameTeleportGui_Disarm) == "function" then
-		pcall(NAmanage.GameTeleportGui_Disarm)
-	end
-	DoNotif("Custom UI on game teleports "..(NAStuff.CustomTeleportGuiGameTeleportsEnabled and "enabled" or "disabled"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Use Custom UI on Game Teleports", function()
-	return NAStuff.CustomTeleportGuiGameTeleportsEnabled == true
-end)
-
-NAgui.addSection("Admin Utility")
-
-NAgui.addToggle("Keep "..adminName, NAQoTEnabled, function(val)
-	NAQoTEnabled = val
-	NAmanage.NASettingsSet("queueOnTeleport", val)
-	if NAQoTEnabled then
-		DoNotif(adminName.." will now auto-load after teleport (QueueOnTeleport enabled)", 3)
-	else
-		DoNotif("QueueOnTeleport has been disabled. "..adminName.." will no longer auto-run after teleport", 3)
-	end
-end)
-NAmanage.RegisterToggleAutoSync("Keep "..adminName, function()
-	return NAQoTEnabled == true
-end)
-
-NAgui.addToggle("Hide NA Icon", NAStuff.IconInvisible, function(v)
-	NAmanage.IconSetInvisible(v, { skipToggle = true, force = true })
-	DoNotif("Icon Visibility is "..(v and "Off" or "On"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Hide NA Icon", function()
-	return NAStuff.IconInvisible == true
-end)
-
-NAgui.addToggle("Lock NA Icon", NAStuff.IconLocked, function(v)
-	NAgui.setIconLocked(v, { force = true, skipToggle = true })
-	DoNotif("Icon Position is "..(v and "Locked" or "Unlocked"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Lock NA Icon", function()
-	return NAStuff.IconLocked == true
-end)
-
 NAgui.addToggle("Command Predictions Prompt", doPREDICTION, function(v)
 	doPREDICTION = v
 	DoNotif("Command Predictions "..(v and "Enabled" or "Disabled"), 2)
@@ -298,6 +199,184 @@ NAgui.addToggle("Safe Command Input", NAStuff.CmdInputSafeMode ~= false, functio
 end)
 NAmanage.RegisterToggleAutoSync("Safe Command Input", function()
 	return NAStuff.CmdInputSafeMode ~= false
+end)
+
+NAgui.addSection("Command Bar 2")
+
+NAgui.addButton("cmdbar2", function()
+	if cmd and cmd.run then
+		cmd.run({"cmdbar2"})
+	end
+end)
+
+NAgui.addToggle("Run cmdbar2 on Start", NAStuff.CmdBar2AutoRun == true, function(v)
+	NAStuff.CmdBar2AutoRun = v and true or false
+	NAmanage.NASettingsSet("cmdbar2AutoRun", v)
+	DoNotif("cmdbar2 "..(v and "will open on start" or "will not auto-open on start"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Run cmdbar2 on Start", function()
+	return NAStuff.CmdBar2AutoRun == true
+end)
+
+NAgui.addSlider("cmdbar2 Width", NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth), 2, " px", function(val)
+	NAmanage.CmdBar2ApplySize({
+		width = val,
+		height = NAStuff.CmdBar2Height,
+	})
+end)
+
+NAgui.addSlider("cmdbar2 Height", NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Height, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight), 1, " px", function(val)
+	NAmanage.CmdBar2ApplySize({
+		width = NAStuff.CmdBar2Width,
+		height = val,
+	})
+end)
+
+NAgui.addSection("Startup & Teleport")
+
+NAgui.addToggle("Keep "..adminName, NAQoTEnabled, function(val)
+	NAQoTEnabled = val
+	NAmanage.NASettingsSet("queueOnTeleport", val)
+	if NAQoTEnabled then
+		DoNotif(adminName.." will now auto-load after teleport (QueueOnTeleport enabled)", 3)
+	else
+		DoNotif("QueueOnTeleport has been disabled. "..adminName.." will no longer auto-run after teleport", 3)
+	end
+end)
+NAmanage.RegisterToggleAutoSync("Keep "..adminName, function()
+	return NAQoTEnabled == true
+end)
+
+NAgui.addToggle("Run AutoExec on Start", NAStuff.AutoExecEnabled ~= false, function(v)
+	NAStuff.AutoExecEnabled = v
+	NAmanage.NASettingsSet("autoExecEnabled", v)
+	DoNotif("AutoExec "..(v and "will run on start" or "is disabled"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Run AutoExec on Start", function()
+	return NAStuff.AutoExecEnabled ~= false
+end)
+
+NAgui.addToggle("Run UserButtons on Start", NAStuff.UserButtonsAutoLoad ~= false, function(v)
+	NAStuff.UserButtonsAutoLoad = v
+	NAmanage.NASettingsSet("userButtonsAutoLoad", v)
+	DoNotif("User buttons "..(v and "will load on start" or "will not auto-load on start"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Run UserButtons on Start", function()
+	return NAStuff.UserButtonsAutoLoad ~= false
+end)
+
+NAgui.addToggle("Auto Skip Loading Screen", NAmanage.getAutoSkipPreference(), function(v)
+	NAmanage.setAutoSkipPreference(v)
+	DoNotif("Auto skip loading screen "..(v and "enabled" or "disabled"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Auto Skip Loading Screen", function()
+	return NAmanage.getAutoSkipPreference() == true
+end)
+
+NAgui.addToggle("Hide Startup", type(NAmanage.getHideStartupPreference) == "function" and NAmanage.getHideStartupPreference() == true, function(v)
+	NAmanage.setHideStartupPreference(v)
+	DoNotif("Startup UI "..(v and "will be hidden on next run" or "will show on next run"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Hide Startup", function()
+	return type(NAmanage.getHideStartupPreference) == "function" and NAmanage.getHideStartupPreference() == true
+end)
+
+if type(NAmanage.isDeltaExecutor) == "function" and NAmanage.isDeltaExecutor(true) then
+	NAgui.addToggle("Delta Reminder", NAStuff.deltaReminderDisabled ~= true, function(enabled)
+		NAStuff.deltaReminderDisabled = not enabled
+		pcall(NAmanage.NASettingsSet, "deltaReminderDisabledV2", not enabled)
+		if enabled then
+			DoNotif("Delta customization reminder enabled.", 3)
+			Defer(function()
+				Wait(0.1)
+				NAmanage.deltaPopup()
+			end)
+		else
+			DoNotif("Delta customization reminder disabled.", 3)
+		end
+	end)
+	NAmanage.RegisterToggleAutoSync("Delta Reminder", function()
+		return NAStuff.deltaReminderDisabled ~= true
+	end)
+end
+
+if type(NAmanage.isArceusExecutor) == "function" and NAmanage.isArceusExecutor() then
+	NAgui.addToggle("Arceus Reminder", NAStuff.arceusReminderDisabled ~= true, function(enabled)
+		NAStuff.arceusReminderDisabled = not enabled
+		pcall(NAmanage.NASettingsSet, "arceusReminderDisabledV2", not enabled)
+		if enabled then
+			DoNotif("Arceus customization reminder enabled.", 3)
+			Defer(function()
+				Wait(0.1)
+				NAmanage.arceusPopup()
+			end)
+		else
+			DoNotif("Arceus customization reminder disabled.", 3)
+		end
+	end)
+	NAmanage.RegisterToggleAutoSync("Arceus Reminder", function()
+		return NAStuff.arceusReminderDisabled ~= true
+	end)
+end
+
+NAgui.addToggle("Loading Mode (Tray)", NALoadingStartMinimized, function(v)
+	NALoadingStartMinimized = v and true or false
+	NAmanage.NASettingsSet("loadingStartMinimized", NALoadingStartMinimized)
+	NAAssetsLoading.applyMinimizedPreference()
+	DoNotif("Loading screen will start "..(NALoadingStartMinimized and "in tray" or "expanded"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Loading Mode (Tray)", function()
+	return NALoadingStartMinimized == true
+end)
+
+NAgui.addToggle("Custom Teleport Loading Screen", NAStuff.CustomTeleportGuiEnabled ~= false, function(v)
+	NAStuff.CustomTeleportGuiEnabled = v ~= false
+	pcall(NAmanage.NASettingsSet, "customTeleportGui", NAStuff.CustomTeleportGuiEnabled)
+	if not NAStuff.CustomTeleportGuiEnabled then
+		if type(NAmanage.GameTeleportGui_Disarm) == "function" then pcall(NAmanage.GameTeleportGui_Disarm) end
+		if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
+	elseif NAStuff.CustomTeleportGuiGameTeleportsEnabled == true and type(NAmanage.GameTeleportGui_Arm) == "function" then
+		pcall(NAmanage.GameTeleportGui_Arm)
+	end
+	DoNotif("Custom teleport loading screen "..(NAStuff.CustomTeleportGuiEnabled and "enabled" or "disabled"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Custom Teleport Loading Screen", function()
+	return NAStuff.CustomTeleportGuiEnabled ~= false
+end)
+
+NAgui.addToggle("Use Custom UI on Game Teleports", NAStuff.CustomTeleportGuiGameTeleportsEnabled == true, function(v)
+	NAStuff.CustomTeleportGuiGameTeleportsEnabled = v == true
+	pcall(NAmanage.NASettingsSet, "customTeleportGuiGameTeleports", NAStuff.CustomTeleportGuiGameTeleportsEnabled)
+	if NAStuff.CustomTeleportGuiGameTeleportsEnabled then
+		pcall(NAmanage.GameTeleportGui_Arm)
+	elseif type(NAmanage.GameTeleportGui_Disarm) == "function" then
+		pcall(NAmanage.GameTeleportGui_Disarm)
+	end
+	DoNotif("Custom UI on game teleports "..(NAStuff.CustomTeleportGuiGameTeleportsEnabled and "enabled" or "disabled"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Use Custom UI on Game Teleports", function()
+	return NAStuff.CustomTeleportGuiGameTeleportsEnabled == true
+end)
+
+NAgui.addSection("Roblox Prompts")
+
+NAgui.addToggle("Auto-dismiss Friend Requests", NAStuff.FriendRequestAutoDismiss == true, function(v)
+	NAStuff.FriendRequestAutoDismiss = v == true
+	pcall(NAmanage.NASettingsSet, "friendRequestAutoDismiss", NAStuff.FriendRequestAutoDismiss)
+	NAmanage.setFriendRequestAutoDismiss(NAStuff.FriendRequestAutoDismiss)
+	DoNotif("Friend request popups "..(NAStuff.FriendRequestAutoDismiss and "auto-dismissed" or "shown"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Auto-dismiss Friend Requests", function()
+	return NAStuff.FriendRequestAutoDismiss == true
+end)
+
+NAgui.addToggle("Streamer Mode", NAStuff.StreamerModeEnabled == true, function(v)
+	NAmanage.setStreamerMode(v == true, {
+		save = true;
+	})
+end)
+NAmanage.RegisterToggleAutoSync("Streamer Mode", function()
+	return NAStuff.StreamerModeEnabled == true
 end)
 
 NAmanage.ApplyStandaloneFFlag = function(flagName, flagValue, opts)
@@ -438,8 +517,6 @@ NAmanage.RegisterToggleAutoSync("Disable Network Pause", function()
 end)
 
 const function buildEngineSettingsControls()
-	NAgui.addSection("Roblox Engine Settings")
-
 	NAgui.addSection("Visual Effects")
 	NAgui.addInfo("Fast Particle Effects Info", "Makes particles, smoke, fire, beams, and similar effects update faster and more repetitively. This changes effect behavior; it is not a general FPS booster.")
 	NAmanage.SetFastParticleEffects = function(enabled, opts)
@@ -482,7 +559,10 @@ const function buildEngineSettingsControls()
 		return NAmanage.NASettingsGet("fullMapStreamingEnabled") == true
 	end)
 
-	NAgui.addSection("Engine Number Settings")
+end
+
+const function buildAdvancedEngineControls()
+	NAgui.addSection("Advanced Engine Settings")
 	for _, entry in NAmanage.EngineSettings.numberCommands or {} do
 		NAmanage.MarkExternalLagProbe("settings_engine_number:"..tostring(entry.label or entry.property or "?"))
 		NAgui.addInput(entry.label, entry.usage or "number", tostring(NAmanage.EngineSettings.get(entry.service, entry.property, 0) or 0), function(text)
@@ -521,6 +601,8 @@ NAgui.setTab(NA_TABS.TAB_ENGINE_SETTINGS)
 buildEngineSettingsControls()
 
 NAgui.setTab(NA_TABS.TAB_GENERAL)
+NAgui.addSection("Executor & Privacy")
+
 NAgui.addToggle("Disable Unsafe Functions", NAStuff.UnsafeFunctionsDisabled == true, function(v)
 	pcall(NAmanage.SetUnsafeFunctionsDisabled, v == true, {
 		save = true;
@@ -586,146 +668,6 @@ end)
 NAmanage.RegisterToggleAutoSync("Syn env", function()
 	return NAStuff.SynEnvEnabled == true
 end)
-
-NAgui.addToggle("Force rconsole To NA Console", NAStuff.ForceRconsoleNAConsole ~= false, function(v)
-	pcall(NAmanage.SetForceRconsoleNAConsole, v ~= false, {
-		save = true;
-	})
-end)
-NAmanage.RegisterToggleAutoSync("Force rconsole To NA Console", function()
-	return NAStuff.ForceRconsoleNAConsole ~= false
-end)
-
-NAgui.addToggle("Auto-dismiss Friend Requests", NAStuff.FriendRequestAutoDismiss == true, function(v)
-	NAStuff.FriendRequestAutoDismiss = v == true
-	pcall(NAmanage.NASettingsSet, "friendRequestAutoDismiss", NAStuff.FriendRequestAutoDismiss)
-	NAmanage.setFriendRequestAutoDismiss(NAStuff.FriendRequestAutoDismiss)
-	DoNotif("Friend request popups "..(NAStuff.FriendRequestAutoDismiss and "auto-dismissed" or "shown"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Auto-dismiss Friend Requests", function()
-	return NAStuff.FriendRequestAutoDismiss == true
-end)
-
-NAgui.addToggle("Streamer Mode", NAStuff.StreamerModeEnabled == true, function(v)
-	NAmanage.setStreamerMode(v == true, {
-		save = true;
-	})
-end)
-NAmanage.RegisterToggleAutoSync("Streamer Mode", function()
-	return NAStuff.StreamerModeEnabled == true
-end)
-
-NAgui.addToggle("Debug Notifications", NAStuff.nuhuhNotifs, function(v)
-	NAStuff.nuhuhNotifs = v
-	DoNotif("Debug Notifications "..(v and "Enabled" or "Disabled"), 2)
-	NAmanage.NASettingsSet("notifsToggle", v)
-end)
-NAmanage.RegisterToggleAutoSync("Debug Notifications", function()
-	return NAStuff.nuhuhNotifs == true
-end)
-
-NAgui.addToggle("Run AutoExec on Start", NAStuff.AutoExecEnabled ~= false, function(v)
-	NAStuff.AutoExecEnabled = v
-	NAmanage.NASettingsSet("autoExecEnabled", v)
-	DoNotif("AutoExec "..(v and "will run on start" or "is disabled"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Run AutoExec on Start", function()
-	return NAStuff.AutoExecEnabled ~= false
-end)
-
-NAgui.addToggle("Run UserButtons on Start", NAStuff.UserButtonsAutoLoad ~= false, function(v)
-	NAStuff.UserButtonsAutoLoad = v
-	NAmanage.NASettingsSet("userButtonsAutoLoad", v)
-	DoNotif("User buttons "..(v and "will load on start" or "will not auto-load on start"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Run UserButtons on Start", function()
-	return NAStuff.UserButtonsAutoLoad ~= false
-end)
-
-NAgui.addToggle("Auto Skip Loading Screen", NAmanage.getAutoSkipPreference(), function(v)
-	NAmanage.setAutoSkipPreference(v)
-	DoNotif("Auto skip loading screen "..(v and "enabled" or "disabled"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Auto Skip Loading Screen", function()
-	return NAmanage.getAutoSkipPreference() == true
-end)
-
-NAgui.addToggle("Hide Startup", type(NAmanage.getHideStartupPreference) == "function" and NAmanage.getHideStartupPreference() == true, function(v)
-	NAmanage.setHideStartupPreference(v)
-	DoNotif("Startup UI "..(v and "will be hidden on next run" or "will show on next run"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Hide Startup", function()
-	return type(NAmanage.getHideStartupPreference) == "function" and NAmanage.getHideStartupPreference() == true
-end)
-
-if type(NAmanage.isDeltaExecutor) == "function" and NAmanage.isDeltaExecutor(true) then
-	NAgui.addToggle("Delta Reminder", NAStuff.deltaReminderDisabled ~= true, function(enabled)
-		NAStuff.deltaReminderDisabled = not enabled
-		pcall(NAmanage.NASettingsSet, "deltaReminderDisabledV2", not enabled)
-		if enabled then
-			DoNotif("Delta customization reminder enabled.", 3)
-			Defer(function()
-				Wait(0.1)
-				NAmanage.deltaPopup()
-			end)
-		else
-			DoNotif("Delta customization reminder disabled.", 3)
-		end
-	end)
-	NAmanage.RegisterToggleAutoSync("Delta Reminder", function()
-		return NAStuff.deltaReminderDisabled ~= true
-	end)
-end
-
-if type(NAmanage.isArceusExecutor) == "function" and NAmanage.isArceusExecutor() then
-	NAgui.addToggle("Arceus Reminder", NAStuff.arceusReminderDisabled ~= true, function(enabled)
-		NAStuff.arceusReminderDisabled = not enabled
-		pcall(NAmanage.NASettingsSet, "arceusReminderDisabledV2", not enabled)
-		if enabled then
-			DoNotif("Arceus customization reminder enabled.", 3)
-			Defer(function()
-				Wait(0.1)
-				NAmanage.arceusPopup()
-			end)
-		else
-			DoNotif("Arceus customization reminder disabled.", 3)
-		end
-	end)
-	NAmanage.RegisterToggleAutoSync("Arceus Reminder", function()
-		return NAStuff.arceusReminderDisabled ~= true
-	end)
-end
-
-NAgui.addToggle("Loading Mode (Tray)", NALoadingStartMinimized, function(v)
-	NALoadingStartMinimized = v and true or false
-	NAmanage.NASettingsSet("loadingStartMinimized", NALoadingStartMinimized)
-	NAAssetsLoading.applyMinimizedPreference()
-	DoNotif("Loading screen will start "..(NALoadingStartMinimized and "in tray" or "expanded"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Loading Mode (Tray)", function()
-	return NALoadingStartMinimized == true
-end)
-
-NAgui.addToggle("Keep Icon Position", NAiconSaveEnabled, function(v)
-	local pos = NAgui.getClampedIconPosition() or TextButton.Position
-	if v then
-		TextButton.Position = pos
-	else
-		pos = NAgui.clampIconPositionUDim(UDim2.new(0.5, 0, 0.1, 0))
-	end
-	pcall(NAmanage.NASettingsSet, "iconPosition", {
-		X = pos.X.Scale;
-		Y = pos.Y.Scale;
-	})
-	pcall(NAmanage.NASettingsSet, "iconKeepPosition", v == true)
-	NAiconSaveEnabled = v == true
-	DoNotif("Icon position "..(v and "will be saved" or "won't be saved").." on exit", 2)
-end)
-NAmanage.RegisterToggleAutoSync("Keep Icon Position", function()
-	return NAiconSaveEnabled == true
-end)
-
-NAgui.addSection("Dev Console")
 
 NAStuff.DevConsoleControlsBuilt = false
 const function buildDevConsoleControls()
@@ -807,7 +749,6 @@ const function buildDevConsoleControls()
 	end)
 end
 
-buildDevConsoleControls()
 
 NAmanage.MarkExternalLagProbe("settings_general_asset_defs_start")
 NAStuff.PRELOAD_ASSET_CLASS_PROPS = NAStuff.PRELOAD_ASSET_CLASS_PROPS or {
@@ -1095,6 +1036,7 @@ originalIO.AssetsPreloadNA = function(opts)
 	return entries
 end
 
+NAgui.setTab(NA_TABS.TAB_ENGINE_SETTINGS)
 NAgui.addSection("Asset Loading")
 NAStuff.AssetLoadingControlsBuilt = false
 const function buildAssetLoadingControls()
@@ -1329,6 +1271,9 @@ end
 
 NAmanage.setAssetLoadButtonState(false)
 NAmanage.SetAssetLoadMode(NAStuff.AssetLoadMode)
+buildAdvancedEngineControls()
+
+NAgui.setTab(NA_TABS.TAB_GENERAL)
 NAgui.addSection("Roblox Input Settings")
 
 NAgui.addToggle("Disable Input Changing", NADisableLastInput, function(v)
@@ -1353,35 +1298,6 @@ if IsOnMobile then
 		NAmanage.SetMobileCamSensitivity(val)
 	end)
 end
-
-NAgui.addSection("Links")
-NAgui.addButton("Discord Server", function()
-	const inviteLink = NAmanage._sourceGlyph(NAStuff.inviteLink)
-	if setclipboard then
-		setclipboard(inviteLink)
-		DoNotif("Discord link copied to clipboard!")
-	else
-		DoNotif("Unable to copy automatically. Invite: "..inviteLink, 3)
-	end
-end)
-NAgui.addButton(adminName.." Documents", function()
-	const docsLink = NAmanage._sourceGlyph(NAStuff.docsLink)
-	if setclipboard then
-		setclipboard(docsLink)
-		DoNotif("Documents link copied to clipboard!")
-	else
-		DoNotif("Unable to copy automatically. Documents: "..docsLink, 3)
-	end
-end)
-NAgui.addButton("Support Ko-fi", function()
-	const supportLink = NAmanage._sourceGlyph(NAStuff.supportLink)
-	if setclipboard then
-		setclipboard(supportLink)
-		DoNotif("Support Ko-fi link copied to clipboard!")
-	else
-		DoNotif("Unable to copy automatically. Support Ko-fi: "..supportLink, 3)
-	end
-end)
 
 if FileSupport then
 	NAgui.addSection("Saved Data")
@@ -1909,6 +1825,8 @@ NAgui.addToggle("Partsize Massless", NAStuff.psOptsUi.massless == true, function
 	NAmanage.savePartSizeOpt("massless", v == true)
 end)
 
+NAgui.addSection("Camera & Teleport")
+
 if IsOnPC then
 	if NAgui.screenGuiNoRenderSupported then
 		NAgui.addToggle("Ctrl+Shift+C Hide ScreenGui", _na_env.NADebugDontRenderKeybindEnabled == true, function(v)
@@ -1960,35 +1878,6 @@ NAgui.addInput("Freecam Speed", "Enter speed (e.g. 10)", tostring(freecamSpeedDe
 		NAFreecam.SetSpeed(math.clamp(clamped / 5, 0.01, 4))
 	end
 	DoNotif("Freecam speed set to "..Format("%.2f", clamped), 2)
-end)
-
-NAgui.addButton("cmdbar2", function()
-	if cmd and cmd.run then
-		cmd.run({"cmdbar2"})
-	end
-end)
-
-NAgui.addToggle("Run cmdbar2 on Start", NAStuff.CmdBar2AutoRun == true, function(v)
-	NAStuff.CmdBar2AutoRun = v and true or false
-	NAmanage.NASettingsSet("cmdbar2AutoRun", v)
-	DoNotif("cmdbar2 "..(v and "will open on start" or "will not auto-open on start"), 2)
-end)
-NAmanage.RegisterToggleAutoSync("Run cmdbar2 on Start", function()
-	return NAStuff.CmdBar2AutoRun == true
-end)
-
-NAgui.addSlider("cmdbar2 Width", NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth), 2, " px", function(val)
-	NAmanage.CmdBar2ApplySize({
-		width = val,
-		height = NAStuff.CmdBar2Height,
-	})
-end)
-
-NAgui.addSlider("cmdbar2 Height", NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Height, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight), 1, " px", function(val)
-	NAmanage.CmdBar2ApplySize({
-		width = NAStuff.CmdBar2Width,
-		height = val,
-	})
 end)
 
 NAgui.setTab(NA_TABS.TAB_MANAGEMENT)
@@ -3072,16 +2961,38 @@ NAgui.addButton("Clear Last Command Replay", function()
 	DoNotif("Last-command replay history cleared.", 2)
 end)
 
+NAgui.addSection("Dev Console")
+
+NAgui.addToggle("Force rconsole To NA Console", NAStuff.ForceRconsoleNAConsole ~= false, function(v)
+	pcall(NAmanage.SetForceRconsoleNAConsole, v ~= false, {
+		save = true;
+	})
+end)
+NAmanage.RegisterToggleAutoSync("Force rconsole To NA Console", function()
+	return NAStuff.ForceRconsoleNAConsole ~= false
+end)
+
+NAgui.addToggle("Debug Notifications", NAStuff.nuhuhNotifs, function(v)
+	NAStuff.nuhuhNotifs = v
+	DoNotif("Debug Notifications "..(v and "Enabled" or "Disabled"), 2)
+	NAmanage.NASettingsSet("notifsToggle", v)
+end)
+NAmanage.RegisterToggleAutoSync("Debug Notifications", function()
+	return NAStuff.nuhuhNotifs == true
+end)
+
+buildDevConsoleControls()
+
 NAmanage.syncLoopDD()
 NAmanage.syncAeDD()
 NAmanage.syncJobDD()
 NAmanage.RefreshManagementSummary()
 NAmanage.SetManagementAutoRefresh(NAStuff.ManagementAutoRefresh == true, { save = false })
 
-NAgui.addTab(NA_TABS.TAB_FFLAGS, { order = 4, textIcon = "flag" })
-NAgui.setTab(NA_TABS.TAB_FFLAGS)
+NAgui.addTab(NA_TABS.TAB_FFLAGS, { order = 11, textIcon = "flag" })
 NAgui.setTab(NA_TABS.TAB_FFLAGS)
 
+do
 const NAFFlags = NAmanage.NAFFlags or {}
 NAmanage.NAFFlags = NAFFlags
 
@@ -3267,316 +3178,41 @@ NAFFlags.whitelist = {
 	{ name = "AdServiceEnabled", default = false, valueType = "boolean", category = "Client Features & Compatibility" };
 }
 
-NAFFlags.info = NAFFlags.info or {
-	PhysicsReceiveNumParallelTasks = "Spreads incoming physics work across more CPU threads. Raising it a bit on multi-core PCs can smooth physics in busy servers. If things feel worse, put it back to 16 or turn this flag off.";
-	RuntimeConcurrency = "Overall limit for how many worker threads the engine uses at once. Small bumps are fine; extreme values can hurt performance. If in doubt, put it back to 15.";
-	SimWorldTaskQueueParallelTasks = "Controls how many threads are used to simulate the world (physics, streaming, etc.). Helpful on strong CPUs, noisy on weak ones. Reset to 16 if it misbehaves.";
-	ReplicationDataCacheNumParallelTasks = "Parallelism for handling replicated data from the server. Can help in stacked lobbies; if you see lag spikes, reset to 16.";
-	NetworkClusterPacketCacheNumParallelTasks = "How many threads help manage cached network packets. Mostly only noticeable in huge games. Reset to 16 if it feels off.";
-	FixParticleEmissionBias2 = "Makes particles emit in a more even and predictable way. You almost always want this on. Turn it off only if you are testing old behavior.";
-	InterpolationNumParallelTasks = "Extra threads used for smoothing remote player and object motion. Higher can help on strong CPUs, but don’t go crazy. Reset to 16 if motion gets choppy.";
-	MegaReplicatorNumParallelTasks = "Extra threads for really heavy replication loads. Only useful in very busy places. If CPU time explodes, go back to 16.";
-	LuaGcParallelMinMultiTasks = "How many threads the Luau garbage collector is willing to use in parallel. It can reduce stutters on fast CPUs; if your CPU is weaker and feels hot, reset to 16.";
-	FixParticleAttachmentCulling = "Stops some particle systems disappearing too early when attached to parts. Usually best left on.";
-
-	TaskSchedulerAutoThreadLimit = "Upper bound for how many worker threads the scheduler can spin up. Tiny changes are okay; big jumps can hurt. If you start seeing random jank, go back to 15.";
-	TaskSchedulerAsyncTasksMinimumThreadCount = "Minimum number of async worker threads that stay alive. Higher means more idle threads. If you see constant CPU usage even when idle, return to 15.";
-	SmoothClusterTaskQueueMaxParallelTasks = "How many tasks can run in parallel in a special networking queue. Mostly experimental; if you touch it and things break, put it back to 16.";
-
-	TeleportReconnect = "Lets the client automatically try to reconnect after a teleport fails. If teleports loop in a weird way, turn this off.";
-	TeleportReconnect3 = "Newer version of the teleport reconnect logic. If you see strange reconnect loops, try disabling this one first.";
-	AddJoinAttemptId = "Adds IDs to join attempts so errors and reconnects are easier to track. Normally harmless to keep on.";
-	ChatTranslationSettingEnabled3 = "Toggles the current chat auto-translation system. If your chat is being translated in ways you don’t like, turn this off.";
-	EnableQuickGameLaunch = "Loads into games faster by front-loading some work. Good on strong PCs, might feel heavy on weaker ones. Turn it off if starting a game freezes your PC for a moment.";
-
-	GameBasicSettingsFramerateCap5 = "Unlocks more FPS cap options inside Roblox's own settings menu. Useful if you want the menu to expose higher caps instead of only the usual small set.";
-	UserShowGuiHideToggles = "Shows Roblox's built-in GUI hiding toggles in settings. Helpful for screenshots, clean recordings, or quick UI-off testing.";
-	GuiHidingApiSupport2 = "Enables the API support behind the GUI hide toggles. Usually paired with UserShowGuiHideToggles so the controls actually work.";
-	CameraMaxZoomDistance = "Raises the maximum distance your camera is allowed to zoom out to. Useful in games that do not hard-lock zoom themselves. Lower it again if the camera feels too far away.";
-	DebugForceChatDisabled = "Forces chat off on the client. Useful for distraction-free testing or recording. Leave it false if you want normal chat behavior.";
-	LCCageDeformLimit = "Limit for how much cage-based mesh deforms. -1 basically means no artificial limit. If an avatar looks broken, try using a small positive number or just disable the flag.";
-	FullscreenTitleBarTriggerDelayMillis = "How long you have to hover at the top in fullscreen before the title bar appears, in milliseconds. Set it very high to almost never see the bar. Reset to 2 if you want the default.";
-	RobloxGuiBlurIntensity = "How strong the blur behind core UI like the pause menu is. 0 disables the blur, higher makes it blurrier. If you regret changes, just put it back to 0.";
-	DebugDisplayFPS = "Shows a simple FPS counter. Handy for testing, annoying if you hate clutter. Turn it off to hide it.";
-	RenderShadowmapBias = "Fine-tunes how shadows sit on surfaces. -1 lets Roblox pick automatically. If shadows look like they float or crawl, go back to -1.";
-	MaxFrameBufferSize = "How many frames can be buffered. Lower values reduce input lag, higher ones can feel smoother. 4 is a reasonable default to go back to.";
-	DebugPerfMode = "Enables a bundle of performance-focused debug paths. If things act unstable, turn this off.";
-	AdServiceEnabled = "Turns the built-in ad system on or off. Keeping it false avoids any extra ad-related overhead.";
-	HandleAltEnterFullscreenManually = "Makes Roblox handle Alt+Enter itself instead of leaving it to the OS. If Alt+Enter acts weird, try toggling this.";
-
-	DebugGraphicsPreferD3D11 = "Tells Roblox to prefer Direct3D 11. Use it if Vulkan feels unstable on your machine. Turn it back off if D3D11 gives you worse results.";
-	DebugGraphicsPreferD3D11FL10 = "Prefers an older D3D11 path that can behave better on very old GPUs. If you don’t have that kind of hardware, you probably don’t need this.";
-	DebugGraphicsPreferVulkan = "Tells Roblox to prefer Vulkan. Good on modern GPUs, sometimes buggy on older drivers. Turn it off if you crash or see visual glitches.";
-	DebugGraphicsPreferOpenGL = "Tells Roblox to prefer OpenGL. Mainly useful under Wine/Linux or niche cases. If you’re on normal Windows and see issues, disable it.";
-	DebugGraphicsDisableDirect3D11 = "Blocks D3D11 so Roblox has to use Vulkan or OpenGL. If that causes crashes, set it back to false.";
-
-	TaskSchedulerTargetFps = "A target FPS hint for the scheduler. People often set it high (like 240 or 300) to avoid caps. If you end up with strange FPS behavior, reset this to its default or a sane number like 60–120.";
-	TaskSchedulerLimitTargetFpsTo2402 = "Hard clamps that target FPS hint to 240. If your setup hates ultra-high FPS, turning this on can feel smoother. Turn it off again if you want to experiment with higher caps.";
-
-	DebugForceMSAASamples = "Forces a specific MSAA level. 0 means no override. Try 2 or 4 if you want cleaner edges and have spare GPU power. Go back to 0 if your FPS tanks.";
-
-	TextureQualityOverrideEnabled = "Lets you manually override texture quality. If you want Roblox to manage textures itself, leave this disabled.";
-	TextureQualityOverride = "The actual texture quality level to use when override is enabled. 0 is low, higher is sharper but heavier. If textures look awful or too heavy, set it back to 0 or turn the override off.";
-	TextureCompositorLowResFactor = "Scale factor for combined avatar/character textures. Values above 1 lower the resolution to save VRAM, 1 is normal. If characters look muddy, put it back to 1.";
-	PerformanceControlTextureQualityBestUtility = "Internal weight used for deciding automatic texture quality. Leaving it at -1 lets Roblox handle it. If you change this and things look weird, set it back to -1.";
-	EnableRequestAsyncCompression = "Compresses some assets in the background while loading. Can help disk speed at the cost of a bit more CPU work. If load feels spiky, turn it off again.";
-	DisablePostFx = "Kills most post-processing (bloom, AO, motion blur, etc.). Good for raw FPS, bad for visuals. Turn it off again if the game starts to look too flat.";
-	DebugRenderForceTechnologyVoxel = "Forces the older voxel lighting model. Useful if the newer lighting is buggy or slow on your hardware. Disable it to go back to normal lighting.";
-
-	CSGLevelOfDetailSwitchingDistance = "Base distance at which Roblox starts switching CSG meshes to lower detail. If you see ugly popping, experiment; if it gets worse, set it back to 0.";
-	CSGLevelOfDetailSwitchingDistanceL12 = "Distance where level 1 CSG detail drops to level 2. Same idea as above. Reset to 0 if your tweaks are bad.";
-	CSGLevelOfDetailSwitchingDistanceL23 = "Distance where level 2 drops to level 3. Again, mostly about when stuff starts looking low-poly. 0 is the safe fallback.";
-	CSGLevelOfDetailSwitchingDistanceL34 = "Distance where level 3 drops to level 4. Use only if you really know what you’re tuning. Reset to 0 if unsure.";
-	CSGv2LodsToGenerate = "How many levels of detail Roblox even generates for CSG v2 meshes. 0 is conservative and safe. If you change it and see odd meshes, put it back to 0.";
-	CSGv2LodMinTriangleCount = "Minimum complexity at which CSG v2 meshes get LODs at all. 0 means everything can get LODs. If low-detail parts look broken, reset to 0.";
-
-	NewLightAttenuation = "Switches to a newer way of fading light over distance. Can make lighting feel different. If a game’s lighting looks wrong, turn this back off.";
-	RenderShadowIntensity = "Global multiplier for how strong shadows are. 0 removes them, higher makes them darker. If the world is too dark, bring this down or reset it.";
-	CSGVoxelizerFadeRadius = "Controls how smoothly CSG lighting fades in and out around edges. Mostly niche; reset to 0 if you don’t like the result.";
-
-	TerrainArraySliceSize = "Internal chunk size for terrain data. Changing this is risky; if you do and terrain goes crazy, set it back to 0.";
-
-	RomarkStartWithGraphicQualityLevel = "Starting graphics quality when Roblox launches. Set it to a level you like if Roblox always starts too low or too high. Put it back to 1 to be safe.";
-	DebugFRMQualityLevelOverride = "Locks overall render quality to a fixed level. Handy for testing or forcing a quality that Roblox won’t pick. Set it back to 0 if the quality slider feels broken.";
-	DebugRestrictGCDistance = "Limits how far out geometry is considered for culling. Making it too small can cause stuff to pop in; the default 50 is a safe fallback.";
-
-	MSRefactor5 = "Standalone refactor path for some rendering or core logic. Only flip this if you know it helps your case. Turn it back off if the client acts weird.";
-	DebugTextureManagerSkipMips = "Skips top texture mip levels, effectively lowering texture resolution. Values like 1–2 are a mild downgrade for performance; -1 disables the trick and is the safe default.";
-
-	GlobalWindActivated = "Enables the global wind simulation. If foliage or special effects use wind, this decides whether they move at all. Turn it off if you hate the movement.";
-	GlobalWindRendering = "Actually draws the visual wind effects. Good for looks, cost for weak GPUs. Turn it off to squeeze extra frames.";
-
-	DebugDontRenderScreenGui = "Stops ScreenGui elements from rendering. Very useful for FPS measurements, very bad if you want to see UI. Turn it off to get UI back.";
-	DebugSSAOForce = "Forces a special SSAO (ambient occlusion) debug mode. Only for visuals debugging; turn it off for normal play.";
-	SSAOMipLevels = "How many detail levels SSAO uses. Higher is slightly nicer but more expensive. If you go too high and lag, reset to 0.";
-
-	EnableCommandAutocomplete = "Adds autocomplete to the developer console and similar places. Nice for developers; if it ever bugs out, just disable it.";
-
-	AnimationLodFacsDistanceMin = "Distance where animation starts to fade to lower detail. Increase this to keep nearby animations crisp; drop it if you want lower cost. Reset to 0 to let Roblox decide.";
-	AnimationLodFacsDistanceMax = "Distance where animation has fully faded to lower detail. Raising it keeps detailed animation further away, costing more. Reset to 0 if things look off.";
-	AnimationLodFacsVisibilityDenominator = "Another knob in how animation detail fades with visibility. Most people should leave it alone and keep it at 0.";
-
-	TextureCompositorActiveJobs = "How many jobs the avatar texture compositor can run at once. Higher can make avatars appear faster on multi-core CPUs. If it causes spikes, go back to 1.";
-
-	ViewportFrameMaxSize = "Maximum resolution for what ViewportFrames are allowed to render. A huge value lets them be very sharp but can cost GPU time. If something is too heavy, drop this or reset it.";
-
-	FRMMaxGrassDistance = "How far away grass is drawn. Smaller distance = less grass far away and better FPS. 0 lets Roblox pick; if you mess it up, just go back to that.";
-	FRMMinGrassDistance = "How close grass starts rendering around you. Raising this can remove grass near the player and help performance. 0 is the safe fallback.";
-	RenderGrassDetailStrands = "Controls how dense or detailed grass strands are. Higher = thicker, nicer grass. If grass is too heavy, lower this or leave it at 0.";
-	GrassMovementReducedMotionFactor = "How much grass movement is toned down. Higher values mean calmer grass. If you like the normal movement, put this back to around 100.";
-
-	DebugSkyGray = "Replaces the skybox with a simple gray sky. Good for testing lighting, boring for actual play. Turn it off when you’re done debugging.";
-	CoreGuiTypeSelfViewPresent = "Tells Roblox a self-view (camera preview of your avatar) is present. Mostly internal; if you aren’t debugging that UI, you can ignore this.";
-	RenderCheckThreading = "Uses extra threads to sanity-check rendering. Good by default; if you suspect it in crashes or odd behavior, try turning it off and see if it helps.";
-
-	OptimizeNetworkTransport = "Enables a more efficient networking transport path. Generally you want this on; if a game behaves worse, try toggling it as a test.";
-	OptimizeNetworkRouting = "Optimizes how packets are routed to peers. Keep this on unless you’re isolating a network bug.";
-	RakNetResendBufferArrayLength = "How big the buffer of packets waiting to be resent is. Slightly larger buffers can help bad networks but cost some memory. 128 is a good default if you want to undo changes.";
-	WaitOnRecvFromLoopEndedMS = "Small delay after the receive loop stops before network teardown. Usually safe at 100ms; if you change it and see odd disconnect timing, set it back.";
-
-	DebugDisableTelemetryEphemeralCounter = "Stops sending short-lived counter telemetry. Turning several of these on reduces how much data your client sends out. Reset to false if you want default behavior.";
-	DebugDisableTelemetryEphemeralStat = "Stops sending short-lived stat telemetry. Same idea as above.";
-	DebugDisableTelemetryEventIngest = "Reduces some event telemetry ingestion. Better for privacy, worse if Roblox wants diagnostics from you.";
-	DebugDisableTelemetryPoint = "Disables generic telemetry points. Flip it on if you want a quieter network footprint; off if you want stock behavior.";
-	DebugDisableTelemetryV2Counter = "Disables a newer set of counter telemetry. Same privacy vs diagnostics trade-off.";
-	DebugDisableTelemetryV2Event = "Disables V2 event telemetry. Again, less reporting, less insight for Roblox.";
-	DebugDisableTelemetryV2Stat = "Disables V2 stat telemetry. If you turn a lot of these off and something breaks, just return them to false.";
-
-	DisableDPIScale = "Ignores Windows DPI scaling for the Roblox window. Great if Roblox looks blurry or over-sized on a high DPI monitor. If UI becomes too tiny, turn this off.";
-
-	OptimizeNetwork = "Packs various network optimizations together. Usually best left on; if you’re debugging something very specific, you can try toggling it.";
-	OptimizeServerTickRate = "Hints around how often the server should tick. On public games this is mostly controlled server-side. If you change it and nothing happens, that’s expected.";
-	OptimizePingThreshold = "Tweaks thresholds used when smoothing ping. Normally helpful; if your ping graph behaves strangely, you can experiment or just disable it.";
-	QueueDataPingFromSendData = "Measures ping based on outgoing traffic rather than a dedicated ping job. Slightly less overhead, slightly different measurements. Turn it off if you need more classic ping behavior.";
-	DontCreatePingJob = "Completely skips creating a dedicated ping job. Less background work, but less detailed ping info. Turn it off again if you like proper ping data.";
-
-	RenderPerformanceTelemetry = "Controls whether render/performance metrics are sent back to Roblox. Turning it off reduces telemetry traffic. You can always re-enable it later.";
-
-	CommitToGraphicsQualityFix = "Applies a fix so your graphics quality better matches your hardware. Better to keep on unless you’re testing a bug.";
-	FixGraphicsQuality = "Attempts to repair broken saved graphics quality values. Useful if your slider is stuck. If it causes weird behavior, you can turn it back off.";
-	GraphicsSettingsOnlyShowValidModes = "Hides graphics options your hardware can’t actually use. Keeping this on makes the settings menu less confusing.";
-
-	PreloadAllFonts = "Loads all fonts upfront instead of waiting until first use. That can add a little delay on startup, but helps avoid mid-game stutters when text appears. Turn it off again if the initial load feels too slow.";
-
-	PartTexturePackTable2022 = "Uses the newer texture packing scheme for parts. Usually better on modern hardware. If some places render weirdly, you can turn this off and use the older table.";
-	PartTexturePackTablePre2022 = "Uses the old part texture packing scheme. Only useful if the new one is broken for a specific game. Turn this off once you no longer need the workaround.";
-
-	CloudsReflectOnWater = "Lets clouds show up in water reflections. Looks nice, costs GPU. If water reflections stutter, disable it.";
-	DebugForceFutureIsBrightPhase2 = "Forces the older ShadowMap-style Future Is Bright lighting path. Useful as a middle ground if full Future lighting is too heavy or looks wrong in a game.";
-	DebugForceFutureIsBrightPhase3 = "Forces the latest version of the Future is Bright lighting pipeline. Looks best on strong GPUs; if you’re struggling for FPS or see bugs, turn it off.";
-
-	InGameMenuV1FullScreenTitleBar = "Brings back the older fullscreen title bar behavior. Nice if you prefer the classic UI. Turn it off if it conflicts with newer menu layouts.";
-
-	EnableHardwareTelemetry = "Allows Roblox to send detailed info about your hardware. Turn it off if you’d rather keep that local.";
-	AudioDeviceTelemetry = "Reports how your audio devices are set up. Turning it off is fine if you don’t want that reported.";
-	EnableSoundTelemetry = "Reports audio performance and issues. You can disable it if you prefer fewer analytics calls.";
-	EnableFmodErrorsTelemetry = "Sends FMOD audio backend errors to Roblox. Turning it off keeps those errors local only.";
-	SimReportCPUInfo = "Reports CPU information as part of simulation data. Turn it off for less detailed reporting.";
-	EnableGCapsHardwareTelemetry = "Reports GPU capability info. Turn it off if you’re trying to minimize telemetry.";
-
-	BatchAssetApi = "Allows assets to be requested in batches instead of one-by-one. This is normally good for performance and loading. Only turn it off for debugging.";
-	BatchAssetApiNoFallbackOnFail = "If a batch asset request fails, this prevents Roblox from falling back to single requests. Only use this for testing failures; turn it off for normal play.";
-
-	GameBasicSettingsFramerateCap = "This is what the in-game Settings framerate slider really writes to. Set it to a number like 60, 120, or 240 to lock your FPS. Set to 0 to let Roblox handle it.";
-	RenderGrassHeightScaler = "Changes how tall grass appears. Lower numbers give shorter grass, which can look cleaner in some games. 0 returns to the default behavior.";
-	HttpBatchApi_maxWaitMs = "How long the client waits to gather requests before sending a batch. Higher means fewer requests but slightly more latency. 50ms is the default to go back to.";
-	HttpBatchApi_bgDelayMs = "Extra delay before sending background batches. Raising it can make large background loads less spiky. 10ms is the safe original value.";
-
-	ServerTickRate = "Target server tick rate in Hz. On normal Roblox servers this is mostly informational; you won’t override the real server. Only relevant if you run or simulate a server yourself.";
-	ServerPhysicsUpdateRate = "How often server physics should update. Again, mostly under server control, not the client’s. Leave it at 60 for safety.";
-	PlayerNetworkUpdateRate = "How often players get their movement updates. 60 is a good balance. Lower can feel laggy, higher costs more bandwidth.";
-	PlayerNetworkUpdateQueueSize = "How many player updates can sit in a queue. Larger values can smooth short spikes at the cost of a bit more latency. 20 is a sane value to restore.";
-	NetworkLatencyTolerance = "How tolerant smoothing is of ping spikes. Higher tolerance hides small jitters but can make big jumps feel delayed. 0 is a clean baseline.";
-
-	NetworkPrediction = "Controls whether the client uses prediction to guess short-term movement. If everything feels snappy, keep it on. If a game behaves strangely with prediction, try toggling this off as a test.";
-
-	RenderLocalLightFadeInMs_enabled = "Controls whether local lights gently fade in instead of appearing instantly. If you hate popping when lights switch on, keep this true.";
-	RenderLocalLightUpdatesMax = "Upper limit for how many local light updates Roblox performs in one pass. Lower values can reduce spikes in games with a lot of dynamic lights.";
-	RenderLocalLightUpdatesMin = "Lower bound for local light updates. Keeping it low can reduce some lighting overhead, while raising it can make fast-changing lights react more quickly.";
-	GraphicsGLEnableHQShadersExclusion = "Prevents certain weaker GL setups from using heavy shaders. If you force it off, old/weak GPUs may suffer.";
-	GraphicsGLEnableSuperHQShadersExclusion = "Same idea but for the very heaviest shader paths. Leave it on unless you know you want those shaders at any cost.";
-	NullCheckCloudsRendering = "Adds safety checks around cloud rendering. Usually helps stability; only disable if chasing down a very specific bug.";
-	GpuGeometryManager7 = "Enables a newer system for managing geometry on the GPU. Fine to leave on unless a specific game behaves badly with it.";
-
-	EnableInGameMenuV3 = "Turns on the modern V3 in-game menu. Disable it if it conflicts with your overlays or you just like the old style better.";
-	EnableInGameMenuControls = "Enables the newer control logic inside the menu (like better gamepad support). Turn it off if your custom UI navigation gets confused.";
-	EnableMenuModernizationABTest = "Lets you force a menu modernization experiment. Not needed in normal use; if menus feel weird after enabling, just turn it back off.";
-	EnableMenuModernizationABTest2 = "Second variant of the modernization test. Same idea: only mess with it if you’re curious, then revert.";
-	EnableMenuControlsABTest = "Tests alternative menu control schemes. If it feels off, just disable it again.";
-	EnableInGameMenuChromeABTest2 = "Lets you see a different style for the menu frame and borders. Fun to try, easy to undo.";
-	EnableInGameMenuChromeABTest3 = "Another style variation for the menu shell. If you don’t like the look, turn it off.";
-
-	EnableReportAbuseMenuRoact2 = "Enables the newer report-abuse interface. Keep it on unless it obviously breaks UI.";
-	EnableReportAbuseMenuLayerOnV3 = "Controls how the report-abuse screen layers into the V3 menu. Turn it off if it overlaps in ugly ways with your overlays.";
-	EnableBubbleChatConfigurationV2 = "Enables a newer, more configurable bubble chat system. If a game’s chat looks broken, try toggling this.";
-	EnableChromePinnedChat = "Allows the chat to be pinned like a bar or dock in the UI. If your layout gets cluttered, disable it.";
-
-	EnableAccessibilitySettingsAPIV2 = "Turns on the latest accessibility settings API. Good to keep on so Roblox can respect user preferences.";
-	EnableAccessibilitySettingsInExperienceMenu2 = "Shows accessibility settings inside the in-game menu. If you want a minimal-looking menu, you can turn it off.";
-	EnableAccessibilitySettingsEffectsInExperienceChat = "Applies accessibility choices (reduced motion, higher contrast, etc.) to chat. Turn it on for comfort, off if it clashes with your theme.";
-	EnableAccessibilitySettingsEffectsInCoreScripts2 = "Same idea but for built-in Roblox UI like core menus. Good to keep enabled for accessibility.";
-
-	EnableAudioOutputDevice = "Lets you choose which audio device Roblox uses. Very helpful if you have multiple outputs. Turn it off only if it causes odd audio behavior.";
-
-	HardwareTelemetryHundredthsPercent = "How often hardware telemetry is sampled, expressed in hundredths of a percent. 100 means about 1% of sessions. Setting it to 0 effectively stops this on your client.";
-	LightstepHTTPTransportHundredthsPercent2 = "Sampling rate for a specific telemetry pipeline. 0 turns it off for you; 100 is a typical default.";
-	ClientLightingEnvmapPlacementTelemetryHundredthsPercent = "Sampling rate for a lighting-related telemetry channel. Set to 0 to stop sending this; set back to 100 if you want default reporting.";
-	EnableFPSAndFrameTime = "Enables Roblox's FPS and frame-time instrumentation path. Useful for performance diagnostics; it does not raise FPS by itself.";
-	PerformanceControlRespectUserFpsOverridden = "Makes performance control respect a user-overridden FPS target when the current client supports this path. Experimental and may be ignored by some builds.";
-	FastGPULightCulling3 = "Uses the newer GPU light-culling path. It can help scenes with many local lights, but driver-specific visual issues are possible.";
-	FRMDisableCloudsAtLowQL = "Allows the frame-rate manager to disable clouds at low quality levels, reducing cloud rendering cost on weaker hardware.";
-	RenderAllocateShadowMapResourcesOnDemand2 = "Allocates shadow-map resources on demand instead of eagerly. This can reduce unused graphics memory, but it is an internal rollout flag.";
-	GpuVoxelCompression = "Enables GPU-side voxel compression where supported. It may reduce graphics memory pressure; disable it if voxel lighting becomes unstable.";
-	EnableMultiVETextureManagerSharing = "Shares texture-manager state across multiple view engines where supported. This is intended to reduce duplicated texture work and memory use.";
-	RenderParticlesCapNonVisibleEmission = "Caps emission for particles that are not visible, reducing wasted particle work in effects-heavy places.";
-	RenderParticlesNonVisibleSimBudget1 = "Applies a simulation budget to non-visible particles. It can improve performance when many effects are off-screen.";
-	RenderParticlesOptimizeVisibleSimLocality = "Uses a locality optimization for visible particle simulation. Experimental; revert it if particle effects render incorrectly.";
-	PerformanceControlEnablePortTextureManagerTrimMemory = "Lets performance control request texture-memory trimming. Useful under memory pressure, but it can increase texture reloading or pop-in.";
-	AvatarUseRuntimeThreads = "Moves supported avatar work onto Roblox runtime threads. This may reduce main-thread spikes in avatar-heavy places, but it is experimental.";
-	EnableTexturePreloading = "Enables texture preloading where the current client path supports it. It can reduce later texture pop-in at the cost of startup time and memory.";
-	EnableSoundPreloading = "Enables sound preloading where supported. It can reduce delayed first playback, while using more startup bandwidth and memory.";
-	EnableMeshPreloading2 = "Enables the newer mesh-preloading path. It can reduce mesh pop-in, but may increase initial loading work.";
-	FmodUseRuntimeThreading5 = "Uses Roblox runtime threading for supported FMOD audio work. Experimental; disable it if audio devices or playback become unstable.";
+const groups = {
+	{ title = "Performance", flags = {
+		{ "DFIntDebugFRMQualityLevelOverride", "Graphics Quality Override", 2, "0 = auto, 1–21" },
+		{ "DFFlagTextureQualityOverrideEnabled", "Override Texture Quality", true },
+		{ "DFIntTextureQualityOverride", "Texture Quality Level", 0, "0–3, requires texture override" },
+		{ "FIntDebugForceMSAASamples", "Anti-Aliasing Samples", 1, "1, 2, 4 or 8" },
+		{ "FIntFRMMinGrassDistance", "Minimum Grass Distance", 0, "Studs, 0 to hide grass" },
+		{ "FIntFRMMaxGrassDistance", "Maximum Grass Distance", 0, "Studs, 0 to hide grass" },
+		{ "FFlagFRMDisableCloudsAtLowQL", "Skip Clouds at Low Quality", true },
+		{ "FFlagRenderParticlesCapNonVisibleEmission", "Limit Off-Screen Particles", true },
+	} },
+	{ title = "Rendering", flags = {
+		{ "FFlagDebugSkyGray", "Use Gray Sky", true },
+		{ "DFIntCSGLevelOfDetailSwitchingDistance", "CSG Detail Distance", 250, "Studs" },
+		{ "FFlagDebugGraphicsPreferD3D11", "Prefer Direct3D 11 (Launch)", true, nil, true },
+		{ "FFlagDebugGraphicsPreferVulkan", "Prefer Vulkan (Launch)", true, nil, true },
+		{ "FFlagDebugGraphicsPreferOpenGL", "Prefer OpenGL (Launch)", true, nil, true },
+	} },
+	{ title = "Roblox UI", flags = {
+		{ "FIntRobloxGuiBlurIntensity", "Menu Blur Intensity", 0, "0 disables blur" },
+		{ "FFlagDebugDisplayFPS", "Roblox FPS Counter", true },
+		{ "FIntGrassMovementReducedMotionFactor", "Grass Motion in Reduce Motion", 0, "0–100" },
+		{ "FFlagHandleAltEnterFullscreenManually", "Alt+Enter Fullscreen", true },
+		{ "DFFlagDisableDPIScale", "Disable DPI Scaling (Launch)", true, nil, true },
+	} },
+	{ title = "Diagnostics & Privacy", flags = {
+		{ "DFIntWindowsWebViewTelemetryThrottleHundredthsPercent", "Windows WebView Diagnostics Sampling", 0, "0 = off, 100 = 1%" },
+		{ "DFIntClientLightingTechnologyChangedTelemetryHundredthsPercent", "Lighting Diagnostics Sampling", 0, "0 = off, 100 = 1%" },
+		{ "DFFlagAddClientFpsDataToTracer", "Include FPS in Diagnostics", false },
+	} },
 }
 
-for _, entry in NAFFlags.whitelist do
-	entry.valueType = entry.valueType or type(entry.default)
-end
-
-NAFFlags.filePath = NAfiles.NAFFLAGSPATH or (NAfiles.NAFILEPATH.."/NAFFlags.json")
-NAFFlags.metaPath = NAfiles.NAFFLAGSCONFIGPATH or (NAfiles.NAFILEPATH.."/NAFFlagsConfig.json")
-NAFFlags.config = NAFFlags.config or { useFFlags = false, autoApply = false, autoApplyLoop = true, autoApplyInterval = 3, flags = {}, custom = {}, enabledFlags = {}, clientKeyAliases = {} }
-NAFFlags.config.custom = NAFFlags.config.custom or {}
-NAFFlags.config.clientKeyAliases = NAFFlags.config.clientKeyAliases or {}
-NAFFlags.values = NAFFlags.values or {}
-NAFFlags.clientPrefixes = NAFFlags.clientPrefixes or { "DFFlag", "DFInt", "DFString", "FFlag", "FInt", "FString", "SFFlag", "SFInt", "SFString" }
-NAFFlags.renderingPreferFlags = NAFFlags.renderingPreferFlags or {
-	"DebugGraphicsPreferD3D11",
-	"DebugGraphicsPreferD3D11FL10",
-	"DebugGraphicsPreferVulkan",
-	"DebugGraphicsPreferOpenGL",
-}
-NAFFlags.renderingDisableFlag = "DebugGraphicsDisableDirect3D11"
-
-NAFFlags.normalizeValue = function(entry, rawValue, opts)
-	opts = opts or {}
-	if entry.valueType == "number" then
-		const numValue = tonumber(rawValue)
-		if numValue == nil then
-			if not opts.silent then
-				DoNotif(Format("%s expects a number", tostring(entry.name)), 3)
-			end
-			return nil
-		end
-		return numValue
-	elseif entry.valueType == "boolean" then
-		return rawValue and true or false
-	end
-	return rawValue
-end
-
-NAFFlags.parseCustomValue = function(rawValue)
-	const str = tostring(rawValue or "")
-	const trimmed = str:match("^%s*(.-)%s*$") or str
-	const lower = trimmed:lower()
-	if lower == "true" then
-		return true
-	elseif lower == "false" then
-		return false
-	end
-	const num = tonumber(trimmed)
-	if num ~= nil then
-		return num
-	end
-	return trimmed
-end
-
-NAFFlags.isWhitelistedFlag = function(name)
-	for _, entry in NAFFlags.whitelist do
-		if entry.name == name then
-			return true
-		end
-	end
-	return false
-end
-
-NAFFlags.getEntry = function(name)
-	for _, entry in NAFFlags.whitelist do
-		if entry.name == name then
-			return entry
-		end
-	end
-	return nil
-end
-
-NAFFlags.isFlagEnabled = function(name)
-	const t = NAFFlags.config and NAFFlags.config.enabledFlags
-	if not t then
-		return false
-	end
-	return t[name] == true
-end
-
-NAFFlags.getDefault = function(entry)
-	if entry.valueType == "boolean" then
-		return false
-	end
-	return entry.default
-end
-
-NAFFlags.hasClientPrefix = function(name)
-	name = tostring(name or "")
-	for _, prefix in NAFFlags.clientPrefixes or {} do
-		if Sub(name, 1, #prefix) == prefix then
-			return true, prefix
-		end
-	end
-	return false, nil
-end
-
+NAFFlags.clientPrefixes = { "DFFlag", "DFInt", "DFString", "FFlag", "FInt", "FString", "SFFlag", "SFInt", "SFString" }
 NAFFlags.stripClientPrefix = function(name)
-	name = tostring(name or "")
-	for _, prefix in NAFFlags.clientPrefixes or {} do
+	for _, prefix in NAFFlags.clientPrefixes do
 		if Sub(name, 1, #prefix) == prefix then
 			return Sub(name, #prefix + 1)
 		end
@@ -3584,1432 +3220,786 @@ NAFFlags.stripClientPrefix = function(name)
 	return name
 end
 
-NAFFlags.getEntryByAnyName = function(name)
-	const rawName = tostring(name or "")
-	const baseName = NAFFlags.stripClientPrefix(rawName)
-	for _, entry in NAFFlags.whitelist do
-		if entry.name == rawName or entry.name == baseName then
-			return entry, entry.name
+const entries = {}
+for _, entry in NAFFlags.whitelist do
+	entries[entry.name] = entry
+end
+for _, group in groups do
+	for _, row in group.flags do
+		const key, label, default, hint, startup = table.unpack(row, 1, 5)
+		const name = NAFFlags.stripClientPrefix(key)
+		local entry = entries[name]
+		if not entry then
+			entry = { name = name, valueType = type(default) }
+			entries[name] = entry
+			Insert(NAFFlags.whitelist, entry)
 		end
+		entry.clientKey = key
+		entry.label = label
+		entry.default = default
+		entry.hint = hint
+		entry.startup = startup
 	end
-	return nil, baseName
 end
 
-NAFFlags.inferClientPrefix = function(value)
-	if type(value) == "boolean" then
-		return "FFlag"
-	elseif type(value) == "number" then
-		return "FInt"
-	end
-	return "FString"
+const backends = { "DebugGraphicsPreferD3D11", "DebugGraphicsPreferD3D11FL10", "DebugGraphicsPreferVulkan", "DebugGraphicsPreferOpenGL" }
+entries.DebugGraphicsPreferD3D11FL10.startup = true
+entries.DebugGraphicsDisableDirect3D11.startup = true
+
+const ranges = {
+	DebugFRMQualityLevelOverride = { 0, 21 },
+	TextureQualityOverride = { 0, 3 },
+	FRMMinGrassDistance = { 0, 10000 },
+	FRMMaxGrassDistance = { 0, 10000 },
+	CSGLevelOfDetailSwitchingDistance = { 0, 10000 },
+	RobloxGuiBlurIntensity = { 0, 56 },
+	GrassMovementReducedMotionFactor = { 0, 100 },
+	WindowsWebViewTelemetryThrottleHundredthsPercent = { 0, 10000 },
+	ClientLightingTechnologyChangedTelemetryHundredthsPercent = { 0, 10000 },
+}
+
+const function trim(raw)
+	return (tostring(raw or ""):match("^%s*(.-)%s*$"))
 end
 
-NAFFlags.clientKeyFor = function(entry, fallbackName)
-	const name = tostring(fallbackName or (entry and entry.name) or "")
-	if name == "" then
-		return name
+NAFFlags.parseCustomValue = function(raw)
+	if type(raw) ~= "string" then
+		return raw
 	end
-	const aliases = NAFFlags.config and NAFFlags.config.clientKeyAliases or nil
-	const alias = aliases and aliases[name] or nil
-	if type(alias) == "string" and alias ~= "" then
-		return alias
+	const text = trim(raw)
+	const lower = Lower(text)
+	if lower == "true" then
+		return true
+	elseif lower == "false" then
+		return false
 	end
-	if NAFFlags.hasClientPrefix(name) then
-		return name
+	return tonumber(text) or text
+end
+
+const function norm(entry, raw)
+	const value = NAFFlags.parseCustomValue(raw)
+	if entry and entry.valueType == "boolean" then
+		if type(value) == "boolean" then return value end
+	elseif entry and entry.valueType == "number" then
+		if type(value) == "number" and value % 1 == 0 and value >= -2147483648 and value <= 2147483647 then
+			return value
+		end
+	elseif type(value) == "string" or type(value) == "boolean" or (type(value) == "number" and math.abs(value) < math.huge) then
+		return value
 	end
-	local value = entry and NAFFlags.values and NAFFlags.values[entry.name] or nil
-	if value == nil and entry then
-		value = NAFFlags.getDefault(entry)
+	return nil
+end
+
+const function isManagedName(name)
+	return name:match("^[%a_][%w_]*$") ~= nil
+		and name ~= NAgui.SCREEN_GUI_NO_RENDER_FLAG
+		and name ~= "DebugPauseVoxelizer"
+		and name ~= "DebugRenderingSetDeterministic"
+end
+
+const function addValue(cfg, rawName, rawValue)
+	const key = trim(rawName)
+	const name = NAFFlags.stripClientPrefix(key)
+	if not isManagedName(name) then
+		return false
+	end
+	const entry = entries[name]
+	const value = norm(entry, rawValue)
+	if value == nil then
+		return false
 	end
 	if entry then
-		return NAFFlags.inferClientPrefix(value)..name
+		cfg.flags[name] = value
+		cfg.enabledFlags[name] = true
+	else
+		cfg.custom[name] = value
 	end
-	return name
+	if key ~= name then
+		cfg.clientKeyAliases[name] = key
+	end
+	return true
 end
 
-NAFFlags.clientValueText = function(value)
-	if type(value) == "boolean" then
-		return value and "True" or "False"
+const function newValues()
+	return { flags = {}, custom = {}, enabledFlags = {}, clientKeyAliases = {} }
+end
+
+const cfg = newValues()
+cfg.useFFlags = false
+cfg.autoApply = false
+cfg.autoApplyLoop = false
+cfg.autoApplyInterval = 3
+cfg.applyWhitelistOnly = false
+NAFFlags.config = cfg
+NAFFlags.filePath = NAfiles.NAFFLAGSPATH or (NAfiles.NAFILEPATH.."/NAFFlags.json")
+NAFFlags.metaPath = NAfiles.NAFFLAGSCONFIGPATH or (NAfiles.NAFILEPATH.."/NAFFlagsConfig.json")
+
+const function decode(raw)
+	const ok, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, raw)
+	return ok and type(data) == "table" and data or nil
+end
+
+const function readJson(path)
+	if not FileSupport then return nil end
+	const ok, raw = pcall(readfile, path)
+	return ok and type(raw) == "string" and decode(raw) or nil
+end
+
+const function readSaved()
+	const saved = readJson(NAFFlags.filePath)
+	const legacy = saved and (type(saved.flags) == "table" or type(saved.custom) == "table" or type(saved.enabledFlags) == "table"
+		or type(saved.useFFlags) == "boolean" or type(saved.autoApply) == "boolean")
+	local meta = readJson(NAFFlags.metaPath)
+	if legacy then
+		meta = meta or {}
+		for key, value in saved do
+			meta[key] = value
+		end
+	end
+	if meta then
+		for _, key in { "useFFlags", "autoApply", "autoApplyLoop", "applyWhitelistOnly" } do
+			if type(meta[key]) == "boolean" then
+				cfg[key] = meta[key]
+			end
+		end
+		const interval = tonumber(meta.autoApplyInterval)
+		cfg.autoApplyInterval = interval and interval == interval and math.clamp(interval, 0.1, 60) or 3
+		if type(meta.flags) == "table" then
+			for name, raw in meta.flags do
+				const entry = entries[name]
+				if entry and isManagedName(name) then
+					cfg.flags[name] = norm(entry, raw)
+				end
+			end
+		end
+		if legacy and type(meta.enabledFlags) == "table" then
+			for name, enabled in meta.enabledFlags do
+				const entry = entries[name]
+				if enabled == true and entry and isManagedName(name) then
+					cfg.enabledFlags[name] = true
+					if cfg.flags[name] == nil and entry.valueType == "boolean" then
+						cfg.flags[name] = false
+					end
+				end
+			end
+		end
+		if type(meta.clientKeyAliases) == "table" then
+			for name, key in meta.clientKeyAliases do
+				if type(name) == "string" and type(key) == "string" and NAFFlags.stripClientPrefix(key) == name then
+					cfg.clientKeyAliases[name] = key
+				end
+			end
+		end
+	end
+	const values = legacy and saved.custom or (not legacy and saved)
+	if type(values) == "table" then
+		local any = false
+		for key, value in values do
+			if type(key) == "string" then
+				any = addValue(cfg, key, value) or any
+			end
+		end
+		if not meta and any then
+			cfg.useFFlags = true
+		end
+	end
+end
+
+const function normalizeBackends(prefer)
+	local active = nil
+	if prefer and cfg.enabledFlags[prefer] and cfg.flags[prefer] == true then
+		active = prefer
+	end
+	for _, name in backends do
+		if cfg.enabledFlags[name] and cfg.flags[name] == true then
+			if active and active ~= name then
+				cfg.flags[name] = false
+			else
+				active = name
+			end
+		end
+	end
+end
+
+readSaved()
+normalizeBackends()
+
+const function flagValue(entry)
+	const saved = cfg.flags[entry.name]
+	if saved ~= nil then
+		return saved
+	end
+	return entry.default
+end
+
+const function makeJson(withCustom)
+	const out = {}
+	for _, entry in NAFFlags.whitelist do
+		if cfg.enabledFlags[entry.name] then
+			const prefix = entry.valueType == "boolean" and "FFlag" or "FInt"
+			const key = entry.clientKey or cfg.clientKeyAliases[entry.name] or prefix..entry.name
+			const value = flagValue(entry)
+			out[key] = type(value) == "boolean" and (value and "True" or "False") or tostring(value)
+		end
+	end
+	if withCustom then
+		for name, value in cfg.custom do
+			const key = cfg.clientKeyAliases[name] or name
+			out[key] = type(value) == "boolean" and (value and "True" or "False") or tostring(value)
+		end
+	end
+	return Services.HttpService:JSONEncode(out)
+end
+
+NAFFlags.save = function()
+	if not FileSupport then return end
+	local ok, json = pcall(makeJson, true)
+	if not ok or not pcall(writefile, NAFFlags.filePath, json) then
+		DoNotif("Could not save FastFlag overrides.", 4)
+		return
+	end
+	ok, json = pcall(Services.HttpService.JSONEncode, Services.HttpService, {
+		useFFlags = cfg.useFFlags,
+		autoApply = cfg.autoApply,
+		autoApplyLoop = cfg.autoApplyLoop,
+		autoApplyInterval = cfg.autoApplyInterval,
+		applyWhitelistOnly = cfg.applyWhitelistOnly,
+		clientKeyAliases = cfg.clientKeyAliases,
+		flags = cfg.flags,
+	})
+	if not ok or not pcall(writefile, NAFFlags.metaPath, json) then
+		DoNotif("Could not save FastFlag settings.", 4)
+	end
+end
+
+const getter = type(getfflag) == "function" and getfflag or getfastflag
+const setter = type(setfflag) == "function" and setfflag or setfastflag
+const getType = type(getfflagtype) == "function" and getfflagtype or getfastflagtype
+const avail = {}
+const applied = {}
+const original = {}
+
+NAFFlags.hasSupport = function()
+	return type(setter) == "function"
+end
+
+const function readFlag(name)
+	if type(getter) ~= "function" then return nil end
+	const ok, value = pcall(getter, name)
+	if ok and value ~= nil then
+		return tostring(value)
+	end
+	return nil
+end
+
+NAFFlags.isFlagAvailable = function(rawName)
+	const name = NAFFlags.stripClientPrefix(rawName)
+	if avail[name] == nil then
+		if type(getter) == "function" then
+			avail[name] = readFlag(name) ~= nil
+		elseif type(getType) == "function" then
+			const ok, kind = pcall(getType, name)
+			avail[name] = ok and type(kind) == "string" and kind ~= "" and kind ~= "invalid" and kind ~= "unknown"
+		end
+	end
+	return avail[name]
+end
+
+const function sameFlag(a, b)
+	if a == b then return true end
+	if a == nil or b == nil then return false end
+	const low = Lower(b)
+	return (low == "true" or low == "false") and Lower(a) == low
+end
+
+const function writeFlag(name, value)
+	const ok, ret = pcall(setter, name, value)
+	if not ok or ret == false then
+		return false, ok and "Executor rejected the override" or tostring(ret)
+	end
+	if type(getter) == "function" and not sameFlag(readFlag(name), value) then
+		return false, "Client did not accept the value"
+	end
+	return true
+end
+
+NAFFlags.apply = function(rawName, value, opts)
+	opts = opts or {}
+	if not cfg.useFFlags and not opts.allowDisabled then
+		return false, "FastFlags are disabled"
+	end
+	if not NAFFlags.hasSupport() then
+		return false, "setfflag is unavailable"
+	end
+	const name = NAFFlags.stripClientPrefix(trim(rawName))
+	if not name:match("^[%a_][%w_]*$") or value == nil then
+		return false, "Invalid flag name or value"
+	end
+	if NAFFlags.isFlagAvailable(name) == false then
+		return false, "Flag unavailable on this client"
+	end
+	const text = tostring(value)
+	const current = readFlag(name)
+	if sameFlag(current, text) or (type(getter) ~= "function" and applied[name] == text) then
+		return true
+	end
+	const ok, err = writeFlag(name, text)
+	if ok then
+		if applied[name] == nil or (current ~= nil and not sameFlag(current, applied[name])) then
+			original[name] = current
+		end
+		applied[name] = text
+	elseif current ~= nil then
+		const after = readFlag(name)
+		if after ~= nil and not sameFlag(after, current) then
+			writeFlag(name, current)
+		end
+	end
+	return ok, err
+end
+
+const function restore(name)
+	const last = applied[name]
+	if last == nil then return true end
+	const current = readFlag(name)
+	const old = original[name]
+	if current == nil or old == nil then return false end
+	if sameFlag(current, last) and not writeFlag(name, old) then
+		return false
+	end
+	applied[name] = nil
+	original[name] = nil
+	return true
+end
+
+const function restoreAll()
+	local failed = 0
+	for name in applied do
+		if not restore(name) then
+			failed += 1
+		end
+	end
+	return failed
+end
+
+const function getTargets()
+	const names = {}
+	for _, entry in NAFFlags.whitelist do
+		if cfg.enabledFlags[entry.name] and not entry.startup then
+			Insert(names, entry.name)
+		end
+	end
+	if not cfg.applyWhitelistOnly then
+		for name in cfg.custom do
+			Insert(names, name)
+		end
+	end
+	return names
+end
+
+const function targetValue(name)
+	const entry = entries[name]
+	if entry then
+		if cfg.enabledFlags[name] and not entry.startup then
+			return flagValue(entry)
+		end
+	elseif not cfg.applyWhitelistOnly then
+		return cfg.custom[name]
+	end
+	return nil
+end
+
+NAFFlags.applyAll = function(opts)
+	const notify = not opts or opts.notify ~= false
+	if not cfg.useFFlags or not NAFFlags.hasSupport() then
+		if notify then
+			DoNotif(cfg.useFFlags and "setfflag is unavailable." or "Turn on Use FastFlags first.", 3)
+		end
+		return 0, false
+	end
+	local count, total = 0, 0
+	const work = {}
+	for _, name in getTargets() do
+		if not cfg.useFFlags then break end
+		const value = targetValue(name)
+		if value ~= nil then
+			total += 1
+			if NAFFlags.apply(name, value) then count += 1 end
+		end
+		NAmanage.WorkBudgetStep(work, 4, 0.002)
+	end
+	if notify then
+		DoNotif(Format("Applied %d of %d runtime overrides.", count, total), 3)
+	end
+	return count, true
+end
+
+local loop
+const function stopLoop()
+	if loop then
+		task.cancel(loop)
+		loop = nil
+	end
+end
+
+const function queueLoop()
+	if loop or NAStuff._unloading or not (cfg.useFFlags and cfg.autoApply and cfg.autoApplyLoop and NAFFlags.hasSupport()) then
+		return
+	end
+	loop = task.delay(cfg.autoApplyInterval, function()
+		loop = nil
+		NAFFlags.applyAll({ notify = false })
+		queueLoop()
+	end)
+end
+
+NAmanage.RegisterUnloadCleanup("FastFlags", function()
+	cfg.useFFlags = false
+	stopLoop()
+	restoreAll()
+end)
+
+const savedLabel = "Saved Advanced Overrides"
+const nameLabel = "Custom Flag Name"
+const valueLabel = "Custom Flag Value"
+local selected
+local editName, editValue = "", ""
+
+const function controlValue(entry)
+	if not cfg.enabledFlags[entry.name] then return "Default" end
+	const value = flagValue(entry)
+	if entry.valueType == "boolean" then
+		return value and "On" or "Off"
 	end
 	return tostring(value)
 end
 
-NAFFlags.escapeJsonString = function(value)
-	local ok, encoded = pcall(Services.HttpService.JSONEncode, Services.HttpService, tostring(value))
-	if ok and type(encoded) == "string" then
-		return encoded
-	end
-	return Format("%q", tostring(value))
-end
-
-NAFFlags.encodeClientAppSettings = function(data)
-	const keys = {}
-	for key, value in data or {} do
-		if type(key) == "string" and value ~= nil then
-			keys[#keys + 1] = key
-		end
-	end
-	table.sort(keys, function(a, b)
-		return Lower(a) < Lower(b)
-	end)
-	const lines = { "{" }
-	for i, key in keys do
-		const comma = i < #keys and "," or ""
-		lines[#lines + 1] = "  "..NAFFlags.escapeJsonString(key)..": "..NAFFlags.escapeJsonString(data[key])..comma
-	end
-	lines[#lines + 1] = "}"
-	return Concat(lines, "\n")
-end
-
-NAFFlags.buildClientSettingsTable = function()
-	const out = {}
-	const seen = {}
-	for _, entry in NAFFlags.whitelist do
-		const name = entry.name
-		if NAFFlags.config.enabledFlags and NAFFlags.config.enabledFlags[name] == true then
-			local value = NAFFlags.values[name]
-			if value == nil then
-				value = NAFFlags.config.flags and NAFFlags.config.flags[name] or nil
-			end
-			if value == nil then
-				value = NAFFlags.getDefault(entry)
-			end
-			const key = NAFFlags.clientKeyFor(entry, name)
-			if key ~= "" then
-				out[key] = NAFFlags.clientValueText(value)
-				seen[name] = true
-				seen[key] = true
-			end
-		end
-	end
-	if not NAFFlags.config.applyWhitelistOnly then
-		for name, value in NAFFlags.config.custom or {} do
-			if value ~= nil and not seen[name] then
-				const key = NAFFlags.clientKeyFor(nil, name)
-				if key ~= "" then
-					out[key] = NAFFlags.clientValueText(value)
-				end
-			end
-		end
-	end
-	return out
-end
-
-NAFFlags.buildClientAppSettingsJson = function()
-	return NAFFlags.encodeClientAppSettings(NAFFlags.buildClientSettingsTable())
-end
-
-NAFFlags.loadMeta = function()
-	if not FileSupport then
-		return false
-	end
-	local okRead, raw = pcall(readfile, NAFFlags.metaPath)
-	if not okRead or type(raw) ~= "string" or raw == "" then
-		return false
-	end
-	local okDecode, decoded = pcall(Services.HttpService.JSONDecode, Services.HttpService, raw)
-	if not okDecode or type(decoded) ~= "table" then
-		return false
-	end
-	if type(decoded.useFFlags) == "boolean" then
-		NAFFlags.config.useFFlags = decoded.useFFlags
-	end
-	if type(decoded.autoApply) == "boolean" then
-		NAFFlags.config.autoApply = decoded.autoApply
-	end
-	if type(decoded.autoApplyLoop) == "boolean" then
-		NAFFlags.config.autoApplyLoop = decoded.autoApplyLoop
-	end
-	if decoded.autoApplyInterval ~= nil then
-		const n = tonumber(decoded.autoApplyInterval)
-		if n and n > 0 then
-			NAFFlags.config.autoApplyInterval = n
-		end
-	end
-	if type(decoded.applyWhitelistOnly) == "boolean" then
-		NAFFlags.config.applyWhitelistOnly = decoded.applyWhitelistOnly
-	end
-	if type(decoded.enabledFlags) == "table" then
-		NAFFlags.config.enabledFlags = {}
-		for _, entry in NAFFlags.whitelist do
-			NAFFlags.config.enabledFlags[entry.name] = decoded.enabledFlags[entry.name] == true
-		end
-	end
-	if type(decoded.clientKeyAliases) == "table" then
-		NAFFlags.config.clientKeyAliases = {}
-		for name, alias in decoded.clientKeyAliases do
-			if type(name) == "string" and type(alias) == "string" and alias ~= "" then
-				NAFFlags.config.clientKeyAliases[name] = alias
-			end
-		end
-	end
-	return true
-end
-
-NAFFlags.saveMeta = function()
-	if not FileSupport then
-		return
-	end
-	const meta = {
-		useFFlags = NAFFlags.config.useFFlags == true;
-		autoApply = NAFFlags.config.autoApply == true;
-		autoApplyLoop = NAFFlags.config.autoApplyLoop ~= false;
-		autoApplyInterval = NAFFlags.config.autoApplyInterval;
-		applyWhitelistOnly = NAFFlags.config.applyWhitelistOnly == true;
-		enabledFlags = NAFFlags.config.enabledFlags or {};
-		clientKeyAliases = NAFFlags.config.clientKeyAliases or {};
-	}
-	local okEncode, encoded = pcall(Services.HttpService.JSONEncode, Services.HttpService, meta)
-	if okEncode and encoded then
-		pcall(writefile, NAFFlags.metaPath, encoded)
-	end
-end
-
-NAFFlags.importClientSettingsTable = function(decoded)
-	NAFFlags.config.custom = {}
-	NAFFlags.config.enabledFlags = NAFFlags.config.enabledFlags or {}
-	NAFFlags.config.clientKeyAliases = NAFFlags.config.clientKeyAliases or {}
-
-	local imported = 0
-	for savedName, rawValue in decoded or {} do
-		if type(savedName) == "string" then
-			const entry = NAFFlags.getEntryByAnyName(savedName)
-			const parsed = NAFFlags.parseCustomValue(rawValue)
-			if entry then
-				const normalized = NAFFlags.normalizeValue(entry, parsed, { silent = true })
-				if normalized ~= nil then
-					NAFFlags.config.flags[entry.name] = normalized
-					NAFFlags.config.enabledFlags[entry.name] = true
-					if NAFFlags.hasClientPrefix(savedName) then
-						NAFFlags.config.clientKeyAliases[entry.name] = savedName
-					end
-					imported += 1
-				end
-			elseif savedName ~= "" then
-				NAFFlags.config.custom[savedName] = parsed
-				imported += 1
-			end
-		end
-	end
-	return imported
-end
-
-NAFFlags.syncRuntimeValues = function()
-	for _, entry in NAFFlags.whitelist do
-		const n = entry.name
-		NAFFlags.values[n] = NAFFlags.config.flags and NAFFlags.config.flags[n] or NAFFlags.getDefault(entry)
-	end
-	for n, v in NAFFlags.config.custom or {} do
-		NAFFlags.values[n] = v
-	end
-end
-
-NAFFlags.resetImportState = function()
-	NAFFlags.config.flags = NAFFlags.config.flags or {}
-	NAFFlags.config.custom = {}
-	NAFFlags.config.enabledFlags = {}
-	NAFFlags.config.clientKeyAliases = {}
-	for _, entry in NAFFlags.whitelist do
-		const n = entry.name
-		NAFFlags.config.flags[n] = NAFFlags.getDefault(entry)
-		NAFFlags.config.enabledFlags[n] = false
-	end
-end
-
-NAFFlags.importClientAppSettingsJson = function(raw, opts)
-	opts = type(opts) == "table" and opts or {}
-	raw = tostring(raw or "")
-	if raw:match("^%s*$") then
-		return false, 0, 0, 0, "Empty JSON"
-	end
-
-	local ok, decoded = pcall(Services.HttpService.JSONDecode, Services.HttpService, raw)
-	if not ok or type(decoded) ~= "table" then
-		return false, 0, 0, 0, "Invalid JSON"
-	end
-
-	if opts.replace ~= false then
-		NAFFlags.resetImportState()
-	end
-
-	const imported = NAFFlags.importClientSettingsTable(decoded)
-	if imported <= 0 then
-		return false, 0, 0, 0, "No valid fast flags found"
-	end
-
-	local built = 0
-	for _, entry in NAFFlags.whitelist do
-		if NAFFlags.config.enabledFlags and NAFFlags.config.enabledFlags[entry.name] == true then
-			built += 1
-		end
-	end
-
-	local custom = 0
-	for _, v in NAFFlags.config.custom or {} do
-		if v ~= nil then
-			custom += 1
-		end
-	end
-
-	if opts.enable ~= false then
-		NAFFlags.config.useFFlags = true
-	end
-
-	NAFFlags.syncRuntimeValues()
-	NAFFlags.normalizeRenderingPrefs()
-	NAFFlags.save()
-
-	if type(NAFFlags.refreshCustomListDisplay) == "function" then
-		NAFFlags.refreshCustomListDisplay()
-	end
-
-	if NAFFlags.config.autoApply == true then
-		NAFFlags.autoApplyWithRetry()
-	end
-
-	return true, imported, built, custom, nil
-end
-
-NAFFlags.importClientAppSettingsFromText = function(raw)
-	local ok, imported, built, custom, err = NAFFlags.importClientAppSettingsJson(raw, { replace = true, enable = true })
-	if ok then
-		DoNotif(Format("Imported %d fast flags (%d built-in, %d custom).", imported, built, custom), 4)
-	else
-		DoNotif("ClientAppSettings import failed: "..tostring(err), 4)
-	end
-	return ok, imported, built, custom, err
-end
-
-NAFFlags.existsCache = NAFFlags.existsCache or {}
-
-NAFFlags.flagExists = function(name)
-	if NAFFlags.existsCache[name] ~= nil then
-		return NAFFlags.existsCache[name]
-	end
-
-	if type(getfflag) ~= "function" then
-		return nil
-	end
-
-	local ok, res = pcall(getfflag, name)
-	if ok then
-		NAFFlags.existsCache[name] = true
-		return true
-	end
-
-	const msg = tostring(res):lower()
-	if msg:find("fflag is not exist") or msg:find("fflag does not exist") then
-		NAFFlags.existsCache[name] = false
-		return false
-	end
-
-	return nil
-end
-
-NAFFlags.normalizeRenderingPrefs = function(changedFlag)
-	if not NAFFlags.config or not NAFFlags.config.flags then
-		return
-	end
-	const preferFlags = NAFFlags.renderingPreferFlags or {}
-	const disableFlag = NAFFlags.renderingDisableFlag
-	local active = nil
-	if changedFlag and NAFFlags.values[changedFlag] == true then
-		active = changedFlag
-	end
-	if not active then
-		for _, name in preferFlags do
-			if NAFFlags.values[name] == true then
-				active = name
-				break
-			end
-		end
-	end
-	for _, name in preferFlags do
-		const shouldBe = name == active
-		NAFFlags.values[name] = shouldBe
-		NAFFlags.config.flags[name] = shouldBe
-	end
-	if disableFlag then
-		if active == "DebugGraphicsPreferVulkan" or active == "DebugGraphicsPreferOpenGL" then
-			NAFFlags.values[disableFlag] = true
-			NAFFlags.config.flags[disableFlag] = true
-		elseif active then
-			NAFFlags.values[disableFlag] = false
-			NAFFlags.config.flags[disableFlag] = false
-		end
-	end
-end
-
-NAFFlags.isRenderingPreferFlag = function(name)
-	for _, flagName in NAFFlags.renderingPreferFlags do
-		if flagName == name then
-			return true
-		end
-	end
-	return false
-end
-
-NAFFlags.applyDefaults = function()
-	NAFFlags.config.useFFlags = false
-	NAFFlags.config.autoApply = false
-	NAFFlags.config.autoApplyLoop = true
-	NAFFlags.config.autoApplyInterval = 3
-	NAFFlags.config.flags = {}
-	NAFFlags.config.custom = {}
-	NAFFlags.config.enabledFlags = {}
-	for _, entry in NAFFlags.whitelist do
-		const n = entry.name
-		NAFFlags.config.flags[n] = NAFFlags.getDefault(entry)
-		NAFFlags.config.enabledFlags[n] = false
-	end
-end
-
-NAFFlags.save = function()
-	if not FileSupport then
-		return
-	end
-	NAFFlags.config.custom = NAFFlags.config.custom or {}
-	NAFFlags.config.enabledFlags = NAFFlags.config.enabledFlags or {}
-	NAFFlags.config.clientKeyAliases = NAFFlags.config.clientKeyAliases or {}
-	NAFFlags.saveMeta()
-	const encoded = NAFFlags.buildClientAppSettingsJson()
-	if type(encoded) == "string" then
-		pcall(writefile, NAFFlags.filePath, encoded)
-	end
-end
-
-NAFFlags.load = function()
-	NAFFlags.applyDefaults()
-	if not FileSupport then
-		return
-	end
-
-	const hasMeta = NAFFlags.loadMeta()
-	local needsSave = false
-	local okRead, raw = pcall(readfile, NAFFlags.filePath)
-
-	if okRead and type(raw) == "string" and raw ~= "" then
-		local okDecode, decoded = pcall(Services.HttpService.JSONDecode, Services.HttpService, raw)
-		if okDecode and type(decoded) == "table" then
-			const legacyConfig = type(decoded.flags) == "table"
-				or type(decoded.custom) == "table"
-				or type(decoded.enabledFlags) == "table"
-				or type(decoded.useFFlags) == "boolean"
-				or type(decoded.autoApply) == "boolean"
-
-			if legacyConfig then
-				if type(decoded.useFFlags) == "boolean" then
-					NAFFlags.config.useFFlags = decoded.useFFlags
-				else
-					needsSave = true
-				end
-				if type(decoded.autoApply) == "boolean" then
-					NAFFlags.config.autoApply = decoded.autoApply
-				else
-					needsSave = true
-				end
-				if type(decoded.autoApplyLoop) == "boolean" then
-					NAFFlags.config.autoApplyLoop = decoded.autoApplyLoop
-				else
-					needsSave = true
-				end
-				if decoded.autoApplyInterval ~= nil then
-					const n = tonumber(decoded.autoApplyInterval)
-					if n and n > 0 then
-						NAFFlags.config.autoApplyInterval = n
-					else
-						needsSave = true
-					end
-				end
-				if type(decoded.applyWhitelistOnly) == "boolean" then
-					NAFFlags.config.applyWhitelistOnly = decoded.applyWhitelistOnly
-				end
-				if type(decoded.flags) == "table" then
-					for _, entry in NAFFlags.whitelist do
-						const normalized = NAFFlags.normalizeValue(entry, decoded.flags[entry.name], { silent = true })
-						if normalized ~= nil then
-							NAFFlags.config.flags[entry.name] = normalized
-						else
-							needsSave = true
-						end
-					end
-				end
-				if type(decoded.custom) == "table" then
-					NAFFlags.config.custom = {}
-					for customName, customValue in decoded.custom do
-						if type(customName) == "string" then
-							NAFFlags.config.custom[customName] = customValue
-						end
-					end
-				else
-					needsSave = true
-				end
-				if type(decoded.enabledFlags) == "table" then
-					NAFFlags.config.enabledFlags = {}
-					for _, e in NAFFlags.whitelist do
-						const n = e.name
-						NAFFlags.config.enabledFlags[n] = decoded.enabledFlags[n] == true
-					end
-				else
-					needsSave = true
-				end
-				if type(decoded.clientKeyAliases) == "table" then
-					NAFFlags.config.clientKeyAliases = decoded.clientKeyAliases
-				end
-				needsSave = true
-			else
-				const imported = NAFFlags.importClientSettingsTable(decoded)
-				if imported > 0 and not hasMeta then
-					NAFFlags.config.useFFlags = true
-				end
-				if not hasMeta then
-					NAFFlags.saveMeta()
-				end
-			end
-		else
-			needsSave = true
-		end
-	else
-		needsSave = true
-	end
-
-	NAFFlags.config.custom = NAFFlags.config.custom or {}
-	NAFFlags.config.enabledFlags = NAFFlags.config.enabledFlags or {}
-	NAFFlags.config.clientKeyAliases = NAFFlags.config.clientKeyAliases or {}
-
-	if needsSave then
-		NAFFlags.save()
-	end
-end
-
-NAFFlags.load()
-local removedLegacyManagedFlag = false
-for _, legacyName in { "DebugPauseVoxelizer", "FFlagDebugPauseVoxelizer", "DebugRenderingSetDeterministic", "FFlagDebugRenderingSetDeterministic" } do
-	if NAFFlags.config.flags and NAFFlags.config.flags[legacyName] ~= nil then
-		NAFFlags.config.flags[legacyName] = nil
-		removedLegacyManagedFlag = true
-	end
-	if NAFFlags.config.custom and NAFFlags.config.custom[legacyName] ~= nil then
-		NAFFlags.config.custom[legacyName] = nil
-		removedLegacyManagedFlag = true
-	end
-	if NAFFlags.config.enabledFlags and NAFFlags.config.enabledFlags[legacyName] ~= nil then
-		NAFFlags.config.enabledFlags[legacyName] = nil
-		removedLegacyManagedFlag = true
-	end
-	if NAFFlags.config.clientKeyAliases and NAFFlags.config.clientKeyAliases[legacyName] ~= nil then
-		NAFFlags.config.clientKeyAliases[legacyName] = nil
-		removedLegacyManagedFlag = true
-	end
-end
-if removedLegacyManagedFlag then
-	NAFFlags.save()
-end
-for _, entry in NAFFlags.whitelist do
-	NAFFlags.values[entry.name] = NAFFlags.config.flags[entry.name]
-end
-for name, value in NAFFlags.config.custom or {} do
-	NAFFlags.values[name] = value
-end
-NAFFlags.normalizeRenderingPrefs()
-
-NAFFlags.hasSupport = function()
-	if type(setfflag) == "function" then
-		return true
-	end
-	local ok, define = pcall(function()
-		return game and game.DefineFastFlag
-	end)
-	return ok and type(define) == "function"
-end
-
-NAFFlags._availableFlags = NAFFlags._availableFlags or {}
-
-NAFFlags.isFlagAvailable = function(name, opts)
-	opts = opts or {}
-	const cache = NAFFlags._availableFlags
-	if cache[name] ~= nil then
-		return cache[name]
-	end
-	if type(getfflag) ~= "function" then
-		cache[name] = true
-		return true
-	end
-	const ok = pcall(function()
-		return getfflag(name)
-	end)
-	cache[name] = ok
-	if not ok and opts.notify then
-		DoNotif(Format("%s is not available on this client and will be skipped.", tostring(name)), 3)
-	end
-	return ok
-end
-
-NAFFlags.enabled = function()
-	return NAFFlags.config.useFFlags == true
-end
-
-NAFFlags._lockedDefaults = NAFFlags._lockedDefaults or {}
-NAFFlags._appliedValues = NAFFlags._appliedValues or {}
-
-NAFFlags.apply = function(flagName, flagValue, opts)
-	opts = opts or {}
-	const requireEnabled = opts.allowDisabled ~= true
-
-	if requireEnabled and not NAFFlags.enabled() then
-		if not opts.silent then
-			DoNotif("FastFlags are disabled. Enable \"Use FastFlags\" first.", 3)
-		end
-		return false, "disabled"
-	end
-
-	if not NAFFlags.hasSupport() then
-		if not opts.silent then
-			DoNotif("setfflag / DefineFastFlag is unavailable on this executor.", 3)
-		end
-		return false, "unsupported"
-	end
-
-	if NAFFlags.isFlagAvailable and not NAFFlags.isFlagAvailable(flagName, { notify = not opts.silent }) then
-		return false, "unavailable"
-	end
-	const value = tostring(flagValue)
-	if NAFFlags._appliedValues[flagName] == value and type(getfflag) == "function" then
-		const ok, current = pcall(getfflag, flagName)
-		if ok and (tostring(current) == value or (type(flagValue) == "boolean" and Lower(tostring(current)) == value)) then
-			return true
-		end
-	end
-
-	const setter = type(setfflag) == "function" and setfflag or function(name, value)
-		return game:DefineFastFlag(name, value)
-	end
-
-	local ok, err = pcall(setter, flagName, value)
-	if not ok then
-		const msg = tostring(err or "")
-		const l = msg:lower()
-
-		if l:find("registration from lua failed") and l:find("different default value") then
-			NAFFlags._lockedDefaults[flagName] = true
-			const entry = NAFFlags.getEntry and NAFFlags.getEntry(flagName) or nil
-			if entry then
-				const def = NAFFlags.getDefault(entry)
-				NAFFlags.values[flagName] = def
-				if NAFFlags.config and NAFFlags.config.flags then
-					NAFFlags.config.flags[flagName] = def
-					NAFFlags.save()
-				end
-			end
-			if not opts.silent then
-				DoNotif(flagName.." cannot be changed on this executor (default value is locked by the client).", 3)
-			end
-			return false, "default-locked"
-		end
-
-		if not opts.silent then
-			DoNotif("Failed to set "..tostring(flagName)..".", 4)
-		end
-		return false, err
-	end
-	NAFFlags._appliedValues[flagName] = value
-
-	if not opts.silent then
-		DoNotif(Format("%s set to %s", tostring(flagName), tostring(flagValue)), 2)
-	end
-	return true
-end
-
-NAFFlags.getTargets = function()
-	const targets = {}
-	const seen = {}
-	const work = {}
-	for _, entry in NAFFlags.whitelist do
-		const name = entry.name
-		if NAgui and NAgui.SCREEN_GUI_NO_RENDER_FLAG and name == NAgui.SCREEN_GUI_NO_RENDER_FLAG then
-			continue
-		end
-		if NAFFlags.isFlagEnabled and not NAFFlags.isFlagEnabled(name) then
-			continue
-		end
-		if not NAFFlags.isFlagAvailable or NAFFlags.isFlagAvailable(name) then
-			targets[#targets + 1] = { name = name, value = NAFFlags.values[name] }
-			seen[name] = true
-		end
-		NAmanage.WorkBudgetStep(work, 8, 0.002)
-	end
-	if not NAFFlags.config.applyWhitelistOnly then
-		for customName, customValue in NAFFlags.config.custom or {} do
-			if NAgui and NAgui.SCREEN_GUI_NO_RENDER_FLAG and customName == NAgui.SCREEN_GUI_NO_RENDER_FLAG then
-				continue
-			end
-			if not seen[customName] and customValue ~= nil then
-				targets[#targets + 1] = { name = customName, value = customValue }
-			end
-			NAmanage.WorkBudgetStep(work, 8, 0.002)
-		end
-	end
-	return targets
-end
-
-NAFFlags.applyAll = function(opts)
-	opts = opts or {}
-	const shouldNotify = opts.notify ~= false
-
-	NAFFlags.normalizeRenderingPrefs()
-
-	if not NAFFlags.enabled() then
-		if shouldNotify then
-			DoNotif("FastFlags are disabled. Enable \"Use FastFlags\" first.", 3)
-		end
-		return 0, false
-	end
-
-	if not NAFFlags.hasSupport() then
-		if shouldNotify then
-			DoNotif("FastFlag functions not available on this executor.", 3)
-		end
-		return 0, false
-	end
-
-	const targets = NAFFlags.getTargets()
-
-	local applied = 0
-	const work = {}
-	for _, target in targets do
-		if not NAFFlags.enabled() then break end
-		if NAFFlags.apply(target.name, target.value, { silent = true }) then
-			applied = applied + 1
-		end
-		NAmanage.WorkBudgetStep(work, 4, 0.002)
-	end
-
-	if shouldNotify then
-		DoNotif(Format("Applied %d/%d fast flags", applied, #targets), 3)
-	end
-
-	return applied, true
-end
-
-NAFFlags.getSortedCustomNames = function()
-	const names = {}
-	for customName, customValue in NAFFlags.config.custom or {} do
-		if customValue ~= nil then
-			Insert(names, customName)
-		end
-	end
-	table.sort(names, function(a, b)
-		return tostring(a):lower() < tostring(b):lower()
-	end)
-	return names
-end
-
-NAFFlags.updateSelectedDisplay = function()
-	const selectedInfo = NAStuff and NAStuff.customFlagSelectedInfo
-	if not selectedInfo then
-		return
-	end
-	const names = (NAStuff and NAStuff.customFlagNames) or NAFFlags.getSortedCustomNames()
-	const count = #names
-	local idx = tonumber(NAStuff and NAStuff.customFlagIndex) or 0
-	if count == 0 then
-		selectedInfo.Text = "Selected Custom Flag: None"
-		return
-	end
-	if idx < 1 or idx > count then
-		idx = 1
-		if NAStuff then
-			NAStuff.customFlagIndex = idx
-		end
-	end
-	const name = names[idx]
-	selectedInfo.Text = Format("Selected Custom Flag: %s (%d/%d)", tostring(name), idx, count)
-	selectedInfo.TextScaled = true
-end
-
-NAFFlags.refreshCustomListDisplay = function()
-	const countInfo = NAStuff and NAStuff.customFlagCountInfo
-	const names = NAFFlags.getSortedCustomNames()
-	const count = #names
-	if NAStuff then
-		NAStuff.customFlagNames = names
-		if count == 0 then
-			NAStuff.customFlagIndex = nil
-		else
-			local idx = tonumber(NAStuff.customFlagIndex) or 1
-			if idx > count then
-				idx = 1
-			end
-			if idx < 1 then
-				idx = 1
-			end
-			NAStuff.customFlagIndex = idx
-		end
-	end
-	if countInfo then
-		countInfo.Text = Format("Saved Custom Flags (%d)", count)
-	end
-	const customFlagDropdownLabel = NAStuff and NAStuff.customFlagDropdownLabel
-	if customFlagDropdownLabel and NAgui then
-		local options = {}
-		local selectedName = "None"
-		if count > 0 then
-			for i = 1, count do
-				options[i] = names[i]
-			end
-			local idx = tonumber(NAStuff and NAStuff.customFlagIndex) or 1
-			if idx < 1 then idx = 1 end
-			if idx > count then idx = count end
-			selectedName = names[idx] or names[1]
-		else
-			options = { "None" }
-		end
-		if NAgui.setDropdownOptions then
-			NAgui.setDropdownOptions(customFlagDropdownLabel, options)
-		end
-		if NAgui.setDropdownValue then
-			NAgui.setDropdownValue(customFlagDropdownLabel, selectedName, { fire = false })
-		end
-	end
-	NAFFlags.updateSelectedDisplay()
-end
-
-NAFFlags.setCustomFlag = function(name, value)
-	const trimmedName = (tostring(name or ""):match("^%s*(.-)%s*$")) or ""
-	if trimmedName == "" then
-		return false, "Missing flag name"
-	end
-	if value == nil then
-		return false, "Missing flag value"
-	end
-	name = trimmedName
-	if NAFFlags.isWhitelistedFlag and NAFFlags.isWhitelistedFlag(name) then
-		return false, "Flag is already managed in the default list"
-	end
-	NAFFlags.config.custom = NAFFlags.config.custom or {}
-	NAFFlags.config.custom[name] = value
-	NAFFlags.values[name] = value
-	NAFFlags.save()
-	NAFFlags.refreshCustomListDisplay()
-	return true
-end
-
-NAFFlags.removeCustomFlag = function(name)
-	const trimmedName = (tostring(name or ""):match("^%s*(.-)%s*$")) or ""
-	if trimmedName == "" then
-		return false, "Missing flag name"
-	end
-	name = trimmedName
-	if NAFFlags.config.custom then
-		NAFFlags.config.custom[name] = nil
-	end
-	NAFFlags.values[name] = nil
-	NAFFlags.save()
-	NAFFlags.refreshCustomListDisplay()
-	return true
-end
-
-NAFFlags.setCustomInputFields = function(name)
-	NAStuff.customFFlagName = name or ""
-	const value = NAFFlags.config.custom and NAFFlags.config.custom[name] or nil
-	const valueText = value ~= nil and tostring(value) or ""
-	NAStuff.customFFlagValue = valueText
-	if NAgui and NAgui.setInputValue then
-		NAgui.setInputValue("Custom Flag Name", NAStuff.customFFlagName, { force = true, fire = true })
-		NAgui.setInputValue("Custom Flag Value", valueText, { force = true, fire = true })
-	end
-	NAFFlags.updateSelectedDisplay()
-end
-
-NAFFlags.cycleCustomFlag = function(direction)
-	direction = direction or 1
-	const names = NAFFlags.getSortedCustomNames()
-	const count = #names
-	if count == 0 then
-		DoNotif("No custom fast flags saved yet.", 3)
-		return
-	end
-	local idx = tonumber(NAStuff.customFlagIndex) or 1
-	if direction < 0 then
-		idx = idx - 1
-	else
-		idx = idx + 1
-	end
-	if idx < 1 then
-		idx = count
-	elseif idx > count then
-		idx = 1
-	end
-	NAStuff.customFlagIndex = idx
-	NAStuff.customFlagNames = names
-	const name = names[idx]
-	NAFFlags.setCustomInputFields(name)
-	NAFFlags.updateSelectedDisplay()
-	--DoNotif(Format("Viewing custom fast flag %d/%d: %s", idx, count, tostring(name)), 2)
-end
-
-NAFFlags.ensureMaintainLoop = function()
-	if NAFFlags._maintainLoopRunning then
-		return
-	end
-	if not (NAFFlags.config.autoApply and NAFFlags.config.autoApplyLoop ~= false and NAFFlags.enabled() and NAFFlags.hasSupport()) then
-		return
-	end
-
-	const function stillActive()
-		return NAFFlags.config.autoApply and NAFFlags.config.autoApplyLoop ~= false and NAFFlags.enabled() and NAFFlags.hasSupport()
-	end
-
-	const function loopDelay()
-		local n = tonumber(NAFFlags.config.autoApplyInterval) or 3
-		if n < 0.1 then n = 0.1 end
-		if n > 60 then n = 60 end
-		return n
-	end
-
-	NAFFlags._maintainLoopRunning = true
-	if NAFFlags._maintainConn then
-		NAFFlags._maintainConn:Disconnect()
-		NAFFlags._maintainConn = nil
-	end
-	SpawnCall(function()
-		while stillActive() and NAFFlags._maintainLoopRunning do
-			Wait(loopDelay())
-			NAFFlags.applyAll({ notify = false })
-		end
-
-		NAFFlags._maintainLoopRunning = false
-	end)
-end
-
-NAFFlags.stopMaintainLoop = function()
-	NAFFlags._maintainLoopRunning = false
-	if NAFFlags._maintainConn then
-		NAFFlags._maintainConn:Disconnect()
-		NAFFlags._maintainConn = nil
-	end
-end
-
-NAFFlags.disableAll = function()
-	NAFFlags.config.useFFlags = false
-	NAFFlags.config.autoApply = false
-	NAFFlags.config.enabledFlags = NAFFlags.config.enabledFlags or {}
-
-	for _, entry in NAFFlags.whitelist do
-		const name = entry.name
-		NAFFlags.config.enabledFlags[name] = false
-		if entry.valueType == "boolean" then
-			NAFFlags.values[name] = false
-			NAFFlags.config.flags[name] = false
-		end
-	end
-
-	local removedCustom = 0
-	for _, value in NAFFlags.config.custom or {} do
-		if value ~= nil then
-			removedCustom += 1
-		end
-	end
-	NAFFlags.config.custom = {}
-	NAFFlags.stopMaintainLoop()
-	NAFFlags.save()
-
-	if NAgui and NAgui.setToggleState then
-		NAgui.setToggleState("Use FastFlags", false, { force = true, fire = false })
-		NAgui.setToggleState("Auto-apply FastFlags", false, { force = true, fire = false })
-		for _, entry in NAFFlags.whitelist do
-			NAgui.setToggleState(entry.name.."_Enabled", false, { force = true, fire = false })
+const function syncControls()
+	NAgui.setToggleState("Use FastFlags", cfg.useFFlags, { fire = false })
+	for _, group in groups do
+		for _, row in group.flags do
+			const entry = entries[NAFFlags.stripClientPrefix(row[1])]
+			if NAFFlags.isFlagAvailable(entry.name) == false then continue end
+			const value = controlValue(entry)
 			if entry.valueType == "boolean" then
-				NAgui.setToggleState(entry.name, false, { force = true, fire = false })
+				NAgui.setDropdownValue(entry.label, value, { fire = false })
+			else
+				NAgui.setInputValue(entry.label, value, { fire = false })
 			end
 		end
 	end
-
-	if NAStuff then
-		NAStuff.customFFlagName = ""
-		NAStuff.customFFlagValue = ""
-		NAStuff.customFlagIndex = nil
-		NAStuff.customFlagNames = {}
+	const names = {}
+	for name in cfg.custom do Insert(names, name) end
+	for name, enabled in cfg.enabledFlags do
+		if enabled and (not entries[name].label or NAFFlags.isFlagAvailable(name) == false) then
+			Insert(names, name)
+		end
 	end
-	if NAgui and NAgui.setInputValue then
-		NAgui.setInputValue("Custom Flag Name", "")
-		NAgui.setInputValue("Custom Flag Value", "")
-	end
-	if type(NAFFlags.refreshCustomListDisplay) == "function" then
-		NAFFlags.refreshCustomListDisplay()
-	end
-
-	DoNotif(Format("Disabled all FastFlags and removed %d custom flag%s.", removedCustom, removedCustom == 1 and "" or "s"), 3)
+	table.sort(names)
+	if #names == 0 then Insert(names, "None") end
+	if not table.find(names, selected) then selected = nil end
+	NAgui.setDropdownOptions(savedLabel, names)
+	NAgui.setDropdownValue(savedLabel, selected or names[1], { fire = false })
 end
 
-NAFFlags.autoApplyWithRetry = function(opts)
-	opts = opts or {}
-	const initialDelays = opts.delays or { 0, 0.5, 1.5 }
-	const postLoadDelays = opts.postLoadDelays or { 0, 1 }
-
-	const function runAttempts(delayList)
-		for _, delay in delayList do
-			if delay > 0 then
-				Wait(delay)
-			end
-			if not (NAFFlags.config.autoApply and NAFFlags.enabled()) then
-				return true
-			end
-			if NAFFlags.hasSupport() then
-				local _, success = NAFFlags.applyAll({ notify = false })
-				if success then
-					return true
-				end
-			end
-		end
-		return false
+NAFFlags.setCustomFlag = function(rawName, value)
+	const name = NAFFlags.stripClientPrefix(trim(rawName))
+	if not addValue(cfg, rawName, value) then
+		return false, "Invalid flag name or value"
 	end
-
-	SpawnCall(function()
-		local success = runAttempts(initialDelays)
-		if not success then
-			success = runAttempts(postLoadDelays) or success
-		end
-
-		if NAFFlags.config.autoApply and NAFFlags.enabled() then
-			NAFFlags.ensureMaintainLoop()
-		end
-	end)
-end
-
-NAFFlags.buildSetfflagScript = function()
-	NAFFlags.normalizeRenderingPrefs()
-	const lines = { "if not setfflag then return warn(\"setfflag unavailable\") end" }
-	const seen = {}
-	for _, entry in NAFFlags.whitelist do
-		const name = entry.name
-		if not NAFFlags.isFlagAvailable or NAFFlags.isFlagAvailable(name) then
-			local value = NAFFlags.values[name]
-			if value == nil then
-				value = NAFFlags.getDefault(entry)
-			end
-			lines[#lines + 1] = Format("setfflag(%q, %q)", name, tostring(value))
-			seen[name] = true
-		end
-	end
-	for customName, customValue in NAFFlags.config.custom or {} do
-		if not seen[customName] and customValue ~= nil then
-			lines[#lines + 1] = Format("setfflag(%q, %q)", customName, tostring(customValue))
-		end
-	end
-	return Concat(lines, "\n")
-end
-
-NAFFlags.buildSetfflagScriptEnabled = function()
-	NAFFlags.normalizeRenderingPrefs()
-	const lines = { "if not setfflag then return warn(\"setfflag unavailable\") end" }
-	const seen = {}
-
-	for _, e in NAFFlags.whitelist do
-		const n = e.name
-		if NAFFlags.isFlagEnabled and not NAFFlags.isFlagEnabled(n) then
-			continue
-		end
-		if not NAFFlags.isFlagAvailable or NAFFlags.isFlagAvailable(n) then
-			local v = NAFFlags.values[n]
-			if v == nil then
-				v = NAFFlags.getDefault(e)
-			end
-			lines[#lines + 1] = Format("setfflag(%q, %q)", n, tostring(v))
-			seen[n] = true
-		end
-	end
-
-	if not NAFFlags.config.applyWhitelistOnly then
-		for n, v in NAFFlags.config.custom or {} do
-			if not seen[n] and v ~= nil then
-				lines[#lines + 1] = Format("setfflag(%q, %q)", n, tostring(v))
-			end
-		end
-	end
-
-	return Concat(lines, "\n")
-end
-
-if NAFFlags.config.autoApply then
-	NAFFlags.autoApplyWithRetry()
-end
-
-NAgui.addSection("Whitelisted FastFlags")
-
-NAStuff.supportText = NAStuff.supportText or NAFFlags.hasSupport() and "Available" or "Unavailable (setfflag missing)"
-
-NAgui.addInfo("FastFlag Support", NAStuff.supportText)
-NAgui.addInfo("Session Warning", "Runtime FastFlags reset after you close Roblox")
-NAgui.addInfo("ClientAppSettings Allowlist", "Roblox ignores most non-allowlisted local JSON flags. Runtime support still depends on the current client and executor.")
-NAgui.addInfo("Experimental Flags", "Internal flags can be renamed, removed, ignored, or cause visual and stability issues after Roblox updates.")
-
-NAgui.addToggle("Use FastFlags", NAFFlags.config.useFFlags == true, function(state)
-	NAFFlags.config.useFFlags = state == true
+	if table.find(backends, name) then normalizeBackends(name) end
 	NAFFlags.save()
-	if NAFFlags.config.autoApply and state == true then
-		NAFFlags.autoApplyWithRetry()
-	end
-end)
+	syncControls()
+	return true
+end
 
-NAgui.addToggle("Auto-apply FastFlags", NAFFlags.config.autoApply == true, function(state)
-	NAFFlags.config.autoApply = state == true
-	NAFFlags.save()
-	if state then
-		NAFFlags.autoApplyWithRetry()
-	end
-end)
-NAmanage.RegisterToggleAutoSync("Auto-apply FastFlags", function()
-	return NAFFlags.config.autoApply == true
-end)
-
-NAStuff.autoLoopDefault = NAStuff.autoLoopDefault or math.clamp(tonumber(NAFFlags.config.autoApplyInterval) or 3, 0.1, 60)
-NAgui.addToggle("Loop Auto-apply FastFlags", NAFFlags.config.autoApplyLoop ~= false, function(state)
-	NAFFlags.config.autoApplyLoop = state ~= false
-	NAFFlags.save()
-	if state then
-		NAFFlags.stopMaintainLoop()
-		NAFFlags.ensureMaintainLoop()
-	else
-		NAFFlags.stopMaintainLoop()
-	end
-end)
-NAmanage.RegisterToggleAutoSync("Loop Auto-apply FastFlags", function()
-	return NAFFlags.config.autoApplyLoop ~= false
-end)
-
-NAgui.addInput("Auto-apply Interval (s)", "e.g. 3", tostring(NAStuff.autoLoopDefault), function(text)
-	local n = tonumber(text)
-	if not n then
-		DoNotif("Enter a number of seconds (e.g. 3)", 3)
+const function applyEntry(entry)
+	if not cfg.useFFlags or not cfg.enabledFlags[entry.name] then return end
+	if entry.startup then
+		DoNotif("Saved for export. Set it in ClientAppSettings before launching Roblox.", 3)
 		return
 	end
-	if n < 0.1 then n = 0.1 end
-	if n > 60 then n = 60 end
-	NAFFlags.config.autoApplyInterval = n
+	const ok, err = NAFFlags.apply(entry.name, flagValue(entry))
+	if not ok then DoNotif(entry.label..": "..tostring(err), 3) end
+end
+
+const function preset(title, items)
+	local saved, appliedCount = 0, 0
+	for _, item in items do
+		const name, value = item[1], item[2]
+		if NAFFlags.isFlagAvailable(name) == true and addValue(cfg, name, value) then
+			cfg.useFFlags = true
+			saved += 1
+			if NAFFlags.apply(name, value) then appliedCount += 1 end
+		end
+	end
+	if saved == 0 then
+		DoNotif("This client has no matching flags for "..title..".", 3)
+		return
+	end
 	NAFFlags.save()
-	NAFFlags.stopMaintainLoop()
-	NAFFlags.ensureMaintainLoop()
-	DoNotif(Format("Auto-apply interval set to %.2f s", n), 2)
-	if NAgui.setInputValue then
-		NAgui.setInputValue("Auto-apply Interval (s)", Format("%.2f", n))
+	syncControls()
+	queueLoop()
+	DoNotif(Format("%s applied %d of %d supported overrides.", title, appliedCount, saved), 3)
+end
+
+const function importText(raw)
+	const decoded = type(raw) == "string" and decode(raw)
+	const nextCfg = newValues()
+	local count = 0
+	for key, value in decoded or {} do
+		if type(key) == "string" and addValue(nextCfg, key, value) then
+			count += 1
+		end
+	end
+	if count == 0 then
+		DoNotif("No valid FastFlags found in the JSON.", 3)
+		return
+	end
+	restoreAll()
+	for key, value in nextCfg do
+		cfg[key] = value
+	end
+	normalizeBackends()
+	cfg.useFFlags = true
+	NAFFlags.save()
+	syncControls()
+	if cfg.autoApply then
+		NAFFlags.applyAll({ notify = false })
+		queueLoop()
+	end
+	DoNotif(Format("Imported %d FastFlags.", count), 3)
+end
+
+const function restoreSession()
+	cfg.useFFlags = false
+	stopLoop()
+	const failed = restoreAll()
+	NAFFlags.save()
+	if failed > 0 then
+		DoNotif(Format("%d overrides could not be restored. Restart Roblox to clear them.", failed), 4)
+	else
+		DoNotif("Session overrides restored.", 2)
+	end
+end
+
+NAgui.addSection("Session Overrides")
+NAgui.addToggle("Use FastFlags", cfg.useFFlags, function(state)
+	if state then
+		cfg.useFFlags = true
+		NAFFlags.save()
+		NAFFlags.applyAll()
+		queueLoop()
+	else
+		restoreSession()
 	end
 end)
-
-NAgui.addButton("Apply All FFlags (including custom)", function()
+NAgui.addToggle("Auto-apply FastFlags", cfg.autoApply, function(state)
+	cfg.autoApply = state == true
+	NAFFlags.save()
+	if state then
+		if cfg.useFFlags then NAFFlags.applyAll() end
+		queueLoop()
+	else
+		stopLoop()
+	end
+end)
+NAgui.addButton("Apply Saved Runtime Overrides", function()
 	NAFFlags.applyAll()
 end)
-
-NAgui.addButton("Disable All FastFlags", function()
-	NAFFlags.disableAll()
+NAgui.addButton("Restore Session Defaults", function()
+	restoreSession()
+	NAgui.setToggleState("Use FastFlags", false, { force = true, fire = false })
 end)
 
-NAgui.addToggle("Apply Only Whitelisted FFlags", NAFFlags.config.applyWhitelistOnly == true, function(state)
-	NAFFlags.config.applyWhitelistOnly = state == true
-	NAFFlags.save()
-	const mode = state and "whitelisted only" or "whitelist + custom"
-	DoNotif("FastFlags will apply: "..mode, 2)
-end)
-NAmanage.RegisterToggleAutoSync("Apply Only Whitelisted FFlags", function()
-	return NAFFlags.config.applyWhitelistOnly == true
-end)
-
-NAgui.addButton("Copy standalone setfflag script", function()
-	if not setclipboard then
-		DoNotif("Your executor does not support setclipboard", 3)
-		return
-	end
-	const scriptText = NAFFlags.buildSetfflagScript()
-	local ok, err = pcall(setclipboard, scriptText)
-	if not ok then
-		DoNotif("Failed to copy setfflag script: "..tostring(err), 3)
-		return
-	end
-	DoNotif("setfflag script copied to clipboard.", 2)
-end)
-
-NAgui.addButton("Copy enabled setfflag script", function()
-	if not setclipboard then
-		DoNotif("Your executor does not support setclipboard", 3)
-		return
-	end
-	const txt = NAFFlags.buildSetfflagScriptEnabled()
-	local ok, err = pcall(setclipboard, txt)
-	if not ok then
-		DoNotif("Failed to copy setfflag script: "..tostring(err), 3)
-		return
-	end
-	DoNotif("Enabled setfflag script copied to clipboard.", 2)
-end)
-
-NAgui.addButton("Copy ClientAppSettings JSON", function()
-	if not setclipboard then
-		DoNotif("Your executor does not support setclipboard", 3)
-		return
-	end
-	const txt = NAFFlags.buildClientAppSettingsJson()
-	local ok, err = pcall(setclipboard, txt)
-	if not ok then
-		DoNotif("Failed to copy ClientAppSettings JSON: "..tostring(err), 3)
-		return
-	end
-	DoNotif("ClientAppSettings JSON copied to clipboard.", 2)
-end)
-
-NAgui.addButton("Import ClientAppSettings JSON from Clipboard", function()
-	if type(getclipboard) ~= "function" then
-		DoNotif("Your executor does not support getclipboard", 3)
-		return
-	end
-	local ok, raw = pcall(getclipboard)
-	if not ok or type(raw) ~= "string" or raw == "" then
-		DoNotif("Clipboard is empty or unreadable.", 3)
-		return
-	end
-	NAFFlags.importClientAppSettingsFromText(raw)
-end)
-
-NAgui.addButton("Paste ClientAppSettings JSON", function()
-	if type(Window) ~= "function" then
-		DoNotif("Paste window is unavailable.", 3)
-		return
-	end
-	Window({
-		Title = "Import ClientAppSettings JSON";
-		Description = "Paste ClientAppSettings JSON. This replaces the current NA FastFlags list and saves NAFFlags.json + NAFFlagsConfig.json.";
-		InputField = true;
-		Buttons = {{
-			Text = "Import";
-			Callback = function(raw)
-				NAFFlags.importClientAppSettingsFromText(raw)
-			end;
-		}};
-	})
-end)
-
-NAgui.addButton("Copy NAFFlagsConfig JSON", function()
-	if not setclipboard then
-		DoNotif("Your executor does not support setclipboard", 3)
-		return
-	end
-	local txt = "{}"
-	if FileSupport and isfile and readfile and isfile(NAFFlags.metaPath) then
-		local ok, raw = pcall(readfile, NAFFlags.metaPath)
-		if ok and type(raw) == "string" and raw ~= "" then
-			txt = raw
+for _, group in groups do
+	const available = {}
+	for _, row in group.flags do
+		const entry = entries[NAFFlags.stripClientPrefix(row[1])]
+		if NAFFlags.isFlagAvailable(entry.name) ~= false then
+			Insert(available, entry)
 		end
 	end
-	local ok, err = pcall(setclipboard, txt)
-	if not ok then
-		DoNotif("Failed to copy NAFFlagsConfig JSON: "..tostring(err), 3)
-		return
+	if #available == 0 then continue end
+	NAgui.addSection(group.title)
+	if group.title == "Performance" then
+		NAgui.addButton("Apply Low Graphics", function()
+			preset("Low Graphics", {
+				{ "DebugFRMQualityLevelOverride", 2 },
+				{ "TextureQualityOverrideEnabled", true },
+				{ "TextureQualityOverride", 0 },
+				{ "DebugForceMSAASamples", 1 },
+				{ "FRMMinGrassDistance", 0 },
+				{ "FRMMaxGrassDistance", 0 },
+			})
+		end)
+	elseif group.title == "Diagnostics & Privacy" then
+		NAgui.addButton("Reduce Listed Diagnostics", function()
+			preset("Reduced Diagnostics", {
+				{ "WindowsWebViewTelemetryThrottleHundredthsPercent", 0 },
+				{ "ClientLightingTechnologyChangedTelemetryHundredthsPercent", 0 },
+				{ "AddClientFpsDataToTracer", false },
+			})
+		end)
 	end
-	DoNotif("NAFFlagsConfig JSON copied to clipboard.", 2)
-end)
+	for _, entry in available do
+		const name = entry.name
+		const function setValue(raw)
+			const text = type(raw) == "table" and raw[1] or raw
+			const choice = Lower(trim(text))
+			if choice == "" or choice == "default" then
+				cfg.enabledFlags[name] = nil
+				if not restore(name) then
+					DoNotif("Restart Roblox to clear this override.", 3)
+				end
+				NAFFlags.save()
+				syncControls()
+				return
+			end
 
-NAgui.addSection("Custom FastFlags")
-NAmanage.trimCustomFlagText=function(text)
-	const str = tostring(text or "")
-	return str:match("^%s*(.-)%s*$") or ""
-end
-NAStuff.customFFlagName = NAStuff.customFFlagName or ""
-NAStuff.customFFlagValue = NAStuff.customFFlagValue or ""
-NAgui.addInput("Custom Flag Name", "Enter fast flag name", NAStuff.customFFlagName, function(inputText)
-	NAStuff.customFFlagName = inputText
-end)
-NAgui.addInput("Custom Flag Value", "Enter fast flag value", NAStuff.customFFlagValue, function(inputText)
-	NAStuff.customFFlagValue = inputText
-end)
-NAStuff.customFlagCountInfo = NAStuff.customFlagCountInfo or NAgui.addInfo("Saved Custom Flags", "Saved Custom Flags (0)")
-NAStuff.customFlagSelectedInfo = NAStuff.customFlagSelectedInfo or NAgui.addInfo("Selected Custom Flag", "Selected Custom Flag: None")
-NAStuff.customFlagDropdownLabel = NAStuff.customFlagDropdownLabel or "Select Custom Flag"
-NAgui.addDropdown(NAStuff.customFlagDropdownLabel, { "None" }, "None", function(selection)
-	local selectedName = selection
-	if type(selectedName) == "table" then
-		selectedName = selectedName[1]
-	end
-	selectedName = NAmanage.trimCustomFlagText(selectedName)
-	if selectedName == "" or Lower(selectedName) == "none" then
-		return
-	end
-	const names = NAFFlags.getSortedCustomNames()
-	for idx, name in names do
-		if name == selectedName then
-			NAStuff.customFlagIndex = idx
-			break
-		end
-	end
-	NAStuff.customFlagNames = names
-	NAFFlags.setCustomInputFields(selectedName)
-	NAFFlags.updateSelectedDisplay()
-end)
-NAFFlags.refreshCustomListDisplay()
-
-NAgui.addButton("Add / Update Custom Flag", function()
-	const name = NAmanage.trimCustomFlagText(NAStuff.customFFlagName)
-	const valueRaw = NAStuff.customFFlagValue
-	if name == "" then
-		DoNotif("Enter a fast flag name first.", 3)
-		return
-	end
-	if valueRaw == nil or valueRaw == "" then
-		DoNotif("Enter a fast flag value first.", 3)
-		return
-	end
-	if NAFFlags.isWhitelistedFlag and NAFFlags.isWhitelistedFlag(name) then
-		DoNotif("That flag already exists in the built-in list above.", 3)
-		return
-	end
-	const parsedValue = NAFFlags.parseCustomValue and NAFFlags.parseCustomValue(valueRaw) or valueRaw
-	local ok, err = NAFFlags.setCustomFlag(name, parsedValue)
-	if ok then
-		DoNotif(Format("Saved custom fast flag %s = %s", name, tostring(parsedValue)), 2)
-	else
-		DoNotif(tostring(err or "Failed to save custom fast flag"), 3)
-	end
-end)
-
-NAgui.addButton("Test Custom Flag", function()
-	const name = NAmanage.trimCustomFlagText(NAStuff.customFFlagName)
-	const valueRaw = NAStuff.customFFlagValue
-	if name == "" then
-		DoNotif("Enter a fast flag name to test.", 3)
-		return
-	end
-	if valueRaw == nil or valueRaw == "" then
-		DoNotif("Enter a fast flag value to test.", 3)
-		return
-	end
-	const parsedValue = NAFFlags.parseCustomValue and NAFFlags.parseCustomValue(valueRaw) or valueRaw
-	local ok, err = NAFFlags.apply(name, parsedValue, { allowDisabled = true, silent = true })
-	if ok then
-		DoNotif(Format("Successfully set %s = %s", name, tostring(parsedValue)), 2)
-	else
-		DoNotif(Format("Failed to set %s: %s", name, tostring(err or "Unknown error")), 4)
-	end
-end)
-
-NAgui.addButton("Remove Custom Flag", function()
-	const name = NAmanage.trimCustomFlagText(NAStuff.customFFlagName)
-	if name == "" then
-		DoNotif("Enter the custom flag name you want to remove.", 3)
-		return
-	end
-	if not (NAFFlags.config.custom and NAFFlags.config.custom[name]) then
-		DoNotif("No saved custom flag with that name.", 3)
-		return
-	end
-	local ok, err = NAFFlags.removeCustomFlag(name)
-	if ok then
-		DoNotif("Removed custom fast flag "..name, 2)
-	else
-		DoNotif(tostring(err or "Failed to remove custom fast flag"), 3)
-	end
-end)
-
-NAgui.addSection("FastFlag Categories")
-
-local currentFFlagCategory = nil
-for _, entry in NAFFlags.whitelist do
-	const entryCategory = entry.category or "Other"
-	if entryCategory ~= currentFFlagCategory then
-		currentFFlagCategory = entryCategory
-		NAgui.addSection(entryCategory)
-	end
-
-	const entryName = entry.name
-	const desc = NAFFlags.info and NAFFlags.info[entryName] or nil
-
-	if NAFFlags.isFlagAvailable and not NAFFlags.isFlagAvailable(entryName) then
-		continue
-	end
-
-	const function getEnabled()
-		const v = NAFFlags.config and NAFFlags.config.enabledFlags and NAFFlags.config.enabledFlags[entryName]
-		return v == true
-	end
-
-	const function setEnabled(v)
-		if not NAFFlags.config then
-			return
-		end
-		NAFFlags.config.enabledFlags = NAFFlags.config.enabledFlags or {}
-		NAFFlags.config.enabledFlags[entryName] = v and true or false
-		NAFFlags.save()
-		if v and NAFFlags.enabled() then
-			if NAFFlags.isRenderingPreferFlag and NAFFlags.isRenderingPreferFlag(entryName) or entryName == NAFFlags.renderingDisableFlag then
-				NAFFlags.applyAll({ notify = false })
+			local value
+			if entry.valueType == "boolean" then
+				if choice ~= "on" and choice ~= "off" then return end
+				value = choice == "on"
 			else
-				NAFFlags.apply(entryName, NAFFlags.values[entryName], { silent = true })
-			end
-		end
-	end
-
-	const sideOpts = {
-		sideChip = true,
-		sideName = entryName.."_Enabled",
-		sideText = "Use",
-		sideGet = getEnabled,
-		sideSet = setEnabled,
-	}
-
-	if entry.valueType == "boolean" then
-		NAgui.addToggle(entryName, NAFFlags.values[entryName] == true, function(state)
-			if NAFFlags._lockedDefaults and NAFFlags._lockedDefaults[entryName] then
-				DoNotif(entryName.." cannot be changed on this executor (default-locked).", 3)
-				return
-			end
-			const normalized = NAFFlags.normalizeValue(entry, state)
-			if normalized == nil then
-				return
-			end
-			NAFFlags.values[entryName] = normalized
-			NAFFlags.config.flags[entryName] = normalized
-			const isRenderingPrefer = NAFFlags.isRenderingPreferFlag and NAFFlags.isRenderingPreferFlag(entryName)
-			const isRenderingDisable = entryName == NAFFlags.renderingDisableFlag
-			if NAFFlags.normalizeRenderingPrefs and (isRenderingPrefer or isRenderingDisable) then
-				NAFFlags.normalizeRenderingPrefs(entryName)
-			end
-			NAFFlags.save()
-			if getEnabled() and NAFFlags.enabled() then
-				if isRenderingPrefer or isRenderingDisable then
-					NAFFlags.applyAll({ notify = false })
-				else
-					NAFFlags.apply(entryName, normalized)
+				value = norm(entry, choice)
+				const range = ranges[name]
+				if value == nil or (range and (value < range[1] or value > range[2]))
+					or (name == "DebugForceMSAASamples" and not table.find({ 1, 2, 4, 8 }, value)) then
+					DoNotif(entry.label.." accepts "..entry.hint..".", 3)
+					syncControls()
+					return
 				end
 			end
-		end, sideOpts)
-	else
-		local defaultTextValue = NAFFlags.values[entryName]
-		if defaultTextValue == nil then
-			defaultTextValue = NAFFlags.getDefault(entry)
-		end
-		const defaultText = tostring(defaultTextValue)
-
-		const function applyEntryValue(rawValue)
-			const normalized = NAFFlags.normalizeValue(entry, rawValue)
-			if normalized == nil then
-				return false
-			end
-			NAFFlags.values[entryName] = normalized
-			NAFFlags.config.flags[entryName] = normalized
+			cfg.flags[name] = value
+			cfg.enabledFlags[name] = true
+			if table.find(backends, name) then normalizeBackends(name) end
 			NAFFlags.save()
-			return true
+			applyEntry(entry)
+			if entry.startup then syncControls() end
 		end
-
-		NAgui.addInput(entryName, "Enter value", defaultText, function(inputValue)
-			if applyEntryValue(inputValue) and getEnabled() and NAFFlags.enabled() then
-				NAFFlags.apply(entryName, NAFFlags.values[entryName])
-			end
-		end, sideOpts)
-	end
-
-	if desc and desc ~= "" then
-		NAgui.addSection(desc)
+		local row
+		if entry.valueType == "boolean" then
+			row = NAgui.addDropdown(entry.label, { "Default", "On", "Off" }, controlValue(entry), setValue)
+		else
+			row = NAgui.addInput(entry.label, entry.hint, controlValue(entry), setValue)
+		end
+		if row then NAmanage.SetSearch.tag(row, entry.label.." "..name) end
 	end
 end
 
-NAgui.addTab(NA_TABS.TAB_INTEGRATIONS, { order = 2, textIcon = "chain-link" })
+NAgui.addSection("Advanced Overrides")
+NAgui.addDropdown(savedLabel, { "None" }, "None", function(value)
+	const name = type(value) == "table" and value[1] or value
+	if type(name) ~= "string" or name == "None" then return end
+	selected = name
+	editName = cfg.clientKeyAliases[name] or name
+	local saved = cfg.custom[name]
+	if entries[name] then saved = flagValue(entries[name]) end
+	editValue = tostring(saved)
+	NAgui.setInputValue(nameLabel, editName, { force = true, fire = false })
+	NAgui.setInputValue(valueLabel, editValue, { force = true, fire = false })
+end)
+NAgui.addInput(nameLabel, "Flag name or full JSON key", editName, function(text) editName = text end)
+NAgui.addInput(valueLabel, "Enter a value", editValue, function(text) editValue = text end)
+NAgui.addButton("Save Override", function()
+	selected = NAFFlags.stripClientPrefix(trim(editName))
+	const ok, err = NAFFlags.setCustomFlag(editName, editValue)
+	DoNotif(ok and "Override saved." or tostring(err), 3)
+end)
+NAgui.addButton("Apply Flag Once", function()
+	const ok, err = NAFFlags.apply(editName, NAFFlags.parseCustomValue(editValue), { allowDisabled = true })
+	DoNotif(ok and "Override applied for this session." or tostring(err), 3)
+end)
+NAgui.addButton("Remove Saved Override", function()
+	const name = NAFFlags.stripClientPrefix(trim(editName))
+	if not cfg.enabledFlags[name] and cfg.custom[name] == nil then
+		DoNotif("No saved override with that name.", 3)
+		return
+	end
+	cfg.enabledFlags[name] = nil
+	cfg.flags[name] = nil
+	cfg.custom[name] = nil
+	cfg.clientKeyAliases[name] = nil
+	NAFFlags.save()
+	syncControls()
+	DoNotif(restore(name) and "Override removed." or "Override removed. Restart Roblox to clear its runtime value.", 3)
+end)
+NAgui.addToggle("Apply Only Built-In Flags", cfg.applyWhitelistOnly, function(state)
+	cfg.applyWhitelistOnly = state == true
+	NAFFlags.save()
+	if state then
+		for name in cfg.custom do restore(name) end
+	end
+end)
+NAgui.addToggle("Reapply on an Interval", cfg.autoApplyLoop, function(state)
+	cfg.autoApplyLoop = state == true
+	NAFFlags.save()
+	if state then queueLoop() else stopLoop() end
+end)
+NAgui.addInput("Reapply Interval (Seconds)", "0.1–60", tostring(cfg.autoApplyInterval), function(text)
+	const n = tonumber(text)
+	if not n or n ~= n then
+		DoNotif("Enter an interval in seconds.", 3)
+	else
+		cfg.autoApplyInterval = math.clamp(n, 0.1, 60)
+		NAFFlags.save()
+		stopLoop()
+		queueLoop()
+	end
+	NAgui.setInputValue("Reapply Interval (Seconds)", tostring(cfg.autoApplyInterval), { force = true, fire = false })
+end)
+
+NAgui.addSection("Import & Export")
+const function copy(text, message)
+	if type(setclipboard) ~= "function" then
+		DoNotif("Clipboard is unavailable.", 3)
+		return
+	end
+	const ok = pcall(setclipboard, text)
+	DoNotif(ok and message or "Could not copy to the clipboard.", 3)
+end
+NAgui.addButton("Copy Enabled setfflag Script", function()
+	const lines = { 'if not setfflag then return end' }
+	for _, name in getTargets() do
+		const value = targetValue(name)
+		if value ~= nil and NAFFlags.isFlagAvailable(name) ~= false then
+			Insert(lines, Format("pcall(setfflag, %q, %q)", name, tostring(value)))
+		end
+	end
+	copy(Concat(lines, "\n"), "setfflag script copied.")
+end)
+NAgui.addButton("Copy ClientAppSettings JSON", function()
+	copy(makeJson(not cfg.applyWhitelistOnly), "ClientAppSettings JSON copied.")
+end)
+NAgui.addButton("Paste ClientAppSettings JSON", function()
+	Window({
+		Title = "Import ClientAppSettings JSON";
+		Description = "Paste JSON to replace your saved FastFlag overrides.";
+		InputField = true;
+		Buttons = {{ Text = "Import"; Callback = importText }};
+	})
+end)
+if type(getclipboard) == "function" then
+	NAgui.addButton("Import ClientAppSettings from Clipboard", function()
+		const ok, raw = pcall(getclipboard)
+		if ok then importText(raw) else DoNotif("Could not read the clipboard.", 3) end
+	end)
+end
+NAgui.addInfo("Runtime Support", NAFFlags.hasSupport() and "Available through the executor" or "setfflag is unavailable")
+NAgui.addInfo("Default Values", "Choose Default or clear a number to restore the original client value.")
+NAgui.addInfo("Launch Flags", "Export these to ClientAppSettings. Roblox only reads allowlisted flags from that file.")
+syncControls()
+
+if cfg.useFFlags and cfg.autoApply then
+	SpawnCall(function()
+		NAFFlags.applyAll({ notify = false })
+		queueLoop()
+	end)
+end
+end
+
+NAgui.addTab(NA_TABS.TAB_INTEGRATIONS, { order = 13, textIcon = "chain-link" })
 NAgui.setTab(NA_TABS.TAB_INTEGRATIONS)
 
 NAgui.addSection("Integrations")
@@ -5745,7 +4735,7 @@ NAgui.addButton("Refresh RPC Presence", function()
 	DoNotif("Bloxstrap RPC refreshed.", 2)
 end)
 
-NAgui.addTab(NA_TABS.TAB_INTERFACE, { order = 3, textIcon = "two-makeup-brushes" })
+NAgui.addTab(NA_TABS.TAB_INTERFACE, { order = 2, textIcon = "two-makeup-brushes" })
 NAgui.setTab(NA_TABS.TAB_INTERFACE)
 
 NAgui.clamp01 = NAgui.clamp01 or function(v, fallback)
@@ -7934,7 +6924,81 @@ NAmanage.WindowAppearance.loadStoredAsset()
 NAmanage.WindowAppearance.scanLibrary()
 NAmanage.WindowAppearance.applyAll()
 
-NAgui.addSection("UI Customization")
+NAgui.addSection("Layout & Scale")
+
+NAgui.addInput("UI Scale", "0.5 - 2.5", Format("%.2f", NAmanage.ClampUIScale(NAUIScale, 1)), function(text)
+	const parsed = tonumber(text)
+	if not parsed then
+		DoNotif("UI Scale must be a number between 0.5 and 2.5", 2)
+		if NAmanage.SyncUIScaleUI then
+			NAmanage.SyncUIScaleUI({ force = true })
+		end
+		return
+	end
+
+	const clamped = NAmanage.ApplyUIScale(parsed, { save = true, syncUI = false })
+	if clamped ~= parsed then
+		DoNotif("UI Scale clamped to "..Format("%.2f", clamped), 2)
+	else
+		DoNotif("UI Scale set to "..Format("%.2f", clamped), 2)
+	end
+
+	if NAmanage.SyncUIScaleUI then
+		NAmanage.SyncUIScaleUI({ value = clamped, force = true })
+	end
+end)
+NAgui.addToggle("Legacy Horizontal Settings Tabs", NAStuff.LegacyHorizontalSettingsTabs == true, function(v)
+	const enabled = NAmanage.SetHorizontalSettingsTabs and NAmanage.SetHorizontalSettingsTabs(v, { save = true }) or (v == true)
+	DoNotif("Settings tabs changed to "..(enabled and "horizontal" or "vertical sidebar"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Legacy Horizontal Settings Tabs", function()
+	return NAStuff.LegacyHorizontalSettingsTabs == true
+end)
+
+NAgui.addToggle("Low-End UI Mode", NAStuff.LowEndMode == true, function(v)
+	NAStuff.LowEndMode = v == true
+	pcall(NAmanage.NASettingsSet, "lowEndUiMode", NAStuff.LowEndMode)
+	if NAmanage.InstallUIVisibilityOptimizer then pcall(NAmanage.InstallUIVisibilityOptimizer) end
+	DoNotif("Low-End UI Mode "..(NAStuff.LowEndMode and "enabled" or "disabled"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Low-End UI Mode", function() return NAStuff.LowEndMode == true end)
+
+NAgui.addSection("NA Icon")
+
+NAgui.addToggle("Hide NA Icon", NAStuff.IconInvisible, function(v)
+	NAmanage.IconSetInvisible(v, { skipToggle = true, force = true })
+	DoNotif("Icon Visibility is "..(v and "Off" or "On"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Hide NA Icon", function()
+	return NAStuff.IconInvisible == true
+end)
+
+NAgui.addToggle("Lock NA Icon", NAStuff.IconLocked, function(v)
+	NAgui.setIconLocked(v, { force = true, skipToggle = true })
+	DoNotif("Icon Position is "..(v and "Locked" or "Unlocked"), 2)
+end)
+NAmanage.RegisterToggleAutoSync("Lock NA Icon", function()
+	return NAStuff.IconLocked == true
+end)
+
+NAgui.addToggle("Keep Icon Position", NAiconSaveEnabled, function(v)
+	local pos = NAgui.getClampedIconPosition() or TextButton.Position
+	if v then
+		TextButton.Position = pos
+	else
+		pos = NAgui.clampIconPositionUDim(UDim2.new(0.5, 0, 0.1, 0))
+	end
+	pcall(NAmanage.NASettingsSet, "iconPosition", {
+		X = pos.X.Scale;
+		Y = pos.Y.Scale;
+	})
+	pcall(NAmanage.NASettingsSet, "iconKeepPosition", v == true)
+	NAiconSaveEnabled = v == true
+	DoNotif("Icon position "..(v and "will be saved" or "won't be saved").." on exit", 2)
+end)
+NAmanage.RegisterToggleAutoSync("Keep Icon Position", function()
+	return NAiconSaveEnabled == true
+end)
 
 NAgui.addSlider("NA Icon Size", 0.5, 3, NAScale, 0.01, "", function(val)
 	NAScale = val
@@ -8312,7 +7376,7 @@ NAgui.addButton("Clear Window Background", function()
 	DoNotif("Custom window background cleared.", 2)
 end)
 
-NAgui.addSection("Icon Appearance")
+NAgui.addSection("NA Icon Transparency")
 
 NAgui.addSlider("Icon Background Transparency", 0, 1, NAgui.clamp01(NAStuff.iconAppearance and NAStuff.iconAppearance.background or 0, 0), 0.05, "", function(val)
 	const v = NAgui.clamp01(val, 0)
@@ -8423,7 +7487,7 @@ NAmanage.RegisterToggleAutoSync("Resize Handle Icons", function()
 	return NAStuff.ResizeHandleIconsEnabled == true
 end)
 
-NAgui.addSection("Topbar")
+NAgui.addSection("NA Topbar")
 
 NAgui.addDropdown("Topbar Toggle Shape", NAmanage.Topbar_GetButtonShapeOptions(), NAmanage.Topbar_SanitizeButtonShape(NAStuff.TopbarButtonShape), function(selection)
 	local picked = selection
@@ -8522,7 +7586,7 @@ NAgui.addSlider("Topbar Button Transparency", 0, 1, NAgui.clamp01(NAStuff.Topbar
 end)
 
 
-NAgui.addSection("Roblox TopBarApp")
+NAgui.addSection("Roblox Topbar Editor")
 
 const robloxTopbarLayouts = {
 	"Controls Unified",
@@ -10962,7 +10026,7 @@ end
 NAmanage.finalizeLoadingState()
 
 NAmanage.NAInitCoreGuiCustomization()
-NAgui.addTab(NA_TABS.TAB_USER_BUTTONS, { order = 10, textIcon = "circle-plus" })
+NAgui.addTab(NA_TABS.TAB_USER_BUTTONS, { order = 8, textIcon = "circle-plus" })
 NAgui.setTab(NA_TABS.TAB_USER_BUTTONS)
 
 originalIO.UserBtnEditor=function()
@@ -11774,7 +10838,7 @@ function NAmanage.jlSave()
 	return false
 end
 
-NAgui.addTab(NA_TABS.TAB_LOGGING, { order = 11, textIcon = "list-bulleted" })
+NAgui.addTab(NA_TABS.TAB_LOGGING, { order = 9, textIcon = "list-bulleted" })
 NAgui.setTab(NA_TABS.TAB_LOGGING)
 
 NAgui.addSection("Join/Leave Logging")
@@ -11988,7 +11052,7 @@ end
 
 NAmanage.EnsureESPSettingsLoadedForUI(1.5)
 
-NAgui.addTab(NA_TABS.TAB_ESP, { order = 5, textIcon = "crosshairs" })
+NAgui.addTab(NA_TABS.TAB_ESP, { order = 7, textIcon = "crosshairs" })
 NAgui.setTab(NA_TABS.TAB_ESP)
 
 NAgui.isListActive=function(list)
@@ -12853,7 +11917,7 @@ NAgui.addToggle("Vehicle Seat ESP", NAgui.isListActive(NAStuff.vehicleSiteESPLis
 	end)
 end)
 
-NAgui.addSection("Physics ESP | AKA: lag section")
+NAgui.addSection("Physics ESP")
 
 NAgui.addToggle("Unanchored Parts ESP", NAgui.isListActive(NAStuff.unanchoredESPList), function(state)
 	SpawnCall(function()
@@ -12885,7 +11949,7 @@ NAgui.addToggle("Non-Collidable Parts ESP", NAgui.isListActive(NAStuff.collision
 	end)
 end)
 
-NAgui.addSection("Part ESP")
+NAgui.addSection("Part Filters")
 
 NAgui.addInput("Shape", "Block/Ball/Cylinder/Wedge/CornerWedge", NAStuff.ESP_LastShapeESP, function(text)
 	NAStuff.ESP_LastShapeESP = text
@@ -13031,7 +12095,7 @@ NAgui.addButton("Clear Model ESP", function()
 	end)
 end)
 
-NAgui.addTab(NA_TABS.TAB_CHAT, { order = 7, textIcon = "speech-bubble-align-center" })
+NAgui.addTab(NA_TABS.TAB_CHAT, { order = 6, textIcon = "speech-bubble-align-center" })
 NAgui.setTab(NA_TABS.TAB_CHAT)
 
 do
@@ -13347,8 +12411,19 @@ do
 end
 
 if not IsOnMobile or NAmanage.CanUseCommandKeybinds() then
-	NAgui.addTab(NA_TABS.TAB_KEYBINDS, { order = 8, textIcon = "xbox-a" })
+	NAgui.addTab(NA_TABS.TAB_KEYBINDS, { order = 3, textIcon = "xbox-a" })
 	NAgui.setTab(NA_TABS.TAB_KEYBINDS)
+
+	if NAmanage.CanUseCommandKeybinds() then
+		NAgui.addSection("Command Keybinds")
+		NAgui.addButton("Open Command Keybinds", function()
+			NAgui.commandkeybinds()
+		end)
+		if NAmanage.CommandKeybindsUIInit() then
+			NAmanage.CommandKeybindsUIWire()
+			NAmanage.CommandKeybindsUIRefresh()
+		end
+	end
 
 	if IsOnPC then
 		NAgui.addSection("Control Lock")
@@ -13525,19 +12600,9 @@ if not IsOnMobile or NAmanage.CanUseCommandKeybinds() then
 
 	end
 
-	if NAmanage.CanUseCommandKeybinds() then
-		NAgui.addSection("Command Keybinds")
-		NAgui.addButton("Open Command Keybinds", function()
-			NAgui.commandkeybinds()
-		end)
-		if NAmanage.CommandKeybindsUIInit() then
-			NAmanage.CommandKeybindsUIWire()
-			NAmanage.CommandKeybindsUIRefresh()
-		end
-	end
 end
 
-NAgui.addTab(NA_TABS.TAB_CHARACTER, { order = 6, textIcon = "circle-person" })
+NAgui.addTab(NA_TABS.TAB_CHARACTER, { order = 5, textIcon = "circle-person" })
 NAgui.setTab(NA_TABS.TAB_CHARACTER)
 
 NAgui.addSection("Avatar Pickers")
@@ -13997,7 +13062,7 @@ end
 
 NAmanage.SetupBasicInfoTab = function()
 	const previousTab = NAgui.getActiveTab()
-	NAgui.addTab(NA_TABS.TAB_BASIC_INFO, { order = 12, textIcon = "circle-i" })
+	NAgui.addTab(NA_TABS.TAB_BASIC_INFO, { order = 16, displayText = "Client Info", textIcon = "circle-i" })
 	NAgui.setTab(NA_TABS.TAB_BASIC_INFO)
 
 	const basicInfoConfig = {
@@ -14202,7 +13267,7 @@ NAmanage.SetupBasicInfoTab = function()
 end
 NAmanage.SetupBasicInfoTab()
 
-NAgui.addTab(NA_TABS.TAB_ROBLOX_DATA, { order = 13, textIcon = "tilt" })
+NAgui.addTab(NA_TABS.TAB_ROBLOX_DATA, { order = 17, displayText = "Roblox Versions", textIcon = "tilt" })
 NAgui.setTab(NA_TABS.TAB_ROBLOX_DATA)
 
 NAStuff.GitHubLoadingText = "Loading..."
@@ -14787,7 +13852,7 @@ end
 
 buildRobloxDataControls()
 
-NAgui.addTab(NA_TABS.TAB_CONTRIBUTORS, { order = 14, textIcon = "code" })
+NAgui.addTab(NA_TABS.TAB_CONTRIBUTORS, { order = 19, textIcon = "code" })
 NAgui.setTab(NA_TABS.TAB_CONTRIBUTORS)
 
 if not NAStuff.ContributorsTabInitialized then
@@ -14895,11 +13960,40 @@ if not NAStuff.ContributorsTabInitialized then
 	NAStuff.ContributorsTabInitialized = true
 end
 
-NAgui.addTab(NA_TABS.TAB_ADMIN_INFO, { order = 15, textIcon = "code" })
+NAgui.addTab(NA_TABS.TAB_ADMIN_INFO, { order = 18, textIcon = "code" })
 NAgui.setTab(NA_TABS.TAB_ADMIN_INFO)
 
 if not NAStuff.GitHubTabInitialized then
-	NAgui.addSection("Latest Commit")
+	NAgui.addSection("Links")
+NAgui.addButton("Discord Server", function()
+	const inviteLink = NAmanage._sourceGlyph(NAStuff.inviteLink)
+	if setclipboard then
+		setclipboard(inviteLink)
+		DoNotif("Discord link copied to clipboard!")
+	else
+		DoNotif("Unable to copy automatically. Invite: "..inviteLink, 3)
+	end
+end)
+NAgui.addButton(adminName.." Documents", function()
+	const docsLink = NAmanage._sourceGlyph(NAStuff.docsLink)
+	if setclipboard then
+		setclipboard(docsLink)
+		DoNotif("Documents link copied to clipboard!")
+	else
+		DoNotif("Unable to copy automatically. Documents: "..docsLink, 3)
+	end
+end)
+NAgui.addButton("Support Ko-fi", function()
+	const supportLink = NAmanage._sourceGlyph(NAStuff.supportLink)
+	if setclipboard then
+		setclipboard(supportLink)
+		DoNotif("Support Ko-fi link copied to clipboard!")
+	else
+		DoNotif("Unable to copy automatically. Support Ko-fi: "..supportLink, 3)
+	end
+end)
+
+NAgui.addSection("Latest Commit")
 	NAStuff.GitHubCommitMessageField = NAgui.addInfo("Commit", NAStuff.GitHubLoadingText)
 	NAStuff.GitHubCommitDescriptionField = NAgui.addInfo("Description", NAStuff.GitHubLoadingText, {
 		textWrapped = true;

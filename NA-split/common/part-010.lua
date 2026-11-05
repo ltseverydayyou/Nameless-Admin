@@ -836,22 +836,26 @@ function NAstatsUI.ensureSingle(key, buildFn)
 	const newUi = buildFn()
 	windowRegistry[key] = newUi
 
-	const originalCloseFunction = newUi.closeFunction
-	MouseButtonFix(newUi.closeButton, function()
+	const function cleanup()
 		if windowRegistry[key] == newUi then
 			windowRegistry[key] = nil
+			NAlib.disconnect("UI:"..key)
 		end
-		if originalCloseFunction then
-			originalCloseFunction()
-		end
+	end
+	newUi.screenGui.Destroying:Connect(cleanup)
+	MouseButtonFix(newUi.closeButton, function()
+		cleanup()
 		newUi.screenGui:Destroy()
 	end)
 	return newUi
 end
 
-function NAstatsUI.createWindow(position, baseSize, titleText)
+function NAstatsUI.createWindow(position, baseSize, titleText, compact)
 	windowCounter += 1
 	const T = NAstatsUI.Theme
+	const topH = compact and (IsOnMobile and 34 or 28) or T.Sizes.TopBarHeight
+	const actSize = compact and (IsOnMobile and 26 or 22) or T.Sizes.ActionButton
+	const hasBody = not compact or baseSize.Y.Offset > topH
 
 	const screenGui = NAstatsUI.createInstance("ScreenGui", {
 		ResetOnSpawn = false,
@@ -863,16 +867,22 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 	const holder = NAstatsUI.createInstance("Frame", {
 		Name = "Holder",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		AnchorPoint = compact and Vector2.new(1, 0) or Vector2.new(0.5, 0.5),
 		Position = position or UDim2.new(0.5, 0, 0.3, 0),
-		Size = baseSize,
+		Size = compact and UDim2.new(1, -16, 0, baseSize.Y.Offset) or baseSize,
 		Parent = screenGui,
 	})
+
+	if compact then
+		NAstatsUI.createInstance("UISizeConstraint", {
+			MaxSize = Vector2.new(baseSize.X.Offset, baseSize.Y.Offset),
+		}, holder)
+	end
 
 	const window = NAstatsUI.createInstance("Frame", {
 		Name = "Window",
 		BackgroundColor3 = T.Colors.Primary,
-		BackgroundTransparency = 0.46,
+		BackgroundTransparency = compact and 0.12 or 0.46,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 1, 0),
 		Parent = holder
@@ -880,8 +890,8 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 	NAstatsUI.createInstance("UICorner", { CornerRadius = UDim.new(0, 6) }, window)
 	NAstatsUI.createInstance("UIStroke", {
 		Color = T.Colors.Border,
-		Thickness = 4,
-		Transparency = 0.05,
+		Thickness = compact and 1 or 4,
+		Transparency = compact and 0.72 or 0.05,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	}, window)
 	NAstatsUI.createInstance("UIGradient", {
@@ -897,7 +907,7 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 		BackgroundColor3 = T.Colors.Primary,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, T.Sizes.TopBarHeight),
+		Size = UDim2.new(1, 0, 0, topH),
 		ZIndex = 2,
 		Parent = window,
 	})
@@ -914,11 +924,11 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 		Name = "Title",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 0, 0, 0),
-		Size = UDim2.new(1, -(T.Sizes.ActionButton * 2 + 28), 1, 0),
+		Size = UDim2.new(1, -(actSize * (hasBody and 2 or 1) + (compact and 12 or 28)), 1, 0),
 		Font = T.Fonts.BodyBold,
 		Text = titleText,
 		TextColor3 = T.Colors.Text,
-		TextSize = IsOnMobile and 20 or 18,
+		TextSize = compact and (IsOnMobile and 14 or 13) or (IsOnMobile and 20 or 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -933,13 +943,13 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 			BackgroundColor3 = color,
 			BackgroundTransparency = 0.08,
 			AutoButtonColor = true,
-			Size = UDim2.fromOffset(T.Sizes.ActionButton, T.Sizes.ActionButton),
+			Size = UDim2.fromOffset(actSize, actSize),
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -(2 + (order - 1) * (T.Sizes.ActionButton + 6)), 0.5, 0),
+			Position = UDim2.new(1, -(2 + (order - 1) * (actSize + (compact and 4 or 6))), 0.5, 0),
 			Font = T.Fonts.BodyBold,
 			Text = text,
 			TextScaled = false,
-			TextSize = IsOnMobile and 20 or 17,
+			TextSize = compact and 15 or (IsOnMobile and 20 or 17),
 			TextColor3 = Color3.new(1, 1, 1),
 			ZIndex = 3,
 			RichText = true,
@@ -948,49 +958,57 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 		NAstatsUI.createInstance("UICorner", { CornerRadius = UDim.new(0, 6) }, btn)
 		NAstatsUI.createInstance("UIStroke", {
 			Color = T.Colors.Border,
-			Thickness = 2,
-			Transparency = 0.18,
+			Thickness = compact and 1 or 2,
+			Transparency = compact and 0.75 or 0.18,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		}, btn)
 		return btn
 	end
 
-	const minimizeButton = createActionButton("Minimize", "-", T.Colors.Minimize, 2)
-	const closeButton = createActionButton("Close", "X", T.Colors.Close, 1)
-
-	const content = NAstatsUI.createInstance("Frame", {
-		Name = "Content",
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 8, 0, T.Sizes.TopBarHeight),
-		Size = UDim2.new(1, -16, 1, -(T.Sizes.TopBarHeight + 8)),
-		ZIndex = 2,
-		Parent = window
-	})
-	NAstatsUI.createInstance("UIPadding", {
-		PaddingLeft = UDim.new(0, 6),
-		PaddingRight = UDim.new(0, 6),
-		PaddingTop = UDim.new(0, 2),
-		PaddingBottom = UDim.new(0, 4),
-	}, content)
+	const minimizeButton = hasBody and createActionButton("Minimize", compact and "−" or "-", compact and T.Colors.Secondary or T.Colors.Minimize, 2)
+	const closeButton = createActionButton("Close", compact and "×" or "X", compact and T.Colors.Secondary or T.Colors.Close, 1)
+	local content
+	if hasBody then
+		const margin = compact and 6 or 8
+		content = NAstatsUI.createInstance("Frame", {
+			Name = "Content",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(margin, topH),
+			Size = UDim2.new(1, -margin * 2, 1, -(topH + margin)),
+			ZIndex = 2,
+			Parent = window,
+		})
+		if not compact then
+			NAstatsUI.createInstance("UIPadding", {
+				PaddingLeft = UDim.new(0, 6),
+				PaddingRight = UDim.new(0, 6),
+				PaddingTop = UDim.new(0, 2),
+				PaddingBottom = UDim.new(0, 4),
+			}, content)
+		end
+	end
 
 	NAgui.draggerV2(holder, topBar)
 	local collapsed = false
 	local baseTitleText = titleText
 	local collapsedTitleText = titleText
-	local storedSize = baseSize
-
-	MouseButtonFix(minimizeButton, function()
-		collapsed = not collapsed
-		content.Visible = not collapsed
-		if collapsed then
-			storedSize = holder.Size
-			holder.Size = UDim2.fromOffset(holder.AbsoluteSize.X, T.Sizes.TopBarHeight + 6)
-			title.Text = collapsedTitleText
-		else
-			holder.Size = storedSize
-			title.Text = baseTitleText
-		end
-	end)
+	if minimizeButton then
+		const openSize = holder.Size
+		MouseButtonFix(minimizeButton, function()
+			collapsed = not collapsed
+			content.Visible = not collapsed
+			if collapsed then
+				holder.Size = UDim2.new(openSize.X.Scale, openSize.X.Offset, 0, topH + (compact and 0 or 6))
+				title.Text = collapsedTitleText
+			else
+				holder.Size = openSize
+				title.Text = baseTitleText
+			end
+			if compact then
+				minimizeButton.Text = collapsed and "+" or "−"
+			end
+		end)
+	end
 
 	return {
 		screenGui = screenGui,
@@ -1002,13 +1020,13 @@ function NAstatsUI.createWindow(position, baseSize, titleText)
 		minimizeButton = minimizeButton,
 		setBaseTitle = function(t)
 			baseTitleText = t
-			if not collapsed then
+			if not collapsed and title.Text ~= t then
 				title.Text = t
 			end
 		end,
 		setCollapsedTitle = function(t)
 			collapsedTitleText = t
-			if collapsed then
+			if collapsed and title.Text ~= t then
 				title.Text = t
 			end
 		end,
@@ -1084,168 +1102,20 @@ function NAstatsUI.createStatDisplay(parent, titleText, subtitleText)
 	return { value = valueLabel, subtitle = subtitleLabel, title = titleLabel }
 end
 
-function NAstatsUI.createStatCommand(config)
-	return NAstatsUI.ensureSingle(config.key, function()
-		const baseHeight = IsOnMobile and 112 or 98
-		const baseWidth = IsOnMobile and 270 or 220
-		const ui = NAstatsUI.createWindow(config.position, UDim2.new(0, baseWidth, 0, baseHeight), config.title)
-		const statDisplay = NAstatsUI.createStatDisplay(ui.content, config.title, config.subtitle)
-		local lastUpdate = 0
-		const updateInterval = 0.5
-
-		NAlib.reconnect("UI:"..config.key, Services.RunService.RenderStepped:Connect(function(dt)
-			const now = os.clock()
-			if now - lastUpdate < updateInterval then
-				return
-			end
-
-			local value, rawValue = config.updateFn(dt)
-			const color = config.colorFn(rawValue)
-
-			statDisplay.value.Text = "<b>"..value.."</b>"
-			statDisplay.value.TextColor3 = color
-
-			const collapsedText = Format("<b>%s:</b> <font color='%s'>%s</font>", config.title, NAstatsUI.colorToHex(color), value)
-			ui.setBaseTitle(collapsedText)
-			ui.setCollapsedTitle(collapsedText)
-
-			lastUpdate = now
-		end))
-		ui.closeFunction = function()
-			NAlib.disconnect("UI:"..config.key)
-		end
-
-		return ui
-	end)
-end
-
-function NAstatsUI.createStatBox(parent, titleText)
-	const T = NAstatsUI.Theme
-	const boxHeight = IsOnMobile and 76 or 68
-	const boxWidthScale = IsOnMobile and 1 or 0.5
-	const boxWidthOffset = IsOnMobile and 0 or -6
-
-	const box = NAstatsUI.createInstance("Frame", {
-		BackgroundColor3 = T.Colors.Secondary,
-		BackgroundTransparency = 0.48,
-		Size = UDim2.new(boxWidthScale, boxWidthOffset, 0, boxHeight),
-		Parent = parent,
-	})
-	NAstatsUI.createInstance("UICorner", { CornerRadius = UDim.new(0, 6) }, box)
-	NAstatsUI.createInstance("UIStroke", {
-		Color = T.Colors.Border,
-		Thickness = 1,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	}, box)
-
-	NAstatsUI.createInstance("UIPadding", {
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-	}, box)
-
-	const titleHeight = IsOnMobile and 18 or 16
-	const valueHeight = IsOnMobile and 22 or 20
-
-	const title = NAstatsUI.createInstance("TextLabel", {
-		Name = "Title",
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 0, 0, 0),
-		Size = UDim2.new(1, 0, 0, titleHeight),
-		Font = T.Fonts.BodySemibold,
-		Text = titleText,
-		TextSize = IsOnMobile and 14 or 13,
-		TextColor3 = T.Colors.TextMuted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		RichText = true,
-		Parent = box,
-	})
-
-	const valueLabel = NAstatsUI.createInstance("TextLabel", {
-		Name = "Value",
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 0, 0, titleHeight + 2),
-		Size = UDim2.new(1, 0, 0, valueHeight),
-		Font = T.Fonts.BodyBold,
-		Text = "—",
-		TextSize = IsOnMobile and 18 or 16,
-		TextColor3 = T.Colors.TextSubtle,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		RichText = true,
-		Parent = box,
-	})
-
-	const barBg = NAstatsUI.createInstance("Frame", {
-		Name = "BarBg",
-		BackgroundColor3 = Color3.fromRGB(18, 20, 30),
-		BackgroundTransparency = 0.35,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, 0),
-		Size = UDim2.new(1, 0, 0, 3),
-		Parent = box,
-	})
-	NAstatsUI.createInstance("UICorner", { CornerRadius = UDim.new(0, 6) }, barBg)
-
-	const bar = NAstatsUI.createInstance("Frame", {
-		Name = "Bar",
-		BackgroundColor3 = T.Colors.Accent,
-		BorderSizePixel = 0,
-		Size = UDim2.new(0, 0, 1, 0),
-		Parent = barBg,
-	})
-	NAstatsUI.createInstance("UICorner", { CornerRadius = UDim.new(0, 6) }, bar)
-
-	return box, valueLabel, bar
-end
-
-NAmanage._fpsTracker = NAmanage._fpsTracker or nil
-NAmanage._hbTracker = NAmanage._hbTracker or nil
-NAmanage._statCache = NAmanage._statCache or {}
-NAmanage._statScan = NAmanage._statScan or {}
-
 NAmanage._makeFpsTracker = NAmanage._makeFpsTracker or function(key, signal)
-	const tr = {
-		times = {},
-		head = 1,
-		tail = 0,
-		value = 0,
-		conn = nil,
-	}
-	tr.conn = NAlib.reconnect(key, signal:Connect(function()
-		const now = os.clock()
-		tr.tail += 1
-		tr.times[tr.tail] = now
-		const cut = now - 1
-		while tr.head <= tr.tail and tr.times[tr.head] < cut do
-			tr.times[tr.head] = nil
-			tr.head += 1
+	const tr = { value = 0, lastRead = os.clock() }
+	local frames, elapsed = 0, 0
+	tr.conn = NAlib.reconnect(key, signal:Connect(function(dt)
+		if os.clock() - tr.lastRead > 2 then
+			NAlib.disconnect(key)
+			tr.conn = nil
+			return
 		end
-		const cnt = tr.tail - tr.head + 1
-		if cnt <= 1 then
-			tr.value = cnt
-		else
-			const first = tr.times[tr.head]
-			const span = now - (tonumber(first) or now)
-			if span > 0 then
-				tr.value = (cnt - 1) / span
-			else
-				tr.value = cnt
-			end
-		end
-		if tr.head > 2048 then
-			const compact = {}
-			local n = 0
-			for i = tr.head, tr.tail do
-				n += 1
-				compact[n] = tr.times[i]
-			end
-			tr.times = compact
-			tr.head = 1
-			tr.tail = n
+		frames += 1
+		elapsed += dt
+		if elapsed >= 0.5 then
+			tr.value = math.floor(frames / elapsed + 0.5)
+			frames, elapsed = 0, 0
 		end
 	end))
 	return tr
@@ -1253,127 +1123,22 @@ end
 
 NAmanage.getRealFPS = NAmanage.getRealFPS or function()
 	local tr = NAmanage._fpsTracker
-	if not tr then
+	if not (tr and tr.conn and tr.conn.Connected) then
 		tr = NAmanage._makeFpsTracker("UI:FPS_TRACKER", Services.RunService.RenderStepped)
 		NAmanage._fpsTracker = tr
 	end
-	return math.max(0, math.floor((tonumber(tr.value) or 0) + 0.5))
+	tr.lastRead = os.clock()
+	return tr.value
 end
 
 NAmanage.getHeartbeatFPS = NAmanage.getHeartbeatFPS or function()
 	local tr = NAmanage._hbTracker
-	if not tr then
+	if not (tr and tr.conn and tr.conn.Connected) then
 		tr = NAmanage._makeFpsTracker("UI:HB_FPS_TRACKER", Services.RunService.Heartbeat)
 		NAmanage._hbTracker = tr
 	end
-	return math.max(0, math.floor((tonumber(tr.value) or 0) + 0.5))
-end
-
-NAmanage._statNorm = NAmanage._statNorm or function(v)
-	return tostring(v or ""):lower():gsub("[%s_%-/]+", "")
-end
-
-NAmanage.getStatsItem = NAmanage.getStatsItem or function(names)
-	if not Services.Stats then
-		return nil
-	end
-	if type(names) == "string" then
-		names = { names }
-	end
-	if type(names) ~= "table" then
-		return nil
-	end
-	const key = Concat(names, "|")
-	const cache = NAmanage._statCache
-	const old = cache[key]
-	if old and old.Parent then
-		return old
-	end
-	const now = os.clock()
-	const scan = NAmanage._statScan
-	if scan[key] and now - scan[key] < 3 then
-		return nil
-	end
-	scan[key] = now
-	const want = {}
-	for _, n in names do
-		want[NAmanage._statNorm(n)] = true
-	end
-	const roots = { Services.Stats }
-	const net = Services.Stats:FindFirstChild("Network")
-	if net then
-		roots[#roots + 1] = net
-		const srv = net:FindFirstChild("ServerStatsItem")
-		if srv then
-			roots[#roots + 1] = srv
-		end
-	end
-	for _, root in roots do
-		if root and root.Parent and want[NAmanage._statNorm(root.Name)] then
-			cache[key] = root
-			return root
-		end
-		local found = nil
-		NAmanage.ForEachDescendantYield(root, function(obj)
-			if obj and want[NAmanage._statNorm(obj.Name)] then
-				found = obj
-				return true
-			end
-		end, {
-			maxItems = 500,
-			stopOnResult = true,
-			yieldEvery = 120,
-			delayTime = 0,
-		})
-		if found then
-			cache[key] = found
-			return found
-		end
-	end
-	return nil
-end
-
-NAmanage.getStatsNumber = NAmanage.getStatsNumber or function(names)
-	const item = NAmanage.getStatsItem(names)
-	if not item then
-		return nil
-	end
-	local ok, val = pcall(function()
-		if item.GetValue then
-			return item:GetValue()
-		end
-		return nil
-	end)
-	if ok and type(val) == "number" then
-		return val
-	end
-	ok, val = pcall(function()
-		if item.GetValueString then
-			return item:GetValueString()
-		end
-		return nil
-	end)
-	if ok and type(val) == "string" then
-		const num = tonumber((val:gsub("[^%d%.%-]", "")))
-		if num then
-			return num
-		end
-	end
-	return nil
-end
-
-NAmanage.getStatsText = NAmanage.getStatsText or function(names, suf, digs)
-	const val = NAmanage.getStatsNumber(names)
-	if not val then
-		return "—", nil
-	end
-	digs = tonumber(digs) or 0
-	const fmt = digs > 0 and ("%."..tostring(digs).."f") or "%.0f"
-	local txt = Format(fmt, val)
-	if suf and suf ~= "" then
-		txt = txt.." "..suf
-	end
-	return txt, val
+	tr.lastRead = os.clock()
+	return tr.value
 end
 
 NAmanage.getMemoryMb = NAmanage.getMemoryMb or function()
@@ -1396,283 +1161,181 @@ NAmanage.getRealPhysicsFPS = NAmanage.getRealPhysicsFPS or function()
 	return nil
 end
 
-NAmanage.countInstances = NAmanage.countInstances or function()
-	local state = NAmanage._instanceCountState
-	if type(state) ~= "table" then
-		state = {
-			count = nil,
-			scanning = false,
-			lastScan = 0,
-		}
-		NAmanage._instanceCountState = state
+do
+	const C = NAstatsUI.Theme.Colors
+	const height = IsOnMobile and 34 or 28
+	const rowH = IsOnMobile and 22 or 20
+	const gap = 4
+
+	const function fpsColor(fps)
+		if fps <= 0 then return C.TextMuted end
+		if fps >= 55 then return C.Good end
+		if fps >= 30 then return C.Warn end
+		return C.Bad
 	end
-	const now = os.clock()
-	if not state.scanning and (not state.count or now - (tonumber(state.lastScan) or 0) > 10) then
-		state.scanning = true
-		Spawn(function()
-			local scanned = 0
-			NAmanage.ForEachDescendantYield(game, function()
-				scanned += 1
-			end, {
-				yieldEvery = 800,
-				delayTime = 0.02,
-			})
-			state.count = math.max(0, scanned)
-			state.lastScan = os.clock()
-			state.scanning = false
+
+	const function pingColor(ping)
+		if ping == nil then return C.TextMuted end
+		if ping <= 50 then return C.Good end
+		if ping <= 100 then return C.Warn end
+		return C.Bad
+	end
+
+	const function getPing()
+		return NAmanage.GetDataPingMs and tonumber(NAmanage.GetDataPingMs()) or nil
+	end
+
+	const function valueText(value, fmt)
+		return value and Format(fmt, value) or "—"
+	end
+
+	const function fpsText(fps)
+		return fps > 0 and tostring(fps) or "—"
+	end
+
+	const function accent(text, color)
+		return Format("<font color='%s'>%s</font>", NAstatsUI.colorToHex(color), text)
+	end
+
+	const function startOverlay(key, title, width, rows, slot, build)
+		return NAstatsUI.ensureSingle(key, function()
+			const pos = UDim2.new(1, -8, 0, 8 + slot * (height + gap))
+			const body = rows > 0 and (rows * (rowH + gap) - gap + 6) or 0
+			const ui = NAstatsUI.createWindow(pos, UDim2.fromOffset(width, height + body), title, true)
+			const refresh = build(ui)
+			refresh()
+			local elapsed = 0
+			NAlib.reconnect("UI:"..key, Services.RunService.Heartbeat:Connect(function(dt)
+				elapsed += dt
+				if elapsed >= 0.5 and ui.screenGui.Parent then
+					elapsed %= 0.5
+					refresh()
+				end
+			end))
+			return ui
 		end)
 	end
-	return state.count
+
+	cmd.add({ "ping" }, { "ping", "Shows your network latency" }, function()
+		startOverlay("Ping", "Ping", 132, 0, 0, function(ui)
+			return function()
+				const ping = getPing()
+				ui.setBaseTitle("Ping  "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
+			end
+		end)
+	end)
+
+	cmd.add({ "fps" }, { "fps", "Shows your frames per second" }, function()
+		startOverlay("FPS", "FPS", 116, 0, 1, function(ui)
+			return function()
+				const fps = NAmanage.getRealFPS()
+				ui.setBaseTitle("FPS  "..accent(fpsText(fps), fpsColor(fps)))
+			end
+		end)
+	end)
+
+	cmd.add({ "fpsping", "pingfps", "fpsp", "pfps" }, { "fpsping (pingfps)", "Shows FPS and ping in one strip" }, function()
+		startOverlay("FPSPing", "FPS / Ping", 202, 0, 2, function(ui)
+			return function()
+				const fps = NAmanage.getRealFPS()
+				const ping = getPing()
+				ui.setBaseTitle(accent(fpsText(fps), fpsColor(fps)).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
+			end
+		end)
+	end)
+
+	cmd.add({ "stats", "devstats", "loadstats" }, { "stats (devstats, loadstats)", "Shows FPS, physics, network and memory stats" }, function()
+		const names = { "Render FPS", "Ping", "Heartbeat", "Physics FPS", "Receive", "Send", "Memory", "Instances", "Speed", "Velocity", "Humanoid" }
+		startOverlay("Stats", "Stats", 304, math.ceil(#names / 2), 3, function(ui)
+			const T = NAstatsUI.Theme
+			const make = NAstatsUI.createInstance
+			make("UIGridLayout", {
+				CellSize = UDim2.new(0.5, -gap / 2, 0, rowH),
+				CellPadding = UDim2.fromOffset(gap, gap),
+				FillDirectionMaxCells = 2,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}, ui.content)
+
+			const labels = {}
+			for i, name in names do
+				const cell = make("Frame", {
+					Name = name,
+					LayoutOrder = i,
+					BackgroundColor3 = C.Secondary,
+					BackgroundTransparency = 0.18,
+					BorderSizePixel = 0,
+				}, ui.content)
+				make("UICorner", { CornerRadius = UDim.new(0, 4) }, cell)
+				make("TextLabel", {
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(5, 0),
+					Size = UDim2.new(0.5, 0, 1, 0),
+					Font = T.Fonts.Body,
+					Text = name,
+					TextColor3 = C.TextMuted,
+					TextSize = 11,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}, cell)
+				labels[i] = make("TextLabel", {
+					Name = "Value",
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0.5, 5, 0, 0),
+					Size = UDim2.new(0.5, -10, 1, 0),
+					Font = T.Fonts.BodySemibold,
+					Text = "—",
+					TextColor3 = C.Text,
+					TextSize = 11,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				}, cell)
+			end
+
+			const stats = Services.Stats
+			return function()
+				const fps = NAmanage.getRealFPS()
+				const ping = getPing()
+				const fpsCol, pingCol = fpsColor(fps), pingColor(ping)
+				ui.setCollapsedTitle("Stats   "..accent(fpsText(fps), fpsCol).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingCol))
+				if not ui.content.Visible then
+					return
+				end
+
+				const char = getChar()
+				const root = char and getRoot(char)
+				const vel = root and root.AssemblyLinearVelocity
+				const hum = getHum()
+				const values = {
+					fpsText(fps),
+					valueText(ping, "%.0f ms"),
+					fpsText(NAmanage.getHeartbeatFPS()),
+					valueText(NAmanage.getRealPhysicsFPS(), "%.0f"),
+					valueText(stats and stats.DataReceiveKbps, "%.1f kb/s"),
+					valueText(stats and stats.DataSendKbps, "%.1f kb/s"),
+					valueText(NAmanage.getMemoryMb(), "%.0f MB"),
+					valueText(stats and stats.InstanceCount, "%.0f"),
+					valueText(vel and Vector3.new(vel.X, 0, vel.Z).Magnitude, "%.1f st/s"),
+					valueText(vel and vel.Magnitude, "%.1f st/s"),
+					hum and hum:GetState().Name or "—",
+				}
+				for i, value in values do
+					if labels[i].Text ~= value then
+						labels[i].Text = value
+					end
+				end
+				if labels[1].TextColor3 ~= fpsCol then labels[1].TextColor3 = fpsCol end
+				if labels[2].TextColor3 ~= pingCol then labels[2].TextColor3 = pingCol end
+			end
+		end)
+	end)
 end
 
-cmd.add({ "ping" }, { "ping", "Shows your network latency" }, function()
-	const T = NAstatsUI.Theme
-	NAstatsUI.createStatCommand({
-		key = "Ping",
-		title = "Ping",
-		subtitle = "Network latency",
-		position = UDim2.new(0.5, 0, 0.22, 0),
-		updateFn = function()
-			const rawPing = tonumber(NAmanage.GetDataPingMs and NAmanage.GetDataPingMs()) or 0
-			return tostring(rawPing).." ms", rawPing
-		end,
-		colorFn = function(ping)
-			if ping <= 50 then
-				return T.Colors.Good
-			end
-			if ping <= 100 then
-				return T.Colors.Warn
-			end
-			return T.Colors.Bad
-		end,
-	})
-end)
-
-cmd.add({ "fps" }, { "fps", "Shows your frames per second" }, function()
-	const T = NAstatsUI.Theme
-
-	NAstatsUI.createStatCommand({
-		key = "FPS",
-		title = "FPS",
-		subtitle = "Frames per second",
-		position = UDim2.new(0.5, 0, 0.36, 0),
-		updateFn = function()
-			const fps = NAmanage.getRealFPS()
-			return tostring(fps), fps
-		end,
-		colorFn = function(fps)
-			if fps >= 55 then
-				return T.Colors.Good
-			end
-			if fps >= 30 then
-				return T.Colors.Warn
-			end
-			return T.Colors.Bad
-		end,
-	})
-end)
-
-cmd.add({ "fpsping", "pingfps", "fpsp", "pfps" }, { "fpsping (pingfps)", "Shows the legacy FPS and ping panel" }, function()
-	const existing = windowRegistry["FPSPing"]
-	if existing and existing.screenGui and existing.screenGui.Parent then
-		NAlib.disconnect("UI:FPSPing")
-		existing.screenGui:Destroy()
-		windowRegistry["FPSPing"] = nil
+NAmanage.RegisterUnloadCleanup("StatsOverlays", function()
+	for key, ui in windowRegistry do
+		NAlib.disconnect("UI:"..key)
+		if ui.screenGui then ui.screenGui:Destroy() end
+		windowRegistry[key] = nil
 	end
-
-	const T = NAstatsUI.Theme
-	const height = IsOnMobile and 86 or 74
-	const width = IsOnMobile and 310 or 330
-	const ui = NAstatsUI.createWindow(UDim2.new(0.5, 0, 0.32, 0), UDim2.new(0, width, 0, height), "FPS / Ping")
-
-	windowRegistry["FPSPing"] = ui
-
-	const detail = NAstatsUI.createInstance("TextLabel", {
-		Name = "Detail",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, 0),
-		Font = T.Fonts.BodyBold,
-		Text = "",
-		TextColor3 = T.Colors.TextMuted,
-		TextSize = IsOnMobile and 13 or 12,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		RichText = true,
-		Parent = ui.content
-	})
-
-	local lastUpdate = 0
-	const updateInterval = 0.5
-
-	const pingColorFn = function(p)
-		if p <= 50 then
-			return T.Colors.Good
-		end
-		if p <= 100 then
-			return T.Colors.Warn
-		end
-		return T.Colors.Bad
-	end
-
-	const fpsColorFn = function(f)
-		if f >= 55 then
-			return T.Colors.Good
-		end
-		if f >= 30 then
-			return T.Colors.Warn
-		end
-		return T.Colors.Bad
-	end
-
-	NAlib.reconnect("UI:FPSPing", Services.RunService.RenderStepped:Connect(function()
-		const t = os.clock()
-		if t - lastUpdate < updateInterval then
-			return
-		end
-
-		const fps = NAmanage.getRealFPS()
-		const p = tonumber(NAmanage.GetDataPingMs and NAmanage.GetDataPingMs()) or 0
-
-		const titleText = Format(
-			"<b>Ping:</b> <font color='%s'>%d ms</font> | <b>FPS:</b> <font color='%s'>%d</font>",
-			NAstatsUI.colorToHex(pingColorFn(p)),
-			p,
-			NAstatsUI.colorToHex(fpsColorFn(fps)),
-			fps
-		)
-		ui.setBaseTitle(titleText)
-		ui.setCollapsedTitle(titleText)
-		detail.Text = Format("latency %s  |  render %s fps", p <= 100 and "stable" or "high", fps >= 55 and "smooth" or "low")
-		lastUpdate = t
-	end))
-
-	MouseButtonFix(ui.closeButton, function()
-		NAlib.disconnect("UI:FPSPing")
-		if windowRegistry["FPSPing"] == ui then
-			windowRegistry["FPSPing"] = nil
-		end
-		ui.screenGui:Destroy()
-	end)
-end)
-
-cmd.add({ "stats", "devstats", "loadstats" }, { "stats (devstats, loadstats)", "Shows FPS, physics, network and memory stats" }, function()
-	const existing = windowRegistry["Stats"]
-	if existing and existing.screenGui and existing.screenGui.Parent then
-		NAlib.disconnect("UI:Stats")
-		existing.screenGui:Destroy()
-		windowRegistry["Stats"] = nil
-	end
-
-	const T = NAstatsUI.Theme
-	const height = IsOnMobile and 430 or 410
-	const width = IsOnMobile and 330 or 430
-	const ui = NAstatsUI.createWindow(UDim2.new(0.5, 0, 0.38, 0), UDim2.new(0, width, 0, height), "Stats")
-	windowRegistry["Stats"] = ui
-
-	const scroll = NAstatsUI.createInstance("ScrollingFrame", {
-		Name = "StatsScroll",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, 0),
-		CanvasSize = UDim2.new(0, 0, 0, 0),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = IsOnMobile and 4 or 5,
-		Parent = ui.content,
-	})
-
-	const grid = NAstatsUI.createInstance("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -(IsOnMobile and 4 or 6), 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Parent = scroll,
-	})
-
-	NAstatsUI.createInstance("UIGridLayout", {
-		CellSize = IsOnMobile and UDim2.new(1, 0, 0, 62) or UDim2.new(0.5, -6, 0, 62),
-		CellPadding = UDim2.new(0, 8, 0, 8),
-		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = grid,
-	})
-
-	const function pingColor(p)
-		if p <= 50 then return T.Colors.Good end
-		if p <= 100 then return T.Colors.Warn end
-		return T.Colors.Bad
-	end
-
-	const function fpsColor(f)
-		if f >= 55 then return T.Colors.Good end
-		if f >= 30 then return T.Colors.Warn end
-		return T.Colors.Bad
-	end
-
-	const function neutralColor()
-		return T.Colors.Accent
-	end
-
-	local instCount = nil
-	local instTime = 0
-	const statList = {
-		{ t = "FPS", fn = function() const v = NAmanage.getHeartbeatFPS() return tostring(v), v end, col = fpsColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 120, 0, 1) end },
-		{ t = "Render FPS", fn = function() const v = NAmanage.getRealFPS() return tostring(v), v end, col = fpsColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 120, 0, 1) end },
-		{ t = "Physics FPS", fn = function() const v = NAmanage.getRealPhysicsFPS() return v and tostring(math.floor(v + 0.5)) or "—", v end, col = fpsColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 240, 0, 1) end },
-		{ t = "Ping", fn = function() const v = tonumber(NAmanage.GetDataPingMs and NAmanage.GetDataPingMs()) or 0 return tostring(v).." ms", v end, col = pingColor, ratio = function(v) return math.clamp(1 - ((tonumber(v) or 0) / 300), 0, 1) end },
-		{ t = "Receive", fn = function() return NAmanage.getStatsText({"Data Receive Kbps", "DataReceiveKbps", "Receive Kbps"}, "Kbps", 1) end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 512, 0, 1) end },
-		{ t = "Send", fn = function() return NAmanage.getStatsText({"Data Send Kbps", "DataSendKbps", "Send Kbps"}, "Kbps", 1) end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 256, 0, 1) end },
-		{ t = "Memory", fn = function() const v = NAmanage.getMemoryMb() return v and Format("%.1f MB", v) or "—", v end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 2500, 0, 1) end },
-		{ t = "Instances", fn = function() const now = os.clock() if not instCount or now - instTime > 2 then instCount = NAmanage.countInstances() instTime = now end return instCount and tostring(instCount) or "—", instCount end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 100000, 0, 1) end },
-		{ t = "Speed", fn = function() const c = getChar() const r = c and getRoot(c) const v = r and (r.AssemblyLinearVelocity or r.Velocity) const sp = v and Vector3.new(v.X, 0, v.Z).Magnitude or 0 return Format("%.1f", sp), sp end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 120, 0, 1) end },
-		{ t = "Velocity", fn = function() const c = getChar() const r = c and getRoot(c) const v = r and (r.AssemblyLinearVelocity or r.Velocity) const mag = v and v.Magnitude or 0 return Format("%.1f", mag), mag end, col = neutralColor, ratio = function(v) return math.clamp((tonumber(v) or 0) / 200, 0, 1) end },
-		{ t = "Humanoid", fn = function() const h = getHum() const st = h and h:GetState() return st and tostring(st.Name) or "—", 1 end, col = neutralColor, ratio = function() return 1 end },
-	}
-
-	const cells = {}
-	for i, data in statList do
-		local box, val, bar = NAstatsUI.createStatBox(grid, data.t)
-		box.LayoutOrder = i
-		cells[i] = { data = data, val = val, bar = bar }
-	end
-
-	local lastUpdate = 0
-	const updateInterval = 0.5
-
-	NAlib.reconnect("UI:Stats", Services.RunService.RenderStepped:Connect(function()
-		const now = os.clock()
-		if now - lastUpdate < updateInterval then
-			return
-		end
-		lastUpdate = now
-		const mem = NAmanage.getMemoryMb()
-		const ping = tonumber(NAmanage.GetDataPingMs and NAmanage.GetDataPingMs()) or 0
-		const char = getChar()
-		const root = char and getRoot(char)
-		const velocity = root and (NAlib.isProperty(root, "AssemblyLinearVelocity") or root.Velocity)
-		const velocityMag = typeof(velocity) == "Vector3" and velocity.Magnitude or 0
-		const memTxt = mem and Format("%.0f MB", mem) or "— MB"
-		const velocityTxt = Format("%.1f", velocityMag)
-		for _, cell in cells do
-			const data = cell.data
-			local text, raw = data.fn()
-			const color = data.col(raw or 0)
-			cell.val.Text = "<b>"..tostring(text or "—").."</b>"
-			cell.val.TextColor3 = color
-			cell.bar.Size = UDim2.new(data.ratio(raw or 0), 0, 1, 0)
-			cell.bar.BackgroundColor3 = color
-		end
-		ui.setCollapsedTitle(Format("Stats: <font color='%s'>%s</font> | <font color='%s'>%d ms</font> | <font color='%s'>%s vel</font>", NAstatsUI.colorToHex(neutralColor()), memTxt, NAstatsUI.colorToHex(pingColor(ping)), ping, NAstatsUI.colorToHex(neutralColor()), velocityTxt))
-	end))
-
-	MouseButtonFix(ui.closeButton, function()
-		NAlib.disconnect("UI:Stats")
-		if windowRegistry["Stats"] == ui then
-			windowRegistry["Stats"] = nil
-		end
-		ui.screenGui:Destroy()
-	end)
 end)
 
 NAmanage.CloseSpeedometerUI = NAmanage.CloseSpeedometerUI or function()
