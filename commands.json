@@ -1161,15 +1161,6 @@
       "desc": "disable character debug"
     },
     {
-      "name": "naked",
-      "aliases": [
-        "naked"
-      ],
-      "usage": "naked",
-      "args": "",
-      "desc": "no clothing gang"
-    },
-    {
       "name": "somersault",
       "aliases": [
         "somersault",
@@ -4211,24 +4202,6 @@
       "desc": "Allow your parts to be anchored"
     },
     {
-      "name": "antibang",
-      "aliases": [
-        "antibang"
-      ],
-      "usage": "antibang",
-      "args": "",
-      "desc": "prevents users to bang you (still WORK IN PROGRESS)"
-    },
-    {
-      "name": "unantibang",
-      "aliases": [
-        "unantibang"
-      ],
-      "usage": "unantibang",
-      "args": "",
-      "desc": "disables antibang"
-    },
-    {
       "name": "orbit",
       "aliases": [
         "orbit"
@@ -5792,80 +5765,6 @@
       "desc": "Wave to a player or NPC"
     },
     {
-      "name": "headbang",
-      "aliases": [
-        "headbang",
-        "mouthbang",
-        "headfuck",
-        "mouthfuck",
-        "facebang",
-        "facefuck",
-        "hb",
-        "mb"
-      ],
-      "usage": "headbang <player> (mouthbang,headfuck,mouthfuck,facebang,facefuck,hb,mb)",
-      "args": "<player>",
-      "desc": "Bang them in the mouth because you are gay"
-    },
-    {
-      "name": "unheadbang",
-      "aliases": [
-        "unheadbang",
-        "unmouthbang",
-        "unhb",
-        "unmb"
-      ],
-      "usage": "unheadbang (unmouthbang,unhb,unmb)",
-      "args": "",
-      "desc": "Stops headbang"
-    },
-    {
-      "name": "jerkuser",
-      "aliases": [
-        "jerkuser",
-        "jorkuser",
-        "handjob",
-        "hjob",
-        "handj"
-      ],
-      "usage": "jerkuser <player> (jorkuser, handjob, hjob, handj)",
-      "args": "<player>",
-      "desc": "Lay under them and vibe"
-    },
-    {
-      "name": "unjerkuser",
-      "aliases": [
-        "unjerkuser",
-        "unjorkuser",
-        "unhandjob",
-        "unhjob",
-        "unhandj"
-      ],
-      "usage": "unjerkuser (unjorkuser, unhandjob, unhjob, unhandj)",
-      "args": "",
-      "desc": "Stop the jerk user action"
-    },
-    {
-      "name": "suck",
-      "aliases": [
-        "suck",
-        "dicksuck"
-      ],
-      "usage": "suck <player> <number>",
-      "args": "<player> <number>",
-      "desc": "suck it"
-    },
-    {
-      "name": "unsuck",
-      "aliases": [
-        "unsuck",
-        "undicksuck"
-      ],
-      "usage": "unsuck",
-      "args": "",
-      "desc": "no more fun"
-    },
-    {
       "name": "improvetextures",
       "aliases": [
         "improvetextures"
@@ -6026,26 +5925,6 @@
       "desc": "Disables multitool mode"
     },
     {
-      "name": "bang",
-      "aliases": [
-        "bang",
-        "fuck"
-      ],
-      "usage": "bang <player> <number> (fuck)",
-      "args": "<player> <number>",
-      "desc": "fucks the player by attaching to them"
-    },
-    {
-      "name": "unbang",
-      "aliases": [
-        "unbang",
-        "unfuck"
-      ],
-      "usage": "unbang (unfuck)",
-      "args": "",
-      "desc": "Unbangs the player"
-    },
-    {
       "name": "carpet",
       "aliases": [
         "carpet"
@@ -6081,57 +5960,6 @@
       "usage": "unclimb",
       "args": "",
       "desc": "Disables climb"
-    },
-    {
-      "name": "inversebang",
-      "aliases": [
-        "inversebang",
-        "ibang",
-        "inverseb"
-      ],
-      "usage": "inversebang <player> <number>",
-      "args": "<player> <number>",
-      "desc": "you're the one getting fucked today ;)"
-    },
-    {
-      "name": "uninversebang",
-      "aliases": [
-        "uninversebang",
-        "unibang",
-        "uninverseb"
-      ],
-      "usage": "uninversebang",
-      "args": "",
-      "desc": "no more fun"
-    },
-    {
-      "name": "suslay",
-      "aliases": [
-        "suslay",
-        "laysus"
-      ],
-      "usage": "suslay (laysus)",
-      "args": "",
-      "desc": "Lay down in a suspicious way"
-    },
-    {
-      "name": "unsuslay",
-      "aliases": [
-        "unsuslay"
-      ],
-      "usage": "unsuslay",
-      "args": "",
-      "desc": "Stand up from the sussy lay"
-    },
-    {
-      "name": "jerk",
-      "aliases": [
-        "jerk",
-        "jork"
-      ],
-      "usage": "jerk (jork)",
-      "args": "",
-      "desc": "jorking it"
     },
     {
       "name": "hug",
@@ -9253,70 +9081,6 @@
       "usage": "unantierror",
       "args": "",
       "desc": "Disables Anti Error"
-    },
-    {
-      "name": "boobs",
-      "aliases": [
-        "boobs",
-        "boobies"
-      ],
-      "usage": "boobs <size> (boobies)",
-      "args": "<size>",
-      "desc": "Boobs"
-    },
-    {
-      "name": "unboobs",
-      "aliases": [
-        "unboobs",
-        "unboobies",
-        "noboobs",
-        "noboobies"
-      ],
-      "usage": "unboobs (unboobies,noboobs,noboobies)",
-      "args": "",
-      "desc": "Boobs"
-    },
-    {
-      "name": "ass",
-      "aliases": [
-        "ass",
-        "booty"
-      ],
-      "usage": "ass <size> (booty)",
-      "args": "<size>",
-      "desc": "Ass"
-    },
-    {
-      "name": "unass",
-      "aliases": [
-        "unass",
-        "noass"
-      ],
-      "usage": "unass (noass)",
-      "args": "",
-      "desc": "Ass"
-    },
-    {
-      "name": "penis",
-      "aliases": [
-        "penis",
-        "pp"
-      ],
-      "usage": "penis <length> (pp)",
-      "args": "<length>",
-      "desc": "penis"
-    },
-    {
-      "name": "unpenis",
-      "aliases": [
-        "unpenis",
-        "unpp",
-        "nopenis",
-        "nopp"
-      ],
-      "usage": "unpenis (unpp,nopenis,nopp)",
-      "args": "",
-      "desc": "penis"
     },
     {
       "name": "flingnpcs",

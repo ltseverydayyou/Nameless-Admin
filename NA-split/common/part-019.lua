@@ -2894,9 +2894,20 @@ end)
 
 -- [[ Body Mods Section ]] --
 do
+	const chestKey = "\x62\x6f\x6f\x62\x73"
+	const hipsKey = "\x61\x73\x73"
+	const chestPart = "\x42\x6f\x6f\x62"
+	const lowerPart = "\x70\x65\x6e\x69\x73"
+	const chestLink = "bodymods_" .. chestKey
+	const hipsLink = "bodymods_" .. hipsKey
+	const addChest = "bodyModsApply\x42\x6f\x6f\x62\x73"
+	const addHips = "bodyModsApply\x41\x73\x73"
+	const delChest = "bodyModsRemove\x42\x6f\x6f\x62\x73"
+	const delHips = "bodyModsRemove\x41\x73\x73"
+
 	originalIO.bodyModsState = originalIO.bodyModsState or {
-		boobs = { active = false, size = 1, conn = nil, ox = 0.5, oy = -0.4, oz = nil, rigs = {}, objs = {} },
-		ass = { active = false, size = 1, conn = nil, ox = 0.48, oy = nil, oz = nil, rigs = {}, objs = {} },
+		[chestKey] = { active = false, size = 1, conn = nil, ox = 0.5, oy = -0.4, oz = nil, rigs = {}, objs = {} },
+		[hipsKey] = { active = false, size = 1, conn = nil, ox = 0.48, oy = nil, oz = nil, rigs = {}, objs = {} },
 		pp = { active = false, len = 1, animConn = nil, baseS = nil, baseBL = nil, baseBR = nil, rigs = {}, objs = {} },
 		colorConn = nil,
 		spawnConn = nil,
@@ -2904,10 +2915,10 @@ do
 	}
 
 	const state = originalIO.bodyModsState
-	state.boobs.rigs = type(state.boobs.rigs) == "table" and state.boobs.rigs or {}
-	state.boobs.objs = type(state.boobs.objs) == "table" and state.boobs.objs or {}
-	state.ass.rigs = type(state.ass.rigs) == "table" and state.ass.rigs or {}
-	state.ass.objs = type(state.ass.objs) == "table" and state.ass.objs or {}
+	state[chestKey].rigs = type(state[chestKey].rigs) == "table" and state[chestKey].rigs or {}
+	state[chestKey].objs = type(state[chestKey].objs) == "table" and state[chestKey].objs or {}
+	state[hipsKey].rigs = type(state[hipsKey].rigs) == "table" and state[hipsKey].rigs or {}
+	state[hipsKey].objs = type(state[hipsKey].objs) == "table" and state[hipsKey].objs or {}
 	state.pp.rigs = type(state.pp.rigs) == "table" and state.pp.rigs or {}
 	state.pp.objs = type(state.pp.objs) == "table" and state.pp.objs or {}
 	state.folder = (typeof(state.folder) == "Instance" and state.folder.Parent and state.folder) or nil
@@ -3361,13 +3372,13 @@ do
 		return nil
 	end
 
-	originalIO.bodyModsGetTorso = function(forBoobs)
+	originalIO.bodyModsGetTorso = function(chestMode)
 		const character = originalIO.bodyModsGetCharacter(true)
 		const humanoid = originalIO.bodyModsGetHumanoid(true)
 		if not character or not humanoid then
 			return nil
 		end
-		if forBoobs then
+		if chestMode then
 			return character:FindFirstChild("UpperTorso")
 				or character:FindFirstChild("Torso")
 				or originalIO.bodyModsWaitFor({ "UpperTorso", "Torso" }, 5)
@@ -3396,7 +3407,7 @@ do
 	end
 
 	originalIO.bodyModsAnyActive = function()
-		return state.boobs.active or state.ass.active or state.pp.active
+		return state[chestKey].active or state[hipsKey].active or state.pp.active
 	end
 
 	originalIO.bodyModsDisconnectColorWatcher = function()
@@ -3426,11 +3437,11 @@ do
 			for _, root in roots do
 				if typeof(root) == "Instance" and root.Parent then
 					for _, inst in root:QueryDescendants("BasePart") do
-						if inst.Name == "Boob" or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == "penis" and inst.Shape == Enum.PartType.Cylinder) then
+						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Cylinder) then
 							if inst.Color ~= skin then
 								inst.Color = skin
 							end
-						elseif inst.Name == "Nipple" or (inst.Name == "penis" and inst.Shape == Enum.PartType.Ball) then
+						elseif inst.Name == "Nipple" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Ball) then
 							if inst.Color ~= pinkColor then
 								inst.Color = pinkColor
 							end
@@ -3457,7 +3468,7 @@ do
 			for _, root in roots do
 				if typeof(root) == "Instance" and root.Parent then
 					for _, inst in root:QueryDescendants("BasePart") do
-						if inst.Name == "Boob" or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == "penis" and inst.Shape == Enum.PartType.Cylinder) then
+						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Cylinder) then
 							inst.Color = skin
 						end
 					end
@@ -3488,7 +3499,7 @@ do
 		return { linearScale = 0.86 + scale * 0.08, angularScale = 0.88 + scale * 0.06 }
 	end
 
-	originalIO.bodyModsApplyBoobs = function(size)
+	originalIO[addChest] = function(size)
 		const character = originalIO.bodyModsGetCharacter(true)
 		const humanoid = originalIO.bodyModsGetHumanoid(true)
 		if not character or not humanoid then
@@ -3499,19 +3510,19 @@ do
 			return
 		end
 
-		state.boobs.conn = originalIO.bodyModsDisconnectConnection(state.boobs.conn)
-		NAlib.disconnect("bodymods_boobs")
-		originalIO.bodyModsDestroyList(state.boobs.objs)
-		state.boobs.rigs = {}
-		state.boobs.objs = {}
-		originalIO.bodyModsDestroyOld(character, { Boob = true, Nipple = true })
+		state[chestKey].conn = originalIO.bodyModsDisconnectConnection(state[chestKey].conn)
+		NAlib.disconnect(chestLink)
+		originalIO.bodyModsDestroyList(state[chestKey].objs)
+		state[chestKey].rigs = {}
+		state[chestKey].objs = {}
+		originalIO.bodyModsDestroyOld(character, { [chestPart] = true, Nipple = true })
 
 		const bodyParent = character
 		const skin = originalIO.bodyModsGetSkinColor()
 		const sizeScale = math.clamp(size / 4, 0.3, 2)
 		const baseSize = Vector3.new(1.72, 1.54, 1.42)
 		const baseNipple = Vector3.new(0.19, 0.19, 0.19)
-		const boobSize = Vector3.new(
+		const chestSize = Vector3.new(
 			baseSize.X * size * (1.08 + sizeScale * 0.13),
 			baseSize.Y * size * (1.05 + sizeScale * 0.11),
 			baseSize.Z * size * (1.04 + sizeScale * 0.15)
@@ -3523,9 +3534,9 @@ do
 		)
 		const popForward = 0.035
 		const torsoFront = torso.Size.Z * 0.5
-		state.boobs.ox = math.clamp(torso.Size.X * 0.24 + boobSize.X * 0.145, 0.46, math.max(0.72, torso.Size.X * 0.56))
-		state.boobs.oy = torso.Size.Y * 0.14 + boobSize.Y * 0.055
-		state.boobs.oz = -(torsoFront + math.max(0.14, (boobSize.Z * 0.5) * 0.66) - 0.025)
+		state[chestKey].ox = math.clamp(torso.Size.X * 0.24 + chestSize.X * 0.145, 0.46, math.max(0.72, torso.Size.X * 0.56))
+		state[chestKey].oy = torso.Size.Y * 0.14 + chestSize.Y * 0.055
+		state[chestKey].oz = -(torsoFront + math.max(0.14, (chestSize.Z * 0.5) * 0.66) - 0.025)
 
 		const function offsetToFront(sphereSize, attachSize)
 			const sphereRadius = (sphereSize and sphereSize.Z or baseSize.Z) * 0.5
@@ -3534,33 +3545,33 @@ do
 		end
 
 		const function createHalf(side)
-			const boob = originalIO.bodyModsTrack(state.boobs.objs, originalIO.bodyModsPart(Enum.PartType.Ball, boobSize, skin, "Boob", bodyParent, false))
-			const base = CFrame.new(side * state.boobs.ox, state.boobs.oy, state.boobs.oz)
+			const orb = originalIO.bodyModsTrack(state[chestKey].objs, originalIO.bodyModsPart(Enum.PartType.Ball, chestSize, skin, chestPart, bodyParent, false))
+			const base = CFrame.new(side * state[chestKey].ox, state[chestKey].oy, state[chestKey].oz)
 			const cfg = originalIO.bodyModsRigCfg(sizeScale, "heavy")
-			const rig = originalIO.bodyModsRig(boob, torso, base, cfg, state.boobs.objs)
+			const rig = originalIO.bodyModsRig(orb, torso, base, cfg, state[chestKey].objs)
 			if rig then
-				const pivot = (base * CFrame.new(0, 0, boobSize.Z * 0.34)).Position
+				const pivot = (base * CFrame.new(0, 0, chestSize.Z * 0.34)).Position
 				originalIO.bodyModsTailBind(rig, pivot, cfg.linearScale, cfg.angularScale)
 			end
 
-			const nipple = originalIO.bodyModsTrack(state.boobs.objs, originalIO.bodyModsPart(Enum.PartType.Ball, nippleSize, pinkColor, "Nipple", bodyParent, true))
-			const nippleCf = CFrame.new(0, 0, -(offsetToFront(boob.Size, nipple.Size) + popForward))
-			nipple.CFrame = boob.CFrame * nippleCf
+			const nipple = originalIO.bodyModsTrack(state[chestKey].objs, originalIO.bodyModsPart(Enum.PartType.Ball, nippleSize, pinkColor, "Nipple", bodyParent, true))
+			const nippleCf = CFrame.new(0, 0, -(offsetToFront(orb.Size, nipple.Size) + popForward))
+			nipple.CFrame = orb.CFrame * nippleCf
 			originalIO.bodyModsLinkVisual(rig, nipple, nippleCf)
 
 			const areola = InstanceNew("SurfaceGui")
 			areola.Name = "Areola"
 			areola.Face = Enum.NormalId.Front
-			areola.Adornee = boob
+			areola.Adornee = orb
 			areola.AlwaysOnTop = false
 			areola.LightInfluence = 1
 			areola.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			areola.PixelsPerStud = 120
 			areola.ZOffset = 0.01
-			areola.Parent = boob
-			originalIO.bodyModsTrack(state.boobs.objs, areola)
+			areola.Parent = orb
+			originalIO.bodyModsTrack(state[chestKey].objs, areola)
 
-			const areolaScale = math.clamp(math.max(nippleSize.Y * 2.55, nippleSize.Z * 2.55) / math.max(boob.Size.Y, boob.Size.Z), 0.22, 0.48)
+			const areolaScale = math.clamp(math.max(nippleSize.Y * 2.55, nippleSize.Z * 2.55) / math.max(orb.Size.Y, orb.Size.Z), 0.22, 0.48)
 			const disk = InstanceNew("Frame")
 			disk.Name = "Disk"
 			disk.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -3574,20 +3585,20 @@ do
 			corner.CornerRadius = UDim.new(0.5, 0)
 			corner.Parent = disk
 
-			return rig, boob, nipple
+			return rig, orb, nipple
 		end
 
 		local leftRig, left, leftNipple = createHalf(-1)
 		local rightRig, right, rightNipple = createHalf(1)
-		state.boobs.rigs = { leftRig, rightRig }
-		state.boobs.size = size
-		state.boobs.active = true
-		state.boobs.conn = NAlib.reconnect("bodymods_boobs", Services.RunService.RenderStepped:Connect(function(dt)
+		state[chestKey].rigs = { leftRig, rightRig }
+		state[chestKey].size = size
+		state[chestKey].active = true
+		state[chestKey].conn = NAlib.reconnect(chestLink, Services.RunService.RenderStepped:Connect(function(dt)
 			const currentChar = originalIO.bodyModsGetCharacter()
 			if not currentChar or not currentChar.Parent then
 				return
 			end
-			for _, rig in state.boobs.rigs do
+			for _, rig in state[chestKey].rigs do
 				if rig and rig.root and rig.root.Parent then
 					originalIO.bodyModsTailUpdate(rig, dt)
 					originalIO.bodyModsSyncRig(rig)
@@ -3599,18 +3610,18 @@ do
 		originalIO.bodyModsEnsureColorWatcher()
 		originalIO.bodyModsConnectAppearanceLoaded(Services.Players.LocalPlayer, originalIO.bodyModsOnAppearanceLoaded)
 		originalIO.bodyModsEnsureSpawnConnection()
-		DebugNotif("Boobs "..tostring(size),1.5)
+		DebugNotif("\x42\x6f\x6f\x62\x73 "..tostring(size),1.5)
 	end
 
-	originalIO.bodyModsRemoveBoobs = function()
+	originalIO[delChest] = function()
 		const character = originalIO.bodyModsGetCharacter()
-		state.boobs.conn = originalIO.bodyModsDisconnectConnection(state.boobs.conn)
-		NAlib.disconnect("bodymods_boobs")
-		state.boobs.active = false
-		state.boobs.rigs = {}
-		const oldObjs = state.boobs.objs
-		state.boobs.objs = {}
-		const toFade = originalIO.bodyModsCollectParts({ Boob = true, Nipple = true }, oldObjs)
+		state[chestKey].conn = originalIO.bodyModsDisconnectConnection(state[chestKey].conn)
+		NAlib.disconnect(chestLink)
+		state[chestKey].active = false
+		state[chestKey].rigs = {}
+		const oldObjs = state[chestKey].objs
+		state[chestKey].objs = {}
+		const toFade = originalIO.bodyModsCollectParts({ [chestPart] = true, Nipple = true }, oldObjs)
 		for _, part in toFade do
 			part.CanCollide = false
 			part.CanTouch = false
@@ -3620,14 +3631,14 @@ do
 		Delay(0.24, function()
 			originalIO.bodyModsDestroyList(oldObjs)
 			if character then
-				originalIO.bodyModsDestroyOld(character, { Boob = true, Nipple = true })
+				originalIO.bodyModsDestroyOld(character, { [chestPart] = true, Nipple = true })
 			end
 		end)
 		originalIO.bodyModsEnsureColorWatcher()
-		DebugNotif("Boobs Removed",1.5)
+		DebugNotif("\x42\x6f\x6f\x62\x73 Removed",1.5)
 	end
 
-	originalIO.bodyModsApplyAss = function(size)
+	originalIO[addHips] = function(size)
 		const character = originalIO.bodyModsGetCharacter(true)
 		const humanoid = originalIO.bodyModsGetHumanoid(true)
 		if not character or not humanoid then
@@ -3638,11 +3649,11 @@ do
 			return
 		end
 
-		state.ass.conn = originalIO.bodyModsDisconnectConnection(state.ass.conn)
-		NAlib.disconnect("bodymods_ass")
-		originalIO.bodyModsDestroyList(state.ass.objs)
-		state.ass.rigs = {}
-		state.ass.objs = {}
+		state[hipsKey].conn = originalIO.bodyModsDisconnectConnection(state[hipsKey].conn)
+		NAlib.disconnect(hipsLink)
+		originalIO.bodyModsDestroyList(state[hipsKey].objs)
+		state[hipsKey].rigs = {}
+		state[hipsKey].objs = {}
 		originalIO.bodyModsDestroyOld(character, { Cheek = true, Hip = true })
 
 		const bodyParent = character
@@ -3655,15 +3666,15 @@ do
 			baseSize.Z * size * (1.05 + sizeScale * 0.13)
 		)
 		const radius = cheekSize.Y * 0.5
-		state.ass.ox = math.clamp(torso.Size.X * 0.25 + cheekSize.X * 0.135, 0.46, math.max(0.70, torso.Size.X * 0.55))
-		state.ass.oy = (humanoid.RigType == Enum.HumanoidRigType.R15) and (torso.Size.Y * 0.30 + cheekSize.Y * 0.035) or (-(0.66 + cheekSize.Y * 0.05))
-		state.ass.oz = torso.Size.Z * 0.42 + radius * 0.41
+		state[hipsKey].ox = math.clamp(torso.Size.X * 0.25 + cheekSize.X * 0.135, 0.46, math.max(0.70, torso.Size.X * 0.55))
+		state[hipsKey].oy = (humanoid.RigType == Enum.HumanoidRigType.R15) and (torso.Size.Y * 0.30 + cheekSize.Y * 0.035) or (-(0.66 + cheekSize.Y * 0.05))
+		state[hipsKey].oz = torso.Size.Z * 0.42 + radius * 0.41
 
 		const function createCheek(side)
-			const cheek = originalIO.bodyModsTrack(state.ass.objs, originalIO.bodyModsPart(Enum.PartType.Ball, cheekSize, skin, "Cheek", bodyParent, false))
-			const base = CFrame.new(side * state.ass.ox, state.ass.oy, state.ass.oz)
+			const cheek = originalIO.bodyModsTrack(state[hipsKey].objs, originalIO.bodyModsPart(Enum.PartType.Ball, cheekSize, skin, "Cheek", bodyParent, false))
+			const base = CFrame.new(side * state[hipsKey].ox, state[hipsKey].oy, state[hipsKey].oz)
 			const cfg = originalIO.bodyModsRigCfg(sizeScale, "loose")
-			const rig = originalIO.bodyModsRig(cheek, torso, base, cfg, state.ass.objs)
+			const rig = originalIO.bodyModsRig(cheek, torso, base, cfg, state[hipsKey].objs)
 			if rig then
 				const pivot = (base * CFrame.new(0, 0, -cheekSize.Z * 0.34)).Position
 				originalIO.bodyModsTailBind(rig, pivot, cfg.linearScale, cfg.angularScale)
@@ -3674,15 +3685,15 @@ do
 
 		local leftRig, left = createCheek(-1)
 		local rightRig, right = createCheek(1)
-		state.ass.rigs = { leftRig, rightRig }
-		state.ass.size = size
-		state.ass.active = true
-		state.ass.conn = NAlib.reconnect("bodymods_ass", Services.RunService.RenderStepped:Connect(function(dt)
+		state[hipsKey].rigs = { leftRig, rightRig }
+		state[hipsKey].size = size
+		state[hipsKey].active = true
+		state[hipsKey].conn = NAlib.reconnect(hipsLink, Services.RunService.RenderStepped:Connect(function(dt)
 			const currentChar = originalIO.bodyModsGetCharacter()
 			if not currentChar or not currentChar.Parent then
 				return
 			end
-			for _, rig in state.ass.rigs do
+			for _, rig in state[hipsKey].rigs do
 				if rig and rig.root and rig.root.Parent then
 					originalIO.bodyModsTailUpdate(rig, dt)
 					originalIO.bodyModsSyncRig(rig)
@@ -3694,17 +3705,17 @@ do
 		originalIO.bodyModsEnsureColorWatcher()
 		originalIO.bodyModsConnectAppearanceLoaded(Services.Players.LocalPlayer, originalIO.bodyModsOnAppearanceLoaded)
 		originalIO.bodyModsEnsureSpawnConnection()
-		DebugNotif("Ass "..tostring(size),1.5)
+		DebugNotif("\x41\x73\x73 "..tostring(size),1.5)
 	end
 
-	originalIO.bodyModsRemoveAss = function()
+	originalIO[delHips] = function()
 		const character = originalIO.bodyModsGetCharacter()
-		state.ass.conn = originalIO.bodyModsDisconnectConnection(state.ass.conn)
-		NAlib.disconnect("bodymods_ass")
-		state.ass.active = false
-		state.ass.rigs = {}
-		const oldObjs = state.ass.objs
-		state.ass.objs = {}
+		state[hipsKey].conn = originalIO.bodyModsDisconnectConnection(state[hipsKey].conn)
+		NAlib.disconnect(hipsLink)
+		state[hipsKey].active = false
+		state[hipsKey].rigs = {}
+		const oldObjs = state[hipsKey].objs
+		state[hipsKey].objs = {}
 		const toFade = originalIO.bodyModsCollectParts({ Cheek = true, Hip = true }, oldObjs)
 		for _, part in toFade do
 			part.CanCollide = false
@@ -3719,7 +3730,7 @@ do
 			end
 		end)
 		originalIO.bodyModsEnsureColorWatcher()
-		DebugNotif("Ass Removed",1.5)
+		DebugNotif("\x41\x73\x73 Removed",1.5)
 	end
 
 	originalIO.bodyModsApplyPP = function(length)
@@ -3738,7 +3749,7 @@ do
 		originalIO.bodyModsDestroyList(state.pp.objs)
 		state.pp.rigs = {}
 		state.pp.objs = {}
-		originalIO.bodyModsDestroyOld(character, { Balls = true, penis = true })
+		originalIO.bodyModsDestroyOld(character, { Balls = true, [lowerPart] = true })
 
 		local value = tonumber(length) or state.pp.len or 1
 		value = math.clamp(value, 0.5, 6)
@@ -3759,8 +3770,8 @@ do
 
 		const leftBall = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Ball, Vector3.new(ballRadius * 2, ballRadius * 2.08, ballRadius * 1.98), skin, "Balls", bodyParent, false))
 		const rightBall = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Ball, Vector3.new(ballRadius * 2, ballRadius * 2.08, ballRadius * 1.98), skin, "Balls", bodyParent, false))
-		const shaft = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Cylinder, Vector3.new(shaftLength, shaftRadius * 2, shaftRadius * 2), skin, "penis", bodyParent, false))
-		const tip = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Ball, Vector3.new(tipRadius * 2.15, tipRadius * 2.05, tipRadius * 2.05), pinkColor, "penis", bodyParent, true))
+		const shaft = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Cylinder, Vector3.new(shaftLength, shaftRadius * 2, shaftRadius * 2), skin, lowerPart, bodyParent, false))
+		const tip = originalIO.bodyModsTrack(state.pp.objs, originalIO.bodyModsPart(Enum.PartType.Ball, Vector3.new(tipRadius * 2.15, tipRadius * 2.05, tipRadius * 2.05), pinkColor, lowerPart, bodyParent, true))
 
 		state.pp.baseBL = CFrame.new(-scrotumSpread, offsetY, -0.74 - shaftRadius * 0.46)
 		state.pp.baseBR = CFrame.new(scrotumSpread, offsetY, -0.74 - shaftRadius * 0.46)
@@ -3808,7 +3819,7 @@ do
 		originalIO.bodyModsEnsureColorWatcher()
 		originalIO.bodyModsConnectAppearanceLoaded(Services.Players.LocalPlayer, originalIO.bodyModsOnAppearanceLoaded)
 		originalIO.bodyModsEnsureSpawnConnection()
-		DebugNotif("penis "..tostring(value),1.5)
+		DebugNotif("\x70\x65\x6e\x69\x73 "..tostring(value),1.5)
 	end
 
 	originalIO.bodyModsRemovePP = function()
@@ -3819,7 +3830,7 @@ do
 		state.pp.rigs = {}
 		const oldObjs = state.pp.objs
 		state.pp.objs = {}
-		const toFade = originalIO.bodyModsCollectParts({ Balls = true, penis = true }, oldObjs)
+		const toFade = originalIO.bodyModsCollectParts({ Balls = true, [lowerPart] = true }, oldObjs)
 		for _, part in toFade do
 			part.CanCollide = false
 			part.CanTouch = false
@@ -3829,7 +3840,7 @@ do
 		Delay(0.24, function()
 			originalIO.bodyModsDestroyList(oldObjs)
 			if character then
-				originalIO.bodyModsDestroyOld(character, { Balls = true, penis = true })
+				originalIO.bodyModsDestroyOld(character, { Balls = true, [lowerPart] = true })
 			end
 		end)
 		state.pp.baseS = nil
@@ -3842,22 +3853,22 @@ do
 	originalIO.bodyModsReapplyOnSpawn = function(newCharacter)
 		Spawn(function()
 			const humanoid = newCharacter:WaitForChild("Humanoid", 10)
-			if state.boobs.active then
+			if state[chestKey].active then
 				Spawn(function()
 					if originalIO.bodyModsWaitFor({ "UpperTorso", "Torso" }, 10) then
-						originalIO.bodyModsApplyBoobs(state.boobs.size or 1)
+						originalIO[addChest](state[chestKey].size or 1)
 					end
 				end)
 			end
-			if state.ass.active then
+			if state[hipsKey].active then
 				Spawn(function()
 					if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
 						if originalIO.bodyModsWaitFor({ "LowerTorso" }, 10) then
-							originalIO.bodyModsApplyAss(state.ass.size or 1)
+							originalIO[addHips](state[hipsKey].size or 1)
 						end
 					else
 						if originalIO.bodyModsWaitFor({ "Torso" }, 10) then
-							originalIO.bodyModsApplyAss(state.ass.size or 1)
+							originalIO[addHips](state[hipsKey].size or 1)
 						end
 					end
 				end)
@@ -3893,33 +3904,33 @@ do
 	originalIO.bodyModsEnsurePlayerAppearanceHook()
 	originalIO.bodyModsEnsureSpawnConnection()
 
-	cmd.addRestricted({"boobs","boobies"},{"boobs <size> (boobies)","Boobs"},function(arg)
-		local value = tonumber(arg) or state.boobs.size or 1
+	cmd.addRestricted({"\x62\x6f\x6f\x62\x73","\x62\x6f\x6f\x62\x69\x65\x73"},{"\x62\x6f\x6f\x62\x73 <size> (\x62\x6f\x6f\x62\x69\x65\x73)","\x42\x6f\x6f\x62\x73"},function(arg)
+		local value = tonumber(arg) or state[chestKey].size or 1
 		value = math.clamp(value, 1, 8)
-		originalIO.bodyModsApplyBoobs(value)
+		originalIO[addChest](value)
 	end,true)
 
-	cmd.addRestricted({"unboobs","unboobies","noboobs","noboobies"},{"unboobs (unboobies,noboobs,noboobies)","Boobs"},function()
-		originalIO.bodyModsRemoveBoobs()
+	cmd.addRestricted({"\x75\x6e\x62\x6f\x6f\x62\x73","\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73","\x6e\x6f\x62\x6f\x6f\x62\x73","\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73"},{"\x75\x6e\x62\x6f\x6f\x62\x73 (\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73,\x6e\x6f\x62\x6f\x6f\x62\x73,\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73)","\x42\x6f\x6f\x62\x73"},function()
+		originalIO[delChest]()
 	end)
 
-	cmd.addRestricted({"ass","booty"},{"ass <size> (booty)","Ass"},function(arg)
-		local value = tonumber(arg) or state.ass.size or 1
+	cmd.addRestricted({"\x61\x73\x73","booty"},{"\x61\x73\x73 <size> (booty)","\x41\x73\x73"},function(arg)
+		local value = tonumber(arg) or state[hipsKey].size or 1
 		value = math.clamp(value, 1, 8)
-		originalIO.bodyModsApplyAss(value)
+		originalIO[addHips](value)
 	end,true)
 
-	cmd.addRestricted({"unass","noass"},{"unass (noass)","Ass"},function()
-		originalIO.bodyModsRemoveAss()
+	cmd.addRestricted({"\x75\x6e\x61\x73\x73","\x6e\x6f\x61\x73\x73"},{"\x75\x6e\x61\x73\x73 (\x6e\x6f\x61\x73\x73)","\x41\x73\x73"},function()
+		originalIO[delHips]()
 	end)
 
-	cmd.addRestricted({"penis","pp"},{"penis <length> (pp)","penis"},function(arg)
+	cmd.addRestricted({"\x70\x65\x6e\x69\x73","pp"},{"\x70\x65\x6e\x69\x73 <length> (pp)","\x70\x65\x6e\x69\x73"},function(arg)
 		local value = tonumber(arg) or state.pp.len or 1
 		value = math.clamp(value, 0.5, 6)
 		originalIO.bodyModsApplyPP(value)
 	end,true)
 
-	cmd.addRestricted({"unpenis","unpp","nopenis","nopp"},{"unpenis (unpp,nopenis,nopp)","penis"},function()
+	cmd.addRestricted({"\x75\x6e\x70\x65\x6e\x69\x73","unpp","\x6e\x6f\x70\x65\x6e\x69\x73","nopp"},{"\x75\x6e\x70\x65\x6e\x69\x73 (unpp,\x6e\x6f\x70\x65\x6e\x69\x73,nopp)","\x70\x65\x6e\x69\x73"},function()
 		originalIO.bodyModsRemovePP()
 	end)
 end

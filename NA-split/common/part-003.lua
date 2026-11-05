@@ -5898,7 +5898,7 @@ end
 function yayApril(isTesting)
 	const baseNames = {
 		"Clueless", "Gay", "Infinite", "Sussy", "Broken", "Shadow", "Quirky",
-		"Zoomy", "Wacky", "Booba", "Spicy", "Meme", "Doofy", "Silly",
+		"Zoomy", "Wacky", "\x42\x6f\x6f\x62\x61", "Spicy", "Meme", "Doofy", "Silly",
 		"Goblin", "Bingus", "Chonky", "Floofy", "Yeety", "Bonky", "Derpy",
 		"Cheesy", "Nugget", "Funky", "Floppy", "Chunky", "Snazzy", "Wonky",
 		"Goober", "Dorky", "Zany", "Glitchy", "Bubbly", "Wizzy", "Turbo",

@@ -1198,58 +1198,6 @@ cmd.add({"resetlock"}, {"resetlock", "Resets your Shiftlock keybinds to default 
 	DebugNotif("Reset your Shiftlock keybinds to Shift")
 end)
 
---[[
-cmd.add({"autoreport"}, {"autoreport", "Automatically reports players to get them banned"}, function()
-	ReportKeywords = {
-		kid = "Bullying",
-		youtube = "Offsite Links",
-		date = "Dating",
-		hack = "Cheating/Exploiting",
-		idiot = "Bullying",
-		fat = "Bullying",
-		exploit = "Cheating/Exploiting",
-		cheat = "Cheating/Exploiting",
-		noob = "Bullying",
-		clown = "Bullying",
-	}
-
-	function CheckIfReportable(message)
-		message = message:lower()
-		for keyword, reason in ReportKeywords do
-			if message:find(keyword) then
-				return keyword, reason
-			end
-		end
-		return nil, nil
-	end
-
-	function MonitorPlayerChat(player)
-		if player == LocalPlayer then return end
-
-		player.Chatted:Connect(function(message)
-			keyword, reason = CheckIfReportable(message)
-			if keyword and reason then
-				DebugNotif(Format("Reported %s", nameChecker(player)).." | "..Format("Reason - %s", reason))
-
-				if reportplayer then
-					reportplayer(player, reason, Format("Saying %s", keyword))
-				else
-					__lt.cm("Players", "ReportAbuse", player, reason, Format("Saying %s", keyword))
-				end
-			end
-		end)
-	end
-
-	for _, player in __lt.cm("Players", "GetPlayers") do
-		MonitorPlayerChat(player)
-	end
-
-	Players.PlayerAdded:Connect(function(player)
-		MonitorPlayerChat(player)
-	end)
-end)
-
-]]
 cmd.add({"flashlight","fl"},{"flashlight (fl)","Gives you a flashlight tool"},function()
 	const key = "na_flashlight_tool"
 	NAlib.disconnect(key)
