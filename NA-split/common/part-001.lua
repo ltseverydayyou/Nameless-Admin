@@ -1987,7 +1987,7 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 		end
 	end
 
-	if type(state.PST) == "table" then
+	if type(state.PST) == "table" and type(state.PST.conn) == "table" then
 		NAmanage.pruneInstanceKeyMap(state.PST.orig)
 		NAmanage.pruneInstanceArray(state.PST.exact)
 		NAmanage.pruneInstanceArray(state.PST.partial)
@@ -1996,14 +1996,24 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 	if type(state.ESP_LocatorArrows) == "table" then
 		for key, holder in state.ESP_LocatorArrows do
 			if typeof(holder) == "Instance" and not NAmanage.isLiveInstance(holder) then
-				state.ESP_LocatorArrows[key] = nil
+				const release = state.ESP_LocatorRelease
+				if type(release) == "function" then
+					release(key, holder)
+				else
+					state.ESP_LocatorArrows[key] = nil
+				end
 			end
 		end
 	end
 	if type(state.ESP_PlayerLocatorArrows) == "table" then
 		for key, holder in state.ESP_PlayerLocatorArrows do
 			if typeof(holder) == "Instance" and not NAmanage.isLiveInstance(holder) then
-				state.ESP_PlayerLocatorArrows[key] = nil
+				const release = state.ESP_PlayerLocatorRelease
+				if type(release) == "function" then
+					release(key, holder)
+				else
+					state.ESP_PlayerLocatorArrows[key] = nil
+				end
 			end
 		end
 	end

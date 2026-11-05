@@ -17,19 +17,29 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 	const arrows = NAStuff.ESP_PlayerLocatorArrows
 	const holderState = {}
 	local activeCount = 0
-	local iterKey = nil
+	const keys = {}
+	local cursor = 1
 	local accum = 0
 	local lastCleanup = 0
+
+	const function removeHolder(model, holder)
+		if not holder then return end
+		arrows[model] = nil
+		if holderState[holder] then
+			holderState[holder] = nil
+			activeCount -= 1
+		end
+		NAmanage.ESP_LocatorDisposeHolder(holder)
+	end
+
+	NAStuff.ESP_PlayerLocatorRelease = removeHolder
 
 	const function getHolder(model)
 		local holder = arrows[model]
 		if type(holder) == "table" and holder.drawingArrow then
 			return holder
 		end
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			arrows[model] = nil
-		end
+		removeHolder(model, holder)
 		const maxActive = math.clamp(math.floor(tonumber(NAStuff.ESP_PlayerLocatorMaxArrows) or 180), 24, 500)
 		if activeCount >= maxActive then
 			return nil
@@ -39,40 +49,18 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 			NAmanage.ESP_PlayerLocatorUseGuiFallback()
 			return nil
 		end
-		const label = NAStuff.ESP_PlayerLocatorShowText == true and NAmanage.DrawingCreateText("", Color3.new(1, 1, 1), NAStuff.ESP_PlayerLocatorTextSize or 14) or nil
-		holder = {
-			drawingArrow = tri,
-			drawingLabel = label,
-		}
+		holder = { drawingArrow = tri }
 		arrows[model] = holder
-		holderState[holder] = { seen = os.clock() }
+		holderState[holder] = {}
 		activeCount += 1
 		return holder
 	end
 
-	const function removeHolder(model, holder)
-		local had = false
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			had = true
-		end
-		if holderState[holder] then
-			holderState[holder] = nil
-			had = true
-		end
-		if model ~= nil and arrows[model] ~= nil then
-			arrows[model] = nil
-			had = true
-		end
-		if had and activeCount > 0 then
-			activeCount -= 1
-		end
-	end
 
 	for _, holder in arrows do
 		if type(holder) == "table" and holder.drawingArrow then
 			activeCount += 1
-			holderState[holder] = holderState[holder] or { seen = os.clock() }
+			holderState[holder] = {}
 		end
 	end
 
@@ -88,9 +76,18 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 		accum = 0
 
 		const cam = Services.Workspace.CurrentCamera
-		if not cam then return end
-		const vp = cam.ViewportSize
-		if vp.X <= 0 or vp.Y <= 0 then return end
+		const vp = cam and cam.ViewportSize
+		if not vp or vp.X < 16 or vp.Y < 16 then
+			const now = os.clock()
+			for _, holder in arrows do
+				const state = holderState[holder]
+				if state and not state.hiddenAt then
+					state.hiddenAt = now
+					NAmanage.ESP_LocatorHideDrawing(holder)
+				end
+			end
+			return
+		end
 
 		const size = math.clamp(tonumber(NAStuff.ESP_PlayerLocatorSize) or 26, 12, 128)
 		const textOn = (NAStuff.ESP_PlayerLocatorShowText == true)
@@ -104,25 +101,19 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 		const localRoot = localChar and getRoot(localChar)
 
 		const cx, cy = vp.X * 0.5, vp.Y * 0.5
-		const margin = 16 + size * 0.5
+		const margin = math.min(16 + size * 0.5, cx - 1, cy - 1)
 		const minX, maxX = margin, vp.X - margin
 		const minY, maxY = margin, vp.Y - margin
 
-		local processed = 0
-		while processed < perStep do
-			if iterKey ~= nil and espCONS[iterKey] == nil then
-				iterKey = nil
-			end
-			local model, data = next(espCONS, iterKey)
-			if model == nil then
-				model, data = next(espCONS, nil)
-				if model == nil then
-					iterKey = nil
-					break
-				end
-			end
-			iterKey = model
-			processed += 1
+		if cursor > #keys then
+			NAmanage.ESP_LocatorFillKeys(espCONS, keys)
+			cursor = 1
+		end
+		const first, last = cursor, math.min(#keys, cursor + perStep - 1)
+		cursor = last + 1
+		for i = first, last do
+			const model = keys[i]
+			const data = espCONS[model]
 
 			if data and data.isNPC ~= true and model and model.Parent and NAmanage.IsValidESPModel(model, false) then
 				const targetPart = getRoot(model) or getHead(model) or NAmanage.ESP_FirstBasePart(model)
@@ -133,14 +124,14 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 					const onScreen = (z > 0 and x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 					if onScreen then
 						const holder = arrows[model]
-						if type(holder) == "table" then
-							if holder.drawingArrow then pcall(function() holder.drawingArrow.Visible = false end) end
-							if holder.drawingLabel then pcall(function() holder.drawingLabel.Visible = false end) end
-							const hs = holderState[holder]
-							if hs then hs.seen = now end
+						const hs = holderState[holder]
+						if hs and not hs.hiddenAt then
+							hs.hiddenAt = now
+							NAmanage.ESP_LocatorHideDrawing(holder)
 						end
 					else
-						const holder = arrows[model] or getHolder(model)
+						const holder = getHolder(model)
+						if NAStuff.ESP_PlayerLocatorBackend ~= "drawing" then return end
 						if type(holder) == "table" and holder.drawingArrow then
 							local owner = data.ownerPlayer
 							if not (owner and owner.Parent) then
@@ -168,31 +159,22 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 								return
 							end
 							const hs = holderState[holder]
-							if hs then hs.seen = now end
+							if hs then hs.hiddenAt = nil end
 
 							if textOn then
-								if not holder.drawingLabel then
-									holder.drawingLabel = NAmanage.DrawingCreateText("", col, textSize)
+								local nm = (owner and nameChecker(owner)) or (model and model.Name) or "Player"
+								if localRoot then
+									const d = math.floor((localRoot.Position - pos).Magnitude + 0.5)
+									nm = nm.." | "..tostring(d).." studs"
 								end
-								const label = holder.drawingLabel
-								if label then
-									local nm = (owner and nameChecker(owner)) or (model and model.Name) or "Player"
-									if localRoot then
-										const d = math.floor((localRoot.Position - pos).Magnitude + 0.5)
-										nm = nm.." | "..tostring(d).." studs"
-									end
-									const gap = 8 + math.floor(size * 0.5)
-									local lx = px - (dirX * gap)
-									local ly = py - (dirY * gap)
-									if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
-									if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
-									pcall(function()
-										label.Text = nm
-										label.Color = col
-										label.Size = textSize
-										label.Position = Vector2.new(lx, ly)
-										label.Visible = true
-									end)
+								const gap = 8 + math.floor(size * 0.5)
+								local lx = px - (dirX * gap)
+								local ly = py - (dirY * gap)
+								if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
+								if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
+								if not NAmanage.ESP_LocatorDrawLabel(holder, nm, col, textSize, lx, ly) then
+									NAmanage.ESP_PlayerLocatorUseGuiFallback()
+									return
 								end
 							elseif holder.drawingLabel then
 								pcall(function()
@@ -201,6 +183,8 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 							end
 						end
 					end
+				else
+					removeHolder(model, arrows[model])
 				end
 			else
 				removeHolder(model, arrows[model])
@@ -211,7 +195,7 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 			lastCleanup = now
 			for model, holder in arrows do
 				const hs = holderState[holder]
-				const stale = (not hs) or ((now - (hs.seen or 0)) > staleSeconds)
+				const stale = not hs or (hs.hiddenAt and now - hs.hiddenAt > staleSeconds)
 				const data = espCONS[model]
 				const invalid = (not model) or (not data) or data.isNPC == true or (not model.Parent) or (not NAmanage.IsValidESPModel(model, false))
 				const hasArrow = type(holder) == "table" and holder.drawingArrow ~= nil
@@ -244,13 +228,19 @@ NAmanage.ESP_PlayerLocatorDisable = function()
 			NAmanage.ESP_LocatorDisposeHolder(holder)
 		end
 	end
+	NAStuff.ESP_PlayerLocatorRelease = nil
 	NAStuff.ESP_PlayerLocatorArrows = {}
 	NAStuff.ESP_PlayerLocatorBackend = nil
-	if NAStuff.ESP_PlayerLocatorGui and NAStuff.ESP_PlayerLocatorGui.Parent then
+	if NAStuff.ESP_PlayerLocatorGui then
 		NAStuff.ESP_PlayerLocatorGui:Destroy()
 		NAStuff.ESP_PlayerLocatorGui = nil
 	end
 end
+
+NAmanage.RegisterUnloadCleanup("esp_locators", function()
+	NAmanage.ESP_LocatorDisable()
+	NAmanage.ESP_PlayerLocatorDisable()
+end)
 
 NAmanage.ItemESPColor = NAmanage.ItemESPColor or function()
 	return NAmanage.GetPartESPColor("ESP_PartColor_Item", Color3.fromRGB(90, 255, 135))
@@ -3391,18 +3381,12 @@ NAlib.disconnect("partsizeClean")
 
 NAStuff.PST = {
 	orig = {},
-	exact = {},
-	partial = {},
-	exactSet = {},
-	partialSet = {},
 	sizeE = {},
 	sizeP = {},
-	conn = {},
-	busy = {},
-	pend = {},
 	queue = {},
 	qSet = {},
 	qHead = 1,
+	qTail = 0,
 }
 
 NAmanage.PST_Defaults = function()
@@ -3509,489 +3493,270 @@ NAmanage.SetPartSizeOpt = function(key, value)
 	return opts
 end
 
-NAmanage.PST_AddStore = function(store, set, p)
-	if not (store and set and p) then return end
-	if not set[p] then
-		set[p] = true
-		Insert(store, p)
-	end
-end
+do
+	const pst = NAStuff.PST
+	const world = Services.Workspace
+	const maxWork = IsOnMobile and 24 or 48
+	const maxScan = IsOnMobile and 90 or 180
+	const timeWork = IsOnMobile and 0.001 or 0.002
+	local scan, scanPos, scanAt = nil, 1, 0
+	local opts = NAStuff.PartSizeOptions
+	local color, mat
 
-NAmanage.PST_RemoveStore = function(store, set, p)
-	if not (store and set and p) then return end
-	set[p] = nil
-	for i = #store, 1, -1 do
-		if store[i] == p then
-			table.remove(store, i)
+	const function setStyle(newOpts)
+		opts = newOpts
+		color = opts.changeColor and BrickColor.new(NAmanage.PST_ColorFromOpt(opts.color)).Color or nil
+		mat = opts.changeMaterial and (Enum.Material[opts.material] or Enum.Material.Neon) or nil
+	end
+	setStyle(opts)
+
+	const function active()
+		return next(pst.sizeE) ~= nil or next(pst.sizeP) ~= nil
+	end
+
+	const function target(part)
+		if next(pst.sizeE) then
+			local obj = part
+			while obj do
+				const term = Lower(obj.Name)
+				const size = pst.sizeE[term]
+				if size then
+					return size, "exact", term
+				end
+				obj = obj.Parent
+			end
+		end
+
+		if next(pst.sizeP) then
+			local obj = part
+			while obj do
+				const name = Lower(obj.Name)
+				for term, size in pst.sizeP do
+					if Find(name, term, 1, true) then
+						return size, "partial", term
+					end
+				end
+				obj = obj.Parent
+			end
 		end
 	end
-end
 
-NAmanage.cachePart = function(p)
-	if not (p and p.Parent) then return end
-	if not NAStuff.PST.orig[p] then
-		NAStuff.PST.orig[p] = {
-			Size = p.Size,
-			Transparency = p.Transparency,
-			CanCollide = p.CanCollide,
-			BrickColor = p.BrickColor,
-			Material = p.Material,
-			Massless = p.Massless,
-		}
+	const function queue(part)
+		if pst.qSet[part] then return end
+		pst.qSet[part] = true
+		pst.qTail += 1
+		pst.queue[pst.qTail] = part
 	end
-end
 
-NAmanage.PST_RestoreRaw = function(p)
-	const pr = NAStuff.PST.orig[p]
-	if pr and p and p.Parent then
-		NAStuff.PST.busy[p] = true
+	const function restore(part, rec)
+		pst.orig[part] = nil
+		for _, conn in rec.conns do conn:Disconnect() end
 		NACaller(function()
-			if pr.Size then p.Size = pr.Size end
-			if pr.Transparency ~= nil then p.Transparency = pr.Transparency end
-			if pr.CanCollide ~= nil then p.CanCollide = pr.CanCollide end
-			if pr.BrickColor then p.BrickColor = pr.BrickColor end
-			if pr.Material then p.Material = pr.Material end
-			if pr.Massless ~= nil then p.Massless = pr.Massless end
+			if part.Size ~= rec.size then part.Size = rec.size end
+			if part.Transparency ~= rec.alpha then part.Transparency = rec.alpha end
+			if part.CanCollide ~= rec.collide then part.CanCollide = rec.collide end
+			if part.Color ~= rec.color then part.Color = rec.color end
+			if part.Material ~= rec.mat then part.Material = rec.mat end
+			if part.Massless ~= rec.massless then part.Massless = rec.massless end
 		end)
-		NAStuff.PST.busy[p] = nil
 	end
-	NAStuff.PST.orig[p] = nil
-end
 
-NAmanage.PST_Unwatch = function(p)
-	const cs = NAStuff.PST.conn[p]
-	if type(cs) == "table" then
-		for _, c in cs do
-			if c then pcall(function() c:Disconnect() end) end
+	const function refresh(part, isScan)
+		local rec = pst.orig[part]
+		local size, kind, term
+		if part.Parent and part:IsDescendantOf(world) then
+			size, kind, term = target(part)
 		end
-	elseif cs then
-		pcall(function() cs:Disconnect() end)
-	end
-	NAStuff.PST.conn[p] = nil
-	NAStuff.PST.busy[p] = nil
-	NAStuff.PST.pend[p] = nil
-end
-
-NAmanage.PST_RemovePart = function(p, restore)
-	NAmanage.PST_RemoveStore(NAStuff.PST.exact, NAStuff.PST.exactSet, p)
-	NAmanage.PST_RemoveStore(NAStuff.PST.partial, NAStuff.PST.partialSet, p)
-	if restore then
-		NAmanage.PST_RestoreRaw(p)
-	end
-	NAmanage.PST_Unwatch(p)
-end
-
-NAmanage.PST_MatchExact = function(p)
-	local obj = p
-	while obj do
-		const sz = NAStuff.PST.sizeE[Lower(obj.Name)]
-		if sz then
-			return sz
-		end
-		obj = obj.Parent
-	end
-end
-
-NAmanage.PST_MatchPartial = function(p)
-	local obj = p
-	while obj do
-		const nm = Lower(obj.Name)
-		for term, sz in NAStuff.PST.sizeP do
-			if Find(nm, term, 1, true) then
-				return sz
+		if not size then
+			if rec then
+				restore(part, rec)
+				return true
 			end
+			return false
 		end
-		obj = obj.Parent
-	end
-end
-
-NAmanage.PST_Target = function(p)
-	local sz = NAmanage.PST_MatchExact(p)
-	if sz then
-		return sz, "exact"
-	end
-	sz = NAmanage.PST_MatchPartial(p)
-	if sz then
-		return sz, "partial"
-	end
-end
-
-NAmanage.PST_Apply = function(p, sizeVec)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	NAmanage.cachePart(p)
-	const opts = NAmanage.GetPartSizeOpts()
-	const pr = NAStuff.PST.orig[p]
-	const bc = BrickColor.new(NAmanage.PST_ColorFromOpt(opts.color))
-	const mat = Enum.Material[NAmanage.PST_ResolveMaterial(opts.material or "Neon")] or Enum.Material.Neon
-	NAStuff.PST.busy[p] = true
-	NACaller(function()
-		if p.Size ~= sizeVec then p.Size = sizeVec end
-		if p.Transparency ~= opts.transparency then p.Transparency = opts.transparency end
-		if opts.noCollide then
-			if p.CanCollide then p.CanCollide = false end
-		elseif pr and p.CanCollide ~= pr.CanCollide then
-			p.CanCollide = pr.CanCollide
-		end
-		if opts.massless then
-			if not p.Massless then p.Massless = true end
-		elseif pr and p.Massless ~= pr.Massless then
-			p.Massless = pr.Massless
-		end
-		if opts.changeColor then
-			if p.BrickColor ~= bc then p.BrickColor = bc end
-		elseif pr and p.BrickColor ~= pr.BrickColor then
-			p.BrickColor = pr.BrickColor
-		end
-		if opts.changeMaterial then
-			if p.Material ~= mat then p.Material = mat end
-		elseif pr and p.Material ~= pr.Material then
-			p.Material = pr.Material
-		end
-	end)
-	NAStuff.PST.busy[p] = nil
-end
-
-NAmanage.PST_Refresh = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then
-		NAmanage.PST_RemovePart(p, false)
-		return
-	end
-	local sz, kind = NAmanage.PST_Target(p)
-	if not sz then
-		NAmanage.PST_RemovePart(p, true)
-		return
-	end
-	if kind == "exact" then
-		NAmanage.PST_AddStore(NAStuff.PST.exact, NAStuff.PST.exactSet, p)
-	elseif kind == "partial" then
-		NAmanage.PST_AddStore(NAStuff.PST.partial, NAStuff.PST.partialSet, p)
-	end
-	NAmanage.PST_Apply(p, sz)
-	NAmanage.PST_Watch(p)
-end
-
-NAmanage.PST_Watch = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	if NAStuff.PST.conn[p] then return end
-	const cs = {}
-	cs[1] = p:GetPropertyChangedSignal("Size"):Connect(function()
-		if NAStuff.PST.busy[p] or NAStuff.PST.pend[p] then return end
-		NAStuff.PST.pend[p] = true
-		Defer(function()
-			NAStuff.PST.pend[p] = nil
-			if not (p and p.Parent) then
-				NAmanage.PST_RemovePart(p, false)
-				return
-			end
-			NAmanage.PST_Refresh(p)
-		end)
-	end)
-	cs[2] = p.AncestryChanged:Connect(function(_, parent)
-		if parent then return end
-		Defer(function()
-			if not (p and p.Parent) then
-				NAmanage.PST_RemovePart(p, false)
-			end
-		end)
-	end)
-	NAStuff.PST.conn[p] = cs
-end
-
-NAmanage.resizePart = function(p, sizeVec, store, set)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	NAmanage.PST_AddStore(store, set, p)
-	NAmanage.PST_Apply(p, sizeVec)
-	NAmanage.PST_Watch(p)
-end
-
-NAmanage.PST_Active = function()
-	return next(NAStuff.PST.sizeE) ~= nil or next(NAStuff.PST.sizeP) ~= nil
-end
-
-NAmanage.PST_ClearQueue = function()
-	if type(NAStuff.PST.queue) == "table" then table.clear(NAStuff.PST.queue) end
-	if type(NAStuff.PST.qSet) == "table" then table.clear(NAStuff.PST.qSet) end
-	NAStuff.PST.qHead = 1
-end
-
-NAmanage.PST_StartFlush = function()
-	if NAlib.isConnected("partsizeFlush") then return end
-	NAlib.connect("partsizeFlush", Services.RunService.Heartbeat:Connect(function()
-		if not NAmanage.PST_Active() then
-			NAmanage.PST_ClearQueue()
-			NAlib.disconnect("partsizeFlush")
+		if isScan and rec and rec.request == size and rec.kind == kind and rec.term == term
+			and rec.opts == opts and part.Size == rec.applied then
 			return
 		end
-		const q = NAStuff.PST.queue
-		if type(q) ~= "table" then
-			NAStuff.PST.queue = {}
-			NAStuff.PST.qSet = {}
-			NAStuff.PST.qHead = 1
-			NAlib.disconnect("partsizeFlush")
+		if not rec then
+			rec = {
+				size = part.Size,
+				alpha = part.Transparency,
+				collide = part.CanCollide,
+				color = part.Color,
+				mat = part.Material,
+				massless = part.Massless,
+			}
+			pst.orig[part] = rec
+			rec.conns = {
+				part:GetPropertyChangedSignal("Size"):Connect(function()
+					if not rec.busy and part.Size ~= rec.applied then queue(part) end
+				end),
+				part:GetPropertyChangedSignal("Name"):Connect(function()
+					queue(part)
+				end),
+				part.AncestryChanged:Connect(function()
+					queue(part)
+				end),
+			}
+		end
+
+		const collide = rec.collide and not opts.noCollide
+		const massless = rec.massless or opts.massless
+		const wantCol = color or rec.color
+		const wantMat = mat or rec.mat
+		rec.kind, rec.term, rec.opts = kind, term, opts
+		rec.busy = true
+		NACaller(function()
+			if part.CanCollide ~= collide then part.CanCollide = collide end
+			if part.Massless ~= massless then part.Massless = massless end
+			if part.Size ~= size and (rec.request ~= size or part.Size ~= rec.applied) then
+				part.Size = size
+			end
+			if part.Transparency ~= opts.transparency then part.Transparency = opts.transparency end
+			if part.Color ~= wantCol then part.Color = wantCol end
+			if part.Material ~= wantMat then part.Material = wantMat end
+		end)
+		rec.request, rec.applied = size, part.Size
+		rec.busy = false
+		return true
+	end
+
+	const function clearQueue()
+		table.clear(pst.queue)
+		table.clear(pst.qSet)
+		pst.qHead, pst.qTail = 1, 0
+	end
+
+	const function flush()
+		const deadline = os.clock() + timeWork
+		local work = 0
+		while pst.qHead <= pst.qTail and work < maxWork and os.clock() < deadline do
+			const part = pst.queue[pst.qHead]
+			pst.queue[pst.qHead] = nil
+			pst.qSet[part] = nil
+			pst.qHead += 1
+			work += 1
+			refresh(part)
+		end
+		if pst.qHead > pst.qTail and pst.qTail > 0 then
+			clearQueue()
+		end
+		if not active() then
+			scan = nil
+			if pst.qTail == 0 then NAlib.disconnect("partsizeFlush") end
 			return
 		end
-		local i = tonumber(NAStuff.PST.qHead) or 1
-		const total = #q
-		if i > total then
-			NAmanage.PST_ClearQueue()
-			NAlib.disconnect("partsizeFlush")
+		if work >= maxWork or os.clock() >= deadline then return end
+		if not scan and os.clock() >= scanAt then
+			scan = NAmanage.QueryDescendants(world, "BasePart")
+			scanPos = 1
+		end
+		if not scan then return end
+		local checked = 0
+		while scanPos <= #scan and checked < maxScan and work < maxWork and os.clock() < deadline do
+			const part = scan[scanPos]
+			scanPos += 1
+			checked += 1
+			if not pst.qSet[part] and refresh(part, true) then
+				work += 1
+			end
+		end
+		if scanPos > #scan then
+			scan = nil
+			scanAt = os.clock() + 4
+		end
+	end
+
+	const function updateWatch()
+		if active() then
+			if not NAlib.isConnected("partsizeWatch") then
+				NAlib.connect("partsizeWatch", NAmanage.wsSub({
+					classAdded = "BasePart",
+					added = function(part)
+						if active() then queue(part) end
+					end,
+				}))
+			end
+		else
+			NAlib.disconnect("partsizeWatch")
+		end
+		if (active() or pst.qTail > 0) and not NAlib.isConnected("partsizeFlush") then
+			NAlib.connect("partsizeFlush", Services.RunService.Heartbeat:Connect(flush))
+		end
+	end
+
+	NAmanage.PST_UpdateActive = function(newOpts)
+		setStyle(newOpts)
+		for part in pst.orig do queue(part) end
+		updateWatch()
+	end
+
+	const function addRule(rules, nameArg, sizeArg, invalidName)
+		const term = Lower(tostring(nameArg or "")):match("^%s*(.-)%s*$") or ""
+		if term == "" then DoNotif(invalidName, 2) return end
+		local n = tonumber(sizeArg)
+		if not n or n ~= n then DoNotif("Invalid size", 2) return end
+		n = math.clamp(n, 0.1, 2048)
+		rules[term] = Vector3.new(n, n, n)
+		scanPos, scanAt = 1, 0
+		updateWatch()
+	end
+
+	const function undo(rules, kind, title, desc, command)
+		const buttons = {}
+		const function remove(term)
+			if term then rules[term] = nil else table.clear(rules) end
+			for part, rec in pst.orig do
+				if rec.kind == kind and (not term or rec.term == term) then
+					queue(part)
+				end
+			end
+			updateWatch()
+			if term then
+				DoNotif("Reverted "..command.." for '"..term.."'.", 2)
+			else
+				DoNotif("Cleared all "..kind.."-name partsize changes.", 2)
+			end
+		end
+		for term in rules do
+			Insert(buttons, { Text = term, Callback = function() remove(term) end })
+		end
+		if #buttons == 0 then
+			DoNotif("No "..kind.."-name partsize changes are active.", 2)
 			return
 		end
-		local budget = 48
-		if NAmanage._evtHubBudget then
-			local ok, b = pcall(function()
-				return NAmanage._evtHubBudget(48, { ldSc = 0.45, ldDel = 0 })
-			end)
-			if ok and tonumber(b) then
-				budget = math.clamp(math.floor(b), 8, 128)
-			end
-		end
-		local done = 0
-		while i <= total and done < budget do
-			const p = q[i]
-			q[i] = nil
-			if type(NAStuff.PST.qSet) == "table" then NAStuff.PST.qSet[p] = nil end
-			if p and p.Parent and p:IsA("BasePart") then
-				NAmanage.PST_Refresh(p)
-			end
-			i += 1
-			done += 1
-		end
-		NAStuff.PST.qHead = i
-	end))
-end
+		table.sort(buttons, function(a, b) return a.Text < b.Text end)
+		Insert(buttons, 1, { Text = "All", Callback = function() remove() end })
+		Window({ Title = title, Description = desc, Buttons = buttons })
+	end
 
-NAmanage.PST_Queue = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	if not NAmanage.PST_Active() then return end
-	if type(NAStuff.PST.queue) ~= "table" then NAStuff.PST.queue = {} end
-	if type(NAStuff.PST.qSet) ~= "table" then NAStuff.PST.qSet = {} end
-	if NAStuff.PST.qSet[p] then return end
-	NAStuff.PST.qSet[p] = true
-	Insert(NAStuff.PST.queue, p)
-	NAmanage.PST_StartFlush()
-end
+	cmd.add({"partsize","psize","sizepart"},{"partsize {name} {size}", "Grow a part or model named exactly <name> to the cube size you choose."},function(nameArg, sizeArg)
+		addRule(pst.sizeE, nameArg, sizeArg, "Invalid name")
+	end, true)
 
-NAmanage.PST_EnsureWatch = function()
-	if NAlib.isConnected("partsizeWatch") then return end
-	NAlib.connect("partsizeWatch", NAmanage.wsSub({
-		classAdded = "BasePart",
-		added = function(obj)
-			NAmanage.PST_Queue(obj)
-		end,
-	}))
-end
+	cmd.add({"partsizefind","psizefind","sizefind","partsizef"},{"partsizefind {term} {size}", "Grow every part or model whose name contains <term> to the cube size you choose."},function(termArg, sizeArg)
+		addRule(pst.sizeP, termArg, sizeArg, "Invalid term")
+	end, true)
 
-NAmanage.PST_UpdateWatch = function()
-	if NAmanage.PST_Active() then
-		NAmanage.PST_EnsureWatch()
-	else
+	cmd.add({"unpartsize","unsizepart","unpsize"},{"unpartsize", "Undo partsize—return those parts back to their original size and collision."},function()
+		undo(pst.sizeE, "exact", "Undo Exact Partsize", "Select a name to restore original size (future spawns included).", "partsize")
+	end, true)
+
+	cmd.add({"unpartsizefind","unsizefind","unpsizefind"},{"unpartsizefind", "Undo partsizefind—return those resized parts back to their original size and collision."},function()
+		undo(pst.sizeP, "partial", "Undo Partial Partsize", "Select a term to restore original size (future spawns included).", "partsizefind")
+	end, true)
+
+	NAmanage.RegisterUnloadCleanup("partsize", function()
 		NAlib.disconnect("partsizeWatch")
 		NAlib.disconnect("partsizeFlush")
-		NAmanage.PST_ClearQueue()
-	end
+		table.clear(pst.sizeE)
+		table.clear(pst.sizeP)
+		clearQueue()
+		scan = nil
+		for part, rec in pst.orig do restore(part, rec) end
+	end)
 end
-
-NAmanage.PST_UpdateActive = function(newOpts)
-	NAStuff.PartSizeOptions = NAmanage.PST_Coerce(newOpts or NAmanage.GetPartSizeOpts())
-	const seen = {}
-	for _, p in NAStuff.PST.exact do
-		if p and not seen[p] then
-			seen[p] = true
-			NAmanage.PST_Refresh(p)
-		end
-	end
-	for _, p in NAStuff.PST.partial do
-		if p and not seen[p] then
-			seen[p] = true
-			NAmanage.PST_Refresh(p)
-		end
-	end
-end
-
-NAmanage.PST_ScanAll = function()
-	for _, obj in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		NAmanage.PST_Queue(obj)
-	end
-end
-
-cmd.add({"partsize","psize","sizepart"},{"partsize {name} {size}", "Grow a part or model named exactly <name> to the cube size you choose."},function(nameArg, sizeArg)
-	const term = Lower(tostring(nameArg or "")):match("^%s*(.-)%s*$") or ""
-	local n = tonumber(sizeArg)
-	if term == "" then DoNotif("Invalid name", 2) return end
-	if not n then DoNotif("Invalid size", 2) return end
-	n = math.clamp(n, 0.1, 10000)
-	NAStuff.PST.sizeE[term] = Vector3.new(n, n, n)
-	NAmanage.PST_ScanAll()
-	NAmanage.PST_UpdateWatch()
-end, true)
-
-cmd.add({"partsizefind","psizefind","sizefind","partsizef"},{"partsizefind {term} {size}", "Grow every part or model whose name contains <term> to the cube size you choose."},function(termArg, sizeArg)
-	const term = Lower(tostring(termArg or "")):match("^%s*(.-)%s*$") or ""
-	local n = tonumber(sizeArg)
-	if term == "" then DoNotif("Invalid term", 2) return end
-	if not n then DoNotif("Invalid size", 2) return end
-	n = math.clamp(n, 0.1, 10000)
-	NAStuff.PST.sizeP[term] = Vector3.new(n, n, n)
-	NAmanage.PST_ScanAll()
-	NAmanage.PST_UpdateWatch()
-end, true)
-
-cmd.add({"unpartsize","unsizepart","unpsize"},{"unpartsize", "Undo partsize—return those parts back to their original size and collision."},function()
-	const parts = NAStuff.PST.exact
-	const sizeMap = NAStuff.PST.sizeE
-
-	const terms = {}
-	for term, _ in sizeMap do
-		Insert(terms, term)
-	end
-
-	const function termMatchesPart(term, part)
-		local obj = part
-		while obj do
-			if Lower(obj.Name) == term then
-				return true
-			end
-			obj = obj.Parent
-		end
-		return false
-	end
-
-	const function refreshList(list)
-		for _, p in list do
-			if p then
-				NAmanage.PST_Refresh(p)
-			end
-		end
-		NAmanage.PST_UpdateWatch()
-	end
-
-	const function removeAll()
-		const list = {}
-		for _, p in parts do
-			if p then Insert(list, p) end
-		end
-		table.clear(parts)
-		table.clear(NAStuff.PST.exactSet)
-		table.clear(sizeMap)
-		refreshList(list)
-		DoNotif("Cleared all exact-name partsize changes.", 2)
-	end
-
-	if #terms == 0 then
-		if #parts == 0 then
-			DoNotif("No exact-name partsize changes are active.", 2)
-		else
-			removeAll()
-		end
-		return
-	end
-
-	const function removeByTerm(term)
-		const list = {}
-		sizeMap[term] = nil
-		for i = #parts, 1, -1 do
-			const p = parts[i]
-			if p and termMatchesPart(term, p) then
-				Insert(list, p)
-				NAStuff.PST.exactSet[p] = nil
-				table.remove(parts, i)
-			end
-		end
-		refreshList(list)
-		DoNotif("Reverted partsize for exact name '"..term.."'.", 2)
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Undo Exact Partsize",
-		Description = "Select a name to restore original size (future spawns included).",
-		Buttons = buttons
-	})
-end, true)
-
-cmd.add({"unpartsizefind","unsizefind","unpsizefind"},{"unpartsizefind", "Undo partsizefind—return those resized parts back to their original size and collision."},function()
-	const parts = NAStuff.PST.partial
-	const sizeMap = NAStuff.PST.sizeP
-
-	const terms = {}
-	for term, _ in sizeMap do
-		Insert(terms, term)
-	end
-
-	const function termMatchesPart(term, part)
-		local obj = part
-		while obj do
-			if Find(Lower(obj.Name), term, 1, true) ~= nil then
-				return true
-			end
-			obj = obj.Parent
-		end
-		return false
-	end
-
-	const function refreshList(list)
-		for _, p in list do
-			if p then
-				NAmanage.PST_Refresh(p)
-			end
-		end
-		NAmanage.PST_UpdateWatch()
-	end
-
-	const function removeAll()
-		const list = {}
-		for _, p in parts do
-			if p then Insert(list, p) end
-		end
-		table.clear(parts)
-		table.clear(NAStuff.PST.partialSet)
-		table.clear(sizeMap)
-		refreshList(list)
-		DoNotif("Cleared all partial-name partsize changes.", 2)
-	end
-
-	if #terms == 0 then
-		if #parts == 0 then
-			DoNotif("No partial-name partsize changes are active.", 2)
-		else
-			removeAll()
-		end
-		return
-	end
-
-	const function removeByTerm(term)
-		const list = {}
-		sizeMap[term] = nil
-		for i = #parts, 1, -1 do
-			const p = parts[i]
-			if p and termMatchesPart(term, p) then
-				Insert(list, p)
-				NAStuff.PST.partialSet[p] = nil
-				table.remove(parts, i)
-			end
-		end
-		refreshList(list)
-		DoNotif("Reverted partsizefind for term '"..term.."'.", 2)
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Undo Partial Partsize",
-		Description = "Select a term to restore original size (future spawns included).",
-		Buttons = buttons
-	})
-end, true)
 
 cmd.add({"breakcars", "bcars"}, {"breakcars (bcars)", "Breaks any car"}, function()
 	NAStuff = NAStuff or {}

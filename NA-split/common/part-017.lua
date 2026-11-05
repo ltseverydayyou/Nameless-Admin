@@ -5209,6 +5209,8 @@ end
 NAmanage.ESP_LocatorEnsureGui = function()
 	if NAStuff.ESP_LocatorGui and NAStuff.ESP_LocatorGui.Parent then return NAStuff.ESP_LocatorGui end
 	const g = InstanceNew("ScreenGui")
+	g.ResetOnSpawn = false
+	g.ScreenInsets = Enum.ScreenInsets.None
 	NAgui.NaProtectUI(g)
 	NAStuff.ESP_LocatorGui = g
 	return g
@@ -5216,9 +5218,7 @@ end
 
 NAmanage.ESP_LocatorDisposeHolder = function(holder)
 	if typeof(holder) == "Instance" then
-		if holder and holder.Parent then
-			holder:Destroy()
-		end
+		holder:Destroy()
 		return
 	end
 	if type(holder) ~= "table" then
@@ -5241,6 +5241,43 @@ NAmanage.ESP_LocatorDisposeHolder = function(holder)
 	end
 end
 
+NAmanage.ESP_LocatorFillKeys = function(entries, keys)
+	table.clear(keys)
+	for key in entries do
+		keys[#keys + 1] = key
+	end
+end
+
+NAmanage.ESP_LocatorHideDrawing = function(holder)
+	if type(holder) ~= "table" then return end
+	pcall(function()
+		if holder.drawingArrow then holder.drawingArrow.Visible = false end
+		if holder.drawingLabel then holder.drawingLabel.Visible = false end
+	end)
+end
+
+NAmanage.ESP_LocatorDrawLabel = function(holder, text, col, size, x, y)
+	local label = holder.drawingLabel
+	const create = label == nil
+	if create then
+		label = NAmanage.DrawingCreateText("", col, size)
+		if not label then return false end
+		holder.drawingLabel = label
+	end
+	const ok = pcall(function()
+		label.Text = text
+		label.Color = col
+		label.Size = size
+		label.Position = Vector2.new(x, y)
+		label.Visible = true
+	end)
+	if not ok then
+		NAmanage.DrawingRemoveObject(label)
+		holder.drawingLabel = nil
+	end
+	return ok or not create
+end
+
 NAmanage.ESP_LocatorDirection = function(camera, worldPosition, viewportPoint, viewportSize)
 	if not (camera and worldPosition and viewportPoint and viewportSize) then
 		return 0, -1
@@ -5259,7 +5296,7 @@ NAmanage.ESP_LocatorDirection = function(camera, worldPosition, viewportPoint, v
 		end
 	end
 	const mag = math.sqrt((dirX * dirX) + (dirY * dirY))
-	if mag < 1e-3 then
+	if not (mag >= 1e-3 and mag < math.huge) then
 		return 0, -1
 	end
 	return dirX / mag, dirY / mag
@@ -5272,10 +5309,11 @@ NAmanage.ESP_LocatorUseGuiFallback = function()
 			NAmanage.ESP_LocatorDisposeHolder(holder)
 		end
 	end
+	NAStuff.ESP_LocatorRelease = nil
 	NAStuff.ESP_LocatorArrows = {}
 	NAStuff.ESP_LocatorBackend = nil
 	Defer(function()
-		if NAStuff.ESP_LocatorEnabled then
+		if NAStuff.ESP_LocatorEnabled and NAStuff.ESP_LocatorBackend == nil then
 			NAmanage.ESP_LocatorEnableGui(true)
 			NAmanage.ESP_LocatorApplyFlags()
 		end
@@ -5287,24 +5325,38 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 	NAStuff.ESP_LocatorEnabled = true
 	NAStuff.ESP_LocatorBackend = "gui"
 
-	const gui = NAmanage.ESP_LocatorEnsureGui()
+	local gui = NAmanage.ESP_LocatorEnsureGui()
 	NAStuff.ESP_LocatorArrows = NAStuff.ESP_LocatorArrows or {}
 	const arrows = NAStuff.ESP_LocatorArrows
 	const holderState = {}
 	local activeCount = 0
-	local iterKey = nil
+	const keys = {}
+	local cursor = 1
 	local accum = 0
 	local lastCleanup = 0
 
+	const function removeHolder(entry, holder)
+		if not holder then return end
+		arrows[entry] = nil
+		if holderState[holder] then
+			holderState[holder] = nil
+			activeCount -= 1
+		end
+		NAmanage.ESP_LocatorDisposeHolder(holder)
+	end
+
+	NAStuff.ESP_LocatorRelease = removeHolder
+
 	const function getHolder(entry)
 		local holder = arrows[entry]
-		if typeof(holder) == "Instance" and holder.Parent then
-			return holder
+		if typeof(holder) == "Instance" and holder.Parent == gui then
+			const pointer = holder:FindFirstChild("Pointer")
+			const label = holder:FindFirstChild("Name")
+			if pointer and pointer:IsA("TextLabel") and label and label:IsA("TextLabel") then
+				return holder, pointer, label
+			end
 		end
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			arrows[entry] = nil
-		end
+		removeHolder(entry, holder)
 
 		const maxActive = math.clamp(math.floor(tonumber(NAStuff.ESP_LocatorMaxArrows) or 180), 24, 800)
 		if activeCount >= maxActive then
@@ -5353,65 +5405,22 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 		label.Parent = holder
 
 		arrows[entry] = holder
-		holderState[holder] = {
-			seen = os.clock(),
-			lastText = nil,
-			lastTextSize = nil,
-			lastMaxW = nil,
-		}
+		holderState[holder] = {}
 		activeCount += 1
-		return holder
+		return holder, pointer, label
 	end
 
-	const function removeHolder(entry, holder)
-		local had = false
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			had = true
-		end
-		if holderState[holder] then
-			holderState[holder] = nil
-			had = true
-		end
-		if entry ~= nil and arrows[entry] ~= nil then
-			arrows[entry] = nil
-			had = true
-		end
-		if had and activeCount > 0 then
-			activeCount -= 1
-		end
-	end
 
 	for _, holder in arrows do
 		if typeof(holder) == "Instance" and holder.Parent then
 			activeCount += 1
-			holderState[holder] = holderState[holder] or { seen = os.clock() }
-		end
-	end
-
-	const function applyStyle(holder, col)
-		const size = math.clamp(tonumber(NAStuff.ESP_LocatorSize) or 26, 12, 128)
-		const showText = (NAStuff.ESP_LocatorShowText == true)
-		const textSize = math.clamp(tonumber(NAStuff.ESP_LocatorTextSize) or 14, 10, 48)
-
-		const pointer = holder:FindFirstChild("Pointer")
-		const label = holder:FindFirstChild("Name")
-
-		if pointer then
-			if pointer.TextColor3 ~= col then pointer.TextColor3 = col end
-			const s = UDim2.fromOffset(size,size)
-			if pointer.Size ~= s then pointer.Size = s end
-		end
-		if label then
-			if label.TextColor3 ~= col then label.TextColor3 = col end
-			if label.TextSize ~= textSize then label.TextSize = textSize end
-			label.Visible = showText
+			holderState[holder] = {}
 		end
 	end
 
 	const function measure(text, textSize, maxWidth)
 		const b = __lt.cm("TextService", "GetTextSize", text, textSize, Enum.Font.SourceSansBold, Vector2.new(maxWidth, 1e5))
-		const w = math.clamp(b.X + 12, 40, maxWidth)
+		const w = math.clamp(b.X + 12, math.min(40, maxWidth), maxWidth)
 		const h = math.max(b.Y + 6, textSize + 4)
 		return w, h
 	end
@@ -5427,10 +5436,17 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 		end
 		accum = 0
 
+		if not gui.Parent then
+			for entry, holder in arrows do removeHolder(entry, holder) end
+			gui:Destroy()
+			gui = NAmanage.ESP_LocatorEnsureGui()
+			if not gui.Parent then return end
+		end
 		const cam = Services.Workspace.CurrentCamera
-		if not cam then return end
-		const vp = cam.ViewportSize
-		if vp.X <= 0 or vp.Y <= 0 then return end
+		const vp = cam and cam.ViewportSize
+		const ready = vp ~= nil and vp.X >= 16 and vp.Y >= 16
+		if gui.Enabled ~= ready then gui.Enabled = ready end
+		if not ready then return end
 
 		const size = math.clamp(tonumber(NAStuff.ESP_LocatorSize) or 26, 12, 128)
 		const textOn = (NAStuff.ESP_LocatorShowText == true)
@@ -5440,7 +5456,7 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 		const now = os.clock()
 
 		const cx, cy = vp.X * 0.5, vp.Y * 0.5
-		const margin = 16 + size * 0.5
+		const margin = math.min(16 + size * 0.5, cx - 1, cy - 1)
 		const minX, maxX = margin, vp.X - margin
 		const minY, maxY = margin, vp.Y - margin
 
@@ -5452,21 +5468,15 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 		end
 
 		const entries = type(NAStuff.partESPEntries) == "table" and NAStuff.partESPEntries or {}
-		local processed = 0
-		while processed < perStep do
-			if iterKey ~= nil and entries[iterKey] == nil then
-				iterKey = nil
-			end
-			local key, entry = next(entries, iterKey)
-			if key == nil then
-				key, entry = next(entries, nil)
-				if key == nil then
-					iterKey = nil
-					break
-				end
-			end
-			iterKey = key
-			processed += 1
+		if cursor > #keys then
+			NAmanage.ESP_LocatorFillKeys(entries, keys)
+			cursor = 1
+		end
+		const first, last = cursor, math.min(#keys, cursor + perStep - 1)
+		cursor = last + 1
+		for i = first, last do
+			const entry = entries[keys[i]]
+			if not entry then continue end
 
 			if entry and not entry.removed and entry.part and entry.part.Parent then
 				const pos = NAgui.getInstanceWorldPosition(entry.part)
@@ -5476,20 +5486,18 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 					const onScreen = (z > 0 and x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 					if onScreen then
 						const holder = arrows[entry]
-						if holder and holder.Parent then
-							holder.Visible = false
-							const hs = holderState[holder]
-							if hs then
-								hs.seen = now
-							end
-						end
+						const hs = holderState[holder]
+						if typeof(holder) == "Instance" and holder.Visible then holder.Visible = false end
+						if hs and not hs.hiddenAt then hs.hiddenAt = now end
 					else
-						const holder = arrows[entry] or getHolder(entry)
-						if holder and holder.Parent then
-							const pointer = holder:FindFirstChild("Pointer")
-							const label = holder:FindFirstChild("Name")
+						const holder, pointer, label = getHolder(entry)
+						if holder then
 							const col = entry.lightColor or entry.baseColor or Color3.new(1,1,1)
-							applyStyle(holder, col)
+							if pointer.TextColor3 ~= col then pointer.TextColor3 = col end
+							const pointerSize = UDim2.fromOffset(size, size)
+							if pointer.Size ~= pointerSize then pointer.Size = pointerSize end
+							if label.TextColor3 ~= col then label.TextColor3 = col end
+							if label.TextSize ~= textSize then label.TextSize = textSize end
 
 							local dirX, dirY = NAmanage.ESP_LocatorDirection(cam, pos, v3, vp)
 
@@ -5512,9 +5520,7 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 							end
 
 							const hs = holderState[holder]
-							if hs then
-								hs.seen = now
-							end
+							if hs then hs.hiddenAt = nil end
 
 							if textOn and label then
 								local nm = entry.customName or (entry.part and entry.part.Name) or "Part"
@@ -5539,7 +5545,8 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 									label.Text = displayText
 								end
 
-								const maxW = side and math.max(60, math.floor(size * 3.5)) or math.floor(vp.X * 0.25)
+								const width = side and math.max(60, math.floor(size * 3.5)) or math.floor(vp.X * 0.25)
+								const maxW = math.clamp(width, 8, vp.X - 8)
 								local needsMeasure = true
 								if hs then
 									needsMeasure = not (
@@ -5583,9 +5590,11 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 								label.Visible = false
 							end
 
-							holder.Visible = true
+							if not holder.Visible then holder.Visible = true end
 						end
 					end
+				else
+					removeHolder(entry, arrows[entry])
 				end
 			else
 				removeHolder(entry, arrows[entry])
@@ -5596,8 +5605,8 @@ NAmanage.ESP_LocatorEnableGui = function(force)
 			lastCleanup = now
 			for entry, holder in arrows do
 				const hs = holderState[holder]
-				const stale = (not hs) or ((now - (hs.seen or 0)) > staleSeconds)
-				if (not entry) or entry.removed or (not entry.part) or (not entry.part.Parent) or (not holder) or (not holder.Parent) or stale then
+				const stale = not hs or (hs.hiddenAt and now - hs.hiddenAt > staleSeconds)
+				if entries[entry.entryKey] ~= entry or entry.removed or not entry.part or not entry.part.Parent or (not holder) or holder.Parent ~= gui or stale then
 					removeHolder(entry, holder)
 				end
 			end
@@ -5624,19 +5633,29 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 	const arrows = NAStuff.ESP_LocatorArrows
 	const holderState = {}
 	local activeCount = 0
-	local iterKey = nil
+	const keys = {}
+	local cursor = 1
 	local accum = 0
 	local lastCleanup = 0
+
+	const function removeHolder(entry, holder)
+		if not holder then return end
+		arrows[entry] = nil
+		if holderState[holder] then
+			holderState[holder] = nil
+			activeCount -= 1
+		end
+		NAmanage.ESP_LocatorDisposeHolder(holder)
+	end
+
+	NAStuff.ESP_LocatorRelease = removeHolder
 
 	const function getHolder(entry)
 		local holder = arrows[entry]
 		if type(holder) == "table" and holder.drawingArrow then
 			return holder
 		end
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			arrows[entry] = nil
-		end
+		removeHolder(entry, holder)
 
 		const maxActive = math.clamp(math.floor(tonumber(NAStuff.ESP_LocatorMaxArrows) or 180), 24, 800)
 		if activeCount >= maxActive then
@@ -5648,40 +5667,18 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 			NAmanage.ESP_LocatorUseGuiFallback()
 			return nil
 		end
-		const label = NAStuff.ESP_LocatorShowText == true and NAmanage.DrawingCreateText("", Color3.new(1, 1, 1), NAStuff.ESP_LocatorTextSize or 14) or nil
-		holder = {
-			drawingArrow = tri,
-			drawingLabel = label,
-		}
+		holder = { drawingArrow = tri }
 		arrows[entry] = holder
-		holderState[holder] = { seen = os.clock() }
+		holderState[holder] = {}
 		activeCount += 1
 		return holder
 	end
 
-	const function removeHolder(entry, holder)
-		local had = false
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			had = true
-		end
-		if holderState[holder] then
-			holderState[holder] = nil
-			had = true
-		end
-		if entry ~= nil and arrows[entry] ~= nil then
-			arrows[entry] = nil
-			had = true
-		end
-		if had and activeCount > 0 then
-			activeCount -= 1
-		end
-	end
 
 	for _, holder in arrows do
 		if type(holder) == "table" and holder.drawingArrow then
 			activeCount += 1
-			holderState[holder] = holderState[holder] or { seen = os.clock() }
+			holderState[holder] = {}
 		end
 	end
 
@@ -5699,9 +5696,18 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 		accum = 0
 
 		const cam = Services.Workspace.CurrentCamera
-		if not cam then return end
-		const vp = cam.ViewportSize
-		if vp.X <= 0 or vp.Y <= 0 then return end
+		const vp = cam and cam.ViewportSize
+		if not vp or vp.X < 16 or vp.Y < 16 then
+			const now = os.clock()
+			for _, holder in arrows do
+				const state = holderState[holder]
+				if state and not state.hiddenAt then
+					state.hiddenAt = now
+					NAmanage.ESP_LocatorHideDrawing(holder)
+				end
+			end
+			return
+		end
 
 		const size = math.clamp(tonumber(NAStuff.ESP_LocatorSize) or 26, 12, 128)
 		const textOn = (NAStuff.ESP_LocatorShowText == true)
@@ -5711,7 +5717,7 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 		const now = os.clock()
 
 		const cx, cy = vp.X * 0.5, vp.Y * 0.5
-		const margin = 16 + size * 0.5
+		const margin = math.min(16 + size * 0.5, cx - 1, cy - 1)
 		const minX, maxX = margin, vp.X - margin
 		const minY, maxY = margin, vp.Y - margin
 
@@ -5723,21 +5729,15 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 		end
 
 		const entries = type(NAStuff.partESPEntries) == "table" and NAStuff.partESPEntries or {}
-		local processed = 0
-		while processed < perStep do
-			if iterKey ~= nil and entries[iterKey] == nil then
-				iterKey = nil
-			end
-			local key, entry = next(entries, iterKey)
-			if key == nil then
-				key, entry = next(entries, nil)
-				if key == nil then
-					iterKey = nil
-					break
-				end
-			end
-			iterKey = key
-			processed += 1
+		if cursor > #keys then
+			NAmanage.ESP_LocatorFillKeys(entries, keys)
+			cursor = 1
+		end
+		const first, last = cursor, math.min(#keys, cursor + perStep - 1)
+		cursor = last + 1
+		for i = first, last do
+			const entry = entries[keys[i]]
+			if not entry then continue end
 
 			if entry and not entry.removed and entry.part and entry.part.Parent then
 				const pos = NAgui.getInstanceWorldPosition(entry.part)
@@ -5747,20 +5747,14 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 					const onScreen = (z > 0 and x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 					if onScreen then
 						const holder = arrows[entry]
-						if type(holder) == "table" then
-							if holder.drawingArrow then
-								pcall(function() holder.drawingArrow.Visible = false end)
-							end
-							if holder.drawingLabel then
-								pcall(function() holder.drawingLabel.Visible = false end)
-							end
-							const hs = holderState[holder]
-							if hs then
-								hs.seen = now
-							end
+						const hs = holderState[holder]
+						if hs and not hs.hiddenAt then
+							hs.hiddenAt = now
+							NAmanage.ESP_LocatorHideDrawing(holder)
 						end
 					else
-						const holder = arrows[entry] or getHolder(entry)
+						const holder = getHolder(entry)
+						if NAStuff.ESP_LocatorBackend ~= "drawing" then return end
 						if type(holder) == "table" and holder.drawingArrow then
 							const col = entry.lightColor or entry.baseColor or Color3.new(1, 1, 1)
 
@@ -5780,33 +5774,22 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 							end
 
 							const hs = holderState[holder]
-							if hs then
-								hs.seen = now
-							end
+							if hs then hs.hiddenAt = nil end
 
 							if textOn then
-								if not holder.drawingLabel then
-									holder.drawingLabel = NAmanage.DrawingCreateText("", col, textSize)
+								local nm = entry.customName or (entry.part and entry.part.Name) or "Part"
+								if NAStuff.ESP_ShowPartDistance == true and root and root.Position then
+									const d = math.floor((root.Position - pos).Magnitude + 0.5)
+									nm = nm.." | "..tostring(d).." studs"
 								end
-								const label = holder.drawingLabel
-								if label then
-									local nm = entry.customName or (entry.part and entry.part.Name) or "Part"
-									if NAStuff.ESP_ShowPartDistance == true and root and root.Position then
-										const d = math.floor((root.Position - pos).Magnitude + 0.5)
-										nm = nm.." | "..tostring(d).." studs"
-									end
-									const gap = 8 + math.floor(size * 0.5)
-									local lx = px - (dirX * gap)
-									local ly = py - (dirY * gap)
-									if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
-									if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
-									pcall(function()
-										label.Text = nm
-										label.Color = col
-										label.Size = textSize
-										label.Position = Vector2.new(lx, ly)
-										label.Visible = true
-									end)
+								const gap = 8 + math.floor(size * 0.5)
+								local lx = px - (dirX * gap)
+								local ly = py - (dirY * gap)
+								if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
+								if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
+								if not NAmanage.ESP_LocatorDrawLabel(holder, nm, col, textSize, lx, ly) then
+									NAmanage.ESP_LocatorUseGuiFallback()
+									return
 								end
 							elseif holder.drawingLabel then
 								pcall(function()
@@ -5815,6 +5798,8 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 							end
 						end
 					end
+				else
+					removeHolder(entry, arrows[entry])
 				end
 			else
 				removeHolder(entry, arrows[entry])
@@ -5825,9 +5810,9 @@ NAmanage.ESP_LocatorEnableDrawing = function(force)
 			lastCleanup = now
 			for entry, holder in arrows do
 				const hs = holderState[holder]
-				const stale = (not hs) or ((now - (hs.seen or 0)) > staleSeconds)
+				const stale = not hs or (hs.hiddenAt and now - hs.hiddenAt > staleSeconds)
 				const hasArrow = type(holder) == "table" and holder.drawingArrow ~= nil
-				if (not entry) or entry.removed or (not entry.part) or (not entry.part.Parent) or (not hasArrow) or stale then
+				if entries[entry.entryKey] ~= entry or entry.removed or not entry.part or not entry.part.Parent or (not hasArrow) or stale then
 					removeHolder(entry, holder)
 				end
 			end
@@ -5860,9 +5845,10 @@ NAmanage.ESP_LocatorDisable = function()
 			NAmanage.ESP_LocatorDisposeHolder(holder)
 		end
 	end
+	NAStuff.ESP_LocatorRelease = nil
 	NAStuff.ESP_LocatorArrows = {}
 	NAStuff.ESP_LocatorBackend = nil
-	if NAStuff.ESP_LocatorGui and NAStuff.ESP_LocatorGui.Parent then
+	if NAStuff.ESP_LocatorGui then
 		NAStuff.ESP_LocatorGui:Destroy()
 		NAStuff.ESP_LocatorGui = nil
 	end
@@ -5873,6 +5859,8 @@ NAmanage.ESP_PlayerLocatorEnsureGui = function()
 		return NAStuff.ESP_PlayerLocatorGui
 	end
 	const g = InstanceNew("ScreenGui")
+	g.ResetOnSpawn = false
+	g.ScreenInsets = Enum.ScreenInsets.None
 	NAgui.NaProtectUI(g)
 	NAStuff.ESP_PlayerLocatorGui = g
 	return g
@@ -5889,10 +5877,11 @@ NAmanage.ESP_PlayerLocatorUseGuiFallback = function()
 			NAmanage.ESP_LocatorDisposeHolder(holder)
 		end
 	end
+	NAStuff.ESP_PlayerLocatorRelease = nil
 	NAStuff.ESP_PlayerLocatorArrows = {}
 	NAStuff.ESP_PlayerLocatorBackend = nil
 	Defer(function()
-		if NAStuff.ESP_PlayerLocatorEnabled then
+		if NAStuff.ESP_PlayerLocatorEnabled and NAStuff.ESP_PlayerLocatorBackend == nil then
 			NAmanage.ESP_PlayerLocatorEnableGui(true)
 			NAmanage.ESP_PlayerLocatorApplyFlags()
 		end
@@ -5904,24 +5893,38 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 	NAStuff.ESP_PlayerLocatorEnabled = true
 	NAStuff.ESP_PlayerLocatorBackend = "gui"
 
-	const gui = NAmanage.ESP_PlayerLocatorEnsureGui()
+	local gui = NAmanage.ESP_PlayerLocatorEnsureGui()
 	NAStuff.ESP_PlayerLocatorArrows = NAStuff.ESP_PlayerLocatorArrows or {}
 	const arrows = NAStuff.ESP_PlayerLocatorArrows
 	const holderState = {}
 	local activeCount = 0
-	local iterKey = nil
+	const keys = {}
+	local cursor = 1
 	local accum = 0
 	local lastCleanup = 0
 
+	const function removeHolder(model, holder)
+		if not holder then return end
+		arrows[model] = nil
+		if holderState[holder] then
+			holderState[holder] = nil
+			activeCount -= 1
+		end
+		NAmanage.ESP_LocatorDisposeHolder(holder)
+	end
+
+	NAStuff.ESP_PlayerLocatorRelease = removeHolder
+
 	const function getHolder(model)
 		local holder = arrows[model]
-		if typeof(holder) == "Instance" and holder.Parent then
-			return holder
+		if typeof(holder) == "Instance" and holder.Parent == gui then
+			const pointer = holder:FindFirstChild("Pointer")
+			const label = holder:FindFirstChild("Name")
+			if pointer and pointer:IsA("TextLabel") and label and label:IsA("TextLabel") then
+				return holder, pointer, label
+			end
 		end
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			arrows[model] = nil
-		end
+		removeHolder(model, holder)
 
 		const maxActive = math.clamp(math.floor(tonumber(NAStuff.ESP_PlayerLocatorMaxArrows) or 180), 24, 500)
 		if activeCount >= maxActive then
@@ -5970,65 +5973,22 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 		label.Parent = holder
 
 		arrows[model] = holder
-		holderState[holder] = {
-			seen = os.clock(),
-			lastText = nil,
-			lastTextSize = nil,
-			lastMaxW = nil,
-		}
+		holderState[holder] = {}
 		activeCount += 1
-		return holder
+		return holder, pointer, label
 	end
 
-	const function removeHolder(model, holder)
-		local had = false
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			had = true
-		end
-		if holderState[holder] then
-			holderState[holder] = nil
-			had = true
-		end
-		if model ~= nil and arrows[model] ~= nil then
-			arrows[model] = nil
-			had = true
-		end
-		if had and activeCount > 0 then
-			activeCount -= 1
-		end
-	end
 
 	for _, holder in arrows do
 		if typeof(holder) == "Instance" and holder.Parent then
 			activeCount += 1
-			holderState[holder] = holderState[holder] or { seen = os.clock() }
-		end
-	end
-
-	const function applyStyle(holder, col)
-		const size = math.clamp(tonumber(NAStuff.ESP_PlayerLocatorSize) or 26, 12, 128)
-		const showText = (NAStuff.ESP_PlayerLocatorShowText == true)
-		const textSize = math.clamp(tonumber(NAStuff.ESP_PlayerLocatorTextSize) or 14, 10, 48)
-
-		const pointer = holder:FindFirstChild("Pointer")
-		const label = holder:FindFirstChild("Name")
-
-		if pointer then
-			if pointer.TextColor3 ~= col then pointer.TextColor3 = col end
-			const s = UDim2.fromOffset(size, size)
-			if pointer.Size ~= s then pointer.Size = s end
-		end
-		if label then
-			if label.TextColor3 ~= col then label.TextColor3 = col end
-			if label.TextSize ~= textSize then label.TextSize = textSize end
-			label.Visible = showText
+			holderState[holder] = {}
 		end
 	end
 
 	const function measure(text, textSize, maxWidth)
 		const b = __lt.cm("TextService", "GetTextSize", text, textSize, Enum.Font.SourceSansBold, Vector2.new(maxWidth, 1e5))
-		const w = math.clamp(b.X + 12, 40, maxWidth)
+		const w = math.clamp(b.X + 12, math.min(40, maxWidth), maxWidth)
 		const h = math.max(b.Y + 6, textSize + 4)
 		return w, h
 	end
@@ -6044,10 +6004,17 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 		end
 		accum = 0
 
+		if not gui.Parent then
+			for model, holder in arrows do removeHolder(model, holder) end
+			gui:Destroy()
+			gui = NAmanage.ESP_PlayerLocatorEnsureGui()
+			if not gui.Parent then return end
+		end
 		const cam = Services.Workspace.CurrentCamera
-		if not cam then return end
-		const vp = cam.ViewportSize
-		if vp.X <= 0 or vp.Y <= 0 then return end
+		const vp = cam and cam.ViewportSize
+		const ready = vp ~= nil and vp.X >= 16 and vp.Y >= 16
+		if gui.Enabled ~= ready then gui.Enabled = ready end
+		if not ready then return end
 
 		const size = math.clamp(tonumber(NAStuff.ESP_PlayerLocatorSize) or 26, 12, 128)
 		const textOn = (NAStuff.ESP_PlayerLocatorShowText == true)
@@ -6062,25 +6029,19 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 		localRoot = localChar and getRoot(localChar)
 
 		const cx, cy = vp.X * 0.5, vp.Y * 0.5
-		const margin = 16 + size * 0.5
+		const margin = math.min(16 + size * 0.5, cx - 1, cy - 1)
 		const minX, maxX = margin, vp.X - margin
 		const minY, maxY = margin, vp.Y - margin
 
-		local processed = 0
-		while processed < perStep do
-			if iterKey ~= nil and espCONS[iterKey] == nil then
-				iterKey = nil
-			end
-			local model, data = next(espCONS, iterKey)
-			if model == nil then
-				model, data = next(espCONS, nil)
-				if model == nil then
-					iterKey = nil
-					break
-				end
-			end
-			iterKey = model
-			processed += 1
+		if cursor > #keys then
+			NAmanage.ESP_LocatorFillKeys(espCONS, keys)
+			cursor = 1
+		end
+		const first, last = cursor, math.min(#keys, cursor + perStep - 1)
+		cursor = last + 1
+		for i = first, last do
+			const model = keys[i]
+			const data = espCONS[model]
 
 			if data and data.isNPC ~= true and model and model.Parent and NAmanage.IsValidESPModel(model, false) then
 				const targetPart = getRoot(model) or getHead(model) or NAmanage.ESP_FirstBasePart(model)
@@ -6091,16 +6052,12 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 					const onScreen = (z > 0 and x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 					if onScreen then
 						const holder = arrows[model]
-						if holder and holder.Parent then
-							holder.Visible = false
-							const hs = holderState[holder]
-							if hs then hs.seen = now end
-						end
+						const hs = holderState[holder]
+						if typeof(holder) == "Instance" and holder.Visible then holder.Visible = false end
+						if hs and not hs.hiddenAt then hs.hiddenAt = now end
 					else
-						const holder = arrows[model] or getHolder(model)
-						if holder and holder.Parent then
-							const pointer = holder:FindFirstChild("Pointer")
-							const label = holder:FindFirstChild("Name")
+						const holder, pointer, label = getHolder(model)
+						if holder then
 							local owner = data.ownerPlayer
 							if not (owner and owner.Parent) then
 								owner = __lt.cm("Players", "GetPlayerFromCharacter", model)
@@ -6111,7 +6068,11 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 							const col = (NAStuff.ESP_UseCustomColor == true and NAStuff.ESP_CustomColor)
 								or (owner and owner.Team and owner.Team.TeamColor and owner.Team.TeamColor.Color)
 								or Color3.new(1, 1, 1)
-							applyStyle(holder, col)
+							if pointer.TextColor3 ~= col then pointer.TextColor3 = col end
+							const pointerSize = UDim2.fromOffset(size, size)
+							if pointer.Size ~= pointerSize then pointer.Size = pointerSize end
+							if label.TextColor3 ~= col then label.TextColor3 = col end
+							if label.TextSize ~= textSize then label.TextSize = textSize end
 
 							local dirX, dirY = NAmanage.ESP_LocatorDirection(cam, pos, v3, vp)
 
@@ -6133,7 +6094,7 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 							end
 
 							const hs = holderState[holder]
-							if hs then hs.seen = now end
+							if hs then hs.hiddenAt = nil end
 
 							if textOn and label then
 								local nm = (owner and nameChecker(owner)) or (model and model.Name) or "Player"
@@ -6155,7 +6116,8 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 								if label.Text ~= displayText then
 									label.Text = displayText
 								end
-								const maxW = side and math.max(60, math.floor(size * 3.5)) or math.floor(vp.X * 0.25)
+								const width = side and math.max(60, math.floor(size * 3.5)) or math.floor(vp.X * 0.25)
+								const maxW = math.clamp(width, 8, vp.X - 8)
 								local needsMeasure = true
 								if hs then
 									needsMeasure = not (hs.lastText == displayText and hs.lastTextSize == textSize and hs.lastMaxW == maxW)
@@ -6194,9 +6156,11 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 								label.Visible = false
 							end
 
-							holder.Visible = true
+							if not holder.Visible then holder.Visible = true end
 						end
 					end
+				else
+					removeHolder(model, arrows[model])
 				end
 			else
 				removeHolder(model, arrows[model])
@@ -6207,10 +6171,10 @@ NAmanage.ESP_PlayerLocatorEnableGui = function(force)
 			lastCleanup = now
 			for model, holder in arrows do
 				const hs = holderState[holder]
-				const stale = (not hs) or ((now - (hs.seen or 0)) > staleSeconds)
+				const stale = not hs or (hs.hiddenAt and now - hs.hiddenAt > staleSeconds)
 				const data = espCONS[model]
 				const invalid = (not model) or (not data) or data.isNPC == true or (not model.Parent) or (not NAmanage.IsValidESPModel(model, false))
-				if invalid or (not holder) or (not holder.Parent) or stale then
+				if invalid or (not holder) or holder.Parent ~= gui or stale then
 					removeHolder(model, holder)
 				end
 			end

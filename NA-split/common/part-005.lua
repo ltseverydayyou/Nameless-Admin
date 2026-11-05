@@ -1617,6 +1617,11 @@ end
 NAmanage.ESP_LocatorRemoveArrow = function(key)
 	const d = NAStuff.ESP_LocatorArrows[key]
 	if not d then return end
+	const release = NAStuff.ESP_LocatorRelease
+	if release then
+		release(key, d)
+		return
+	end
 	if NAmanage.ESP_LocatorDisposeHolder then
 		NAmanage.ESP_LocatorDisposeHolder(d)
 	end
@@ -1642,14 +1647,14 @@ NAmanage.ESP_LocatorApplyFlags = function()
 			drawingLabel = d.drawingLabel
 		end
 		if f then
-			f.Visible = show
+			if not show and f.Visible then f.Visible = false end
 			const p = f:FindFirstChild("Pointer")
 			if p then
 				p.Size = UDim2.fromOffset(sz, sz)
 			end
 		end
 		if l then
-			l.Visible = showTxt
+			if l.Visible ~= showTxt then l.Visible = showTxt end
 			l.TextSize = ts
 		end
 		if drawingArrow and not show then
@@ -1659,7 +1664,7 @@ NAmanage.ESP_LocatorApplyFlags = function()
 		end
 		if drawingLabel then
 			pcall(function()
-				drawingLabel.Visible = showTxt
+				if not showTxt then drawingLabel.Visible = false end
 				drawingLabel.Size = ts
 			end)
 		end
@@ -1697,6 +1702,11 @@ NAmanage.ESP_PlayerLocatorRemoveArrow = function(key)
 	if not arrows then return end
 	const d = arrows[key]
 	if not d then return end
+	const release = NAStuff.ESP_PlayerLocatorRelease
+	if release then
+		release(key, d)
+		return
+	end
 	if NAmanage.ESP_LocatorDisposeHolder then
 		NAmanage.ESP_LocatorDisposeHolder(d)
 	end
@@ -1726,14 +1736,14 @@ NAmanage.ESP_PlayerLocatorApplyFlags = function()
 			drawingLabel = d.drawingLabel
 		end
 		if f then
-			f.Visible = show
+			if not show and f.Visible then f.Visible = false end
 			const p = f:FindFirstChild("Pointer")
 			if p then
 				p.Size = UDim2.fromOffset(sz, sz)
 			end
 		end
 		if l then
-			l.Visible = showTxt
+			if l.Visible ~= showTxt then l.Visible = showTxt end
 			l.TextSize = ts
 		end
 		if drawingArrow and not show then
@@ -1743,7 +1753,7 @@ NAmanage.ESP_PlayerLocatorApplyFlags = function()
 		end
 		if drawingLabel then
 			pcall(function()
-				drawingLabel.Visible = showTxt
+				if not showTxt then drawingLabel.Visible = false end
 				drawingLabel.Size = ts
 			end)
 		end
