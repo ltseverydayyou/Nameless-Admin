@@ -4869,7 +4869,7 @@ cmd.add({"uiscale", "uscale", "guiscale", "gscale"}, {"uiscale (uscale)", "Adjus
 	closeButton.Position = UDim2.new(1, -10, 0, 10)
 	closeButton.Size = UDim2.new(0, 32, 0, 32)
 	closeButton.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
-	closeButton.Text = "×"
+	NAmanage.SetIcon(closeButton, "x")
 	closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 	closeButton.Font = Enum.Font.GothamBold
 	closeButton.TextSize = 20

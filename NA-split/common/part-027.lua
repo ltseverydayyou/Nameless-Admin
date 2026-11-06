@@ -12612,14 +12612,14 @@ NAgui.addButton("Open Emote Picker", function()
 	else
 		DoNotif("The emote picker is still loading.", 3)
 	end
-end)
+end, {icon = "smile", fallback = "square-face-waving-hand"})
 NAgui.addButton("Open Animation Picker", function()
 	if type(NAmanage.OpenAnimationPicker) == "function" then
 		NAmanage.OpenAnimationPicker()
 	else
 		DoNotif("The animation picker is still loading.", 3)
 	end
-end)
+end, {icon = "clapperboard", fallback = "person-walking"})
 
 NAmanage.ApplyWalkSpeed = function(val)
 	const hum = getHum(getChar())

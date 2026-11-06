@@ -5005,10 +5005,9 @@ NAmanage.SubplaceViewer_Render = function()
 			return b
 		end
 		const isFavorite = state.favorites[tostring(place.PlaceId)] == true
-		local favorite = makeAction("Favorite", isFavorite and "<b>star</b>" or "star", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
-		favorite.RichText = true
+		local favorite = makeAction("Favorite", "", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
 		favorite.TextSize = phone and 17 or 18
-		favorite.FontFace = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+		NAmanage.SetIcon(favorite, "star", {color = isFavorite and Color3.fromRGB(255, 214, 139) or nil, bold = isFavorite})
 		local join = makeAction("Join", isCurrent and "Server Hop" or "Join", 2, isCurrent and Color3.fromRGB(55,126,255) or nil)
 		local rejoin
 		if isCurrent then rejoin = makeAction("Rejoin", "Rejoin", 3, Color3.fromRGB(55,126,255)) end

@@ -965,7 +965,8 @@ function NAstatsUI.createWindow(position, baseSize, titleText, compact)
 		return btn
 	end
 
-	const minimizeButton = hasBody and createActionButton("Minimize", compact and "−" or "-", compact and T.Colors.Secondary or T.Colors.Minimize, 2)
+	const minimizeButton = hasBody and createActionButton("Minimize", "", compact and T.Colors.Secondary or T.Colors.Minimize, 2)
+	if minimizeButton then NAmanage.SetIcon(minimizeButton, "minus") end
 	const closeButton = createActionButton("Close", compact and "×" or "X", compact and T.Colors.Secondary or T.Colors.Close, 1)
 	local content
 	if hasBody then
@@ -1005,7 +1006,7 @@ function NAstatsUI.createWindow(position, baseSize, titleText, compact)
 				title.Text = baseTitleText
 			end
 			if compact then
-				minimizeButton.Text = collapsed and "+" or "−"
+				NAmanage.SetIcon(minimizeButton, collapsed and "plus" or "minus")
 			end
 		end)
 	end
@@ -2570,17 +2571,6 @@ NAmanage.WaypointESPStartDistanceLoop = NAmanage.WaypointESPStartDistanceLoop or
 	end)
 end
 
-NAmanage.WaypointESPGetIconFont = NAmanage.WaypointESPGetIconFont or function()
-	const path = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-	if Font and type(Font.new) == "function" then
-		local ok, font = pcall(Font.new, path, Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-		if ok and font then
-			return font
-		end
-	end
-	return nil
-end
-
 NAmanage.WaypointESPApplyLabelFont = NAmanage.WaypointESPApplyLabelFont or function(label, bold)
 	if typeof(label) ~= "Instance" then
 		return
@@ -2852,7 +2842,7 @@ NAmanage.WaypointESPCreateVisual = NAmanage.WaypointESPCreateVisual or function(
 		NAmanage.WaypointESPSetSessionName(iconLabel, "IconLabel_"..tostring(name))
 		iconLabel.BackgroundTransparency = 1
 		iconLabel.Size = UDim2.fromScale(1, 1)
-		iconLabel.Text = "location-pin"
+		NAmanage.SetIcon(iconLabel, "map-pin")
 		iconLabel.TextColor3 = color
 		iconLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 		iconLabel.TextStrokeTransparency = 0.12
@@ -2860,16 +2850,6 @@ NAmanage.WaypointESPCreateVisual = NAmanage.WaypointESPCreateVisual or function(
 		iconLabel.TextXAlignment = Enum.TextXAlignment.Center
 		iconLabel.TextYAlignment = Enum.TextYAlignment.Center
 		iconLabel.ZIndex = 3
-		const iconFont = NAmanage.WaypointESPGetIconFont()
-		if iconFont then
-			pcall(function()
-				iconLabel.FontFace = iconFont
-			end)
-		else
-			pcall(function()
-				iconLabel.Font = Enum.Font.GothamBold
-			end)
-		end
 		if iconLabel.Parent ~= iconBillboard then
 			iconLabel.Parent = iconBillboard
 		end
@@ -4310,8 +4290,10 @@ cmd.add({"chardebug","cdebug"},{"chardebug (cdebug)","debug your character"},fun
 	const btnPause = new("TextButton",{Name="Pause", Size=UDim2.fromOffset(74,HEADER_H-16), BackgroundColor3=ACCENT, AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="Pause", Font=Enum.Font.Code, TextSize=16, Parent=right, ZIndex=61})
 	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnPause})
 	const btnMin = new("TextButton",{Name="Min", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(45,45,45), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="–", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
+	NAmanage.SetIcon(btnMin, "minus")
 	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnMin})
 	const btnClose = new("TextButton",{Name="Close", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(140,55,55), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="×", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
+	NAmanage.SetIcon(btnClose, "x")
 	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnClose})
 
 	NAgui.draggerV2(window, hdr)

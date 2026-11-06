@@ -1365,7 +1365,7 @@ cmd.add({"badgeviewer", "badgeview", "bviewer","badgev","bv"},{"badgeviewer (bad
 			close.Position = UDim2.new(1, -14, 0, 10)
 			close.Size = UDim2.new(0, 36, 0, 36)
 			close.BackgroundTransparency = 1
-			close.Text = "×"
+			NAmanage.SetIcon(close, "x")
 			close.Font = Enum.Font.Gotham
 			close.TextSize = 30
 			close.TextColor3 = COLORS.TEXT

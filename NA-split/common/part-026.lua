@@ -1788,7 +1788,7 @@ SpawnCall(function()
 				rem.Size                 = UDim2.new(0,20,0,20)
 				rem.Position             = UDim2.new(1,-24,0,4)
 				rem.BackgroundTransparency = 1
-				rem.Text                 = "×"
+				NAmanage.SetIcon(rem, "x")
 				rem.Font                 = Enum.Font.SourceSansBold
 				rem.TextSize             = 18
 				rem.TextColor3           = Color3.fromRGB(255,100,100)

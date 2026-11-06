@@ -1,3 +1,14 @@
+const function pickIcon(btn, name, fallback, label)
+	if not btn then return end
+	if not btn.TextScaled then
+		const cap = InstanceNew("UITextSizeConstraint", btn)
+		cap.MaxTextSize = btn.TextSize
+		cap.MinTextSize = math.min(9, btn.TextSize)
+		btn.TextScaled = true
+	end
+	NAmanage.SetIcon(btn, name, {text = label or NAmanage.GetIconText(btn) or btn.Text, fallback = fallback})
+end
+
 NAmanage.NewAvatarPreview = function(E, spec)
 	const Players = SafeGetService("Players")
 	const UIS = SafeGetService("UserInputService")
@@ -65,11 +76,11 @@ NAmanage.NewAvatarPreview = function(E, spec)
 	P.sync = function()
 		if not P.body then return end
 		const live = P.visible()
-		P.body.Spin.Text = E.spin and "Spin: on" or "Spin: off"
-		P.body.Speed.Text = E.speed.."× speed"
+		NAmanage.SetIconText(P.body.Spin, E.spin and "Spin: on" or "Spin: off")
+		NAmanage.SetIconText(P.body.Speed, E.speed.."× speed")
 		const saved = E.body and E.body:FindFirstChild("Saved")
-		if saved and saved:FindFirstChild("Prefs") then saved.Prefs.Speed.Text = "Preview speed: "..E.speed.."×" end
-		P.body.Pause.Text = P.paused and "Resume" or "Pause"
+		if saved and saved:FindFirstChild("Prefs") then NAmanage.SetIconText(saved.Prefs.Speed, "Preview speed: "..E.speed.."×") end
+		pickIcon(P.body.Pause, P.paused and "play" or "pause", nil, P.paused and "Resume" or "Pause")
 		P.body.Pause.Active = P.track ~= nil
 		P.body.Pause.AutoButtonColor = P.track ~= nil
 		if P.track then pcall(function() P.track:AdjustSpeed(live and not P.paused and E.speed or 0) end) end
@@ -95,7 +106,7 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		P.req += 1 P.want = nil
 		P.stopTrack()
 		P.paused = false
-		if P.body then P.msg("Preview stopped.") P.sync() end
+		if not P.dead and not E.dead and P.body and P.body.Parent then P.msg("Preview stopped.") P.sync() end
 	end
 	P.clear = function()
 		P.stop()
@@ -104,7 +115,7 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		if P.view then P.view.CurrentCamera = nil end
 		if P.world then P.world:Destroy() P.world = nil end
 		if P.cam then P.cam:Destroy() P.cam = nil end
-		P.model, P.hum, P.animator, P.char, P.center, P.size = nil, nil, nil, nil, nil, nil
+		P.model, P.hum, P.animator, P.char, P.center, P.size, P.dummy = nil, nil, nil, nil, nil, nil, nil
 		P.records, P.clips = {}, {}
 	end
 	P.hide = function()
@@ -154,26 +165,46 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		P.frame.Position = UDim2.fromOffset(x, y)
 		P.placed = true
 	end
+	const function validRig(model)
+		return model and model:FindFirstChildOfClass("Humanoid") and model:FindFirstChild("HumanoidRootPart")
+			and model:FindFirstChild("UpperTorso") and model:FindFirstChild("LowerTorso")
+	end
+	const function buildRig(desc)
+		const ok, model = pcall(Players.CreateHumanoidModelFromDescriptionAsync, Players, desc, Enum.HumanoidRigType.R15)
+		desc:Destroy()
+		return ok and model or nil
+	end
 	P.rig = function(active)
 		const char = player.Character
-		if P.model and P.model.Parent and P.char == char then return true end
-		local model, desc
+		const hum = char and char:FindFirstChildOfClass("Humanoid")
+		const canClone = hum and hum.RigType == Enum.HumanoidRigType.R15 and validRig(char)
+		if P.model and P.model.Parent and P.char == char and (not P.dummy or not canClone) then return true end
+		local model, dummy
 		const ok, err = pcall(function()
-			const hum = char and char:FindFirstChildOfClass("Humanoid")
-			if hum and hum.RigType == Enum.HumanoidRigType.R15 then
+			if canClone then
 				const old = char.Archivable
 				local good, copy = pcall(function() if not old then char.Archivable = true end return char:Clone() end)
 				if char.Archivable ~= old then char.Archivable = old end
 				if good then model = copy end
 			end
-			if not model then
-				if hum then pcall(function() desc = hum:GetAppliedDescription() end) end
-				if not desc then pcall(function() desc = Players:GetHumanoidDescriptionFromUserIdAsync(player.UserId) end) end
-				if not active() then return end
-				desc = desc or Instance.new("HumanoidDescription")
-				model = Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+			if not validRig(model) and hum and active() then
+				if model then model:Destroy() model = nil end
+				const got, desc = pcall(hum.GetAppliedDescription, hum)
+				if got and desc then model = buildRig(desc) end
 			end
-			if not active() or not model then return end
+			if not active() then return end
+			if not validRig(model) then
+				if model then model:Destroy() model = nil end
+				const desc = Instance.new("HumanoidDescription")
+				const shade = Color3.fromRGB(182, 188, 201)
+				desc.HeadColor, desc.TorsoColor = shade, shade
+				desc.LeftArmColor, desc.RightArmColor = shade, shade
+				desc.LeftLegColor, desc.RightLegColor = shade, shade
+				model = buildRig(desc)
+				dummy = true
+			end
+			if not active() then return end
+			if not validRig(model) then error("Roblox couldn't load the R15 preview dummy.", 0) end
 			for i, obj in model:GetDescendants() do
 				if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj:IsA("Sound") or obj:IsA("Animator") then obj:Destroy()
 				elseif obj:IsA("BasePart") then obj.Anchored, obj.CanCollide, obj.CanTouch, obj.CanQuery = false, false, false, false end
@@ -194,7 +225,7 @@ NAmanage.NewAvatarPreview = function(E, spec)
 			P.cam = Instance.new("Camera") P.cam.FieldOfView = 40 P.cam.Parent = P.view
 			P.view.CurrentCamera = P.cam
 			model.Parent = P.world
-			P.model, P.hum, P.char = model, hum, char
+			P.model, P.hum, P.char, P.dummy = model, hum, char, dummy
 			P.animator = Instance.new("Animator") P.animator.Parent = hum
 			const cf, size = model:GetBoundingBox()
 			P.center, P.size = cf.Position, size
@@ -203,7 +234,6 @@ NAmanage.NewAvatarPreview = function(E, spec)
 			P.front = front.Magnitude > 0.01 and front.Unit or Vector3.new(0, 0, -1)
 			P.aim()
 		end)
-		if desc then desc:Destroy() end
 		if model and (not ok or not active()) then
 			if P.model == model then P.model = nil end
 			model:Destroy()
@@ -217,7 +247,7 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		P.stopTrack()
 		P.paused = false
 		P.clip = clip
-		P.body.Clip.Text = spec.clipName and spec.clipName(clip) or "Emote"
+		NAmanage.SetIconText(P.body.Clip, spec.clipName and spec.clipName(clip) or "Emote")
 		P.anim = Instance.new("Animation")
 		P.anim.AnimationId = "rbxassetid://"..record.variants[1].id
 		const ok, track = pcall(P.animator.LoadAnimation, P.animator, P.anim)
@@ -225,9 +255,10 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		P.track = track
 		track.Priority, track.Looped = Enum.AnimationPriority.Action, true
 		track:Play(0.15, 1, E.speed)
-		P.msg("Drag to rotate · scroll to zoom")
+		const hint = P.dummy and "R15 dummy · drag to rotate" or "Drag to rotate · scroll to zoom"
+		P.msg(hint)
 		P.sync()
-		P.on("Load", track:GetPropertyChangedSignal("Length"), function() if track.Length > 0 and P.track == track then P.msg("Drag to rotate · scroll to zoom") end end)
+		P.on("Load", track:GetPropertyChangedSignal("Length"), function() if track.Length > 0 and P.track == track then P.msg(hint) end end)
 		P.timer = task.delay(7, function()
 			P.timer = nil
 			if not P.dead and P.track == track and track.Length <= 0 then P.msg("Roblox couldn't load this animation. It may be restricted.") end
@@ -270,6 +301,13 @@ NAmanage.NewAvatarPreview = function(E, spec)
 		if not frame then error("Update NAUI/NAUITEST to show the rig preview window.", 0) end
 		P.frame, P.body = frame, frame.Container
 		P.view = P.body.RigViewport
+		pickIcon(P.body.Left, "rotate-ccw", "arrow-medium-left", "Left")
+		pickIcon(P.body.Right, "rotate-cw", "arrow-medium-right", "Right")
+		pickIcon(P.body.Front, "focus", "crosshairs")
+		pickIcon(P.body.Spin, "refresh-cw", "tilt")
+		pickIcon(P.body.Speed, "gauge", "three-sliders-horizontal")
+		pickIcon(P.body.Pause, "pause")
+		pickIcon(P.body.Clip, "list-video", "list-bulleted")
 		const function click(btn, fn)
 			P.on("UI", btn.Activated, function() const ok, err = pcall(fn) if not ok then P.msg(tostring(err)) end end)
 		end
@@ -341,6 +379,7 @@ NAmanage.NewAvatarPreview = function(E, spec)
 	P.destroy = function()
 		if P.dead then return end
 		P.dead = true
+		P.job = nil
 		P.clear()
 		const groups = {}
 		for group in P.bags do table.insert(groups, group) end
@@ -413,11 +452,13 @@ NAmanage.NewAvatarPicker = function()
 		E.lastMsg = value
 	end
 	E.run = function(key, fn)
+		if E.dead then return end
 		E.cancel(key)
 		if key == "Query" then E.net = (E.net or 0) + 1 end
 		local thread
 		thread = task.defer(function()
-			const ok, err = pcall(fn)
+			local ok, err = true, nil
+			if not E.dead then ok, err = pcall(fn) end
 			if key == "Query" then E.net = math.max(0, (E.net or 1) - 1) end
 			const own = E.jobs[key] == thread
 			if own then E.jobs[key] = nil end
@@ -439,7 +480,9 @@ NAmanage.NewAvatarPicker = function()
 			const color = E.selected and E.key(E.selected) == key and E.accent or E.panel
 			if btn.Parent then
 				if btn.BackgroundColor3 ~= color then btn.BackgroundColor3 = color end
-				if btn:FindFirstChild("Favorite") then btn.Favorite.Text = E.favs[key] and "★" or "☆" end
+				if btn:FindFirstChild("Favorite") then
+					NAmanage.SetIcon(btn.Favorite, "star", {color = E.favs[key] and Color3.fromRGB(255, 214, 139) or nil, bold = E.favs[key] ~= nil})
+				end
 			end
 		end
 		if E.peekBtn then
@@ -447,7 +490,10 @@ NAmanage.NewAvatarPicker = function()
 			E.peekBtn.Active, E.peekBtn.AutoButtonColor = ready, ready
 			E.peekBtn.TextTransparency = ready and 0 or 0.5
 		end
-		if E.bottom and E.bottom:FindFirstChild("Favorite") then E.bottom.Favorite.Text = E.selected and E.favs[E.key(E.selected)] and "★ Favorited" or "☆ Favorite" end
+		if E.bottom and E.bottom:FindFirstChild("Favorite") then
+			const saved = E.selected and E.favs[E.key(E.selected)] ~= nil
+			NAmanage.SetIcon(E.bottom.Favorite, "star", {text = saved and "Favorited" or "Favorite", color = saved and Color3.fromRGB(255, 214, 139) or nil, bold = saved})
+		end
 	end
 	E.loadExtra = function(data)
 		E.favs, E.recent, E.sets = {}, {}, {}
@@ -578,7 +624,7 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 				E.cards[key] = card
 				E.on("Rows", card.Activated, function() E.selected = item E.refresh() E.paint() end)
 				if card:FindFirstChild("Favorite") then
-					card.Favorite.Text = E.favs[key] and "★" or "☆"
+					NAmanage.SetIcon(card.Favorite, "star", {color = E.favs[key] and Color3.fromRGB(255, 214, 139) or nil, bold = E.favs[key] ~= nil})
 					E.on("Rows", card.Favorite.Activated, function() E.favorite(item) end)
 				end
 				if i % 6 == 0 then task.wait() end
@@ -696,8 +742,16 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 				pages = AES:SearchCatalogAsync(params)
 				raw, finished = pages:GetCurrentPage(), pages.IsFinished
 			else
-				pages:AdvanceToNextPageAsync()
-				raw, finished = pages:GetCurrentPage(), pages.IsFinished
+				E.pages = nil
+				const ok, rows, done = pcall(function()
+					pages:AdvanceToNextPageAsync()
+					return pages:GetCurrentPage(), pages.IsFinished
+				end)
+				if not ok then
+					pcall(pages.Destroy, pages)
+					error(rows, 0)
+				end
+				raw, finished = rows, done
 			end
 			if not active() then
 				if pages and pages ~= E.pages then pcall(function() pages:Destroy() end) end
@@ -874,36 +928,56 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 			E.slotBtns[i] = btn
 			click(btn, function() spec.choose(i) end)
 		end
-		for i, fn in spec.actions do
+		for i, action in spec.actions do
 			const btn = E.bottom["Action"..i]
 			E.actions[i] = btn
-			click(btn, fn)
+			pickIcon(btn, action[2], action[3])
+			click(btn, action[1])
 		end
 		E.peek = NAmanage.NewAvatarPreview(E, spec)
-		E.peekBtn = body.Controls:FindFirstChild("Preview") or E.actions[1]
-		if body.Controls:FindFirstChild("Preview") then click(E.peekBtn, E.peekPlay) end
+		const preview = E.bottom:FindFirstChild("Preview")
+		E.peekBtn = preview or E.actions[1]
+		pickIcon(preview, "eye")
+		click(preview, E.peekPlay)
 		const filters = body:FindFirstChild("Filters")
 		if filters then
+			const icons = {
+				Source = { "list-filter", "list-bulleted" },
+				Sale = { "tag", "shopping-cart" },
+				Sort = { "arrow-down-up", "three-sliders-horizontal" },
+				Cost = { "coins", "shopping-cart" },
+			}
 			for key, values in { Source = { "Catalog", "Favorites", "Recent", "Suggested" }, Sale = { "All items", "On sale", "Offsale" }, Sort = { "Relevant", "Low → high", "High → low", "Newest", "Popular" }, Cost = { "Any price", "Free", "≤ 100 R$", "≤ 500 R$", "500+ R$" } } do
 				const field = key == "Source" and "view" or key:lower()
-				const btn = filters[key]
-				btn.Text = E[field]
+				const btn, icon = filters[key], icons[key]
+				pickIcon(btn, icon[1], icon[2], E[field])
 				click(btn, function()
 					E[field] = values[(table.find(values, E[field]) or 0) % #values + 1]
-					btn.Text = E[field]
+					NAmanage.SetIconText(btn, E[field])
 					E.save() E.fetch(false, true)
 				end)
 			end
 		end
 		click(E.bottom:FindFirstChild("Favorite"), function() E.favorite() end)
-		click(E.bottom:FindFirstChild("Density"), function()
-			E.compact = not E.compact
-			E.bottom.Density.Text = E.compact and "Larger cards" or "Compact cards"
-			E.layout() E.save()
-		end)
-		if E.bottom:FindFirstChild("Density") then E.bottom.Density.Text = E.compact and "Larger cards" or "Compact cards" end
+		const density = E.bottom:FindFirstChild("Density")
+		if density then
+			const function showSize()
+				pickIcon(density, E.compact and "grid-2x2" or "grid-3x3", "grid", E.compact and "Larger cards" or "Compact cards")
+			end
+			showSize()
+			click(density, function()
+				E.compact = not E.compact
+				showSize()
+				E.layout() E.save()
+			end)
+		end
 		const pane = body:FindFirstChild("Saved")
 		if pane then
+			pickIcon(E.bottom.SavedSets, "folder-open", "bookmark")
+			pickIcon(pane.Header.Close, "arrow-left", "arrow-medium-left")
+			pickIcon(pane.Actions.Save, "save", "floppy-disk")
+			pickIcon(pane.Actions.Apply, "check")
+			pickIcon(pane.Actions.Delete, "trash-2", "x")
 			click(E.bottom.SavedSets, function() E.showSets(not pane.Visible) end)
 			click(pane.Header.Close, function() E.showSets(false) end)
 			click(pane.Actions.Save, E.saveSet)
@@ -916,16 +990,19 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 				if not E.sets[E.setIdx or 0] then E.msg("Choose a saved setup first.") return end
 				table.remove(E.sets, E.setIdx) E.setIdx = nil E.save() E.drawSets() E.msg("Saved setup deleted.")
 			end)
-			if pane:FindFirstChild("Prefs") then
-				pane.Prefs.Auto.Text = E.auto and "Apply on respawn: on" or "Apply on respawn: off"
-				click(pane.Prefs.Auto, function() E.auto = not E.auto pane.Prefs.Auto.Text = E.auto and "Apply on respawn: on" or "Apply on respawn: off" E.save() end)
-			end
-			if pane:FindFirstChild("Prefs") then
-				pane.Prefs.Speed.Text = "Preview speed: "..E.speed.."×"
-				click(pane.Prefs.Speed, function()
+			const prefs = pane:FindFirstChild("Prefs")
+			if prefs then
+				pickIcon(prefs.Auto, "refresh-cw", "tilt", E.auto and "Apply on respawn: on" or "Apply on respawn: off")
+				pickIcon(prefs.Speed, "gauge", "three-sliders-horizontal", "Preview speed: "..E.speed.."×")
+				click(prefs.Auto, function()
+					E.auto = not E.auto
+					NAmanage.SetIconText(prefs.Auto, E.auto and "Apply on respawn: on" or "Apply on respawn: off")
+					E.save()
+				end)
+				click(prefs.Speed, function()
 					const values = { 0.5, 1, 1.5, 2 }
 					E.speed = values[(table.find(values, E.speed) or 1) % #values + 1]
-					pane.Prefs.Speed.Text = "Preview speed: "..E.speed.."×"
+					NAmanage.SetIconText(prefs.Speed, "Preview speed: "..E.speed.."×")
 					if E.track then pcall(function() E.track:AdjustSpeed(E.speed) end) end
 					if E.peek then E.peek.sync() end
 					E.save()
@@ -933,13 +1010,21 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 			end
 			for i, row in spec.combos or {} do
 				const btn = pane.Combos:FindFirstChild("Combo"..i)
-				if btn then btn.Text = row.name click(btn, function() spec.combo(row) end) end
+				pickIcon(btn, row.icon, row.fallback, row.name)
+				click(btn, function() spec.combo(row) end)
 			end
 		end
+		pickIcon(body.SearchButton, "search")
+		E.prev.TextSize, E.next.TextSize = 16, 16
+		NAmanage.SetIcon(E.prev, "chevron-left")
+		NAmanage.SetIcon(E.next, "chevron-right")
 		click(body.SearchButton, function() E.fetch(false, true) end)
 		click(E.prev, function() if E.cache[E.page - 1] then E.setPage(E.page - 1) end end)
 		click(E.next, function() E.fetch(true) end)
-		if spec.mode then click(body.Mode, spec.mode) end
+		if spec.mode then
+			pickIcon(body.Mode, "package", "cube-vertexes")
+			click(body.Mode, spec.mode)
+		end
 		E.on("UI", E.search.FocusLost, function(enter) if enter then E.fetch(false, true) end end)
 		E.on("UI", E.search:GetPropertyChangedSignal("Text"), function()
 			E.run("SearchDelay", function() task.wait(0.45) if not E.dead then E.fetch(false) end end)
@@ -1041,7 +1126,7 @@ NAmanage.InitEmotePicker = function()
 	end
 	E.rig = function()
 		const h = E.hum
-		if not h or not h.Parent or not E.desc or not E.desc.Parent then return false, "Your character is still loading." end
+		if E.dead or not h or not h.Parent or not E.desc or not E.desc.Parent then return false, "Your character is still loading." end
 		if h.RigType ~= Enum.HumanoidRigType.R15 then return false, "Emotes need an R15 character." end
 		if h.Health <= 0 then return false, "Wait for your character to respawn." end
 		return true
@@ -1092,12 +1177,18 @@ NAmanage.InitEmotePicker = function()
 		if not ready then return false, why end
 		const map, wheel, _, key = E.plan(extra)
 		const ok, err = pcall(function()
-			if not E.maps(map, E.desc:GetEmotes()) then E.desc:SetEmotes(map) end
+			if not E.maps(map, E.desc:GetEmotes()) then
+				E.desc:SetEmotes(map)
+				E.descChanged = true
+			end
 			const before = E.slots(E.desc:GetEquippedEmotes())
 			const after = E.slots(wheel)
 			local same = true
 			for i = 1, 8 do if before[i] ~= after[i] then same = false break end end
-			if not same then E.desc:SetEquippedEmotes(wheel) end
+			if not same then
+				E.desc:SetEquippedEmotes(wheel)
+				E.descChanged = true
+			end
 		end)
 		if not ok then return false, tostring(err) end
 		return true, key
@@ -1129,6 +1220,7 @@ NAmanage.InitEmotePicker = function()
 				E.stop()
 				E.clean("Hum")
 				E.hum, E.desc, E.char = hum, desc, char
+				E.descChanged = false
 				E.baseMap = desc:GetEmotes()
 				E.baseEq = desc:GetEquippedEmotes()
 				E.baseSlot = E.slots(E.baseEq)
@@ -1168,22 +1260,26 @@ NAmanage.InitEmotePicker = function()
 		return true
 	end
 	E.play = function()
+		if E.jobs.Play then E.msg("Wait for the current emote to start.") return false end
 		if not E.selected then E.msg("Select an emote first.") return false end
 		const ready, why = E.rig()
 		if not ready then E.msg(why) return false end
 		const item = table.clone(E.selected)
+		E.stop()
+		E.playing = true
 		E.run("Play", function()
-			E.stop()
+			if not E.playing then return end
 			const ok, key = E.apply(item)
-			if not ok then E.msg(key) return end
+			if not ok then E.playing = false E.msg(key) return end
 			const hum = E.hum
 			const anim = hum:FindFirstChildOfClass("Animator")
 			const before = {}
 			if anim then for _, track in anim:GetPlayingAnimationTracks() do before[track] = true end end
-			E.playing = true
 			local good, played = pcall(function() return hum:PlayEmoteAsync(key) end)
+			if E.dead or not E.playing or E.hum ~= hum then return end
 			if not good then good, played = pcall(function() return hum:PlayEmote(key) end) end
 			task.wait(0.08)
+			if E.dead or not E.playing or E.hum ~= hum then return end
 			if not E.track and good and played and anim then
 				for _, track in anim:GetPlayingAnimationTracks() do
 					if not before[track] and track.Priority.Value >= Enum.AnimationPriority.Action.Value then E.track = track break end
@@ -1192,7 +1288,6 @@ NAmanage.InitEmotePicker = function()
 			E.playing = false
 			if E.track then pcall(function() E.track:AdjustSpeed(E.speed) end) end
 			if good and played then E.remember(item) end
-			if E.dead then E.stop() return end
 			E.msg(good and played and ("Playing "..item.name..".") or "This emote could not play on your character.")
 		end)
 		return true
@@ -1320,21 +1415,36 @@ NAmanage.InitEmotePicker = function()
 		cleanSet = E.copySet, capture = E.capture, restoreSet = E.useSet,
 		bind = function() if player.Character then E.bindChar(player.Character) end end,
 		recommend = function(item) return SafeGetService("AvatarEditorService"):GetRecommendedAssetsAsync(Enum.AvatarAssetType.EmoteAnimation, item and item.id or 0) end,
-		combos = { { name = "Dance wheel", query = "dance" }, { name = "Greetings", query = "wave" }, { name = "My favorites", favorites = true } },
+		combos = {
+			{ name = "Dance wheel", icon = "music", fallback = "music-note", query = "dance" },
+			{ name = "Greetings", icon = "hand", fallback = "square-face-waving-hand", query = "wave" },
+			{ name = "My favorites", icon = "star", favorites = true },
+		},
 		combo = E.combo,
 		filter = function() return "Emotes" end,
 		params = function(params) params.AssetTypes = { Enum.AvatarAssetType.EmoteAnimation } end,
 		item = E.item,
 		choose = function(i) E.slot = i E.refresh() end,
-		actions = { E.play, E.setSlot, E.wheel, function() E.cancel("Play") E.stop() E.apply() E.msg("Stopped.") end, E.clearSlot, E.restore },
+		actions = {
+			{ E.play, "play" },
+			{ E.setSlot, "list-plus", "circle-plus" },
+			{ E.wheel, "chart-pie", "grid" },
+			{ function() E.stop() E.apply() E.msg("Stopped.") end, "square", "square-corner-line" },
+			{ E.clearSlot, "list-minus", "minus" },
+			{ E.restore, "rotate-ccw", "tilt" },
+		},
 	})
 	E.destroy = function()
 		if E.dead then return end
-		E.dead = true E.req += 1 E.draw += 1
+		E.dead = true
+		E.req += 1
+		E.draw += 1
+		E.jobs.Query, E.jobs.Combo, E.jobs.Play, E.jobs.Char = nil, nil, nil, nil
+		for key in E.jobs do E.cancel(key) end
 		E.stop()
-		for key in E.jobs do if key ~= "Query" and key ~= "Combo" then E.cancel(key) end end
-		if E.desc and E.desc.Parent and E.baseMap then
-			pcall(function() E.desc:SetEmotes(E.baseMap) E.desc:SetEquippedEmotes(E.baseEq) end)
+		if E.descChanged and E.desc and E.desc.Parent and E.baseMap then
+			pcall(E.desc.SetEmotes, E.desc, E.baseMap)
+			pcall(E.desc.SetEquippedEmotes, E.desc, E.baseEq)
 		end
 		if E.coreWas ~= nil then pcall(Starter.SetCoreGuiEnabled, Starter, Enum.CoreGuiType.EmotesMenu, E.coreWas) end
 		E.unbindUI()
@@ -1349,7 +1459,7 @@ NAmanage.InitEmotePicker = function()
 	E.on("Life", player.CharacterAdded, function(char) if E.activated or E.auto and next(E.over) then E.bindChar(char) end end)
 	E.on("Life", player.CharacterAppearanceLoaded, function(char) if E.activated or E.auto and next(E.over) then E.bindChar(char) end end)
 	E.on("Life", player.CharacterRemoving, function(char)
-		if E.char == char then E.cancel("Char") E.cancel("Play") E.stop() E.clean("Hum") E.hum, E.desc, E.char = nil, nil, nil end
+		if E.char == char then E.cancel("Char") E.stop() E.clean("Hum") E.hum, E.desc, E.char = nil, nil, nil end
 	end)
 	E.on("Life", NAStuff.NASCREENGUI.Destroying, E.destroy)
 	E.life = { Connected = true, Disconnect = function(self) self.Connected = false E.destroy() end }

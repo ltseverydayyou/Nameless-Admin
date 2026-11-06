@@ -193,6 +193,7 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 	title = dropdown:FindFirstChild("Title")
 	selected = dropdown:FindFirstChild("Selected")
 	toggle = dropdown:FindFirstChild("Toggle")
+	if toggle and toggle:IsA("ImageButton") then NAmanage.SetImageIcon(toggle, "chevron-down") end
 	local interact = dropdown:FindFirstChild("Interact")
 	local list = dropdown:FindFirstChild("List")
 	local listLayout = list and list:FindFirstChildWhichIsA("UIListLayout")
@@ -759,14 +760,16 @@ NAmanage.MenuScroll_UpdateHint=function(app)
 	if not visible then return end
 	local arrow
 	if pos >= maxPos - 1 then
-		arrow = horiz and "←" or "↑"
+		arrow = horiz and "arrow-left" or "arrow-up"
 	elseif pos > 1 then
-		arrow = horiz and "↔" or "↕"
+		arrow = horiz and "move-horizontal" or "move-vertical"
 	else
-		arrow = horiz and "→" or "↓"
+		arrow = horiz and "arrow-right" or "arrow-down"
 	end
-	const text = "Scroll "..arrow
-	if hint.Text ~= text then hint.Text = text end
+	if app.hintIcon ~= arrow then
+		app.hintIcon = arrow
+		NAmanage.SetIcon(hint, arrow, {text = "Scroll"})
+	end
 end
 
 NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
@@ -774,6 +777,7 @@ NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
 	if app.hint then app.hint:Destroy() end
 	const hint = InstanceNew("TextButton", parent)
 	app.hint = hint
+	app.hintIcon = nil
 	hint.Name = "ScrollHint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, 0)
@@ -784,7 +788,7 @@ NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
 	hint.Font = Enum.Font.GothamMedium
 	hint.TextSize = 11
 	hint.TextColor3 = Color3.fromRGB(230, 230, 240)
-	hint.Text = "Scroll ↓"
+	hint.Text = "Scroll"
 	hint.Visible = false
 	hint.ZIndex = z
 	MouseButtonFix(hint, function()
@@ -1036,7 +1040,7 @@ NAmanage.Topbar_AnimateIcon=function(iconText)
 	const ti=TweenInfo.new(0.1,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
 	const ti2=TweenInfo.new(0.1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
 	NAmanage.Topbar_PlayTween("icon_shrink",TopBarApp.icon,ti,{TextSize=0}).Completed:Wait()
-	TopBarApp.icon.Text=iconText or ""
+	NAmanage.SetIcon(TopBarApp.icon, iconText)
 	TopBarApp.icon.TextSize=0
 	NAmanage.Topbar_PlayTween("icon_grow",TopBarApp.icon,ti2,{TextSize=24})
 end
@@ -1065,12 +1069,12 @@ NAmanage.Topbar_UpdateToggleVisual=function(open, opts)
 		if TopBarApp.tGlass then NAmanage.Topbar_PlayTween("tglass_bg",TopBarApp.tGlass,ti,{BackgroundTransparency=bgTarget}) end
 		if TopBarApp.tStroke then NAmanage.Topbar_PlayTween("tglass_stroke",TopBarApp.tStroke,ti,{Transparency=strokeT}) end
 	end
-	const CLOSED_ICON="three-bars-horizontal"
-	const OPENED_ICON="twitter"
+	const CLOSED_ICON="menu"
+	const OPENED_ICON="x"
 	if not opts.skipIcon then
 		if opts.instant == true then
 			if TopBarApp.icon then
-				TopBarApp.icon.Text = open and OPENED_ICON or CLOSED_ICON
+				NAmanage.SetIcon(TopBarApp.icon, open and OPENED_ICON or CLOSED_ICON)
 				TopBarApp.icon.TextSize = 24
 			end
 		elseif open then
@@ -1156,23 +1160,6 @@ NAmanage.Topbar_Toggle=function()
 	NAmanage.Topbar_SetOpen(not TopBarApp.isOpen)
 end
 
-NAmanage.Topbar_ButtonIconFont = function(active)
-	const path = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-	const weight = active and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-	const cache = type(NAStuff.BuilderIconFontCache) == "table" and NAStuff.BuilderIconFontCache or {}
-	NAStuff.BuilderIconFontCache = cache
-	const key = path.."|"..tostring(weight)
-	if cache[key] then
-		return cache[key]
-	end
-	local ok, font = pcall(Font.new, path, weight, Enum.FontStyle.Normal)
-	if ok and font then
-		cache[key] = font
-		return font
-	end
-	return TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
-end
-
 NAmanage.Topbar_DefFrame = function(def)
 	if type(def) ~= "table" then
 		return nil
@@ -1233,17 +1220,9 @@ NAmanage.Topbar_UpdateButtonVisuals = function(opts)
 		const def = TopBarApp.childDefs and TopBarApp.childDefs[btn]
 		const active = NAmanage.Topbar_ButtonActive(def)
 		if typeof(icon) == "Instance" then
-			if opts.skipFont ~= true then
-				const font = NAmanage.Topbar_ButtonIconFont(active)
-				if font then
-					pcall(function()
-						icon.FontFace = font
-					end)
-				end
-			end
-			pcall(function()
-				icon.TextTransparency = active and 0 or 0.08
-			end)
+			const alpha = active and 0 or 0.08
+			if icon.TextTransparency ~= alpha then icon.TextTransparency = alpha end
+			NAmanage.SetIconBold(icon, active)
 		end
 		const bg = TopBarApp.childBacks and TopBarApp.childBacks[btn]
 		if typeof(bg) == "Instance" then
@@ -1280,22 +1259,6 @@ NAmanage.Topbar_WatchButtonState = function(def)
 	end)
 end
 
-NAmanage.SideSwipe_ButtonIconFont = function(active)
-	if NAmanage.Topbar_ButtonIconFont then
-		const font = NAmanage.Topbar_ButtonIconFont(active)
-		if font then
-			return font
-		end
-	end
-	const path = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-	const weight = active and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-	local ok, font = pcall(Font.new, path, weight, Enum.FontStyle.Normal)
-	if ok and font then
-		return font
-	end
-	return TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
-end
-
 NAmanage.SideSwipe_ButtonActive = function(def)
 	if NAmanage.Topbar_ButtonActive then
 		return NAmanage.Topbar_ButtonActive(def) == true
@@ -1315,17 +1278,9 @@ NAmanage.SideSwipe_UpdateButtonVisuals = function(opts)
 		const def = SideSwipeApp.childDefs and SideSwipeApp.childDefs[btn]
 		const active = NAmanage.SideSwipe_ButtonActive(def)
 		if typeof(icon) == "Instance" then
-			if opts.skipFont ~= true then
-				const font = NAmanage.SideSwipe_ButtonIconFont(active)
-				if font then
-					pcall(function()
-						icon.FontFace = font
-					end)
-				end
-			end
-			pcall(function()
-				icon.TextTransparency = active and 0 or 0.08
-			end)
+			const alpha = active and 0 or 0.08
+			if icon.TextTransparency ~= alpha then icon.TextTransparency = alpha end
+			NAmanage.SetIconBold(icon, active)
 		end
 		const bg = SideSwipeApp.childBacks and SideSwipeApp.childBacks[btn]
 		if typeof(bg) == "Instance" then
@@ -1454,18 +1409,7 @@ NAmanage.Topbar_Rebuild=function(opts)
 		ic.Size=UDim2.new(0.65,0,0.65,0)
 		ic.Position=UDim2.new(0.5,0,0.5,0)
 		ic.AnchorPoint=Vector2.new(0.5,0.5)
-		local iconFont = nil
-		if opts.skipFont == true then
-			iconFont = TopBarApp.icon and TopBarApp.icon.FontFace or nil
-		else
-			iconFont = NAmanage.Topbar_ButtonIconFont(false) or TopBarApp.icon.FontFace
-		end
-		if iconFont then
-			ic.FontFace=iconFont
-		else
-			ic.Font=Enum.Font.GothamBold
-		end
-		ic.Text=def.icon or def.name or ""
+		NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
 		ic.TextColor3=Color3.new(1,1,1)
 		ic.TextScaled=false
 		ic.TextSize=24
@@ -1750,7 +1694,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAgui.commands()
 			end
 		end},
-		{name="chatlogs",icon="speech-bubble-align-center",activeFrame="chatLogsFrame",func=function()
+		{name="chatlogs",icon="message-square-text",fallback="speech-bubble-align-center",activeFrame="chatLogsFrame",func=function()
 			if NAUIMANAGER.chatLogsFrame then
 				NAgui.toggleWindow(NAUIMANAGER.chatLogsFrame)
 			end
@@ -1768,7 +1712,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAgui.setWindowVisible(frame, true)
 			end
 		end},
-		{name="console",icon="pencil-square",activeFrame="NAconsoleFrame",func=function()
+		{name="console",icon="terminal",fallback="pencil-square",activeFrame="NAconsoleFrame",func=function()
 			if NAUIMANAGER.NAconsoleFrame then
 				NAgui.toggleWindow(NAUIMANAGER.NAconsoleFrame)
 			end
@@ -1805,13 +1749,13 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAgui.plugins()
 			end
 		end},
-		{name="emotes",icon="square-face-waving-hand",activeFrame="EmotePickerFrame",func=function()
+		{name="emotes",icon="smile",fallback="square-face-waving-hand",activeFrame="EmotePickerFrame",func=function()
 			if NAmanage.OpenEmotePicker then NAmanage.OpenEmotePicker() end
 		end},
-		{name="animations",icon="person-walking",activeFrame="AnimationPickerFrame",func=function()
+		{name="animations",icon="clapperboard",fallback="person-walking",activeFrame="AnimationPickerFrame",func=function()
 			if NAmanage.OpenAnimationPicker then NAmanage.OpenAnimationPicker() end
 		end},
-		{name="bindd",icon="hammer-code",activeFrame="BindersFrame",func=function()
+		{name="bindd",icon="link-2",fallback="hammer-code",activeFrame="BindersFrame",func=function()
 			if NAUIMANAGER.BindersFrame then
 				NAgui.toggleWindow(NAUIMANAGER.BindersFrame)
 			end
@@ -1830,7 +1774,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Purchase UI unavailable.", 3, "Purchases")
 			end
 		end},
-		{name="scripthub",icon="cloud",activeFrame="ScriptHubFrame",func=function()
+		{name="scripthub",icon="folder-code",fallback="cloud",activeFrame="ScriptHubFrame",func=function()
 			if NAmanage and NAmanage.ScriptHub_Toggle then
 				NAmanage.ScriptHub_Toggle()
 			else
@@ -1844,19 +1788,19 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Subplace Viewer UI unavailable.", 3, "Subplace Viewer")
 			end
 		end},
-		{name="recorder",icon="frame-record",activeFrame="ActionRecorderFrame",func=function()
+		{name="recorder",icon="circle-dot",fallback="frame-record",activeFrame="ActionRecorderFrame",func=function()
 			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("ActionRecorder") end
 		end},
-		{name="interactions",icon="cursor",activeFrame="InteractionBrowserFrame",func=function()
+		{name="interactions",icon="mouse-pointer-click",fallback="cursor",activeFrame="InteractionBrowserFrame",func=function()
 			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("InteractionBrowser") end
 		end},
-		{name="profiles",icon="gear",activeFrame="GameProfilesFrame",func=function()
+		{name="profiles",icon="folder-cog",fallback="gear",activeFrame="GameProfilesFrame",func=function()
 			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("GameProfiles") end
 		end},
-		{name="assets",icon="image-stacked",activeFrame="AssetBrowserFrame",func=function()
+		{name="assets",icon="package-search",fallback="image-stacked",activeFrame="AssetBrowserFrame",func=function()
 			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("AssetBrowser") end
 		end},
-		{name="serverlist",icon="grid",activeFrame="ServerListFrame",func=function()
+		{name="serverlist",icon="server",fallback="grid",activeFrame="ServerListFrame",func=function()
 			if NAmanage and NAmanage.ServerList_Toggle then
 				NAmanage.ServerList_Toggle()
 			else
@@ -1987,8 +1931,7 @@ NAmanage.Topbar_Init=function(opts)
 		TopBarApp.icon.ZIndex=112
 		const startupLite = type(NAmanage.IsStartupBuilding) == "function" and NAmanage.IsStartupBuilding()
 		NAmanage.MarkExternalLagProbe("topbar_icon_font_start")
-		TopBarApp.icon.FontFace=Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json",Enum.FontWeight.Bold,Enum.FontStyle.Normal)
-		TopBarApp.icon.Text = "three-bars-horizontal"
+		NAmanage.SetIcon(TopBarApp.icon, "menu")
 		NAmanage.MarkExternalLagProbe("topbar_icon_font_done")
 		TopBarApp.icon.TextColor3=Color3.new(1,1,1)
 		TopBarApp.icon.TextScaled=false
@@ -2296,24 +2239,7 @@ NAmanage.SideSwipe_Rebuild=function(opts)
 		ic.Size = UDim2.new(0.65, 0, 0.65, 0)
 		ic.Position = UDim2.new(0.5, 0, 0.5, 0)
 		ic.AnchorPoint = Vector2.new(0.5, 0.5)
-		local iconFont = nil
-		if opts.skipFont == true then
-			iconFont = TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
-		else
-			iconFont = (NAmanage.SideSwipe_ButtonIconFont and NAmanage.SideSwipe_ButtonIconFont(false)) or (TopBarApp.icon and TopBarApp.icon.FontFace)
-			if not iconFont then
-				local okFont, fallbackFont = pcall(Font.new, "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				if okFont then
-					iconFont = fallbackFont
-				end
-			end
-		end
-		if iconFont then
-			ic.FontFace = iconFont
-		else
-			ic.Font = Enum.Font.GothamBold
-		end
-		ic.Text = def.icon or def.name or ""
+		NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
 		ic.TextColor3 = Color3.new(1,1,1)
 		ic.TextScaled = false
 		ic.TextSize = 24
@@ -2715,11 +2641,9 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	}
 
 	const function setGlyph()
-		pcall(function()
-			const iconWeight = maximized and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-			button.FontFace = Font.new(BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", iconWeight, Enum.FontStyle.Normal)
-			button.Text = "square-corner-line"
-		end)
+		if button:IsA("TextButton") then
+			NAmanage.SetIcon(button, maximized and "minimize-2" or "square", {bold = maximized})
+		end
 	end
 	const function saveRestoreGeometry()
 		const position = menu.Position

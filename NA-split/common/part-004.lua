@@ -1744,6 +1744,7 @@ NAmanage.uiRun = NAmanage.uiRun or function(force)
 		NAStuff.uiErr = tostring(res)
 		return false, res
 	end
+	NAmanage.BindUIIcons(res)
 	if NAStuff.uiCacheSaved ~= true then
 		NAStuff.uiCacheSaved = NAAssetsLoading.writeCachedScript(NAAssetsLoading.uiModuleKey(NAStuff.uiSrcUrl), NAStuff.uiSrcUrl, NAStuff.uiSrc)
 	end
@@ -1876,6 +1877,7 @@ end)
 NAAssetsLoading.startStartupFetch("nastuff", function()
 	return NAAssetsLoading.fetchNAStuffJson(NAAssetsLoading.githubTimeoutSeconds or 5)
 end)
+NAAssetsLoading.startStartupFetch("lucide", NAmanage.LoadIconAtlas)
 NAAssetsLoading.startStartupFetch("ui", function()
 	if type(opt.NAUILOADER) ~= "string" or opt.NAUILOADER == "" then
 		return false, nil, "missing UI loader url"

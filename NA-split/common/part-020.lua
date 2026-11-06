@@ -129,17 +129,8 @@ NAmanage.ScriptHub_LoadImage = function(imageLabel, url)
 end
 
 NAmanage.ScriptHub_SetActionText = function(button, text, iconName)
-	if not button then
-		return
-	end
-	if type(iconName) == "string" and iconName ~= "" then
-		const iconFont = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-		button.RichText = true
-		button.Text = Format('<font family="%s">%s</font>  %s', iconFont, iconName, tostring(text or ""))
-	else
-		button.RichText = false
-		button.Text = tostring(text or "")
-	end
+	if not button then return end
+	NAmanage.SetIcon(button, iconName, {text = tostring(text or "")})
 end
 
 NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background, iconName)
@@ -1735,6 +1726,7 @@ do
 				title.TextXAlignment = Enum.TextXAlignment.Center
 				title.Position = UDim2.new(0, 0, 0, 0)
 				title.Size = UDim2.new(1, 0, 1, 0)
+				if title.TextSize ~= 24 then title.TextSize = 24 end
 			end
 		else
 			button.Size = UDim2.new(1, -12, 0, 34)
@@ -2089,8 +2081,6 @@ do
 	layoutState.Apply({ resetCanvas = false })
 end
 
-BUILDER_ICON_FONT_PATH = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-
 originalIO.escapeRichTextText = function(text)
 	text = tostring(text or "");
 	if text == "" then
@@ -2098,89 +2088,10 @@ originalIO.escapeRichTextText = function(text)
 	end;
 	return ((text:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;");
 end;
-originalIO.colorValueToHex = function(color)
-	if typeof(color) == "Color3" then
-		const r = math.clamp(math.floor(color.R * 255 + 0.5), 0, 255);
-		const g = math.clamp(math.floor(color.G * 255 + 0.5), 0, 255);
-		const b = math.clamp(math.floor(color.B * 255 + 0.5), 0, 255);
-		return Format("#%02X%02X%02X", r, g, b);
-	elseif type(color) == "string" and color ~= "" then
-		return color;
-	end;
-	return nil;
-end;
-originalIO.resolveTabIconMarkup = function(iconOption, opts)
-	if iconOption == nil then
-		return nil;
-	end;
-	opts = opts or {};
-	const isActive = opts.isActive == true;
-	const defaultColor = opts.defaultColor;
-	local name = iconOption;
-	local gap;
-	local tint;
-	local stateBold;
-	if type(iconOption) == "table" then
-		name = iconOption.icon or iconOption.name or iconOption[1];
-		gap = iconOption.gap or iconOption.spacing;
-		if iconOption.color or iconOption.tint then
-			tint = iconOption.color or iconOption.tint;
-		end;
-		if isActive and iconOption.activeBold ~= nil then
-			stateBold = iconOption.activeBold;
-		elseif not isActive and iconOption.inactiveBold ~= nil then
-			stateBold = iconOption.inactiveBold;
-		elseif isActive and iconOption.activeFilled ~= nil then
-			stateBold = iconOption.activeFilled;
-		elseif not isActive and iconOption.inactiveFilled ~= nil then
-			stateBold = iconOption.inactiveFilled;
-		end;
-		if stateBold == nil then
-			if iconOption.bold ~= nil then
-				stateBold = iconOption.bold;
-			elseif iconOption.filled ~= nil then
-				stateBold = iconOption.filled;
-			elseif iconOption.weight == "bold" or iconOption.variant == "filled" then
-				stateBold = true;
-			end;
-		end;
-	end;
-	if type(name) ~= "string" then
-		return nil;
-	end;
-	const trimmed = name:match("^%s*(.-)%s*$");
-	if not trimmed or trimmed == "" then
-		return nil;
-	end;
-	local glyph = trimmed:gsub("%s+", "");
-	glyph = originalIO.escapeRichTextText(glyph);
-	if glyph == "" then
-		return nil;
-	end;
-	if stateBold == nil then
-		stateBold = isActive;
-	end;
-	if stateBold then
-		glyph = "<b>" .. glyph .. "</b>";
-	end;
-	local markup = Format("<font family=\"%s\">%s</font>", BUILDER_ICON_FONT_PATH, glyph);
-	const colorHex = originalIO.colorValueToHex(tint or defaultColor);
-	if colorHex then
-		markup = Format("<font color=\"%s\">%s</font>", colorHex, markup);
-	end;
-	local iconGap = " ";
-	if type(gap) == "number" and gap > 0 then
-		iconGap = string.rep(" ", math.clamp(math.floor(gap + 0.5), 1, 8));
-	elseif type(gap) == "string" and gap ~= "" then
-		iconGap = gap;
-	end;
-	return markup, iconGap;
-end;
-originalIO.composeTabTitleText = function(info, opts)
+originalIO.composeTabTitleText = function(info)
 	if not info then
 		return "";
 	end;
-	opts = opts or {};
 	local rawTitle = nil;
 	const translator = NAStuff and NAStuff.ChatTranslator;
 	const settingsLang = translator and translator.settingsTarget;
@@ -2200,48 +2111,35 @@ originalIO.composeTabTitleText = function(info, opts)
 	if safeDisplay == "" and info.name and info.name ~= rawTitle then
 		safeDisplay = originalIO.escapeRichTextText(info.name);
 	end;
-	local iconMarkup, iconGap = originalIO.resolveTabIconMarkup(info.textIcon, {
-		isActive = opts.isActive,
-		defaultColor = opts.defaultColor
-	});
-	const iconOnly = opts.iconOnly == true
-		or (NAmanage and NAmanage.SettingsTabLayout and type(NAmanage.SettingsTabLayout.IsCompact) == "function" and NAmanage.SettingsTabLayout.IsCompact());
-	if iconOnly then
-		if iconMarkup then
-			return iconMarkup;
-		end;
-		const fallback = tostring(rawTitle or info.name or "?"):match("^%s*(.)") or "?";
-		return originalIO.escapeRichTextText(fallback);
-	end;
-	if iconMarkup then
-		return iconMarkup .. (iconGap or " ") .. safeDisplay;
-	end;
 	return safeDisplay;
 end;
 originalIO.applyTabDisplayText = function(info, opts)
-	if not info or (not info.button) then
-		return;
-	end;
-	opts = opts or {};
-	const title = info.button:FindFirstChild("Title");
-	if not title then
-		return;
-	end;
-	if title.RichText ~= true then
-		title.RichText = true;
-	end;
-	local isActive = opts.isActive;
-	if isActive == nil then
-		isActive = info._isActive;
-	end;
-	local defaultColor = opts.defaultColor;
-	if defaultColor == nil then
-		defaultColor = NAUISTROKER or DEFAULT_UI_STROKE_COLOR;
-	end;
-	title.Text = originalIO.composeTabTitleText(info, {
-		isActive = isActive,
-		defaultColor = defaultColor
-	});
+	if not info or not info.button then return end
+	opts = opts or {}
+	const title = info.button:FindFirstChild("Title")
+	if not title then return end
+	title.RichText = true
+	local active = opts.isActive
+	if active == nil then active = info._isActive end
+	local name, tint = info.textIcon, nil
+	if type(name) == "table" then
+		tint = name.color or name.tint
+		name = name.icon or name.name or name[1]
+	end
+	tint = tint or opts.defaultColor or NAUISTROKER or DEFAULT_UI_STROKE_COLOR
+	if type(tint) == "string" then
+		const ok, color = pcall(Color3.fromHex, tint)
+		tint = ok and color or nil
+	end
+	const compact = opts.iconOnly == true or (NAmanage.SettingsTabLayout and NAmanage.SettingsTabLayout.IsCompact())
+	const display = originalIO.composeTabTitleText(info)
+	NAmanage.SetIcon(title, name or "layers", {
+		text = not compact and display or nil,
+		label = display:match("^%s*(.)") or "?",
+		color = tint,
+		bold = active == true,
+		alpha = active and 0 or 0.08,
+	})
 end;
 NAStuff.tabsLayout = TabManager.holder and (TabManager.holder:FindFirstChildWhichIsA("UIListLayout") or TabManager.holder:FindFirstChildWhichIsA("UIGridLayout"));
 if NAStuff.tabsLayout and NAStuff.tabsLayout.SortOrder ~= Enum.SortOrder.LayoutOrder then

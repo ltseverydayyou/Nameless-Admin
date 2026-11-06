@@ -906,10 +906,9 @@ originalIO.runNACHAT=function()
 				settingsBtn.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
 				settingsBtn.BackgroundTransparency = 0.12
 				settingsBtn.BorderSizePixel = 0
-				settingsBtn.Text = "gear"
+				NAmanage.SetIcon(settingsBtn, "settings")
 				settingsBtn.TextSize = 16
 				settingsBtn.TextColor3 = Color3.fromRGB(232, 234, 242)
-				settingsBtn.FontFace = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
 				settingsBtn.AutoButtonColor = false
 				settingsBtn.ZIndex = 290
 				local c = InstanceNew("UICorner", settingsBtn)

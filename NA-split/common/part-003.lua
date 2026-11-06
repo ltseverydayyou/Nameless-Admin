@@ -151,6 +151,285 @@ NAmanage.getNAImageAsset = NAmanage.getNAImageAsset or function(keyOrFile, fallb
 	return fallback
 end
 
+do
+	const core = {
+		"activity", "arrow-down", "arrow-down-to-line", "arrow-left", "arrow-right",
+		"arrow-up", "bell", "book-open", "bookmark", "box",
+		"check", "chevron-down", "chevron-left", "chevron-right", "chevron-up",
+		"circle-help", "cloud", "code", "compass", "copy",
+		"crosshair", "database", "external-link", "file-text", "flag",
+		"footprints", "gamepad-2", "globe", "grid-2x2", "hand",
+		"history", "images", "info", "keyboard", "layers",
+		"link", "list", "log-in", "map-pin", "maximize-2",
+		"menu", "message-circle", "messages-square", "minus", "minimize-2",
+		"mouse-pointer-2", "music", "notebook-pen", "paintbrush", "pause",
+		"play", "plus", "puzzle", "save", "scan-line",
+		"search", "server", "settings", "shield-check", "shopping-cart",
+		"sliders-horizontal", "square", "square-pen", "star", "terminal",
+		"trash-2", "user-round", "volume-2", "wrench", "x",
+		"zap", "ellipsis", "move-horizontal", "move-vertical",
+	}
+	const aliases = {
+		["arrow-medium-down"] = "arrow-down", ["arrow-medium-left"] = "arrow-left",
+		["arrow-medium-right"] = "arrow-right", ["arrow-medium-up"] = "arrow-up",
+		["bullet-flying"] = "play", ["chain-link"] = "link", ["circle-i"] = "info",
+		["circle-person"] = "user-round", crosshairs = "crosshair", ["cube-vertexes"] = "box",
+		["floppy-disk"] = "save", ["frame-record"] = "scan-line",
+		gear = "settings", ["globe-detailed"] = "globe", grid = "grid-2x2",
+		["hammer-code"] = "wrench", ["image-stacked"] = "images", ["list-bulleted"] = "list",
+		["location-pin"] = "map-pin", ["music-note"] = "music", nebula = "puzzle",
+		["pencil-square"] = "square-pen", ["person-teleport"] = "log-in", ["person-walking"] = "footprints",
+		["speech-bubble-align-center"] = "message-circle", ["square-corner-line"] = "square",
+		["square-face-waving-hand"] = "hand", ["three-bars-horizontal"] = "menu",
+		["three-ring-note"] = "notebook-pen", ["three-sliders-horizontal"] = "sliders-horizontal",
+		tilt = "history", ["two-makeup-brushes"] = "paintbrush", ["we-chat"] = "messages-square",
+		["xbox-a"] = "keyboard",
+	}
+	const legacy = {
+		menu = "three-bars-horizontal", settings = "gear", square = "square-corner-line",
+		["minimize-2"] = "square-corner-line", ["map-pin"] = "location-pin",
+		["arrow-down"] = "arrow-medium-down", ["arrow-left"] = "arrow-medium-left",
+		["arrow-right"] = "arrow-medium-right", ["arrow-up"] = "arrow-medium-up",
+		["move-horizontal"] = "arrow-medium-right", ["move-vertical"] = "arrow-medium-down",
+		["chevron-left"] = "arrow-medium-left", ["chevron-right"] = "arrow-medium-right",
+		["chevron-down"] = "arrow-medium-down", ["chevron-up"] = "arrow-medium-up",
+		layers = "grid", search = "magnifying-glass", play = "triangle-right", pause = "pause-large",
+	}
+	const family = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
+	const regular = Font.new(family, Enum.FontWeight.Regular)
+	const bold = Font.new(family, Enum.FontWeight.Bold)
+	const tile = 48
+	const size = Vector2.new(tile, tile)
+	const version = "1.70.0"
+	const binds = setmetatable({}, { __mode = "k" })
+	const pages, loading, icons = {}, {}, {}
+	const spacer = "\u{2002}\u{2002}\u{2009}"
+	const supported = FileSupport and type(getcustomasset) == "function"
+	local catalogReady = false
+
+	const function put(name, i, cols, page)
+		icons[name] = { page = page, offset = Vector2.new((i - 1) % cols * tile, math.floor((i - 1) / cols) * tile) }
+	end
+	for i, name in core do put(name, i, 8, 0) end
+
+	const function escape(text)
+		return ((text:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;")
+	end
+	const function sync(obj, rec)
+		const img = rec.img
+		if not img or not img.Visible then return end
+		const len = obj.TextSize
+		local dim = UDim2.fromOffset(len, len)
+		const bounds = obj.AbsoluteSize
+		if rec.text ~= nil and obj.TextScaled and bounds.X > 0 and bounds.Y > 0 then
+			const px = math.min(obj.TextBounds.Y * 0.8, bounds.Y * 0.7)
+			if px > 0 then dim = UDim2.fromScale(px / bounds.X, px / bounds.Y) end
+		end
+		if img.Size ~= dim then img.Size = dim end
+		if img.ZIndex ~= obj.ZIndex then img.ZIndex = obj.ZIndex end
+		const tint = rec.color or obj.TextColor3
+		if img.ImageColor3 ~= tint then img.ImageColor3 = tint end
+		const alpha = math.max(obj.TextTransparency, rec.alpha)
+		if img.ImageTransparency ~= alpha then img.ImageTransparency = alpha end
+		local x = 0.5
+		if rec.text ~= nil then
+			const span = math.clamp(obj.TextBounds.X / math.max(1, bounds.X), 0, 1)
+			const align = obj.TextXAlignment
+			x = align == Enum.TextXAlignment.Left and 0 or align == Enum.TextXAlignment.Right and 1 - span or (1 - span) * 0.5
+		end
+		const pos = UDim2.fromScale(x, 0.5)
+		const anchor = Vector2.new(rec.text ~= nil and 0 or 0.5, 0.5)
+		if img.Position ~= pos then img.Position = pos end
+		if img.AnchorPoint ~= anchor then img.AnchorPoint = anchor end
+	end
+
+	const function draw(obj, rec)
+		const icon = icons[rec.name]
+		const asset = icon and pages[icon.page]
+		if rec.native then
+			if asset then
+				obj.ImageRectSize = size
+				obj.ImageRectOffset = icon.offset
+				obj.Image = asset
+			end
+			return
+		end
+		local text = rec.text or rec.label or ""
+		local font, rich = rec.font, rec.rich
+		if asset then
+			text = rec.text ~= nil and (spacer..rec.text) or ""
+			if not rec.img then
+				local img = obj:FindFirstChild("NAIconImage")
+				if not (img and img:IsA("ImageLabel")) then img = InstanceNew("ImageLabel", obj) end
+				img.Name = "NAIconImage"
+				img.BackgroundTransparency = 1
+				img.BorderSizePixel = 0
+				img.Active = false
+				img.Selectable = false
+				img.ImageRectSize = size
+				rec.img = img
+				for _, prop in {"TextSize", "TextColor3", "TextTransparency", "TextBounds", "TextXAlignment", "AbsoluteSize", "ZIndex"} do
+					obj:GetPropertyChangedSignal(prop):Connect(function() sync(obj, rec) end)
+				end
+			end
+			if rec.img.Image ~= asset then rec.img.Image = asset end
+			if rec.img.ImageRectOffset ~= icon.offset then rec.img.ImageRectOffset = icon.offset end
+		elseif rec.fallback then
+			if rec.text ~= nil then
+				const glyph = escape(rec.fallback)
+				local tag = '<font family="'..family..'">'..(rec.bold and ("<b>"..glyph.."</b>") or glyph).."</font>"
+				if rec.color then tag = '<font color="#'..rec.color:ToHex()..'">'..tag.."</font>" end
+				text = tag.."  "..(rec.rich and rec.text or escape(rec.text))
+				rich = true
+			else
+				text = rec.fallback
+				font = rec.bold and bold or regular
+			end
+		end
+		if rec.img and rec.img.Visible ~= (asset ~= nil and asset ~= false) then rec.img.Visible = asset and true or false end
+		if obj.FontFace ~= font then obj.FontFace = font end
+		if obj.RichText ~= rich then obj.RichText = rich end
+		if obj.Text ~= text then obj.Text = text end
+		sync(obj, rec)
+	end
+
+	const function fetch(file, valid)
+		const dir = NAfiles.NAASSETSFILEPATH.."/Lucide-"..version
+		const path = dir.."/"..file
+		local ok, data = NAmanage.safeReadFile(path)
+		if not ok or not valid(data) then
+			ok, data = NAmanage.HttpGet(NAmanage.getNAImageAssetSourceUrl("Lucide/"..version.."/"..file), {timeout = 6, maxAttempts = 1})
+			if not ok or not valid(data) or NAStuff._unloading then return nil end
+			NAmanage.safeMakeFolder(NAfiles.NAASSETSFILEPATH)
+			NAmanage.safeMakeFolder(dir)
+			if not NAmanage.safeWriteFile(path, data) then return nil end
+		end
+		return path, data
+	end
+
+	const function queuePage(page)
+		if not supported or pages[page] ~= nil or loading[page] then return end
+		loading[page] = true
+		Spawn(function()
+			const file = page == 0 and "core.png" or ("page-%02d.png"):format(page)
+			const path = fetch(file, function(data)
+				return type(data) == "string" and #data > 24 and data:sub(1, 8) == "\137PNG\r\n\26\n"
+			end)
+			local asset
+			if path then
+				const ok, value = pcall(getcustomasset, path)
+				if ok and type(value) == "string" and value ~= "" then asset = value end
+			end
+			pages[page], loading[page] = asset or false, nil
+			if not asset or NAStuff._unloading then return end
+			for obj, rec in binds do
+				const icon = icons[rec.name]
+				if icon and icon.page == page then pcall(draw, obj, rec) end
+			end
+		end)
+	end
+
+	const function bind(obj, name, native)
+		const key = type(name) == "string" and name:lower():match("^%s*(.-)%s*$") or ""
+		local rec = binds[obj]
+		if not rec then
+			rec = {native = native, font = not native and obj.FontFace or nil, rich = not native and obj.RichText or false}
+			binds[obj] = rec
+			obj.Destroying:Connect(function() binds[obj] = nil end)
+		end
+		rec.name = aliases[key] or key
+		const icon = icons[rec.name]
+		if icon then queuePage(icon.page) end
+		return rec, key
+	end
+
+	NAmanage.SetIcon = function(obj, name, opts)
+		opts = opts or {}
+		if (name == nil or name == "") and not binds[obj] then
+			obj.Text = opts.text or opts.label or ""
+			return
+		end
+		const rec, key = bind(obj, name, false)
+		rec.text, rec.label = opts.text, opts.label
+		rec.color = typeof(opts.color) == "Color3" and opts.color or nil
+		rec.alpha = opts.alpha or 0
+		rec.bold = opts.bold == true
+		rec.fallback = opts.fallback or (key ~= "" and (legacy[key] or key) or nil)
+		draw(obj, rec)
+	end
+	NAmanage.SetIconBold = function(obj, active)
+		const rec = binds[obj]
+		if not rec or rec.bold == active then return end
+		rec.bold = active
+		const icon = icons[rec.name]
+		if not icon or not pages[icon.page] then draw(obj, rec) end
+	end
+	NAmanage.GetIconText = function(obj)
+		const rec = binds[obj]
+		return rec and rec.text
+	end
+	NAmanage.SetIconText = function(obj, text)
+		const rec = binds[obj]
+		if not rec or rec.text == nil then return false end
+		rec.text = text
+		draw(obj, rec)
+		return true
+	end
+	NAmanage.SetImageIcon = function(img, name)
+		const rec = bind(img, name, true)
+		draw(img, rec)
+	end
+
+	NAmanage.BindUIIcons = function(gui)
+		for _, obj in gui:GetDescendants() do
+			if obj:IsA("TextButton") or obj:IsA("TextLabel") then
+				local name = obj:GetAttribute("NAIcon")
+				if not name and obj.FontFace.Family:find("BuilderIcons/BuilderIcons.json", 1, true) then name = obj.Text end
+				if type(name) == "string" and name ~= "" then NAmanage.SetIcon(obj, name) end
+			elseif obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
+				const name = obj:GetAttribute("NAIcon")
+				if type(name) == "string" and name ~= "" then NAmanage.SetImageIcon(obj, name) end
+			end
+		end
+	end
+
+	NAmanage.LoadIconAtlas = function()
+		if not supported then return false end
+		if pages[0] == false then pages[0] = nil end
+		queuePage(0)
+		if catalogReady then return true end
+		local data
+		fetch("catalog.json", function(raw)
+			if type(raw) ~= "string" or #raw > 100000 then return false end
+			const ok, js = NAmanage.safeJsonDecode(raw)
+			if not ok or type(js) ~= "table" or js.version ~= version or type(js.extra) ~= "table" or #js.extra > 3000 or type(js.core) ~= "table" or #js.core ~= #core then return false end
+			for i, name in core do
+				if js.core[i] ~= name then return false end
+			end
+			data = js
+			return true
+		end)
+		if not data or NAStuff._unloading then return false end
+		for i, name in data.extra do
+			if type(i) == "number" and i >= 1 and i <= #data.extra and type(name) == "string" and not icons[name] then
+				put(name, (i - 1) % 256 + 1, 16, math.floor((i - 1) / 256) + 1)
+			end
+		end
+		for name, target in type(data.aliases) == "table" and data.aliases or {} do
+			if type(name) == "string" and type(target) == "string" and not icons[name] then icons[name] = icons[target] end
+		end
+		catalogReady = true
+		for obj, rec in binds do
+			const icon = icons[rec.name]
+			if icon then
+				queuePage(icon.page)
+				if pages[icon.page] then pcall(draw, obj, rec) end
+			end
+		end
+		return true
+	end
+end
+
 NAmanage.initUIEditors=function(coreGui, HUI)
 	if not (coreGui and NAgui) then
 		return

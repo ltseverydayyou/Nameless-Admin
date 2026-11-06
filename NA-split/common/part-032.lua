@@ -69,15 +69,22 @@ NAmanage.InitAnimationPicker = function()
 	A.resume = function()
 		const animate = A.paused
 		A.paused = nil
-		if animate and animate.Parent then pcall(function() animate.Disabled = false end) end
+		if animate and animate.Parent and animate.Disabled then pcall(function() animate.Disabled = false end) end
 	end
-	A.restart = function()
-		A.cancel("Restart") A.resume()
+	A.restart = function(immediate)
+		if A.paused then
+			if immediate then A.cancel("Restart") A.resume() end
+			return
+		end
 		const animate = A.animate
 		if not animate or not animate.Parent or not animate:IsA("LocalScript") or animate.Disabled then return end
-		animate.Disabled = true
 		A.paused = animate
-		A.jobs.Restart = task.delay(0.04, function() A.jobs.Restart = nil A.resume() end)
+		animate.Disabled = true
+		if immediate then
+			A.resume()
+		else
+			A.jobs.Restart = task.delay(0.04, function() A.jobs.Restart = nil A.resume() end)
+		end
 	end
 	A.release = function(key)
 		const entry = A.owned[key]
@@ -92,7 +99,7 @@ NAmanage.InitAnimationPicker = function()
 		return changed
 	end
 	A.rig = function()
-		if not A.hum or not A.hum.Parent or not A.animate or not A.animate.Parent then return false, "Your character's Animate script is still loading." end
+		if A.dead or not A.hum or not A.hum.Parent or not A.animate or not A.animate.Parent then return false, "Your character's Animate script is still loading." end
 		if A.hum.RigType ~= Enum.HumanoidRigType.R15 then return false, "Catalog animation packs need an R15 character." end
 		if A.hum.Health <= 0 then return false, "Wait for your character to respawn." end
 		return true
@@ -309,8 +316,9 @@ NAmanage.InitAnimationPicker = function()
 			if btn.BackgroundColor3 ~= color then btn.BackgroundColor3 = color end
 			btn.Text = (names[key] or "All")..(A.over[key] and " •" or "")
 		end
-		A.body.Mode.Text = A.mode
-		A.actions[2].Text = A.target == "all" and "Apply all" or "Apply type"
+		const packs = A.mode == "Packs"
+		NAmanage.SetIcon(A.body.Mode, packs and "package" or "clapperboard", {text = A.mode, fallback = packs and "cube-vertexes" or "person-walking"})
+		NAmanage.SetIconText(A.actions[2], A.target == "all" and "Apply all" or "Apply type")
 		A.paint()
 	end
 	A.copySet = function(raw)
@@ -393,9 +401,9 @@ NAmanage.InitAnimationPicker = function()
 			return rows
 		end,
 		combos = {
-			{ name = "Agile", types = { idle = "Stylish", walk = "Ninja", run = "Ninja", jump = "Ninja", fall = "Ninja", climb = "Ninja", swim = "Ninja", swimidle = "Ninja" } },
-			{ name = "Relaxed", types = { idle = "Stylish", walk = "Stylish", run = "Bubbly", jump = "Bubbly", fall = "Stylish", climb = "Stylish", swim = "Stylish", swimidle = "Stylish" } },
-			{ name = "Mechanical", types = { idle = "Robot", walk = "Robot", run = "Robot", climb = "Robot", jump = "Levitation", fall = "Levitation", swim = "Levitation", swimidle = "Levitation" } },
+			{ name = "Agile", icon = "zap", fallback = "person-walking", types = { idle = "Stylish", walk = "Ninja", run = "Ninja", jump = "Ninja", fall = "Ninja", climb = "Ninja", swim = "Ninja", swimidle = "Ninja" } },
+			{ name = "Relaxed", icon = "leaf", fallback = "cloud", types = { idle = "Stylish", walk = "Stylish", run = "Bubbly", jump = "Bubbly", fall = "Stylish", climb = "Stylish", swim = "Stylish", swimidle = "Stylish" } },
+			{ name = "Mechanical", icon = "bot", fallback = "circle-person", types = { idle = "Robot", walk = "Robot", run = "Robot", climb = "Robot", jump = "Levitation", fall = "Levitation", swim = "Levitation", swimidle = "Levitation" } },
 		},
 		combo = A.combo,
 		filter = function() return A.mode..":"..(A.mode == "Packs" and "all" or A.target) end,
@@ -428,15 +436,24 @@ NAmanage.InitAnimationPicker = function()
 			A.search.PlaceholderText = A.mode == "Packs" and "Search animation packs" or "Search individual animations"
 			A.refresh() A.fetch(false, true)
 		end,
-		actions = { A.play, function() A.use(false) end, function() A.use(true) end, function() A.stop() A.msg("Preview stopped.") end, function() A.reset(false) end, function() A.reset(true) end },
+		actions = {
+			{ A.play, "eye" },
+			{ function() A.use(false) end, "check" },
+			{ function() A.use(true) end, "package-check", "cube-vertexes" },
+			{ function() A.stop() A.msg("Preview stopped.") end, "square", "square-corner-line" },
+			{ function() A.reset(false) end, "rotate-ccw", "tilt" },
+			{ function() A.reset(true) end, "list-restart", "tilt" },
+		},
 	})
 	A.destroy = function()
 		if A.dead then return end
 		A.dead = true
-		A.stop() A.cancel("Restart") A.resume()
+		A.cancel("Restart")
 		const changed = A.releaseAll()
-		if changed then A.restart() end
-		for key in A.jobs do if key ~= "Resolve" and key ~= "Restart" and key ~= "Query" then A.cancel(key) end end
+		if changed then A.restart(true) else A.resume() end
+		A.jobs.Resolve, A.jobs.Query, A.jobs.Char = nil, nil, nil
+		for key in A.jobs do A.cancel(key) end
+		A.stop()
 		A.unbindUI()
 		local groups = {}
 		for key in A.bags do table.insert(groups, key) end

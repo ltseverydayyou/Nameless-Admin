@@ -3998,7 +3998,7 @@
       ],
       "usage": "pingserverhop [auto/rovalra/betterblox/roblox] (pshop)",
       "args": "[auto/rovalra/betterblox/roblox]",
-      "desc": "Find a low-ping server with automatic regions, RoValra, BetterBLOX, or reported Roblox ping"
+      "desc": "Find a public server near you, with Roblox's reported ping as a fallback"
     },
     {
       "name": "oldserverhop",
@@ -4046,9 +4046,9 @@
         "regionhop",
         "rhop"
       ],
-      "usage": "regionhop <region/city> [auto/rovalra/betterblox] (rhop)",
-      "args": "<region/city> [auto/rovalra/betterblox]",
-      "desc": "Join a region using RoValra, BetterBLOX, or automatic fallback"
+      "usage": "regionhop <city/region/country/code> [auto/rovalra/betterblox] (rhop)",
+      "args": "<city/region/country/code> [auto/rovalra/betterblox]",
+      "desc": "Join a public server by city, region, country, or country code"
     },
     {
       "name": "autorejoin",

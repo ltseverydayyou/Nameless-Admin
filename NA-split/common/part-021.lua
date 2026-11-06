@@ -3290,10 +3290,6 @@ NAgui.resizeable = function(ui, min, max)
 			if name == "BottomRight" then return "arrow-medium-up", 135 end
 			return nil, 0
 		end
-		local iconFont
-		pcall(function()
-			iconFont = Font.new(BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-		end)
 		for _, handle in rgui:GetChildren() do
 			if handle:IsA("GuiObject") then
 				local iconText, rotation = resizeIconSpec(handle.Name)
@@ -3317,8 +3313,7 @@ NAgui.resizeable = function(ui, min, max)
 					icon.Position = UDim2.fromScale(0.5, 0.5)
 					icon.Size = UDim2.new(0, 28, 0, 28)
 					icon.ZIndex = math.max(handle.ZIndex + 1, 121)
-					icon.FontFace = iconFont or icon.FontFace
-					icon.Text = iconText
+					NAmanage.SetIcon(icon, iconText)
 					icon.TextColor3 = NAUISTROKER or Color3.fromRGB(148, 93, 255)
 					icon.TextTransparency = 0
 					icon.TextStrokeTransparency = 0.35
@@ -3990,17 +3985,28 @@ NAmanage.IsSettingsBuildTeleportPaused = function()
 	return true
 end
 
-NAgui.addButton = function(label, callback)
+NAgui.addButton = function(label, callback, opts)
 	local settingsList, settingsTabName = NAgui.getSettingsTarget()
 	if not settingsList then return end
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("button") end
 	const button = templates.Button:Clone()
-	button.Title.Text = label
+	const title = button.Title
 	const indicator = button:FindFirstChild("ElementIndicator")
-	const function fit()
-		const show = indicator ~= nil and NAmanage.GetLogicalAbsoluteSize(button).X >= 280
-		if indicator and indicator.Visible ~= show then indicator.Visible = show end
-		button.Title.Size = UDim2.new(1, show and -140 or -30, button.Title.Size.Y.Scale, button.Title.Size.Y.Offset)
+	button.Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, 0, 42)
+	title.Size = UDim2.new(1, indicator and -58 or -30, 1, -4)
+	title.TextScaled = false
+	title.TextSize = 16
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Text = label
+	if indicator then
+		indicator.Size = UDim2.fromOffset(20, 20)
+		indicator.TextScaled = false
+		indicator.TextWrapped = false
+		indicator.TextSize = 20
+		indicator.TextTransparency = 0.2
+		indicator.TextXAlignment = Enum.TextXAlignment.Center
+		const icon = type(opts) == "table" and type(opts.icon) == "string" and opts.icon
+		NAmanage.SetIcon(indicator, icon or "chevron-right", {fallback = icon and opts.fallback or nil})
 	end
 	if button.Interact:IsA("TextButton") then button.Interact.Text = "" end
 	NAmanage.SetSearch.tag(button, label)
@@ -4011,10 +4017,6 @@ NAgui.addButton = function(label, callback)
 		NAgui.RegisterStrokesFromAsync(button)
 	end
 	NAgui.atchSettings(button, "button:"..tostring(label)..":"..tostring(button.LayoutOrder), 0.08)
-	const layoutKey = "NA_settings_button_layout:"..tostring(label)..":"..tostring(settingsTabName)..":"..tostring(button.LayoutOrder)
-	NAlib.connect(layoutKey, button:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
-	NAlib.connect(layoutKey, button.Destroying:Connect(function() NAlib.disconnect(layoutKey) end))
-	fit()
 
 	MouseButtonFix(button.Interact,function()
 		pcall(callback)
@@ -4030,7 +4032,10 @@ NAgui.addSection = function(titleText)
 	end
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("section") end
 	const section = templates.SectionTitle:Clone()
-	section.Title.Text = titleText
+	const tab = TabManager.tabs[settingsTabName]
+	local icon = tab and tab.textIcon
+	if type(icon) == "table" then icon = icon.icon or icon.name or icon[1] end
+	NAmanage.SetIcon(section.Title, icon or "layers", {text = titleText})
 	pcall(function()
 		NAmanage.SetAttr(section, "NASettingsSection", true)
 	end)

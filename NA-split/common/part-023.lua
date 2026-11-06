@@ -15901,7 +15901,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		closeButton.Position = UDim2.new(1, -24, 0, 0)
 		closeButton.Size = UDim2.new(0, 24, 1, 0)
 		closeButton.Font = Enum.Font.GothamBold
-		closeButton.Text = "×"
+		NAmanage.SetIcon(closeButton, "x")
 		closeButton.TextColor3 = colors.tabTextIdle
 		closeButton.TextSize = 13
 		closeButton.Parent = holder

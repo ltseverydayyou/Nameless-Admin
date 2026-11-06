@@ -3027,6 +3027,7 @@ G2L["12a"].ImageColor3 = Color3.fromRGB(150, 150, 150);
 G2L["12a"].ImageRectOffset = Vector2.new(564, 284);
 G2L["12a"].ImageRectSize = Vector2.new(36, 36);
 G2L["12a"].Name = "Toggle";
+G2L["12a"]:SetAttribute("NAIcon", "chevron-down");
 G2L["12a"].Position = UDim2.new(1, -12, 0, 16);
 G2L["12b"] = Instance.new("TextButton", G2L["125"]);
 G2L["12b"].BorderSizePixel = 0;
@@ -3254,7 +3255,8 @@ G2L["executor_settings"].FontFace = Font.new("rbxasset://fonts/families/Roboto.j
 G2L["executor_settings"].AnchorPoint = Vector2.new(1, 0.5);
 G2L["executor_settings"].BackgroundTransparency = 0.18;
 G2L["executor_settings"].Size = UDim2.new(0, 24, 0, 24);
-G2L["executor_settings"].Text = "⚙";
+G2L["executor_settings"].Text = "gear";
+G2L["executor_settings"].FontFace = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal);
 G2L["executor_settings"].Name = "Settings";
 G2L["executor_settings"].Position = UDim2.new(1, -112, 0.5, 0);
 G2L["executor_settings_corner"] = Instance.new("UICorner", G2L["executor_settings"]);

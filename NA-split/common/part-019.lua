@@ -5506,7 +5506,14 @@ NAmanage.ScriptHub_UpdateHeader = function()
 		return
 	end
 	if ui.engine then
-		ui.engine.Text = hub.tabMode == "supported" and "Catalog: GitHub" or hub.tabMode == "saved" and "Storage: Local" or hub.phone and (hub.engine.." ▼") or ("API: "..hub.engine.." ▼")
+		local text = hub.phone and hub.engine or ("API: "..hub.engine)
+		local icon = "chevron-down"
+		if hub.tabMode == "supported" then
+			text, icon = "Catalog: GitHub", nil
+		elseif hub.tabMode == "saved" then
+			text, icon = "Storage: Local", nil
+		end
+		NAmanage.SetIcon(ui.engine, icon, {text = text})
 	end
 	if ui.title then
 		ui.title.Text = hub.tabMode == "supported" and "Script Hub - NA Scripts" or hub.tabMode == "saved" and "Script Hub - Saved Scripts" or "Script Hub"

@@ -753,6 +753,8 @@ NAmanage.Unload = function(opts)
 		end
 		return ok
 	end
+	NAlib.disconnect("NAEmotePicker")
+	NAlib.disconnect("NAAnimationPicker")
 	invoke("RemoteBlockUnload")
 	invoke("FollowUnload")
 	invoke("XrayUnload")

@@ -1411,7 +1411,7 @@ originalIO.naTransLatooor=function()
 					const richEnabled = isRichTextEnabled(obj)
 					local originalText = (NAmanage.GetAttr and NAmanage.GetAttr(obj, "NAOriginalText")) or obj:GetAttribute("NAOriginalText")
 					if type(originalText) ~= "string" or originalText == "" then
-						originalText = tostring(obj.Text or "")
+						originalText = NAmanage.GetIconText(obj) or tostring(obj.Text or "")
 						if originalText ~= "" then
 							cacheOriginalText(obj, "NAOriginalText", originalText)
 						end
@@ -1588,7 +1588,7 @@ originalIO.naTransLatooor=function()
 												else
 													item.inst[item.prop] = translated
 												end
-											else
+											elseif item.prop ~= "Text" or not NAmanage.SetIconText(item.inst, translated) then
 												item.inst[item.prop] = translated
 											end
 										end)
@@ -1666,7 +1666,9 @@ originalIO.naTransLatooor=function()
 					local translatedRich, changed, hadCandidate = translateRichTextOutsideBuilder(item.source)
 					if changed and type(translatedRich) == "string" and translatedRich ~= "" then
 						pcall(function()
-							item.inst[item.prop] = translatedRich
+							if item.prop ~= "Text" or not NAmanage.SetIconText(item.inst, translatedRich) then
+								item.inst[item.prop] = translatedRich
+							end
 						end)
 						item._ok = true
 					else
