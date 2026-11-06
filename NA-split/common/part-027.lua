@@ -3188,13 +3188,21 @@ const groups = {
 		{ "FIntFRMMaxGrassDistance", "Maximum Grass Distance", 0, "Studs, 0 to hide grass" },
 		{ "FFlagFRMDisableCloudsAtLowQL", "Skip Clouds at Low Quality", true },
 		{ "FFlagRenderParticlesCapNonVisibleEmission", "Limit Off-Screen Particles", true },
+		{ "DFIntTaskSchedulerTargetFps", "Target Frame Rate", 2147483647, "1–1000 FPS" },
+		{ "DFIntDebugDynamicRenderKiloPixels", "Render Resolution Target", 0, "0–16000 kilopixels" },
+		{ "FIntDebugTextureManagerSkipMips", "Texture Mip Levels to Skip", -1, "-1–8 mip levels" },
 	} },
 	{ title = "Rendering", flags = {
-		{ "FFlagDebugSkyGray", "Use Gray Sky", true },
-		{ "DFIntCSGLevelOfDetailSwitchingDistance", "CSG Detail Distance", 250, "Studs" },
 		{ "FFlagDebugGraphicsPreferD3D11", "Prefer Direct3D 11 (Launch)", true, nil, true },
 		{ "FFlagDebugGraphicsPreferVulkan", "Prefer Vulkan (Launch)", true, nil, true },
 		{ "FFlagDebugGraphicsPreferOpenGL", "Prefer OpenGL (Launch)", true, nil, true },
+		{ "FFlagHighlightOutlinesOnMobile", "Highlight Outlines on Mobile", true },
+	} },
+	{ title = "Mesh Detail", flags = {
+		{ "DFIntCSGLevelOfDetailSwitchingDistance", "CSG Detail Distance", 250, "0–10000 studs" },
+		{ "DFIntCSGLevelOfDetailSwitchingDistanceL12", "CSG LOD 1 to 2 Distance", 0, "0–10000 studs" },
+		{ "DFIntCSGLevelOfDetailSwitchingDistanceL23", "CSG LOD 2 to 3 Distance", 0, "0–10000 studs" },
+		{ "DFIntCSGLevelOfDetailSwitchingDistanceL34", "CSG LOD 3 to 4 Distance", 0, "0–10000 studs" },
 	} },
 	{ title = "Roblox UI", flags = {
 		{ "FIntRobloxGuiBlurIntensity", "Menu Blur Intensity", 0, "0 disables blur" },
@@ -3202,6 +3210,22 @@ const groups = {
 		{ "FIntGrassMovementReducedMotionFactor", "Grass Motion in Reduce Motion", 0, "0–100" },
 		{ "FFlagHandleAltEnterFullscreenManually", "Alt+Enter Fullscreen", true },
 		{ "DFFlagDisableDPIScale", "Disable DPI Scaling (Launch)", true, nil, true },
+		{ "FFlagUserShowGuiHideToggles", "Roblox GUI Hide Controls", true },
+		{ "FIntFontSizePadding", "Roblox Font Size Padding", 0, "-20–20" },
+	} },
+	{ title = "Debugging", flags = {
+		{ "DFFlagDebugPrintDataPingBreakDown", "Log Data Ping Breakdown", true },
+		{ "FLogNetwork", "Network Log Level", 0, "0–7" },
+		{ "FStringDebugShowFlagState", "Log Selected Flag State", "", "Flag name to inspect" },
+		{ "FFlagDebugLightGridShowChunks", "Show Lighting Grid Chunks", true },
+		{ "FFlagDebugPerfMode", "Performance Debug Mode", true },
+	} },
+	{ title = "Testing", flags = {
+		{ "FFlagDebugEnablePseudolocalization", "Test UI Localization", true },
+		{ "FFlagDebugDisplayUnthemedInstances", "Highlight Unthemed UI", true },
+		{ "FFlagDebugSkyGray", "Use Gray Sky", true },
+		{ "FFlagNewCameraControls", "Test New Camera Controls", true },
+		{ "FFlagDebugForceChatDisabled", "Test With Roblox Chat Hidden", false },
 	} },
 	{ title = "Diagnostics & Privacy", flags = {
 		{ "DFIntWindowsWebViewTelemetryThrottleHundredthsPercent", "Windows WebView Diagnostics Sampling", 0, "0 = off, 100 = 1%" },
@@ -3210,7 +3234,16 @@ const groups = {
 	} },
 }
 
-NAFFlags.clientPrefixes = { "DFFlag", "DFInt", "DFString", "FFlag", "FInt", "FString", "SFFlag", "SFInt", "SFString" }
+const popular = {
+	"DebugFRMQualityLevelOverride", "TextureQualityOverrideEnabled", "TextureQualityOverride",
+	"DebugForceMSAASamples", "TaskSchedulerTargetFps", "DebugDynamicRenderKiloPixels",
+	"CSGLevelOfDetailSwitchingDistance", "CSGLevelOfDetailSwitchingDistanceL12",
+	"CSGLevelOfDetailSwitchingDistanceL23", "CSGLevelOfDetailSwitchingDistanceL34",
+	"DisableDPIScale", "HandleAltEnterFullscreenManually", "DebugGraphicsPreferD3D11",
+	"DebugGraphicsPreferVulkan", "DebugGraphicsPreferOpenGL",
+}
+
+NAFFlags.clientPrefixes = { "DFFlag", "DFInt", "DFString", "DFLog", "FFlag", "FInt", "FString", "FLog", "SFFlag", "SFInt", "SFString", "SFLog" }
 NAFFlags.stripClientPrefix = function(name)
 	for _, prefix in NAFFlags.clientPrefixes do
 		if Sub(name, 1, #prefix) == prefix then
@@ -3251,9 +3284,17 @@ const ranges = {
 	TextureQualityOverride = { 0, 3 },
 	FRMMinGrassDistance = { 0, 10000 },
 	FRMMaxGrassDistance = { 0, 10000 },
+	TaskSchedulerTargetFps = { 1, 1000 },
+	DebugDynamicRenderKiloPixels = { 0, 16000 },
+	DebugTextureManagerSkipMips = { -1, 8 },
 	CSGLevelOfDetailSwitchingDistance = { 0, 10000 },
+	CSGLevelOfDetailSwitchingDistanceL12 = { 0, 10000 },
+	CSGLevelOfDetailSwitchingDistanceL23 = { 0, 10000 },
+	CSGLevelOfDetailSwitchingDistanceL34 = { 0, 10000 },
 	RobloxGuiBlurIntensity = { 0, 56 },
+	FontSizePadding = { -20, 20 },
 	GrassMovementReducedMotionFactor = { 0, 100 },
+	Network = { 0, 7 },
 	WindowsWebViewTelemetryThrottleHundredthsPercent = { 0, 10000 },
 	ClientLightingTechnologyChangedTelemetryHundredthsPercent = { 0, 10000 },
 }
@@ -3277,6 +3318,9 @@ NAFFlags.parseCustomValue = function(raw)
 end
 
 const function norm(entry, raw)
+	if entry and entry.valueType == "string" then
+		return type(raw) == "string" and raw or nil
+	end
 	const value = NAFFlags.parseCustomValue(raw)
 	if entry and entry.valueType == "boolean" then
 		if type(value) == "boolean" then return value end
@@ -3330,6 +3374,7 @@ cfg.autoApply = false
 cfg.autoApplyLoop = false
 cfg.autoApplyInterval = 3
 cfg.applyWhitelistOnly = false
+cfg.favorites = {}
 NAFFlags.config = cfg
 NAFFlags.filePath = NAfiles.NAFFLAGSPATH or (NAfiles.NAFILEPATH.."/NAFFlags.json")
 NAFFlags.metaPath = NAfiles.NAFFLAGSCONFIGPATH or (NAfiles.NAFILEPATH.."/NAFFlagsConfig.json")
@@ -3390,6 +3435,14 @@ const function readSaved()
 				end
 			end
 		end
+		if type(meta.favorites) == "table" then
+			for name, key in meta.favorites do
+				if type(name) == "string" and type(key) == "string" and isManagedName(name)
+					and NAFFlags.stripClientPrefix(key) == name then
+					cfg.favorites[name] = key
+				end
+			end
+		end
 	end
 	const values = legacy and saved.custom or (not legacy and saved)
 	if type(values) == "table" then
@@ -3432,11 +3485,13 @@ const function flagValue(entry)
 	return entry.default
 end
 
+const prefixes = { boolean = "FFlag", number = "FInt", string = "FString" }
+
 const function makeJson(withCustom)
 	const out = {}
 	for _, entry in NAFFlags.whitelist do
 		if cfg.enabledFlags[entry.name] then
-			const prefix = entry.valueType == "boolean" and "FFlag" or "FInt"
+			const prefix = prefixes[entry.valueType]
 			const key = entry.clientKey or cfg.clientKeyAliases[entry.name] or prefix..entry.name
 			const value = flagValue(entry)
 			out[key] = type(value) == "boolean" and (value and "True" or "False") or tostring(value)
@@ -3451,14 +3506,9 @@ const function makeJson(withCustom)
 	return Services.HttpService:JSONEncode(out)
 end
 
-NAFFlags.save = function()
+const function saveMeta()
 	if not FileSupport then return end
-	local ok, json = pcall(makeJson, true)
-	if not ok or not pcall(writefile, NAFFlags.filePath, json) then
-		DoNotif("Could not save FastFlag overrides.", 4)
-		return
-	end
-	ok, json = pcall(Services.HttpService.JSONEncode, Services.HttpService, {
+	const ok, json = pcall(Services.HttpService.JSONEncode, Services.HttpService, {
 		useFFlags = cfg.useFFlags,
 		autoApply = cfg.autoApply,
 		autoApplyLoop = cfg.autoApplyLoop,
@@ -3466,10 +3516,21 @@ NAFFlags.save = function()
 		applyWhitelistOnly = cfg.applyWhitelistOnly,
 		clientKeyAliases = cfg.clientKeyAliases,
 		flags = cfg.flags,
+		favorites = cfg.favorites,
 	})
 	if not ok or not pcall(writefile, NAFFlags.metaPath, json) then
 		DoNotif("Could not save FastFlag settings.", 4)
 	end
+end
+
+NAFFlags.save = function()
+	if not FileSupport then return end
+	const ok, json = pcall(makeJson, true)
+	if not ok or not pcall(writefile, NAFFlags.filePath, json) then
+		DoNotif("Could not save FastFlag overrides.", 4)
+		return
+	end
+	saveMeta()
 end
 
 const getter = type(getfflag) == "function" and getfflag or getfastflag
@@ -3662,8 +3723,15 @@ end)
 const savedLabel = "Saved Advanced Overrides"
 const nameLabel = "Custom Flag Name"
 const valueLabel = "Custom Flag Value"
+const listLabel = "FastFlag List"
+const pickLabel = "Selected FastFlag"
+const quickLabel = "Selected Flag Value"
+const noFlag = "(None)"
 local selected
 local editName, editValue = "", ""
+local view = "Popular"
+local picked, flagInfo
+local draft = ""
 
 const function controlValue(entry)
 	if not cfg.enabledFlags[entry.name] then return "Default" end
@@ -3674,12 +3742,77 @@ const function controlValue(entry)
 	return tostring(value)
 end
 
+const function flagKey(name)
+	const entry = entries[name]
+	return (entry and entry.clientKey) or cfg.clientKeyAliases[name] or cfg.favorites[name] or name
+end
+
+const function syncPicked()
+	const entry = picked and entries[picked]
+	const value = picked and cfg.custom[picked]
+	draft = entry and controlValue(entry) or (value == nil and "Default" or tostring(value))
+	if not picked then draft = "" end
+	NAgui.setInputValue(quickLabel, draft, { fire = false })
+	if flagInfo then
+		local text = picked and flagKey(picked) or "Select a flag from the list."
+		if entry and entry.hint then text ..= "\n"..entry.hint end
+		if flagInfo.Text ~= text then flagInfo.Text = text end
+	end
+end
+
+const function syncPicker()
+	const options = { { value = noFlag, display = "Select a flag" } }
+	local found = false
+	const function add(name)
+		const entry = entries[name]
+		const label = entry and entry.label or name
+		Insert(options, { value = name, display = (cfg.favorites[name] and "★ " or "")..label })
+		found = found or name == picked
+	end
+	if view == "Favorites" then
+		const names = {}
+		for name in cfg.favorites do Insert(names, name) end
+		table.sort(names)
+		for _, name in names do add(name) end
+	elseif view == "Popular" then
+		for _, name in popular do add(name) end
+	else
+		for _, group in groups do
+			for _, row in group.flags do add(NAFFlags.stripClientPrefix(row[1])) end
+		end
+	end
+	if not found then
+		picked = nil
+		syncPicked()
+	end
+	NAgui.setDropdownOptions(pickLabel, options)
+	NAgui.setDropdownValue(pickLabel, picked or noFlag, { fire = false })
+end
+
+const function toggleFavorite(raw)
+	const key = trim(raw)
+	const name = NAFFlags.stripClientPrefix(key)
+	if not isManagedName(name) then
+		DoNotif("Select or enter a valid flag name first.", 3)
+		return
+	end
+	local added = false
+	if cfg.favorites[name] then
+		cfg.favorites[name] = nil
+	else
+		cfg.favorites[name] = key ~= name and key or flagKey(name)
+		added = true
+	end
+	saveMeta()
+	syncPicker()
+	DoNotif(added and "Added to FastFlag favorites." or "Removed from FastFlag favorites.", 2)
+end
+
 const function syncControls()
 	NAgui.setToggleState("Use FastFlags", cfg.useFFlags, { fire = false })
 	for _, group in groups do
 		for _, row in group.flags do
 			const entry = entries[NAFFlags.stripClientPrefix(row[1])]
-			if NAFFlags.isFlagAvailable(entry.name) == false then continue end
 			const value = controlValue(entry)
 			if entry.valueType == "boolean" then
 				NAgui.setDropdownValue(entry.label, value, { fire = false })
@@ -3691,7 +3824,7 @@ const function syncControls()
 	const names = {}
 	for name in cfg.custom do Insert(names, name) end
 	for name, enabled in cfg.enabledFlags do
-		if enabled and (not entries[name].label or NAFFlags.isFlagAvailable(name) == false) then
+		if enabled and (not entries[name].label or avail[name] == false) then
 			Insert(names, name)
 		end
 	end
@@ -3700,6 +3833,7 @@ const function syncControls()
 	if not table.find(names, selected) then selected = nil end
 	NAgui.setDropdownOptions(savedLabel, names)
 	NAgui.setDropdownValue(savedLabel, selected or names[1], { fire = false })
+	syncPicked()
 end
 
 NAFFlags.setCustomFlag = function(rawName, value)
@@ -3720,7 +3854,43 @@ const function applyEntry(entry)
 		return
 	end
 	const ok, err = NAFFlags.apply(entry.name, flagValue(entry))
-	if not ok then DoNotif(entry.label..": "..tostring(err), 3) end
+	if not ok then DoNotif((entry.label or entry.name).." — "..tostring(err), 3) end
+end
+
+const function saveControl(name, raw)
+	if type(raw) == "table" then raw = raw[1] end
+	const choice = Lower(trim(raw))
+	if choice == "" or choice == "default" then
+		cfg.enabledFlags[name] = nil
+		cfg.custom[name] = nil
+		if not restore(name) then DoNotif("Restart Roblox to clear this override.", 3) end
+		NAFFlags.save()
+		syncControls()
+		return
+	end
+
+	const entry = entries[name]
+	local value = norm(entry, raw)
+	if entry and entry.valueType == "boolean" and (choice == "on" or choice == "off") then
+		value = choice == "on"
+	end
+	const range = ranges[name]
+	if value == nil or (range and (value < range[1] or value > range[2]))
+		or (name == "DebugForceMSAASamples" and not table.find({ 1, 2, 4, 8 }, value)) then
+		DoNotif("Enter "..((entry and entry.hint) or "On, Off, or Default")..".", 3)
+		syncControls()
+		return
+	end
+	addValue(cfg, flagKey(name), value)
+	if table.find(backends, name) then normalizeBackends(name) end
+	NAFFlags.save()
+	if entry then
+		applyEntry(entry)
+	elseif cfg.useFFlags and not cfg.applyWhitelistOnly then
+		const ok, err = NAFFlags.apply(name, value)
+		if not ok then DoNotif(tostring(err), 3) end
+	end
+	syncControls()
 end
 
 const function preset(title, items)
@@ -3812,15 +3982,31 @@ NAgui.addButton("Restore Session Defaults", function()
 	NAgui.setToggleState("Use FastFlags", false, { force = true, fire = false })
 end)
 
-for _, group in groups do
-	const available = {}
-	for _, row in group.flags do
-		const entry = entries[NAFFlags.stripClientPrefix(row[1])]
-		if NAFFlags.isFlagAvailable(entry.name) ~= false then
-			Insert(available, entry)
-		end
+NAgui.addSection("Quick Access")
+NAgui.addDropdown(listLabel, { "Popular", "Favorites", "All Controls" }, view, function(value)
+	view = type(value) == "table" and value[1] or value
+	syncPicker()
+end)
+NAgui.addDropdown(pickLabel, { noFlag }, noFlag, function(value)
+	const name = type(value) == "table" and value[1] or value
+	picked = type(name) == "string" and name ~= noFlag and name or nil
+	syncPicked()
+end)
+flagInfo = NAgui.addInfo("Flag Details", "Select a flag from the list.")
+NAgui.addInput(quickLabel, "Default or a value", draft, function(text) draft = text end)
+NAgui.addButton("Save Selected Override", function()
+	if picked then
+		saveControl(picked, draft)
+	else
+		DoNotif("Select a flag first.", 3)
 	end
-	if #available == 0 then continue end
+end)
+NAgui.addButton("Favorite / Unfavorite Selected Flag", function()
+	toggleFavorite(picked)
+end)
+syncPicker()
+
+for _, group in groups do
 	NAgui.addSection(group.title)
 	if group.title == "Performance" then
 		NAgui.addButton("Apply Low Graphics", function()
@@ -3842,49 +4028,20 @@ for _, group in groups do
 			})
 		end)
 	end
-	for _, entry in available do
-		const name = entry.name
+	for _, item in group.flags do
+		const name = NAFFlags.stripClientPrefix(item[1])
+		const entry = entries[name]
 		const function setValue(raw)
-			const text = type(raw) == "table" and raw[1] or raw
-			const choice = Lower(trim(text))
-			if choice == "" or choice == "default" then
-				cfg.enabledFlags[name] = nil
-				if not restore(name) then
-					DoNotif("Restart Roblox to clear this override.", 3)
-				end
-				NAFFlags.save()
-				syncControls()
-				return
-			end
-
-			local value
-			if entry.valueType == "boolean" then
-				if choice ~= "on" and choice ~= "off" then return end
-				value = choice == "on"
-			else
-				value = norm(entry, choice)
-				const range = ranges[name]
-				if value == nil or (range and (value < range[1] or value > range[2]))
-					or (name == "DebugForceMSAASamples" and not table.find({ 1, 2, 4, 8 }, value)) then
-					DoNotif(entry.label.." accepts "..entry.hint..".", 3)
-					syncControls()
-					return
-				end
-			end
-			cfg.flags[name] = value
-			cfg.enabledFlags[name] = true
-			if table.find(backends, name) then normalizeBackends(name) end
-			NAFFlags.save()
-			applyEntry(entry)
-			if entry.startup then syncControls() end
+			saveControl(name, raw)
 		end
 		local row
 		if entry.valueType == "boolean" then
-			row = NAgui.addDropdown(entry.label, { "Default", "On", "Off" }, controlValue(entry), setValue)
+			const dropdown = NAgui.addDropdown(entry.label, { "Default", "On", "Off" }, controlValue(entry), setValue)
+			row = dropdown and dropdown.Instance
 		else
 			row = NAgui.addInput(entry.label, entry.hint, controlValue(entry), setValue)
 		end
-		if row then NAmanage.SetSearch.tag(row, entry.label.." "..name) end
+		if row then NAmanage.SetSearch.tag(row, entry.label.." "..name.." "..entry.clientKey) end
 	end
 end
 
@@ -3906,6 +4063,9 @@ NAgui.addButton("Save Override", function()
 	selected = NAFFlags.stripClientPrefix(trim(editName))
 	const ok, err = NAFFlags.setCustomFlag(editName, editValue)
 	DoNotif(ok and "Override saved." or tostring(err), 3)
+end)
+NAgui.addButton("Favorite / Unfavorite Custom Flag", function()
+	toggleFavorite(editName)
 end)
 NAgui.addButton("Apply Flag Once", function()
 	const ok, err = NAFFlags.apply(editName, NAFFlags.parseCustomValue(editValue), { allowDisabled = true })
@@ -3963,7 +4123,7 @@ NAgui.addButton("Copy Enabled setfflag Script", function()
 	const lines = { 'if not setfflag then return end' }
 	for _, name in getTargets() do
 		const value = targetValue(name)
-		if value ~= nil and NAFFlags.isFlagAvailable(name) ~= false then
+		if value ~= nil and avail[name] ~= false then
 			Insert(lines, Format("pcall(setfflag, %q, %q)", name, tostring(value)))
 		end
 	end
@@ -3987,6 +4147,7 @@ if type(getclipboard) == "function" then
 	end)
 end
 NAgui.addInfo("Runtime Support", NAFFlags.hasSupport() and "Available through the executor" or "setfflag is unavailable")
+NAgui.addInfo("Flag Availability", "Support depends on the Roblox build and executor. NA checks when applying an override.")
 NAgui.addInfo("Default Values", "Choose Default or clear a number to restore the original client value.")
 NAgui.addInfo("Launch Flags", "Export these to ClientAppSettings. Roblox only reads allowlisted flags from that file.")
 syncControls()
