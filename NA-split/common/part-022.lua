@@ -5643,7 +5643,7 @@ NAgui.barSelect = function(speed)
 	NAmanage.setCmdAutofillClickable(true)
 
 	const legacy = NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() == true
-	const targetSize = legacy and UDim2.new(0, 280, 1, 10) or (cmdBarExpandedSize or UDim2.new(0, 520, 1, 0))
+	const targetSize = legacy and UDim2.new(0, 280, 1, 10) or (cmdBarExpandedSize or UDim2.new(0, 480, 1, 0))
 	const startSize = legacy and UDim2.new(0, 250, 1, 8) or UDim2.new(
 		targetSize.X.Scale,
 		math.max(0, targetSize.X.Offset - 36),
@@ -5983,7 +5983,7 @@ NAmanage.performSearch = function(term, ctx)
 	end
 	const legacy = NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() == true
 	const suggestionLimit = legacy and 5 or math.clamp(tonumber(NAStuff.cmdAutofillLimit) or 5, 1, 5)
-	const suggestionRowHeight = legacy and 28 or math.max(34, tonumber(NAStuff.cmdAutofillRowHeight) or 38)
+	const suggestionRowHeight = legacy and 28 or math.max(32, tonumber(NAStuff.cmdAutofillRowHeight) or 32)
 	const suggestionPool = NAmanage.ensureCmdAutofillSuggestionPool and NAmanage.ensureCmdAutofillSuggestionPool(5) or {}
 	local visibleSuggestionCount = 0
 	const function finishSuggestionLayout()

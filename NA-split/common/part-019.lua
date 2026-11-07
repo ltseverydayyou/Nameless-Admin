@@ -5337,8 +5337,8 @@ NAmanage.NAChat_ApplyResponsive = function(center)
 	const shouldCenter = center == true
 	const ok, metrics = NAmanage.ExecutorWindowSizing.Apply(frame, {
 		key = "NAChat";
-		baseWidth = 760;
-		baseHeight = 520;
+		baseWidth = 700;
+		baseHeight = 480;
 		minWidth = 520;
 		minHeight = 360;
 		mobileMinWidth = 300;
@@ -5391,8 +5391,8 @@ NAmanage.ScriptHub_ApplyResponsive = function(center)
 	end
 	const ok = NAmanage.ExecutorWindowSizing.Apply(frame, {
 		key = "ScriptHub";
-		baseWidth = 760;
-		baseHeight = 520;
+		baseWidth = 710;
+		baseHeight = 475;
 		minWidth = 560;
 		minHeight = 360;
 		mobileMinWidth = 320;

@@ -73,7 +73,7 @@ NAmanage.Notepad_Init = function()
 		const maxW = math.max(1, math.floor(wide - padX * 2 + 0.5))
 		const maxH = math.max(1, math.floor(tall - padY * 2 + 0.5))
 		const small = IsOnMobile or wide < 900 or tall < 620
-		const baseW, baseH = 720, 455
+		const baseW, baseH = 690, 425
 		local capW = small and math.floor(maxW * 0.90 + 0.5) or math.min(baseW, maxW)
 		local capH = small and math.floor(maxH * 0.90 + 0.5) or math.min(baseH, maxH)
 		capW = math.max(1, capW)
@@ -3720,8 +3720,8 @@ NAmanage.SubplaceViewer_ApplyResponsive = function(center)
 	end
 	const ok = NAmanage.ExecutorWindowSizing.Apply(frame, {
 		key = "SubplaceViewer";
-		baseWidth = 780;
-		baseHeight = 530;
+		baseWidth = 725;
+		baseHeight = 475;
 		minWidth = 560;
 		minHeight = 360;
 		mobileMinWidth = 320;
@@ -4448,8 +4448,8 @@ NAmanage.ServerList_ApplyResponsive = function(center)
 	if NAmanage.ExecutorWindowSizing and type(NAmanage.ExecutorWindowSizing.Apply) == "function" then
 		return NAmanage.ExecutorWindowSizing.Apply(ui.frame, {
 			key = "ServerList";
-			baseWidth = 820;
-			baseHeight = 560;
+			baseWidth = 750;
+			baseHeight = 500;
 			minWidth = 620;
 			minHeight = 420;
 			mobileMinWidth = 340;
@@ -5226,14 +5226,14 @@ end
 
 NAmanage.StandardWindowResponsive = type(NAmanage.StandardWindowResponsive) == "table" and NAmanage.StandardWindowResponsive or {}
 NAmanage.StandardWindowResponsive.configs = {
-	ChatLogs = { frame = "chatLogsFrame"; baseWidth = 600; baseHeight = 400; minWidth = 420; minHeight = 280; mobileMinWidth = 300; mobileMinHeight = 260; };
-	Console = { frame = "NAconsoleFrame"; baseWidth = 560; baseHeight = 380; minWidth = 400; minHeight = 270; mobileMinWidth = 280; mobileMinHeight = 220; };
-	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 640; baseHeight = 470; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
-	Waypoints = { frame = "WaypointFrame"; baseWidth = 640; baseHeight = 430; minWidth = 460; minHeight = 300; mobileMinWidth = 320; mobileMinHeight = 270; };
-	Binders = { frame = "BindersFrame"; baseWidth = 560; baseHeight = 390; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
-	Plugins = { frame = "PluginsFrame"; baseWidth = 620; baseHeight = 440; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
+	ChatLogs = { frame = "chatLogsFrame"; baseWidth = 560; baseHeight = 365; minWidth = 420; minHeight = 280; mobileMinWidth = 300; mobileMinHeight = 260; };
+	Console = { frame = "NAconsoleFrame"; baseWidth = 530; baseHeight = 345; minWidth = 400; minHeight = 270; mobileMinWidth = 280; mobileMinHeight = 220; };
+	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 600; baseHeight = 420; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
+	Waypoints = { frame = "WaypointFrame"; baseWidth = 590; baseHeight = 390; minWidth = 460; minHeight = 300; mobileMinWidth = 320; mobileMinHeight = 270; };
+	Binders = { frame = "BindersFrame"; baseWidth = 530; baseHeight = 365; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
+	Plugins = { frame = "PluginsFrame"; baseWidth = 585; baseHeight = 390; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Music = { frame = "MusicFrame"; baseWidth = 620; baseHeight = 450; minWidth = 420; minHeight = 290; mobileMinWidth = 300; mobileMinHeight = 240; };
-	Purchases = { frame = "PurchaseFrame"; baseWidth = 820; baseHeight = 640; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
+	Purchases = { frame = "PurchaseFrame"; baseWidth = 750; baseHeight = 580; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
 }
 NAmanage.StandardWindowResponsive.Apply = function(center)
 	for key, config in NAmanage.StandardWindowResponsive.configs do
@@ -5383,7 +5383,7 @@ NAStartupUI("Resize:Commands", 0.12, function()
 end)
 NAStartupUI("Resize:CommandKeybinds", 0.13, function()
 	if NAUIMANAGER.CommandKeybindsFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(640, 470, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(600, 420, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
 		NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 920))
 	end
 end)
@@ -5405,19 +5405,19 @@ NAStartupUI("Resize:Music", 0.3, function()
 end)
 NAStartupUI("Resize:ScriptHub", 0.31, function()
 	if NAUIMANAGER.ScriptHubFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(760, 520, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(710, 475, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
 		NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)
 NAStartupUI("Resize:SubplaceViewer", 0.2, function()
 	if NAUIMANAGER.SubplaceViewerFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(780, 530, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(725, 475, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
 		NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)
 NAStartupUI("Resize:ServerList", 0.205, function()
 	if NAUIMANAGER.ServerListFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(820, 560, { minWidth = 620; minHeight = 420; mobileMinWidth = 340; mobileMinHeight = 300; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(750, 500, { minWidth = 620; minHeight = 420; mobileMinWidth = 340; mobileMinHeight = 300; })
 		NAgui.resizeable(NAUIMANAGER.ServerListFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)

@@ -1152,14 +1152,14 @@ NAmanage.ApplyCmdAutofillFrameMode = function(frame, legacy)
 	legacy = legacy == true
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.BackgroundTransparency = 1
-	frame.Size = legacy and UDim2.new(0.5, 0, 0, 28) or UDim2.new(1, -16, 0, 38)
+	frame.Size = legacy and UDim2.new(0.5, 0, 0, 28) or UDim2.new(1, -16, 0, 32)
 	frame.Position = legacy and UDim2.new(0.5, 0, 0.82, 0) or UDim2.new(0.5, 0, 0, 0)
 	frame.ZIndex = legacy and 1 or 19
 
 	const inputObj = frame:FindFirstChild("Input")
 	if inputObj and inputObj:IsA("TextButton") then
 		inputObj.TextWrapped = legacy
-		inputObj.TextSize = legacy and 18 or 14
+		inputObj.TextSize = legacy and 18 or 13
 		inputObj.TextScaled = legacy
 		inputObj.TextColor3 = legacy and Color3.fromRGB(235, 235, 245) or Color3.fromRGB(232, 232, 236)
 		inputObj.TextXAlignment = legacy and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
@@ -1190,7 +1190,7 @@ NAmanage.ApplyCmdAutofillFrameMode = function(frame, legacy)
 		visual.ZIndex = legacy and 1 or 20
 		const corner = visual:FindFirstChildOfClass("UICorner")
 		if corner then
-			corner.CornerRadius = UDim.new(0, legacy and 6 or 8)
+			corner.CornerRadius = UDim.new(0, 6)
 		end
 		const gradient = visual:FindFirstChildOfClass("UIGradient")
 		if gradient then
@@ -1269,13 +1269,13 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	pcall(function()
 		bar:SetAttribute("NACommandUIMode", legacy and "Legacy" or "Modern")
 	end)
-	bar.Size = legacy and UDim2.new(1, 0, 0, 30) or UDim2.new(1, 0, 0, 46)
+	bar.Size = legacy and UDim2.new(1, 0, 0, 30) or UDim2.new(1, 0, 0, 40)
 	bar.Position = legacy and UDim2.new(0.5, 0, 0.5, -20) or UDim2.new(0.5, 0, 0.5, 0)
 
 	centerBar.ZIndex = legacy and 2 or 20
 	centerBar.AnchorPoint = Vector2.new(0.5, 0.5)
 	centerBar.Position = UDim2.new(0.5, 0, 0.5, 0)
-	centerBar.Size = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 520, 1, 0)
+	centerBar.Size = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 480, 1, 0)
 	centerBar.BackgroundTransparency = 1
 	centerBar.ClipsDescendants = not legacy
 
@@ -1286,7 +1286,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 		shell.BackgroundTransparency = legacy and 0.2 or 0.04
 		const corner = shell:FindFirstChildOfClass("UICorner")
 		if corner then
-			corner.CornerRadius = UDim.new(0, legacy and 8 or 12)
+			corner.CornerRadius = UDim.new(0, legacy and 8 or 6)
 		end
 		const gradient = shell:FindFirstChildOfClass("UIGradient")
 		if gradient then
@@ -1308,7 +1308,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	inputObj.Active = not legacy
 	inputObj.ZIndex = legacy and 2 or 23
 	inputObj.TextWrapped = legacy
-	inputObj.TextSize = legacy and 20 or 15
+	inputObj.TextSize = legacy and 20 or 13
 	inputObj.TextScaled = legacy
 	inputObj.TextXAlignment = legacy and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 	inputObj.TextColor3 = legacy and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(246, 246, 248)
@@ -1336,7 +1336,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 
 	leftFill.AnchorPoint = Vector2.new(0, 0.5)
 	leftFill.Size = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
-	leftFill.Position = legacy and UDim2.new(0, 0, 0.5, 0) or UDim2.new(0.5, -260, 0.5, 0)
+	leftFill.Position = legacy and UDim2.new(0, 0, 0.5, 0) or UDim2.new(0.5, -240, 0.5, 0)
 	leftFill.Visible = legacy
 	const leftVisual = leftFill:FindFirstChild("Horizontal")
 	if leftVisual and leftVisual:IsA("GuiObject") then
@@ -1347,7 +1347,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 
 	rightFill.AnchorPoint = Vector2.new(1, 0.5)
 	rightFill.Size = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
-	rightFill.Position = legacy and UDim2.new(1, 0, 0.5, 0) or UDim2.new(0.5, 260, 0.5, 0)
+	rightFill.Position = legacy and UDim2.new(1, 0, 0.5, 0) or UDim2.new(0.5, 240, 0.5, 0)
 	rightFill.Visible = legacy
 	const rightVisual = rightFill:FindFirstChild("Horizontal")
 	if rightVisual and rightVisual:IsA("GuiObject") then
@@ -1362,7 +1362,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	autofill.BackgroundColor3 = legacy and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(12, 12, 14)
 	autofill.Selectable = false
 	autofill.AnchorPoint = legacy and Vector2.new(0.5, 0) or Vector2.new(0.5, 1)
-	autofill.Size = legacy and UDim2.new(1, 0, 0, 150) or UDim2.new(0, 520, 0, 56)
+	autofill.Size = legacy and UDim2.new(1, 0, 0, 150) or UDim2.new(0, 480, 0, 56)
 	autofill.Position = legacy and UDim2.new(0.5, 0, -6.5, 15) or UDim2.new(0.5, 0, 0, -10)
 	autofill.BackgroundTransparency = 1
 	autofill.BorderSizePixel = 0
@@ -1371,7 +1371,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	autofill.ZIndex = legacy and 1 or 18
 	const autofillCorner = autofill:FindFirstChildOfClass("UICorner")
 	if autofillCorner then
-		autofillCorner.CornerRadius = UDim.new(0, legacy and 0 or 12)
+		autofillCorner.CornerRadius = UDim.new(0, legacy and 0 or 6)
 	end
 	const autofillOutline = autofill:FindFirstChild("AutofillOutline")
 	if autofillOutline and autofillOutline:IsA("UIStroke") then
@@ -1408,9 +1408,9 @@ NAmanage.ApplyCommandUIMode = function(opts)
 		right = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0),
 		left = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
 	}
-	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 520, 1, 0)
+	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 480, 1, 0)
 	NAStuff.cmdAutofillLimit = legacy and 5 or (NAStuff.cmdAutofillLimit or 5)
-	NAStuff.cmdAutofillRowHeight = legacy and 28 or (NAStuff.cmdAutofillRowHeight or 38)
+	NAStuff.cmdAutofillRowHeight = legacy and 28 or (NAStuff.cmdAutofillRowHeight or 32)
 	NAmanage.ApplyCommandPredictionMode(legacy)
 
 	if not legacy and type(NAmanage.PositionCmdBarAtViewportCenter) == "function" and opts.skipPosition ~= true then
@@ -1458,7 +1458,7 @@ do
 		left = leftFill and leftFill.Size or fallbackFillSize
 	}
 	const centerBar = NAUIMANAGER and NAUIMANAGER.centerBar
-	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or (centerBar and centerBar.Size or UDim2.new(0, 520, 1, 0))
+	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or (centerBar and centerBar.Size or UDim2.new(0, 480, 1, 0))
 end
 NAmanage.PositionCmdBarAtViewportCenter = function()
 	const bar = NAUIMANAGER and NAUIMANAGER.cmdBar
@@ -1482,7 +1482,7 @@ NAmanage.PositionCmdBarAtViewportCenter = function()
 		uiScale = math.max(tonumber(NAUIMANAGER.AUTOSCALER.Scale), 0.01)
 	end
 	const availableWidth = math.max(280, math.floor(((viewport.X - 24) / uiScale) + 0.5))
-	const barWidth = math.min(520, availableWidth)
+	const barWidth = math.min(480, availableWidth)
 	cmdBarExpandedSize = UDim2.new(0, barWidth, 1, 0)
 	const centerBar = NAUIMANAGER.centerBar
 	if centerBar and (NAStuff.cmdBarSelected == true or centerBar.Size.X.Offset > 1) then
@@ -1494,7 +1494,7 @@ NAmanage.PositionCmdBarAtViewportCenter = function()
 	const mobileLayout = IsOnMobile == true or touchOnly
 	const compactMobile = mobileLayout and viewport.Y < 620
 	const suggestionLimit = compactMobile and 3 or 5
-	const suggestionRowHeight = compactMobile and 40 or 38
+	const suggestionRowHeight = compactMobile and 40 or 32
 	NAStuff.cmdAutofillLimit = suggestionLimit
 	NAStuff.cmdAutofillRowHeight = suggestionRowHeight
 	const autofill = NAUIMANAGER.cmdAutofill

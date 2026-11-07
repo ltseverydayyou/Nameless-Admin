@@ -3628,7 +3628,7 @@ NAmanage.RefreshResizeHandles=function()
 			NAgui.resizeable(NAUIMANAGER.commandsFrame, Vector2.new(180, 118), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.CommandKeybindsFrame then
-			NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(520, 360), Vector2.new(1400, 920))
+			NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(460, 320), Vector2.new(1400, 920))
 		end
 		if NAUIMANAGER.SettingsFrame then
 			NAgui.resizeable(NAUIMANAGER.SettingsFrame, NAmanage.GetSettingsResizeMin and NAmanage.GetSettingsResizeMin() or nil, Vector2.new(5000, 5000))
@@ -3643,14 +3643,14 @@ NAmanage.RefreshResizeHandles=function()
 			NAgui.resizeable(NAUIMANAGER.MusicFrame, Vector2.new(380, 280), Vector2.new(1100, 820))
 		end
 		if NAUIMANAGER.PurchaseFrame then
-			const metrics = NAmanage.ExecutorWindowSizing.GetSize(820, 640, { minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; })
+			const metrics = NAmanage.ExecutorWindowSizing.GetSize(750, 580, { minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; })
 			NAgui.resizeable(NAUIMANAGER.PurchaseFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 1000))
 		end
 		if NAUIMANAGER.ScriptHubFrame then
-			NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(680, 420), Vector2.new(5000, 5000))
+			NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(560, 360), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.SubplaceViewerFrame then
-			NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(680, 420), Vector2.new(5000, 5000))
+			NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(560, 360), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.ServerListFrame then
 			NAgui.resizeable(NAUIMANAGER.ServerListFrame, IsOnMobile and Vector2.new(340, 300) or Vector2.new(620, 420), Vector2.new(5000, 5000))
