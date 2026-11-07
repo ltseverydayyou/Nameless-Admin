@@ -91,6 +91,7 @@ Run startup behavior checks with:
 
 ```text
 python tools/check_startup_loading.py --luau /path/to/luau
+python tools/check_source_labels.py --luau /path/to/luau
 ```
 
 See [the audit notes](../docs/na-split-performance-audit.md) for coverage and

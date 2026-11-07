@@ -5439,8 +5439,8 @@ NAmanage.NACallerBuildReport = function(rawError, tracebackText, fn, options)
 	const debugInfo = NAmanage.NACallerGetDebugInfo(fn, 3)
 	const envInfo = NAmanage.NACallerGetEnvironmentInfo()
 	const context = tostring(options.context or options.label or options.name or (debugInfo.callerName ~= "anonymous" and debugInfo.callerName) or "NACaller callback")
-	const mode = (_na_env and _na_env.NATestingVer == true) and tostring(testingName or "NA Testing") or tostring(mainName or adminName or "Nameless Admin")
-	const sourceTag = tostring((_na_env and rawget(_na_env, "__NAKeySource")) or "Unknown")
+	const sourceTag = _na_boot.getSourceTag()
+	const mode = sourceTag == "NA testing.lua" and tostring(testingName or "NA Testing") or tostring(mainName or adminName or "Nameless Admin")
 	const lines = {
 		"[Nameless Admin Error Report]";
 		"Error ID: "..errorId;

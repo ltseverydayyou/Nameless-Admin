@@ -143,8 +143,10 @@ SpawnCall(function()
 			if key ~= "" then
 				writeGuardValue("NAverify", key, env)
 				writeGuardValue("NAKey", key, env)
-				writeGuardValue("__NAKeySource", "NA testing.luau", env)
 			end
+			const source = _na_boot.getSourceTag()
+			writeGuardValue("__NAKeySource", source, env)
+			writeGuardValue("NATestingVer", source == "NA testing.lua", env)
 
 			local flag = readGuardValue(guardFlagName, env)
 			if flag == nil and type(guardFlagValue) == "string" and guardFlagValue ~= "" then
@@ -157,7 +159,7 @@ SpawnCall(function()
 
 		const function primeGuardEnv()
 			const env = guardEnv()
-			const testing = readGuardValue("NATestingVer", env) == true
+			const testing = _na_boot.getSourceTag() == "NA testing.lua"
 
 			local resolvedName = tostring(adminName or "")
 			if resolvedName ~= "NA" and resolvedName ~= "Nameless Admin" and resolvedName ~= "NA Testing" then

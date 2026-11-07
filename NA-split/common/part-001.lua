@@ -654,6 +654,19 @@ end
 naFlagValue = tick()
 naVerifyKey = "Arys also known as tim1540 loves skidding and lying like a little bitch he is grow up retard"
 
+_na_boot.getSourceTag = function()
+	const cfg = _na_boot.splitConfig
+	if type(cfg) == "table" then
+		if cfg.sourceTag == "Source.lua" or cfg.sourceTag == "NA testing.lua" then
+			return cfg.sourceTag
+		end
+		if type(cfg.testing) == "boolean" then
+			return cfg.testing and "NA testing.lua" or "Source.lua"
+		end
+	end
+	return type(_na_env) == "table" and _na_env.NATestingVer == true and "NA testing.lua" or "Source.lua"
+end
+
 _na_boot.syncRuntimeGlobals = function(values)
 	if type(values) ~= "table" then
 		return
