@@ -1710,6 +1710,12 @@ do
 		if title and title:IsA("GuiObject") then
 			title.ZIndex = 7
 		end
+		if title and title:IsA("TextLabel") then
+			const textSize = compact and 24 or 15
+			if title.TextSize ~= textSize then title.TextSize = textSize end
+			if title.TextWrapped then title.TextWrapped = false end
+			if title.TextTruncate ~= Enum.TextTruncate.AtEnd then title.TextTruncate = Enum.TextTruncate.AtEnd end
+		end
 		if interact and interact:IsA("GuiObject") then
 			interact.ZIndex = 8
 		end
@@ -1726,7 +1732,6 @@ do
 				title.TextXAlignment = Enum.TextXAlignment.Center
 				title.Position = UDim2.new(0, 0, 0, 0)
 				title.Size = UDim2.new(1, 0, 1, 0)
-				if title.TextSize ~= 24 then title.TextSize = 24 end
 			end
 		else
 			button.Size = UDim2.new(1, -12, 0, 34)
@@ -2134,6 +2139,7 @@ originalIO.applyTabDisplayText = function(info, opts)
 	const compact = opts.iconOnly == true or (NAmanage.SettingsTabLayout and NAmanage.SettingsTabLayout.IsCompact())
 	const display = originalIO.composeTabTitleText(info)
 	NAmanage.SetIcon(title, name or "layers", {
+		size = compact and 24 or 20,
 		text = not compact and display or nil,
 		label = display:match("^%s*(.)") or "?",
 		color = tint,

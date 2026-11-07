@@ -218,10 +218,10 @@ do
 	const function sync(obj, rec)
 		const img = rec.img
 		if not img or not img.Visible then return end
-		const len = obj.TextSize
+		const len = rec.size or obj.TextSize
 		local dim = UDim2.fromOffset(len, len)
 		const bounds = obj.AbsoluteSize
-		if rec.text ~= nil and obj.TextScaled and bounds.X > 0 and bounds.Y > 0 then
+		if not rec.size and rec.text ~= nil and obj.TextScaled and bounds.X > 0 and bounds.Y > 0 then
 			const px = math.min(obj.TextBounds.Y * 0.8, bounds.Y * 0.7)
 			if px > 0 then dim = UDim2.fromScale(px / bounds.X, px / bounds.Y) end
 		end
@@ -257,7 +257,13 @@ do
 		local text = rec.text or rec.label or ""
 		local font, rich = rec.font, rec.rich
 		if asset then
-			text = rec.text ~= nil and (spacer..rec.text) or ""
+			local pad, label = spacer, rec.text
+			if rec.size and label ~= nil then
+				pad = '<font size="'..rec.size..'">'..spacer..'</font>'
+				label = rich and label or escape(label)
+				rich = true
+			end
+			text = label ~= nil and (pad..label) or ""
 			if not rec.img then
 				local img = obj:FindFirstChild("NAIconImage")
 				if not (img and img:IsA("ImageLabel")) then img = InstanceNew("ImageLabel", obj) end
@@ -277,12 +283,14 @@ do
 		elseif rec.fallback then
 			if rec.text ~= nil then
 				const glyph = escape(rec.fallback)
-				local tag = '<font family="'..family..'">'..(rec.bold and ("<b>"..glyph.."</b>") or glyph).."</font>"
+				const dim = rec.size and (' size="'..rec.size..'"') or ""
+				local tag = '<font family="'..family..'"'..dim..'>'..(rec.bold and ("<b>"..glyph.."</b>") or glyph).."</font>"
 				if rec.color then tag = '<font color="#'..rec.color:ToHex()..'">'..tag.."</font>" end
 				text = tag.."  "..(rec.rich and rec.text or escape(rec.text))
 				rich = true
 			else
-				text = rec.fallback
+				text = rec.size and ('<font size="'..rec.size..'">'..escape(rec.fallback)..'</font>') or rec.fallback
+				if rec.size then rich = true end
 				font = rec.bold and bold or regular
 			end
 		end
@@ -351,6 +359,8 @@ do
 		end
 		const rec, key = bind(obj, name, false)
 		rec.text, rec.label = opts.text, opts.label
+		const dim = tonumber(opts.size)
+		rec.size = dim and dim > 0 and math.clamp(math.floor(dim + 0.5), 1, 96) or nil
 		rec.color = typeof(opts.color) == "Color3" and opts.color or nil
 		rec.alpha = opts.alpha or 0
 		rec.bold = opts.bold == true

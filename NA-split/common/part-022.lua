@@ -2166,109 +2166,147 @@ end
 
 NAmanage.SideSwipe_Rebuild=function(opts)
 	opts = opts or {}
-	NAmanage.MarkExternalLagProbe("sideswipe_rebuild_start")
-	if not (SideSwipeApp.panel and SideSwipeApp.underlay) then return end
-	SideSwipeApp.childIcons = NAmanage.ensureWeakTable(nil, "k")
-	SideSwipeApp.childBacks = NAmanage.ensureWeakTable(nil, "k")
-	SideSwipeApp.childDefs = NAmanage.ensureWeakTable(nil, "k")
-	NAlib.disconnect("ss_button_active")
-	NAlib.disconnect("ss_canvas")
-	NAlib.disconnect("ss_hint")
-	if SideSwipeApp.scroll then SideSwipeApp.scroll:Destroy() end
-	for _, c in SideSwipeApp.underlay:GetChildren() do
-		const keep = c:IsA("UIStroke") or c:IsA("UICorner")
-		if not keep then
-			c:Destroy()
-		end
+	const app = SideSwipeApp
+	if not (app and app.panel and app.underlay) or NAStuff._unloading == true then return false end
+	if app.rebuilding then
+		app.rebuildOpts = opts
+		return false
 	end
-	SideSwipeApp.scroll = InstanceNew("ScrollingFrame", SideSwipeApp.underlay)
-	SideSwipeApp.scroll:SetAttribute("NACustomScrollSkip", true)
-	SideSwipeApp.scroll.BackgroundTransparency = 1
-	SideSwipeApp.scroll.BorderSizePixel = 0
-	SideSwipeApp.scroll.Size = UDim2.new(1, 0, 1, 0)
-	SideSwipeApp.scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	SideSwipeApp.scroll.ScrollBarThickness = math.clamp(math.floor((tonumber(NAStuff.SideSwipeScrollBarThickness) or 4) + 0.5), 0, 12)
-	SideSwipeApp.scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
-	SideSwipeApp.scroll.Active = true
-	SideSwipeApp.scroll.ScrollingEnabled = true
-	SideSwipeApp.scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	NAmanage.MenuScroll_BuildHint(SideSwipeApp, "ss_hint", SideSwipeApp.underlay, 521)
-	const pad = InstanceNew("UIPadding", SideSwipeApp.scroll)
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	if SideSwipeApp.layout then SideSwipeApp.layout:Destroy() end
-	const list = InstanceNew("UIListLayout", SideSwipeApp.scroll)
-	list.FillDirection = Enum.FillDirection.Vertical
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.VerticalAlignment = Enum.VerticalAlignment.Top
-	list.Padding = UDim.new(0, math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32))
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	SideSwipeApp.layout = list
-	const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
-	const buttons = NAmanage.SideSwipe_GetButtons()
-	for i, def in buttons do
-		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_button:"..tostring(def.name or i))
-		const btn = InstanceNew("TextButton", SideSwipeApp.scroll)
-		btn.Name = (def.name or ("btn"..i)).."Swipe"
-		btn.Size = UDim2.new(1, -6, 0, tile)
-		btn.BackgroundTransparency = 1
-		btn.BorderSizePixel = 0
-		btn.LayoutOrder = i
-		btn.Text = ""
-		btn.TextTransparency = 1
-		btn.AutoButtonColor = false
-		btn.ZIndex = 520
-		const bg = InstanceNew("Frame", btn)
-		bg.ZIndex = 518
-		bg.Size = UDim2.new(1, 0, 1, 0)
-		bg.BackgroundColor3 = Color3.fromRGB(25,25,28)
-		bg.BackgroundTransparency = NAStuff.SideSwipeButtonTransparency or 0.16
-		bg.BorderSizePixel = 0
-		const cr = InstanceNew("UICorner", bg)
-		cr.CornerRadius = UDim.new(0, 6)
-		const stroke = InstanceNew("UIStroke", bg)
-		stroke.Thickness = 1
-		stroke.Color = NAUISTROKER or Color3.fromRGB(148,93,255)
-		stroke.Transparency = 0.15
-		NAgui.RegisterColoredStroke(stroke)
-		const ic = InstanceNew("TextLabel", bg)
-		ic.ZIndex = 519
-		ic.BackgroundTransparency = 1
-		ic.Size = UDim2.new(0.65, 0, 0.65, 0)
-		ic.Position = UDim2.new(0.5, 0, 0.5, 0)
-		ic.AnchorPoint = Vector2.new(0.5, 0.5)
-		NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
-		ic.TextColor3 = Color3.new(1,1,1)
-		ic.TextScaled = false
-		ic.TextSize = 24
-		SideSwipeApp.childIcons[btn] = ic
-		SideSwipeApp.childBacks[btn] = bg
-		SideSwipeApp.childDefs[btn] = def
-		if opts.skipWatch ~= true and NAmanage.SideSwipe_WatchButtonState then
-			NAmanage.SideSwipe_WatchButtonState(def)
+	app.rebuilding = true
+	const panel, underlay = app.panel, app.underlay
+	const cancelled = {}
+	const function valid()
+		return SideSwipeApp == app and app.panel == panel and app.underlay == underlay
+			and panel.Parent ~= nil and underlay.Parent ~= nil and NAStuff._unloading ~= true
+	end
+	const function new(class, parent)
+		if not valid() then error(cancelled, 0) end
+		const inst = InstanceNew(class)
+		if not valid() then
+			inst:Destroy()
+			error(cancelled, 0)
 		end
-		const function fireSideSwipeButton()
-			if type(def.func) == "function" then
-				def.func()
-			end
-			if NAmanage.SideSwipe_SyncButtonVisuals then
-				NAmanage.SideSwipe_SyncButtonVisuals()
+		inst.Parent = parent
+		return inst
+	end
+	const ok, err = pcall(function()
+		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_start")
+		if not valid() then error(cancelled, 0) end
+		app.childIcons = NAmanage.ensureWeakTable(nil, "k")
+		app.childBacks = NAmanage.ensureWeakTable(nil, "k")
+		app.childDefs = NAmanage.ensureWeakTable(nil, "k")
+		NAlib.disconnect("ss_button_active")
+		NAlib.disconnect("ss_canvas")
+		NAlib.disconnect("ss_hint")
+		if app.scroll then app.scroll:Destroy() end
+		for _, c in app.underlay:GetChildren() do
+			const keep = c:IsA("UIStroke") or c:IsA("UICorner")
+			if not keep then
+				c:Destroy()
 			end
 		end
-		MouseButtonFix(btn, fireSideSwipeButton)
+		app.scroll = new("ScrollingFrame", app.underlay)
+		app.scroll:SetAttribute("NACustomScrollSkip", true)
+		app.scroll.BackgroundTransparency = 1
+		app.scroll.BorderSizePixel = 0
+		app.scroll.Size = UDim2.new(1, 0, 1, 0)
+		app.scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+		app.scroll.ScrollBarThickness = math.clamp(math.floor((tonumber(NAStuff.SideSwipeScrollBarThickness) or 4) + 0.5), 0, 12)
+		app.scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+		app.scroll.Active = true
+		app.scroll.ScrollingEnabled = true
+		app.scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+		NAmanage.MenuScroll_BuildHint(app, "ss_hint", app.underlay, 521)
+		const pad = new("UIPadding", app.scroll)
+		pad.PaddingTop = UDim.new(0, 8)
+		pad.PaddingBottom = UDim.new(0, 8)
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		if app.layout then app.layout:Destroy() end
+		const list = new("UIListLayout", app.scroll)
+		list.FillDirection = Enum.FillDirection.Vertical
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Top
+		list.Padding = UDim.new(0, math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32))
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		app.layout = list
+		const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
+		const buttons = NAmanage.SideSwipe_GetButtons()
+		for i, def in buttons do
+			NAmanage.MarkExternalLagProbe("sideswipe_rebuild_button:"..tostring(def.name or i))
+			const btn = new("TextButton", app.scroll)
+			btn.Name = (def.name or ("btn"..i)).."Swipe"
+			btn.Size = UDim2.new(1, -6, 0, tile)
+			btn.BackgroundTransparency = 1
+			btn.BorderSizePixel = 0
+			btn.LayoutOrder = i
+			btn.Text = ""
+			btn.TextTransparency = 1
+			btn.AutoButtonColor = false
+			btn.ZIndex = 520
+			const bg = new("Frame", btn)
+			bg.ZIndex = 518
+			bg.Size = UDim2.new(1, 0, 1, 0)
+			bg.BackgroundColor3 = Color3.fromRGB(25,25,28)
+			bg.BackgroundTransparency = NAStuff.SideSwipeButtonTransparency or 0.16
+			bg.BorderSizePixel = 0
+			const cr = new("UICorner", bg)
+			cr.CornerRadius = UDim.new(0, 6)
+			const stroke = new("UIStroke", bg)
+			stroke.Thickness = 1
+			stroke.Color = NAUISTROKER or Color3.fromRGB(148,93,255)
+			stroke.Transparency = 0.15
+			NAgui.RegisterColoredStroke(stroke)
+			const ic = new("TextLabel", bg)
+			ic.ZIndex = 519
+			ic.BackgroundTransparency = 1
+			ic.Size = UDim2.new(0.65, 0, 0.65, 0)
+			ic.Position = UDim2.new(0.5, 0, 0.5, 0)
+			ic.AnchorPoint = Vector2.new(0.5, 0.5)
+			NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
+			ic.TextColor3 = Color3.new(1,1,1)
+			ic.TextScaled = false
+			ic.TextSize = 24
+			app.childIcons[btn] = ic
+			app.childBacks[btn] = bg
+			app.childDefs[btn] = def
+			if opts.skipWatch ~= true and NAmanage.SideSwipe_WatchButtonState then
+				NAmanage.SideSwipe_WatchButtonState(def)
+			end
+			const function fireSideSwipeButton()
+				if type(def.func) == "function" then
+					def.func()
+				end
+				if NAmanage.SideSwipe_SyncButtonVisuals then
+					NAmanage.SideSwipe_SyncButtonVisuals()
+				end
+			end
+			MouseButtonFix(btn, fireSideSwipeButton)
+		end
+		const function update()
+			NAmanage.SideSwipe_UpdateCanvas()
+		end
+		if not valid() then error(cancelled, 0) end
+		NAlib.disconnect("ss_canvas")
+		NAlib.connect("ss_canvas", app.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(update))
+		update()
+		if opts.skipVisual ~= true and NAmanage.SideSwipe_UpdateButtonVisuals then
+			NAmanage.SideSwipe_UpdateButtonVisuals()
+		end
+		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_done")
+	end)
+	app.rebuilding = nil
+	const pending = app.rebuildOpts
+	app.rebuildOpts = nil
+	if pending and SideSwipeApp == app and NAStuff._unloading ~= true then
+		Defer(function()
+			if SideSwipeApp == app and NAStuff._unloading ~= true then
+				NAmanage.SideSwipe_Rebuild(pending)
+			end
+		end)
 	end
-	const function update()
-		NAmanage.SideSwipe_UpdateCanvas()
-	end
-	NAlib.disconnect("ss_canvas")
-	NAlib.connect("ss_canvas", SideSwipeApp.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(update))
-	update()
-	if opts.skipVisual ~= true and NAmanage.SideSwipe_UpdateButtonVisuals then
-		NAmanage.SideSwipe_UpdateButtonVisuals()
-	end
-	NAmanage.MarkExternalLagProbe("sideswipe_rebuild_done")
+	if not ok and err ~= cancelled and valid() then error(err, 0) end
+	return ok
 end
 
 NAmanage.SideSwipe_DeferActiveRefresh = NAmanage.SideSwipe_DeferActiveRefresh or function()
