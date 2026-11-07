@@ -6121,10 +6121,10 @@ do
 	G2L.nce.Transparency = 0.38;
 
 	local title = G2L.ncb;
-	title.AnchorPoint = Vector2.new(0, 0.5);
-	title.Position = UDim2.new(0, 16, 0.5, 0);
-	title.Size = UDim2.new(0, 180, 1, 0);
-	title.TextXAlignment = Enum.TextXAlignment.Left;
+	title.AnchorPoint = Vector2.new(0.5, 0.5);
+	title.Position = UDim2.new(0.5, 0, 0.5, 0);
+	title.Size = UDim2.new(0, 140, 1, 0);
+	title.TextXAlignment = Enum.TextXAlignment.Center;
 	title.TextSize = 15;
 	title.TextScaled = false;
 	title.TextColor3 = Color3.fromRGB(232, 234, 242);
