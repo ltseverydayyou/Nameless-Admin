@@ -3767,13 +3767,13 @@ NAStuff.cmdInputSoftRepeatInput = nil
 NAStuff.cmdInputSoftCursor = nil
 
 NAmanage.CmdInputUseSoftFocus = function()
-	return type(NAStuff) == "table" and NAStuff.CmdInputSafeMode ~= false
+	return type(NAStuff) == "table" and NAStuff.CmdInputSafeMode == true
 end
 
 if type(NAStuff.CmdInputSafeMode) ~= "boolean" then
-	NAStuff.CmdInputSafeMode = IsOnPC == true and IsOnMobile ~= true
+	NAStuff.CmdInputSafeMode = false
 end
-NAStuff.MobileCmdSafeInput = NAStuff.CmdInputSafeMode ~= false
+NAStuff.MobileCmdSafeInput = NAStuff.CmdInputSafeMode == true
 NAStuff.cmdMobileKeyboardShift = NAStuff.cmdMobileKeyboardShift == true
 NAStuff.cmdMobileSelectMode = NAStuff.cmdMobileSelectMode == true
 
@@ -4088,7 +4088,7 @@ end
 
 NAgui.CmdMobileKeyboardShow = function()
 	if NAStuff.cmdMobileKeyboardBuilding then return false end
-	if not IsOnMobile or NAStuff.MobileCmdSafeInput == false then
+	if not IsOnMobile or NAStuff.MobileCmdSafeInput ~= true then
 		return false
 	end
 	const box = NAUIMANAGER and NAUIMANAGER.cmdInput
@@ -4943,7 +4943,7 @@ do
 end
 
 NAmanage.SetCmdInputSafeMode = function(enabled, opts)
-	enabled = enabled ~= false
+	enabled = enabled == true
 	opts = type(opts) == "table" and opts or {}
 	NAStuff.CmdInputSafeMode = enabled
 	NAStuff.MobileCmdSafeInput = enabled
@@ -4977,14 +4977,22 @@ NAmanage.SetCmdInputSafeMode = function(enabled, opts)
 		if box and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
 			pcall(NAmanage.CmdSoftInputStart)
 			Defer(function()
-				if NAStuff and NAStuff.CmdInputSafeMode ~= false and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
+				if NAStuff and NAStuff.CmdInputSafeMode == true and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
 					pcall(NAmanage.CmdSoftInputStart)
 				end
 			end)
 		end
 	end
 	if opts.notify ~= false and type(DoNotif) == "function" then
-		DoNotif("Command input method: "..(enabled and "Safe" or "Default"), 2)
+		if enabled and type(NAmanage.CmdInputGetClipboardGet) == "function"
+			and type(NAmanage.CmdInputGetClipboardGet()) ~= "function"
+			and type(NAmanage.CmdInputNotifyMissingClipboardGet) == "function" then
+			NAmanage.CmdInputNotifyMissingClipboardGet()
+		elseif enabled then
+			DoNotif("Safe Command Input is on. NA handles command typing itself. Pasting needs clipboard support from your executor.", 5, "Command Input")
+		else
+			DoNotif("Safe Command Input is off. Normal typing and paste are enabled.", 3, "Command Input")
+		end
 	end
 	return enabled
 end
@@ -5395,12 +5403,12 @@ end
 
 NAmanage.CmdInputNotifyMissingClipboardGet = function()
 	const now = os.clock()
-	if tonumber(NAStuff.cmdInputClipboardGetWarnAt) and now - NAStuff.cmdInputClipboardGetWarnAt < 1.25 then
+	if tonumber(NAStuff.cmdInputClipboardGetWarnAt) and now - NAStuff.cmdInputClipboardGetWarnAt < 8 then
 		return
 	end
 	NAStuff.cmdInputClipboardGetWarnAt = now
 	if type(DoNotif) == "function" then
-		DoNotif("Your executor does not support getclipboard, so Ctrl+V cannot paste in Safe Command Input.", 2)
+		DoNotif("Safe Command Input is on, but your executor cannot paste in this mode. Turn it off in Settings > General > Commands to use normal paste (Ctrl+V on PC).", 8, "Command Input")
 	end
 end
 
@@ -5413,7 +5421,13 @@ NAmanage.CmdInputPasteClipboard = function()
 		return true
 	end
 	local ok, value = pcall(getter)
-	if not ok or value == nil then
+	if not ok then
+		if NAmanage.CmdInputNotifyMissingClipboardGet then
+			NAmanage.CmdInputNotifyMissingClipboardGet()
+		end
+		return true
+	end
+	if value == nil then
 		return true
 	end
 	value = tostring(value):gsub("\r\n", " "):gsub("[\r\n]", " ")

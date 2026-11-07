@@ -30,10 +30,12 @@ notification load and UI build save their source. The unused default UI variant
 is downloaded and checked in the background after settings finish building, so
 both `NAUI.lua` and `NAUITEST.lua` can be available offline.
 
-Modules use the network for updates when the manifest is reachable. If the
-manifest is unavailable, cached modules load immediately; failed or invalid
-downloads also fall back to the cache. Each cache record identifies its source
-URL, and updates preserve a verified backup before replacing the current file.
+Verified cached helper and UI modules start immediately on every executor.
+When the manifest is reachable, updates run in the background after settings
+finish building and take effect on the next load. Missing modules and explicit
+refreshes still download immediately; failed or invalid downloads fall back to
+the cache. Each cache record identifies its source URL, and updates preserve a
+verified backup before replacing the current file.
 A custom UI URL has its own cache. Executors need working filesystem APIs, and
 at least one successful online load is needed to create the cached files.
 
@@ -58,6 +60,11 @@ startup jobs keep their instance budgets after the loading screen closes.
 Heavy queued jobs wait for the settings build to finish; startup frame tracking
 continues until queued work settles, with a 60-second limit.
 
+Auto Skip skips optional loading work. Required UI preparation runs with either
+setting, so its prefetched source is consumed before temporary caches clear.
+Building the Staffwatch color picker displays its saved color without running
+player role checks. Changing the color still refreshes Staffwatch markers.
+
 To split a future monolithic source file, pass it explicitly:
 
 ```text
@@ -80,6 +87,12 @@ Check source compilation with:
 python tools/check_ui_prompt_changes.py --compiler /path/to/luau-compile
 ```
 
+Run startup behavior checks with:
+
+```text
+python tools/check_startup_loading.py --luau /path/to/luau
+```
+
 See [the audit notes](../docs/na-split-performance-audit.md) for coverage and
 [client results](../docs/na-split-client-results.md) for pinned captures,
 measurement limits, and instructions for the optional client probe.
@@ -98,8 +111,8 @@ the verified common source chunks, with at most four retained in memory. All
 common chunks are cached by the normal loader, so offline loading is preserved.
 Missing optional deferred metadata falls back to regular compilation.
 
-Cached helper and UI modules start immediately on executors with limited APIs;
-updates are fetched after startup. `--refresh-metadata` and `--check-metadata`
-also generate or verify the deferred index. They need `luau-ast` on PATH,
+Cached helper and UI modules use the same immediate-start behavior on all
+executors; updates are fetched after settings finish. `--refresh-metadata` and
+`--check-metadata` also generate or verify the deferred index. They need `luau-ast` on PATH,
 `LUAU_AST` set to its executable, or the sibling
 `Documents/luau-windows/luau-ast.exe` installation.

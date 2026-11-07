@@ -4742,13 +4742,13 @@ do
 		perf.uiLoaderRunStarted = uiLoadStart
 	end
 
-	if not NAmanage.waitForScreenGui(0.15) then
+	if not gui then
 		const maxTry = IsOnMobile == true and 3 or 4
 		local attempt = 0
 		local lastErr = nil
 		local forcedRefreshUsed = false
 
-		while not NAmanage.waitForScreenGui(0.05) and attempt < maxTry do
+		while not (NAmanage.getUI and NAmanage.getUI()) and attempt < maxTry do
 			attempt += 1
 
 			if type(NAmanage.pulseLoadingUI) == "function" then

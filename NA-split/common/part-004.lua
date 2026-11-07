@@ -1505,12 +1505,13 @@ end
 
 NAAssetsLoading.runLoadingCheck = function(statusLabel, attemptFn, onSuccess, opts)
 	local attempt = 0
+	const required = type(opts) == "table" and opts.required == true
 	local maxAttempts = math.huge
 	if type(opts) == "table" and type(opts.maxAttempts) == "number" and opts.maxAttempts >= 1 then
 		maxAttempts = math.floor(opts.maxAttempts)
 	end
 	while true do
-		if NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
+		if not required and NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
 			return nil
 		end
 		attempt += 1
@@ -1535,7 +1536,7 @@ NAAssetsLoading.runLoadingCheck = function(statusLabel, attemptFn, onSuccess, op
 			end
 			return nil
 		end
-		if NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
+		if not required and NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
 			return nil
 		end
 		Wait(0.4)
@@ -2018,7 +2019,7 @@ NAAssetsLoading.runLoadingCheck("Loading UI", function()
 		return false, nil, ferr or "failed to compile UI loader"
 	end
 	return true, src
-end, nil, { maxAttempts = 2 })
+end, nil, { maxAttempts = 2; required = true; })
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("uiloader") end
 
 NAmanage.MarkStartupStage("queue", "collecting remote resources")
@@ -2986,8 +2987,8 @@ NAmanage.NASettingsGetSchema=function()
 			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, false) end;
 		};
 		cmdInputSafeMode = {
-			default = function() return IsOnPC == true and IsOnMobile ~= true end;
-			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, IsOnPC == true and IsOnMobile ~= true) end;
+			default = false;
+			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, false) end;
 		};
 		hideCmdAutofill = {
 			default = false;
@@ -3843,9 +3844,9 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		forceRconsoleNAConsole = {
-			default = true;
+			default = false;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
 		friendRequestAutoDismiss = {
@@ -3861,9 +3862,9 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		devConsoleMasterInput = {
-			default = true;
+			default = false;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
 		devConsoleTimestamps = {

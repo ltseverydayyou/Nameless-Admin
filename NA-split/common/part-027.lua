@@ -191,15 +191,20 @@ NAmanage.RegisterToggleAutoSync("SFW Mode", function()
 	return NAStuff.SFWMode ~= false
 end)
 
-NAgui.addToggle("Safe Command Input", NAStuff.CmdInputSafeMode ~= false, function(v)
-	NAmanage.SetCmdInputSafeMode(v ~= false, {
+NAgui.addToggle("Safe Command Input", NAStuff.CmdInputSafeMode == true, function(v)
+	NAmanage.SetCmdInputSafeMode(v == true, {
 		save = true;
 		notify = true;
 	})
 end)
 NAmanage.RegisterToggleAutoSync("Safe Command Input", function()
-	return NAStuff.CmdInputSafeMode ~= false
+	return NAStuff.CmdInputSafeMode == true
 end)
+NAgui.addInfo("Safe Command Input Help", "Off by default. Turn it on to use NA's own typing controls. Pasting then needs clipboard support from your executor. If Ctrl+V will not paste, turn this off to use normal typing and paste.", {
+	textSize = 13;
+	autoHeight = true;
+	fillWidth = true;
+})
 
 NAgui.addSection("Command Bar 2")
 
@@ -686,14 +691,15 @@ const function buildDevConsoleControls()
 	end)
 
 	NAmanage.MarkExternalLagProbe("settings_general_devconsole_toggle_master")
-	NAgui.addToggle("NA Console Master Input", NAStuff.NAConsoleMasterEnabled ~= false, function(v)
-		NAStuff.NAConsoleMasterEnabled = v ~= false
+	NAgui.addToggle("NA Console Master Input", NAStuff.NAConsoleMasterEnabled == true, function(v)
+		NAStuff.NAConsoleMasterEnabled = v == true
 		pcall(NAmanage.NASettingsSet, "devConsoleMasterInput", NAStuff.NAConsoleMasterEnabled)
 		NAmanage.refreshDevConsoleFeatures()
 	end)
 	NAmanage.RegisterToggleAutoSync("NA Console Master Input", function()
-		return NAStuff.NAConsoleMasterEnabled ~= false
+		return NAStuff.NAConsoleMasterEnabled == true
 	end)
+	NAgui.addInfo("Console Input Help", "Off by default. Turn this on to add NA's own console controls to the Roblox developer console.")
 
 	NAmanage.MarkExternalLagProbe("settings_general_devconsole_slider_log_buffer")
 	NAgui.addSlider("NA Console Log Buffer", 200, 5000, NAStuff.DevConsoleLogLimit or 1200, 50, " logs", function(v)
@@ -1458,7 +1464,7 @@ NAgui.addColorPicker("Staffwatch Marker Color", NAmanage.StaffwatchGetMarkerColo
 	NAStuff.StaffwatchMarkerColor = color
 	pcall(NAmanage.NASettingsSet, "staffwatchMarkerColor", { R = color.R; G = color.G; B = color.B })
 	NAmanage.StaffwatchRefreshMarkers()
-end)
+end, { fireOnInit = false })
 
 NAgui.addSection("Command & AutoFire Options")
 
@@ -2963,14 +2969,15 @@ end)
 
 NAgui.addSection("Dev Console")
 
-NAgui.addToggle("Force rconsole To NA Console", NAStuff.ForceRconsoleNAConsole ~= false, function(v)
-	pcall(NAmanage.SetForceRconsoleNAConsole, v ~= false, {
+NAgui.addToggle("Force rconsole To NA Console", NAStuff.ForceRconsoleNAConsole == true, function(v)
+	pcall(NAmanage.SetForceRconsoleNAConsole, v == true, {
 		save = true;
 	})
 end)
 NAmanage.RegisterToggleAutoSync("Force rconsole To NA Console", function()
-	return NAStuff.ForceRconsoleNAConsole ~= false
+	return NAStuff.ForceRconsoleNAConsole == true
 end)
+NAgui.addInfo("Console Output Help", "Off by default. Turn this on to send executor console messages to NA. Scripts that ask for typed answers in the executor console may not work with this on.")
 
 NAgui.addToggle("Debug Notifications", NAStuff.nuhuhNotifs, function(v)
 	NAStuff.nuhuhNotifs = v

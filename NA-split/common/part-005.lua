@@ -240,7 +240,7 @@ end
 
 NAmanage.SetForceRconsoleNAConsole = NAmanage.SetForceRconsoleNAConsole or function(state, opts)
 	opts = opts or {}
-	state = state ~= false
+	state = state == true
 	const prev = NAStuff.ForceRconsoleNAConsole == true
 	NAStuff.ForceRconsoleNAConsole = state
 	if opts.save ~= false and NAmanage.NASettingsSet then
@@ -3005,14 +3005,7 @@ opt.settingsTranslateTarget = NAmanage.NASettingsGet("settingsTranslateTarget")
 NAStuff.AutoExecEnabled = NAmanage.NASettingsGet("autoExecEnabled")
 NAStuff.UserButtonsAutoLoad = NAmanage.NASettingsGet("userButtonsAutoLoad")
 NAStuff.CmdBar2AutoRun = NAmanage.NASettingsGet("cmdbar2AutoRun")
-do
-	const savedCmdInputSafeMode = NAmanage.NASettingsGet("cmdInputSafeMode")
-	if savedCmdInputSafeMode ~= nil then
-		NAStuff.CmdInputSafeMode = savedCmdInputSafeMode ~= false
-	else
-		NAStuff.CmdInputSafeMode = IsOnPC == true and IsOnMobile ~= true
-	end
-end
+NAStuff.CmdInputSafeMode = NAmanage.NASettingsGet("cmdInputSafeMode") == true
 NAStuff.HideCmdAutofill = NAmanage.NASettingsGet("hideCmdAutofill") == true
 NAStuff.SFWMode = NAmanage.NASettingsGet("sfwMode") ~= false
 NAStuff.LegacyCommandUI = NAmanage.NASettingsGet("legacyCommandUI") == true
@@ -3040,7 +3033,7 @@ NAStuff.HWIDSpoofValue = tostring(NAmanage.NASettingsGet("spoofedHWID") or "")
 NAStuff.ClientIDSpoofEnabled = NAmanage.NASettingsGet("spoofClientID") == true
 NAStuff.ClientIDSpoofValue = tostring(NAmanage.NASettingsGet("spoofedClientID") or "")
 NAStuff.SynEnvEnabled = NAmanage.NASettingsGet("synEnv") == true
-NAStuff.ForceRconsoleNAConsole = NAmanage.NASettingsGet("forceRconsoleNAConsole") ~= false
+NAStuff.ForceRconsoleNAConsole = NAmanage.NASettingsGet("forceRconsoleNAConsole") == true
 NAStuff.FriendRequestAutoDismiss = NAmanage.NASettingsGet("friendRequestAutoDismiss")
 NAStuff.StreamerModeEnabled = NAmanage.NASettingsGet("streamerMode") == true
 NAStuff.PurchasePromptsDisabled = NAmanage.NASettingsGet("purchasePromptsDisabled")
@@ -3288,7 +3281,7 @@ NAStuff.ClickTouchIgnoreNonCollideBlockers = NAmanage.NASettingsGet("clickTouchI
 NAStuff.ClickTouchInvisibleFallback = NAmanage.NASettingsGet("clickTouchInvisibleFallback") ~= false
 NAStuff.ClickTouchAlwaysOnTop = NAmanage.NASettingsGet("clickTouchAlwaysOnTop") == true
 NAStuff.RobloxDevConsoleCopyButtonsEnabled = NAStuff.RobloxDevConsoleCopyButtonsEnabled ~= false
-NAStuff.NAConsoleMasterEnabled = NAStuff.NAConsoleMasterEnabled ~= false
+NAStuff.NAConsoleMasterEnabled = NAStuff.NAConsoleMasterEnabled == true
 NAStuff.DevConsoleTimestamps = NAStuff.DevConsoleTimestamps ~= false
 NAStuff.DevConsoleCollapseDuplicates = NAStuff.DevConsoleCollapseDuplicates ~= false
 NAStuff.DevConsoleShowSource = NAStuff.DevConsoleShowSource ~= false
@@ -3339,7 +3332,7 @@ if FileSupport then
 	NAStuff.AutoInteractMethod = NAmanage.NASettingsGet("autoInteractMethod") or NAStuff.AutoInteractMethod or "PostSimulation"
 	NAStuff.AutoFireRemoteMethod = NAmanage.NASettingsGet("autoFireRemoteMethod") or NAStuff.AutoFireRemoteMethod or "PostSimulation"
 	NAStuff.RobloxDevConsoleCopyButtonsEnabled = NAmanage.NASettingsGet("devConsoleCopyButtons") ~= false
-	NAStuff.NAConsoleMasterEnabled = NAmanage.NASettingsGet("devConsoleMasterInput") ~= false
+	NAStuff.NAConsoleMasterEnabled = NAmanage.NASettingsGet("devConsoleMasterInput") == true
 	NAStuff.DevConsoleTimestamps = NAmanage.NASettingsGet("devConsoleTimestamps") ~= false
 	NAStuff.DevConsoleCollapseDuplicates = NAmanage.NASettingsGet("devConsoleCollapseDuplicates") ~= false
 	NAStuff.DevConsoleShowSource = NAmanage.NASettingsGet("devConsoleShowSource") ~= false

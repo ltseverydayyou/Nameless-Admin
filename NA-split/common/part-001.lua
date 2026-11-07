@@ -2292,7 +2292,7 @@ NAStuff = {
 		added = {};
 	};
 	CmdBar2AutoRun = false;
-	CmdInputSafeMode = true;
+	CmdInputSafeMode = false;
 	HideCmdAutofill = false;
 	LegacyCommandUI = false;
 	LegacyHorizontalSettingsTabs = false;

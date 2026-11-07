@@ -1238,26 +1238,36 @@ local function __NA_SPLIT_LAZY(name, first, last, cut, label)
 	end
 end
 
-local function __NA_SPLIT_QUEUE_REFRESH(key, url, fetch)
-	if type(fetch) == "function" then
-		__NA_MODULE_REFRESH[key] = {{url = url, fetch = fetch}}
-	end
-end
+local __NA_MODULE_ACTIVE = false
+local __NA_MODULE_READY = false
 
 local function __NA_SPLIT_REFRESH_MODULES()
-	if not __NA_SPLIT_FAST or not __NA_SPLIT_REMOTE_META or type(task.spawn) ~= "function" then return end
-	task.spawn(function()
-		for key, record in __NA_MODULE_REFRESH do
-			if not __NA_SPLIT_OWNS() then break end
+	__NA_MODULE_READY = true
+	if __NA_MODULE_ACTIVE or not __NA_SPLIT_REMOTE_META or next(__NA_MODULE_REFRESH) == nil then return end
+	local manage = __NA_SPLIT_ENV and __NA_SPLIT_ENV.NAmanage
+	if type(manage) ~= "table" or type(manage.RunAfterSettingsBuild) ~= "function" then return end
+	__NA_MODULE_ACTIVE = true
+	manage.RunAfterSettingsBuild(0.2, function()
+		while __NA_SPLIT_OWNS() do
+			local key, record = next(__NA_MODULE_REFRESH)
+			if key == nil then break end
+			__NA_MODULE_REFRESH[key] = nil
 			local ok, source = pcall(record.fetch)
 			if ok and type(source) == "string" and __NA_SPLIT_OWNS() then
 				pcall(__NA_SPLIT_SAVE_MODULE, key, record.url, source)
 			end
-			__NA_MODULE_REFRESH[key] = nil
-			task.wait()
+			__NA_SPLIT_ENV.Wait()
 		end
 		table.clear(__NA_MODULE_REFRESH)
+		__NA_MODULE_ACTIVE = false
 	end)
+end
+
+local function __NA_SPLIT_QUEUE_REFRESH(key, url, fetch)
+	if type(fetch) == "function" then
+		__NA_MODULE_REFRESH[key] = {{url = url, fetch = fetch}}
+		if __NA_MODULE_READY then __NA_SPLIT_REFRESH_MODULES() end
+	end
 end
 
 local function __NA_SPLIT_RUN()
@@ -1267,7 +1277,7 @@ local function __NA_SPLIT_RUN()
 	__NA_SPLIT_CONFIG.privateRegistry = __NA_SPLIT_REG
 	__NA_SPLIT_CONFIG.cacheRoot = __NA_SPLIT_CACHE_ROOT
 	__NA_SPLIT_CONFIG.offline = __NA_SPLIT_REMOTE_META == nil
-	__NA_SPLIT_CONFIG.fastStart = __NA_SPLIT_FAST
+	__NA_SPLIT_CONFIG.fastStart = true
 	__NA_SPLIT_CONFIG.moduleRefresh = __NA_SPLIT_QUEUE_REFRESH
 	__NA_SPLIT_CONFIG.moduleRead = __NA_SPLIT_READ_MODULE
 	__NA_SPLIT_CONFIG.moduleWrite = __NA_SPLIT_SAVE_MODULE

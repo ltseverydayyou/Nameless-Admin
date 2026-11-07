@@ -917,7 +917,7 @@ NAmanage.ensureRobloxDevConsoleCopyLoop = function()
 		NAmanage.cleanupRobloxDevConsoleCopyButtons()
 		return
 	end
-	if NAStuff.NAConsoleMasterEnabled ~= false then
+	if NAStuff.NAConsoleMasterEnabled == true then
 		NAlib.disconnect("rbx_devconsole_copy_loop")
 		return
 	end
@@ -952,7 +952,7 @@ NAmanage.ensureRobloxDevConsoleCopyLoop = function()
 end
 
 NAmanage.injectNAConsole = function()
-	if NAStuff and NAStuff.NAConsoleMasterEnabled == false then
+	if NAStuff and NAStuff.NAConsoleMasterEnabled ~= true then
 		const window = NAmanage.getRobloxDevConsoleWindow and NAmanage.getRobloxDevConsoleWindow() or nil
 		if NAStuff.RobloxDevConsoleCopyButtonsEnabled == true and window and window.Visible ~= false then
 			NAmanage.bindRobloxDevConsoleCopyButtons(window)
