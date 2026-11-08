@@ -5119,12 +5119,12 @@ if NAUIMANAGER.NAchatFrame then
 end
 NAmanage.NAChatNormalizeZIndex()
 NAmanage.ScriptHub = type(NAmanage.ScriptHub) == "table" and NAmanage.ScriptHub or {}
-NAmanage.ScriptHub.engines = { "RScripts", "RoScripts", "RobloxScripts", "HaxHell", "ScriptBlox" }
+NAmanage.ScriptHub.engines = { "ScriptBlox", "RobloxScripts", "RoScripts", "RScripts", "HaxHell" }
 NAmanage.ScriptHub.filterModes = { "all", "keyless", "key" }
 NAmanage.ScriptHub.catalogModes = { "all", "games", "other" }
 NAmanage.ScriptHub.tabModes = { "public", "supported", "saved" }
 NAmanage.ScriptHub.tabMode = table.find(NAmanage.ScriptHub.tabModes, NAmanage.ScriptHub.tabMode) and NAmanage.ScriptHub.tabMode or "public"
-NAmanage.ScriptHub.engine = table.find(NAmanage.ScriptHub.engines, NAmanage.ScriptHub.engine) and NAmanage.ScriptHub.engine or "RScripts"
+NAmanage.ScriptHub.engine = table.find(NAmanage.ScriptHub.engines, NAmanage.ScriptHub.engine) and NAmanage.ScriptHub.engine or "ScriptBlox"
 NAmanage.ScriptHub.filterMode = table.find(NAmanage.ScriptHub.filterModes, NAmanage.ScriptHub.filterMode) and NAmanage.ScriptHub.filterMode or "all"
 NAmanage.ScriptHub.catalogMode = table.find(NAmanage.ScriptHub.catalogModes, NAmanage.ScriptHub.catalogMode) and NAmanage.ScriptHub.catalogMode or "all"
 NAmanage.ScriptHub.page = math.max(tonumber(NAmanage.ScriptHub.page) or 1, 1)
@@ -5374,7 +5374,7 @@ NAmanage.ScriptHub_UpdateResponsiveLayout = function()
 	if not (ui and ui.frame) then
 		return false
 	end
-	const width = math.max(1, ui.frame.AbsoluteSize.X)
+	const width = math.max(1, ui.frame.AbsoluteSize.X / NAmanage.ExecutorWindowSizing.GetScale())
 	const previousCompact = hub.compact == true
 	const previousPhone = hub.phone == true
 	hub.compact = IsOnMobile == true or width < 690
@@ -5473,7 +5473,7 @@ NAmanage.ScriptHub_UpdateControls = function()
 	const page = math.max(tonumber(hub.page) or 1, 1)
 	const total = math.max(tonumber(hub.totalPages) or 1, 1)
 	if ui.pageInfo then
-		ui.pageInfo.Text = Format("Page %d / %d", page, total)
+		ui.pageInfo.Text = hub.tabMode == "public" and hub.pagesKnown == false and Format("Page %d", page) or Format("Page %d / %d", page, total)
 	end
 	if ui.filter then
 		if hub.tabMode == "supported" then
@@ -5488,7 +5488,7 @@ NAmanage.ScriptHub_UpdateControls = function()
 	NAmanage.ScriptHub_SetButtonEnabled(ui.first, ready and page > 1)
 	NAmanage.ScriptHub_SetButtonEnabled(ui.prev, ready and page > 1)
 	NAmanage.ScriptHub_SetButtonEnabled(ui.next, ready and page < total)
-	NAmanage.ScriptHub_SetButtonEnabled(ui.last, ready and page < total)
+	NAmanage.ScriptHub_SetButtonEnabled(ui.last, ready and page < total and (hub.tabMode ~= "public" or hub.pagesKnown ~= false))
 	NAmanage.ScriptHub_SetButtonEnabled(ui.filter, ready and (hub.tabMode == "supported" or hub.tabMode == "public" and #hub.entries > 0))
 	NAmanage.ScriptHub_SetButtonEnabled(ui.engine, ready and hub.tabMode == "public")
 	NAmanage.ScriptHub_SetButtonEnabled(ui.search, ready)
@@ -5509,7 +5509,7 @@ NAmanage.ScriptHub_UpdateHeader = function()
 		local text = hub.phone and hub.engine or ("API: "..hub.engine)
 		local icon = "chevron-down"
 		if hub.tabMode == "supported" then
-			text, icon = "Catalog: GitHub", nil
+			text, icon = "Catalog: NA", nil
 		elseif hub.tabMode == "saved" then
 			text, icon = "Storage: Local", nil
 		end
@@ -5603,8 +5603,10 @@ NAmanage.ScriptHub_ToggleEngineDropdown = function()
 	menu.BorderSizePixel = 0
 	menu.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
 	menu.BackgroundTransparency = 0.03
-	menu.Position = UDim2.new(ui.engine.Position.X.Scale, ui.engine.Position.X.Offset, 0, 70)
-	menu.Size = UDim2.new(ui.engine.Size.X.Scale, ui.engine.Size.X.Offset, 0, #hub.engines * 30 + 8)
+	menu.AnchorPoint = Vector2.new(1, 0)
+	menu.Position = UDim2.new(1, -10, 0, 70)
+	const width = math.clamp(ui.frame.AbsoluteSize.X / NAmanage.ExecutorWindowSizing.GetScale() - 20, 1, 240)
+	menu.Size = UDim2.fromOffset(width, #hub.engines * 30 + 60 + (hub.rsKey and 30 or 0))
 	menu.ZIndex = 210
 	Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 6)
 	local menuStroke = Instance.new("UIStroke", menu)
@@ -5637,6 +5639,66 @@ NAmanage.ScriptHub_ToggleEngineDropdown = function()
 			NAmanage.ScriptHub_SelectEngine(engine)
 		end)
 	end
+
+	const keyBox = Instance.new("TextBox", menu)
+	keyBox.Name = "RScriptsKey"
+	keyBox.LayoutOrder = #hub.engines + 1
+	keyBox.Size = UDim2.new(1, 0, 0, 28)
+	keyBox.BorderSizePixel = 0
+	keyBox.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
+	keyBox.TextColor3 = Color3.fromRGB(240, 240, 248)
+	keyBox.PlaceholderColor3 = Color3.fromRGB(167, 167, 185)
+	keyBox.Font = Enum.Font.Gotham
+	keyBox.TextSize = 11
+	keyBox.Text = ""
+	keyBox.PlaceholderText = hub.rsKey and "Replace RScripts API key" or "RScripts API key (optional)"
+	keyBox.ClearTextOnFocus = false
+	keyBox.TextTruncate = Enum.TextTruncate.AtEnd
+	keyBox.ZIndex = 211
+	Instance.new("UICorner", keyBox).CornerRadius = UDim.new(0, 5)
+	keyBox.FocusLost:Connect(function(enter)
+		if not enter then return end
+		const key = keyBox.Text:match("^%s*(.-)%s*$")
+		keyBox.Text = ""
+		if key == "" then return end
+		hub.rsKey = key
+		NAmanage.ScriptHub_CloseEngineDropdown()
+		DoNotif("RScripts API key set for this session.", 2, "Script Hub")
+		if hub.engine == "RScripts" then
+			NAmanage.ScriptHub_Fetch(hub.query, 1)
+		else
+			NAmanage.ScriptHub_SelectEngine("RScripts")
+		end
+	end)
+	const note = Instance.new("TextLabel", menu)
+	note.Name = "KeyNote"
+	note.LayoutOrder = #hub.engines + 2
+	note.BackgroundTransparency = 1
+	note.Size = UDim2.new(1, 0, 0, 18)
+	note.Text = "Optional key · this session only"
+	note.TextColor3 = Color3.fromRGB(167, 167, 185)
+	note.Font = Enum.Font.Gotham
+	note.TextSize = 10
+	note.ZIndex = 211
+	if hub.rsKey then
+		const clear = Instance.new("TextButton", menu)
+		clear.Name = "ClearRScriptsKey"
+		clear.LayoutOrder = #hub.engines + 3
+		clear.Size = UDim2.new(1, 0, 0, 28)
+		clear.BorderSizePixel = 0
+		clear.BackgroundColor3 = Color3.fromRGB(72, 39, 46)
+		clear.TextColor3 = Color3.fromRGB(245, 235, 238)
+		clear.Text = "Clear RScripts API key"
+		clear.Font = Enum.Font.Gotham
+		clear.TextSize = 11
+		clear.ZIndex = 211
+		Instance.new("UICorner", clear).CornerRadius = UDim.new(0, 5)
+		clear.MouseButton1Click:Connect(function()
+			hub.rsKey = nil
+			NAmanage.ScriptHub_CloseEngineDropdown()
+			if hub.engine == "RScripts" then NAmanage.ScriptHub_Fetch(hub.query, 1) end
+		end)
+	end
 	hub.engineDropdown = menu
 	return true
 end
@@ -5648,6 +5710,7 @@ NAmanage.ScriptHub_SaveTabState = function()
 	state.query = hub.query
 	state.page = hub.page
 	state.totalPages = hub.totalPages
+	state.pagesKnown = hub.pagesKnown
 	hub.tabStates[hub.tabMode] = state
 end
 
@@ -5658,6 +5721,7 @@ NAmanage.ScriptHub_RestoreTabState = function(tabMode)
 	hub.query = tostring(state.query or "")
 	hub.page = math.max(math.floor(tonumber(state.page) or 1), 1)
 	hub.totalPages = math.max(math.floor(tonumber(state.totalPages) or 1), 1)
+	hub.pagesKnown = state.pagesKnown ~= false
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
 	if ui and ui.searchBox then
 		ui.searchBox.Text = hub.query
@@ -5734,7 +5798,7 @@ NAmanage.ScriptHub_Message = function(text, color)
 end
 
 NAmanage.ScriptHub_RequiresKey = function(data)
-	const hub = NAmanage.ScriptHub
+	const engine = type(data) == "table" and data.naProvider or NAmanage.ScriptHub.engine
 	if type(data) == "table" and data.naSaved == true then
 		return data.requiresKey == true
 	end
@@ -5742,9 +5806,11 @@ NAmanage.ScriptHub_RequiresKey = function(data)
 		return false
 	end
 	local value
-	if hub.engine == "RScripts" then
-		value = data.keySystem
-	elseif hub.engine == "HaxHell" then
+	if engine == "RScripts" then
+		value = data.isKeySystem
+		if value == nil then value = data.keySystem end
+		if value == nil then value = data.key end
+	elseif engine == "HaxHell" then
 		const flags = type(data.flags) == "table" and data.flags or {}
 		value = flags.keySystem
 	else
@@ -5785,29 +5851,35 @@ NAmanage.ScriptHub_PassesFilter = function(data)
 end
 
 NAmanage.ScriptHub_GetSourceInfo = function(data)
-	const hub = NAmanage.ScriptHub
-	local source
-	if type(data) == "table" and data.naSaved == true then
+	if type(data) ~= "table" then return "", false end
+	if data.naSaved == true then
 		if type(readfile) ~= "function" or type(data.savedPath) ~= "string" or data.savedPath == "" then
 			return "", false
 		end
-		local okRead, savedSource = pcall(readfile, data.savedPath)
-		source = okRead and type(savedSource) == "string" and savedSource or ""
-	elseif type(data) == "table" and data.naCatalog == true then
-		source = data.scriptUrl
-	elseif hub.engine == "RScripts" then
-		source = data.rawScript or data.scriptLink or data.raw or data.script
-	elseif hub.engine == "RoScripts" then
-		source = data.loadstring or data.rawUrl
-	elseif hub.engine == "HaxHell" then
-		const links = type(data.links) == "table" and data.links or {}
-		const sourceData = type(data.source) == "table" and data.source or {}
-		source = links.raw or sourceData.rawUrl or sourceData.code or data.rawScriptUrl or data.script
-	else
-		source = data.script or data.rawScriptUrl or data.scriptLink or data.raw or data.rawScript
+		local ok, source = pcall(readfile, data.savedPath)
+		return ok and type(source) == "string" and source or "", false
 	end
-	source = type(source) == "string" and source or ""
-	return source, source:match("^https?://") ~= nil
+	const engine = data.naProvider or NAmanage.ScriptHub.engine
+	const links = type(data.links) == "table" and data.links or {}
+	const raw = type(data.source) == "table" and data.source or {}
+	local values
+	if data.naCatalog == true then
+		values = { data.scriptUrl }
+	elseif engine == "RScripts" then
+		values = { data.rawScript, data.scriptLink, data.raw, data.script }
+	elseif engine == "RoScripts" then
+		values = { data.loadstring, data.rawUrl, data.script }
+	elseif engine == "HaxHell" then
+		values = { links.raw, raw.rawUrl, raw.code, data.rawScriptUrl, data.script }
+	else
+		values = { data.script, data.rawScriptUrl, data.scriptLink, data.raw, data.rawScript }
+	end
+	for _, value in values do
+		if type(value) == "string" and value:find("%S") then
+			return value, value:match("^https?://") ~= nil
+		end
+	end
+	return "", false
 end
 
 NAmanage.ScriptHub_ResolveSource = function(data)
@@ -5959,6 +6031,7 @@ NAmanage.ScriptHub_GetPlaceId = function(data)
 		data.gameLink,
 		data.gameUrl,
 		data.url,
+		gameData.robloxUrl,
 		gameData.gameLink,
 		gameData.gameUrl,
 		gameData.url,
@@ -6030,7 +6103,7 @@ NAmanage.ScriptHub_PickImageURL = function(values, base)
 end
 
 NAmanage.ScriptHub_ResolveImageURL = function(data)
-	const hub = NAmanage.ScriptHub
+	const engine = type(data) == "table" and data.naProvider or NAmanage.ScriptHub.engine
 	if type(data) ~= "table" then
 		return nil
 	end
@@ -6041,7 +6114,7 @@ NAmanage.ScriptHub_ResolveImageURL = function(data)
 		return NAmanage.ScriptHub_PickImageURL({ data.imageUrl, data.image }, "")
 	end
 	const gameData = type(data.game) == "table" and data.game or {}
-	if hub.engine == "RScripts" then
+	if engine == "RScripts" then
 		return NAmanage.ScriptHub_PickImageURL({
 			data.image,
 			data.imageUrl,
@@ -6049,6 +6122,8 @@ NAmanage.ScriptHub_ResolveImageURL = function(data)
 			data.cover,
 			data.banner,
 			data.img,
+			gameData.thumbnailUrl,
+			gameData.logoUrl,
 			gameData.imgurl,
 			gameData.imageUrl,
 			gameData.image,
@@ -6057,12 +6132,12 @@ NAmanage.ScriptHub_ResolveImageURL = function(data)
 			gameData.banner,
 			gameData.gameLogo,
 		}, "https://rscripts.net")
-	elseif hub.engine == "RoScripts" then
+	elseif engine == "RoScripts" then
 		return NAmanage.ScriptHub_PickImageURL({
 			data.image,
 			gameData.image,
 		}, "https://roscripts.io")
-	elseif hub.engine == "RobloxScripts" then
+	elseif engine == "RobloxScripts" then
 		return NAmanage.ScriptHub_PickImageURL({
 			data.image,
 			data.imageUrl,
@@ -6070,7 +6145,7 @@ NAmanage.ScriptHub_ResolveImageURL = function(data)
 			gameData.iconUrl,
 			gameData.image,
 		}, "https://robloxscripts.com")
-	elseif hub.engine == "HaxHell" then
+	elseif engine == "HaxHell" then
 		const media = type(data.media) == "table" and data.media or {}
 		return NAmanage.ScriptHub_PickImageURL({
 			media.thumbnailUrl,

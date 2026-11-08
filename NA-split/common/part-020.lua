@@ -133,6 +133,266 @@ NAmanage.ScriptHub_SetActionText = function(button, text, iconName)
 	NAmanage.SetIcon(button, iconName, {text = tostring(text or "")})
 end
 
+NAmanage.ScriptHub_CardScale = function()
+	const scale = NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale) or tonumber(NAUIScale) or 1
+	return scale > 0 and scale or 1
+end
+
+NAmanage.ScriptHub_CardsWidth = function(results)
+	if not results then return 0 end
+	local width = results.AbsoluteSize.X / NAmanage.ScriptHub_CardScale()
+	const pad = results:FindFirstChildOfClass("UIPadding")
+	if pad then
+		width -= pad.PaddingLeft.Offset + pad.PaddingRight.Offset + width * (pad.PaddingLeft.Scale + pad.PaddingRight.Scale)
+	end
+	return math.max(width, 0)
+end
+
+NAmanage.ScriptHub_Measure = function(text, size, width, font)
+	const service = Services and Services.TextService
+	if service and service.GetTextSize then
+		local ok, result = pcall(service.GetTextSize, service, tostring(text or ""), math.max(1, tonumber(size) or 12), font or Enum.Font.Gotham, Vector2.new(math.max(1, tonumber(width) or 100), 100000))
+		if ok and result then
+			return result
+		end
+	end
+	return Vector2.new(#tostring(text or "") * (tonumber(size) or 12) * 0.55, (tonumber(size) or 12) * 1.25)
+end
+
+NAmanage.ScriptHub_FormatStat = function(value)
+	local number = tonumber(value)
+	if not number then
+		return tostring(value or "0")
+	end
+	number = math.floor(number)
+	if number >= 1000000 then
+		return Format("%.1fM", number / 1000000)
+	elseif number >= 1000 then
+		return Format("%.1fK", number / 1000)
+	end
+	return tostring(number)
+end
+
+NAmanage.ScriptHub_CreateBadge = function(parent, text, color)
+	const label = InstanceNew("TextLabel", parent)
+	label.Name = "Badge"
+	label.BorderSizePixel = 0
+	label.BackgroundColor3 = color or Color3.fromRGB(55, 57, 69)
+	label.BackgroundTransparency = 0.18
+	label.Text = tostring(text)
+	label.TextColor3 = Color3.fromRGB(232, 232, 242)
+	label.TextSize = 10
+	label.Font = Enum.Font.GothamMedium
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	const width = math.ceil(NAmanage.ScriptHub_Measure(label.Text, 10, 1000, Enum.Font.GothamMedium).X) + 14
+	label.Size = UDim2.new(0, width, 0, 18)
+	label:SetAttribute("NABadgeWidth", width)
+	const pad = InstanceNew("UIPadding", label)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingRight = UDim.new(0, 6)
+	const corner = InstanceNew("UICorner", label)
+	corner.CornerRadius = UDim.new(0, 5)
+	return label
+end
+
+NAmanage.ScriptHub_LayoutCard = function(card, width)
+	if not (card and card.Parent) then
+		return
+	end
+	width = math.max(1, tonumber(width) or 240)
+	const stack = width < 520
+	const phone = width < 420
+	const pad = phone and 8 or 10
+	const gap = 10
+	const contentW = math.max(120, width - pad * 2)
+	const media = card:FindFirstChild("Media")
+	const content = card:FindFirstChild("Content")
+	if not content then
+		return
+	end
+	const title = content:FindFirstChild("Title")
+	const subtitle = content:FindFirstChild("Subtitle")
+	const badges = content:FindFirstChild("Badges")
+	const stats = content:FindFirstChild("Stats")
+	const desc = content:FindFirstChild("Description")
+	const actions = card:FindFirstChild("Actions")
+	const function setSize(obj, w, h)
+		const size = UDim2.new(0, math.max(0, math.floor(w + 0.5)), 0, math.max(0, math.floor(h + 0.5)))
+		if obj.Size ~= size then
+			obj.Size = size
+		end
+	end
+	const function setPos(obj, x, y)
+		const pos = UDim2.new(0, math.floor(x + 0.5), 0, math.floor(y + 0.5))
+		if obj.Position ~= pos then
+			obj.Position = pos
+		end
+	end
+	local mediaW = 0
+	local mediaH = 0
+	if media then
+		if stack then
+			mediaH = math.clamp(math.floor(contentW * 9 / 16), 96, 160)
+			mediaW = math.min(contentW, math.floor(mediaH * 16 / 9))
+			setSize(media, mediaW, mediaH)
+			setPos(media, pad + math.floor((contentW - mediaW) / 2), pad)
+		else
+			mediaW = 160
+			mediaH = 160
+			setSize(media, mediaW, mediaH)
+			setPos(media, pad, pad)
+		end
+	end
+	const contentX = stack and pad or (pad + (media and mediaW + gap or 0))
+	const contentY = stack and (pad + mediaH + (media and 10 or 0)) or pad
+	const flowW = stack and contentW or math.max(140, width - contentX - pad)
+	const titleSize = phone and 14 or 16
+	const titleLineH = math.ceil(titleSize * 1.24)
+	const titleMax = stack and 3 or 2
+	local titleH = 0
+	if title then
+		if title.TextSize ~= titleSize then
+			title.TextSize = titleSize
+		end
+		const measured = NAmanage.ScriptHub_Measure(title.Text, titleSize, flowW, Enum.Font.GothamMedium)
+		const lines = math.clamp(math.ceil(measured.Y / math.max(1, titleLineH)), 1, titleMax)
+		titleH = lines * titleLineH
+		setSize(title, flowW, titleH)
+		setPos(title, 0, 0)
+	end
+	local subH = 0
+	if subtitle and subtitle.Text ~= "" then
+		const subSize = 11
+		if subtitle.TextSize ~= subSize then
+			subtitle.TextSize = subSize
+		end
+		subH = math.clamp(math.ceil(NAmanage.ScriptHub_Measure(subtitle.Text, subSize, flowW, Enum.Font.Gotham).Y), 16, 32)
+		setSize(subtitle, flowW, subH)
+		setPos(subtitle, 0, titleH + 3)
+	end
+	local badgeH = 0
+	if badges then
+		local rows = 0
+		local used = 0
+		local count = 0
+		for _, chip in badges:GetChildren() do
+			if chip:IsA("TextLabel") then
+				const chipW = tonumber(chip:GetAttribute("NABadgeWidth")) or math.ceil(chip.TextBounds.X) or 40
+				count += 1
+				if rows == 0 then
+					rows = 1
+					used = chipW
+				elseif used + 4 + chipW > flowW then
+					rows += 1
+					used = chipW
+				else
+					used += 4 + chipW
+				end
+			end
+		end
+		badgeH = count > 0 and (rows * 18 + (rows - 1) * 4) or 0
+		setSize(badges, flowW, badgeH)
+		setPos(badges, 0, titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and 5 or 0))
+	end
+	local statH = 0
+	if stats and stats.Text ~= "" then
+		const statSize = phone and 10 or 11
+		if stats.TextSize ~= statSize then
+			stats.TextSize = statSize
+		end
+		statH = math.ceil(statSize * 1.4)
+		const statY = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + 3
+		setSize(stats, flowW, statH)
+		setPos(stats, 0, statY)
+	end
+	local descH = 0
+	if desc and desc.Text ~= "" then
+		const descSize = phone and 10 or 11
+		const descLineH = math.ceil(descSize * 1.42)
+		if desc.TextSize ~= descSize then
+			desc.TextSize = descSize
+		end
+		const measured = NAmanage.ScriptHub_Measure(desc.Text, descSize, flowW, Enum.Font.Gotham)
+		descH = math.clamp(math.ceil(measured.Y), descLineH, descLineH * 2)
+		const descY = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + (statH > 0 and statH + 3 or 0) + 4
+		setSize(desc, flowW, descH)
+		setPos(desc, 0, descY)
+	end
+	const flowH = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + (statH > 0 and statH + 3 or 0) + (descH > 0 and descH + 4 or 0)
+	setSize(content, flowW, flowH)
+	setPos(content, contentX, contentY)
+	local actCount = 0
+	if actions then
+		for _, child in actions:GetChildren() do
+			if child:IsA("GuiButton") then
+				actCount += 1
+			end
+		end
+	end
+	local actH = 0
+	if actions and actCount > 0 then
+		const actGap = 6
+		const minW = phone and 104 or 100
+		const maxCols = width >= 760 and 5 or width >= 620 and 4 or 3
+		const columns = math.clamp(math.floor((flowW + actGap) / (minW + actGap)), 1, math.min(maxCols, actCount))
+		const rows = math.ceil(actCount / columns)
+		const cellW = math.floor((flowW - (columns - 1) * actGap) / columns)
+		actH = rows * 30 + (rows - 1) * actGap
+		const grid = actions:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			const cell = UDim2.new(0, cellW, 0, 30)
+			if grid.CellSize ~= cell then
+				grid.CellSize = cell
+			end
+			if grid.FillDirectionMaxCells ~= columns then
+				grid.FillDirectionMaxCells = columns
+			end
+		end
+		const btnSize = width < 700 and 11 or 12
+		for _, child in actions:GetChildren() do
+			if child:IsA("GuiButton") and child.TextSize ~= btnSize then
+				child.TextSize = btnSize
+			end
+		end
+	end
+	local actY = contentY + flowH + 8
+	if not stack and mediaH > actH then
+		actY = math.max(actY, pad + mediaH - actH)
+	end
+	if actions then
+		if actCount > 0 then
+			actions.Visible = true
+			setSize(actions, flowW, actH)
+			setPos(actions, contentX, actY)
+		else
+			actions.Visible = false
+			setSize(actions, flowW, 0)
+		end
+	end
+	const bodyBottom = math.max(contentY + flowH, pad + mediaH, actCount > 0 and actY + actH or 0)
+	const cardH = math.max(80, math.ceil(bodyBottom + pad))
+	const cardSize = UDim2.new(1, -4, 0, cardH)
+	if card.Size ~= cardSize then
+		card.Size = cardSize
+	end
+end
+
+NAmanage.ScriptHub_BindCardResize = function(card)
+	local last = 0
+	const function update()
+		if not card.Parent then return end
+		const width = card.AbsoluteSize.X / NAmanage.ScriptHub_CardScale()
+		if width <= 1 or math.abs(width - last) < 0.5 then return end
+		last = width
+		NAmanage.ScriptHub_LayoutCard(card, width)
+		if not card.Visible then card.Visible = true end
+	end
+	NAlib.connect("NAScriptHubCards", card:GetPropertyChangedSignal("AbsoluteSize"):Connect(update))
+	update()
+	Defer(update)
+end
+
 NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background, iconName)
 	const button = InstanceNew("TextButton", parent)
 	button.Name = text
@@ -140,10 +400,12 @@ NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background
 	button.AutoButtonColor = false
 	button.BackgroundColor3 = background
 	button.BackgroundTransparency = 0.12
-	button.Size = UDim2.new(0, width, 0, 28)
+	button.Size = UDim2.new(0, width or 96, 0, 30)
+	button.TextTruncate = Enum.TextTruncate.AtEnd
+	button.TextWrapped = false
 	NAmanage.ScriptHub_SetActionText(button, text, iconName)
 	button.TextColor3 = Color3.fromRGB(245, 245, 250)
-	button.TextSize = 13
+	button.TextSize = 11
 	button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 	const corner = InstanceNew("UICorner", button)
 	corner.CornerRadius = UDim.new(0, 6)
@@ -166,76 +428,99 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const requiresKey = NAmanage.ScriptHub_RequiresKey(data)
 	const stats = type(data.stats) == "table" and data.stats or {}
 	const flags = type(data.flags) == "table" and data.flags or {}
-	const views = tostring(data.views or data.viewCount or stats.views or 0)
-	const likes = tostring(data.likes or data.likeCount or stats.likes or 0)
-	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true) or type(data.owner) == "table" and data.owner.verified == true
+	const views = data.views or data.viewCount or stats.views
+	const likes = data.likes or data.likeCount or stats.likes
+	const creator = type(data.creator) == "table" and data.creator or nil
+	const author = type(data.author) == "table" and data.author or nil
+	const owner = type(data.owner) == "table" and data.owner or nil
+	local verified = data.verified == true or flags.verified == true
+	if not verified and creator then
+		verified = creator.isVerified == true
+	end
+	if not verified and author then
+		verified = author.verified == true or author.isVerified == true or author.isScripterVerified == true
+	end
+	if not verified and owner then
+		verified = owner.verified == true or owner.isVerified == true
+	end
 	const universal = NAmanage.ScriptHub_IsUniversal(data)
 	const catalogEntry = data.naCatalog == true
 	const savedEntry = data.naSaved == true
 	const gameData = type(data.game) == "table" and data.game or nil
-	local gameName = (catalogEntry or savedEntry) and tostring(data.gameName or "") or gameData and tostring(gameData.name or gameData.title or "") or ""
+	local gameName = gameData and tostring(gameData.name or gameData.title or gameData.gameName or gameData.displayName or "") or ""
+	if gameName == "" then
+		gameName = tostring(data.gameName or "")
+	end
 	const placeId = NAmanage.ScriptHub_GetPlaceId(data)
 	local imageUrl = NAmanage.ScriptHub_ResolveImageURL(data)
 	if not imageUrl and placeId then
 		imageUrl = NAmanage.ScriptHub_BuildPlaceThumbnail(placeId)
 	end
 	local status = savedEntry and "Saved" or catalogEntry and "Supported" or hub.engine == "RobloxScripts" and "Published" or (data.isPatched == true or data.patched == true or flags.patched == true) and "Patched" or "Working"
+	const paid = data.paid == true or data.scriptType == "paid" or type(data.accessType) == "string" and Lower(data.accessType) == "paid" or data.isPaid == true or flags.isPaid == true
+	const mobile = data.isMobileReady == true or data.mobileReady == true or data.mobileSupported == true or flags.mobileSupported == true
+	local authorName = ""
+	for _, value in { data.authorName, data.creatorName, data.username, creator and (creator.username or creator.name or creator.displayName), author and (author.username or author.name or author.displayName), owner and (owner.username or owner.name or owner.displayName), type(data.author) == "string" and data.author or nil, type(data.creator) == "string" and data.creator or nil } do
+		if type(value) == "string" and value ~= "" then
+			authorName = value
+			break
+		end
+	end
+	local provider = type(data.naProvider) == "string" and data.naProvider ~= "" and data.naProvider or type(data.provider) == "string" and data.provider ~= "" and data.provider or ""
+	if provider == "" then
+		provider = savedEntry and tostring(data.savedEngine or "Saved") or catalogEntry and "NA Catalog" or tostring(hub.engine or "Script Hub")
+	end
+	if not savedEntry and not catalogEntry then
+		const sites = { ScriptBlox = "scriptblox.com", RobloxScripts = "robloxscripts.com", RoScripts = "roscripts.io", RScripts = "rscripts.net", HaxHell = "haxhell.com" }
+		provider = sites[provider] or provider
+	end
+	const width = NAmanage.ScriptHub_CardsWidth(results)
+	const cardWidth = width > 1 and width or (hub.phone and 320 or 520)
+	const stack = cardWidth < 520
+	const phone = cardWidth < 420
 	local description = type(data.description) == "string" and GSub(data.description, "%c", " ") or ""
-	const descriptionLimit = hub.phone and 105 or hub.compact and 130 or 150
+	const descriptionLimit = phone and 120 or stack and 150 or 190
 	if #description > descriptionLimit then
 		description = Sub(description, 1, descriptionLimit - 3).."..."
 	end
-	const lines = {}
-	if savedEntry then
-		lines[#lines + 1] = universal and "Scope: Universal" or gameName ~= "" and "Game: "..gameName or "Saved game script"
-		lines[#lines + 1] = "Saved from: "..tostring(data.savedEngine or "Script Hub").." | Key: "..(requiresKey and "Required" or "No Key")
-		if tonumber(data.savedAt) and data.savedAt > 0 then
-			lines[#lines + 1] = "Saved: "..os.date("%Y-%m-%d %H:%M", data.savedAt)
-		end
-	elseif catalogEntry then
-		if data.catalogGameLinked == true then
-			lines[#lines + 1] = data.currentGame == true and "Available for the current game" or "Supported game script"
-		else
-			lines[#lines + 1] = "General / universal catalog script"
-		end
-		if gameName ~= "" then
-			lines[#lines + 1] = "Game: "..gameName
-		end
-		if placeId then
-			lines[#lines + 1] = "Place ID: "..tostring(placeId)
-		end
-		lines[#lines + 1] = "Status: Supported | Source: Nameless Admin catalog"
+	const secondary = {}
+	if gameName ~= "" then
+		secondary[#secondary + 1] = gameName
 	elseif universal then
-		lines[#lines + 1] = "Scope: Universal"
-	elseif gameName ~= "" then
-		lines[#lines + 1] = placeId and Format("Game: %s (ID %s)", gameName, tostring(placeId)) or "Game: "..gameName
+		secondary[#secondary + 1] = "Universal"
 	end
-	if not catalogEntry and not savedEntry then
-		lines[#lines + 1] = Format("Status: %s | Key: %s | %s", status, requiresKey and "Required" or "No Key", verified and "Verified" or "Unverified")
-		lines[#lines + 1] = Format("Views: %s | Likes: %s", views, likes)
-		if hub.engine == "RoScripts" and data.scriptType == "paid" then
-			lines[#lines + 1] = "Access: Paid"
-		end
-		if hub.engine == "RScripts" then
-			lines[#lines + 1] = data.mobileReady == true and "Platform: Mobile Ready" or data.mobileReady == false and "Platform: PC Only" or "Platform: Unknown"
-		elseif hub.engine == "HaxHell" then
-			lines[#lines + 1] = flags.mobileSupported == true and "Platform: Mobile Supported" or flags.mobileSupported == false and "Platform: PC / Unknown" or "Platform: Unknown"
-		end
+	if provider ~= "" then
+		secondary[#secondary + 1] = provider
 	end
-	if description ~= "" then
-		lines[#lines + 1] = description
+	if authorName ~= "" then
+		secondary[#secondary + 1] = "by "..authorName
+	end
+	if #secondary == 0 then
+		secondary[#secondary + 1] = "Script Hub"
+	end
+	const statsText = {}
+	const viewCount = tonumber(views)
+	const likeCount = tonumber(likes)
+	if viewCount and viewCount > 0 then
+		statsText[#statsText + 1] = NAmanage.ScriptHub_FormatStat(viewCount).." views"
+	end
+	if likeCount and likeCount > 0 then
+		statsText[#statsText + 1] = NAmanage.ScriptHub_FormatStat(likeCount).." likes"
+	end
+	if savedEntry and tonumber(data.savedAt) and data.savedAt > 0 then
+		statsText[#statsText + 1] = "Saved "..os.date("%Y-%m-%d", data.savedAt)
+	elseif catalogEntry and placeId then
+		statsText[#statsText + 1] = "Place ID "..tostring(placeId)
 	end
 
-	const coverHeight = imageUrl and (hub.phone and 82 or hub.compact and 96 or 108) or 0
-	const bodyOffset = imageUrl and coverHeight + 8 or 0
-	const cardHeight = (hub.phone and (description ~= "" and 188 or 168) or hub.compact and (description ~= "" and 180 or 160) or (description ~= "" and 174 or 154)) + bodyOffset
 	const card = InstanceNew("Frame", results)
 	card.Name = "ScriptHubCard"
+	card.Visible = false
 	card.LayoutOrder = order
 	card.BorderSizePixel = 0
 	card.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
 	card.BackgroundTransparency = 0.12
-	card.Size = UDim2.new(1, -4, 0, cardHeight)
+	card.Size = UDim2.new(1, -4, 0, 160)
 	card.ClipsDescendants = true
 	const corner = InstanceNew("UICorner", card)
 	corner.CornerRadius = UDim.new(0, 6)
@@ -246,121 +531,164 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	stroke.Transparency = 0.35
 
 	if imageUrl then
-		const cover = InstanceNew("ImageLabel", card)
+		const media = InstanceNew("Frame", card)
+		media.Name = "Media"
+		media.BorderSizePixel = 0
+		media.BackgroundColor3 = Color3.fromRGB(25, 25, 31)
+		media.BackgroundTransparency = 0.08
+		media.ClipsDescendants = true
+		media.Size = UDim2.new(0, 160, 0, 160)
+		const mediaCorner = InstanceNew("UICorner", media)
+		mediaCorner.CornerRadius = UDim.new(0, 6)
+		const cover = InstanceNew("ImageLabel", media)
 		cover.Name = "Cover"
 		cover.BorderSizePixel = 0
-		cover.BackgroundColor3 = Color3.fromRGB(25, 25, 31)
-		cover.BackgroundTransparency = 0.08
-		cover.Position = UDim2.new(0, 0, 0, 0)
-		cover.Size = UDim2.new(1, 0, 0, coverHeight)
+		cover.BackgroundTransparency = 1
+		cover.Size = UDim2.new(1, 0, 1, 0)
 		cover.Image = ""
 		cover.ImageTransparency = 1
-		cover.ScaleType = Enum.ScaleType.Crop
-		cover.ClipsDescendants = true
-		const coverCorner = InstanceNew("UICorner", cover)
-		coverCorner.CornerRadius = UDim.new(0, 6)
-		const overlay = InstanceNew("Frame", cover)
-		overlay.Name = "Overlay"
-		overlay.BorderSizePixel = 0
-		overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-		overlay.BackgroundTransparency = 0.55
-		overlay.Size = UDim2.new(1, 0, 1, 0)
-		const overlayGradient = InstanceNew("UIGradient", overlay)
-		overlayGradient.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.85),
-			NumberSequenceKeypoint.new(1, 0.15),
-		})
-		overlayGradient.Rotation = 90
-		if not universal and gameName ~= "" then
-			const gameLabel = InstanceNew("TextLabel", cover)
-			gameLabel.Name = "Game"
-			gameLabel.BorderSizePixel = 0
-			gameLabel.BackgroundTransparency = 1
-			gameLabel.Position = UDim2.new(0, 10, 1, -28)
-			gameLabel.Size = UDim2.new(1, -20, 0, 22)
-			gameLabel.TextXAlignment = Enum.TextXAlignment.Left
-			gameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-			gameLabel.Text = gameName
-			gameLabel.TextColor3 = Color3.fromRGB(245, 245, 250)
-			gameLabel.TextSize = 13
-			gameLabel.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-		end
+		cover.ScaleType = Enum.ScaleType.Fit
 		NAmanage.ScriptHub_LoadImage(cover, imageUrl)
 	end
 
-	const title = InstanceNew("TextLabel", card)
+	const content = InstanceNew("Frame", card)
+	content.Name = "Content"
+	content.BorderSizePixel = 0
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.new(0, 0, 0, 0)
+
+	const title = InstanceNew("TextLabel", content)
 	title.Name = "Title"
 	title.BorderSizePixel = 0
 	title.BackgroundTransparency = 1
-	title.Position = UDim2.new(0, 10, 0, bodyOffset + 8)
-	title.Size = UDim2.new(1, -20, 0, 24)
 	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextYAlignment = Enum.TextYAlignment.Top
+	title.TextWrapped = true
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.Text = titleText
 	title.TextColor3 = Color3.fromRGB(245, 245, 250)
-	title.TextSize = hub.phone and 14 or 15
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+	title.TextSize = 16
+	title.Font = Enum.Font.GothamMedium
 
-	const info = InstanceNew("TextLabel", card)
-	info.Name = "Info"
-	info.BorderSizePixel = 0
-	info.BackgroundTransparency = 1
-	info.Position = UDim2.new(0, 10, 0, bodyOffset + 34)
-	info.Size = UDim2.new(1, -20, 1, -(bodyOffset + 78))
-	info.TextXAlignment = Enum.TextXAlignment.Left
-	info.TextYAlignment = Enum.TextYAlignment.Top
-	info.TextWrapped = true
-	info.Text = Concat(lines, "\n")
-	info.TextColor3 = Color3.fromRGB(205, 205, 218)
-	info.TextSize = hub.phone and 11 or 12
-	info.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+	const subtitle = InstanceNew("TextLabel", content)
+	subtitle.Name = "Subtitle"
+	subtitle.BorderSizePixel = 0
+	subtitle.BackgroundTransparency = 1
+	subtitle.TextXAlignment = Enum.TextXAlignment.Left
+	subtitle.TextTruncate = Enum.TextTruncate.AtEnd
+	subtitle.Text = Concat(secondary, "  ·  ")
+	subtitle.TextWrapped = true
+	subtitle.TextYAlignment = Enum.TextYAlignment.Top
+	subtitle.TextColor3 = Color3.fromRGB(188, 190, 205)
+	subtitle.TextSize = 11
+	subtitle.Font = Enum.Font.Gotham
 
-	const actions = InstanceNew("ScrollingFrame", card)
+	const badges = InstanceNew("Frame", content)
+	badges.Name = "Badges"
+	badges.BorderSizePixel = 0
+	badges.BackgroundTransparency = 1
+	badges.ClipsDescendants = true
+	const badgeLayout = InstanceNew("UIListLayout", badges)
+	badgeLayout.FillDirection = Enum.FillDirection.Horizontal
+	badgeLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	badgeLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+	badgeLayout.Wraps = true
+	badgeLayout.Padding = UDim.new(0, 4)
+	badgeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	const statusColor = status == "Patched" and Color3.fromRGB(112, 48, 58) or status == "Saved" and Color3.fromRGB(104, 74, 38) or status == "Supported" and Color3.fromRGB(42, 100, 74) or status == "Published" and Color3.fromRGB(45, 82, 132) or Color3.fromRGB(42, 104, 78)
+	local badge = NAmanage.ScriptHub_CreateBadge(badges, status, statusColor)
+	badge.LayoutOrder = 1
+	badge = NAmanage.ScriptHub_CreateBadge(badges, requiresKey and "Key Required" or "No Key", requiresKey and Color3.fromRGB(110, 80, 38) or Color3.fromRGB(42, 96, 72))
+	badge.LayoutOrder = 2
+	if verified then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Verified", Color3.fromRGB(56, 82, 132))
+		badge.LayoutOrder = 3
+	end
+	if paid then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Paid", Color3.fromRGB(110, 62, 42))
+		badge.LayoutOrder = 4
+	end
+	if mobile then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Mobile", Color3.fromRGB(48, 92, 104))
+		badge.LayoutOrder = 5
+	end
+
+	if #statsText > 0 then
+		const statsLabel = InstanceNew("TextLabel", content)
+		statsLabel.Name = "Stats"
+		statsLabel.BorderSizePixel = 0
+		statsLabel.BackgroundTransparency = 1
+		statsLabel.TextXAlignment = Enum.TextXAlignment.Left
+		statsLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		statsLabel.Text = Concat(statsText, "  ·  ")
+		statsLabel.TextColor3 = Color3.fromRGB(158, 160, 178)
+		statsLabel.TextSize = 11
+		statsLabel.Font = Enum.Font.Gotham
+	end
+
+	if description ~= "" then
+		const descLabel = InstanceNew("TextLabel", content)
+		descLabel.Name = "Description"
+		descLabel.BorderSizePixel = 0
+		descLabel.BackgroundTransparency = 1
+		descLabel.TextXAlignment = Enum.TextXAlignment.Left
+		descLabel.TextYAlignment = Enum.TextYAlignment.Top
+		descLabel.TextWrapped = true
+		descLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		descLabel.Text = description
+		descLabel.TextColor3 = Color3.fromRGB(198, 199, 214)
+		descLabel.TextSize = 11
+		descLabel.Font = Enum.Font.Gotham
+	end
+
+	const actions = InstanceNew("Frame", card)
 	actions.Name = "Actions"
 	actions.BorderSizePixel = 0
 	actions.BackgroundTransparency = 1
-	actions.Position = UDim2.new(0, 10, 1, -36)
-	actions.Size = UDim2.new(1, -20, 0, 28)
-	actions.AutomaticCanvasSize = Enum.AutomaticSize.X
-	actions.CanvasSize = UDim2.new()
-	actions.ScrollingDirection = Enum.ScrollingDirection.X
-	actions.ScrollBarThickness = 0
-	const layout = InstanceNew("UIListLayout", actions)
+	actions.Size = UDim2.new(0, 0, 0, 0)
+	const layout = InstanceNew("UIGridLayout", actions)
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 7)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Top
+	layout.CellPadding = UDim2.new(0, 6, 0, 6)
+	layout.CellSize = UDim2.new(0, 100, 0, 30)
+	layout.FillDirectionMaxCells = 0
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 
 	const safeExecute = NAmanage.ScriptHub_CreateActionButton(actions, "Safe Execute", 116, Color3.fromRGB(56, 103, 154), "shield-check")
+	safeExecute.LayoutOrder = 1
 	NAlib.connect("NAScriptHubCards", safeExecute.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_SafeRunEntry(data)
 	end))
 	const execute = NAmanage.ScriptHub_CreateActionButton(actions, "Execute", 98, Color3.fromRGB(45, 125, 88), "bullet-flying")
+	execute.LayoutOrder = 2
 	NAlib.connect("NAScriptHubCards", execute.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_RunEntry(data)
 	end))
 	if not universal and placeId then
 		const join = NAmanage.ScriptHub_CreateActionButton(actions, "Join", 84, Color3.fromRGB(48, 91, 158), "person-teleport")
-		join.LayoutOrder = -1
+		join.LayoutOrder = 0
 		NAlib.connect("NAScriptHubCards", join.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_JoinEntry(data)
 		end))
 	end
 	if type(setclipboard) == "function" then
 		const copy = NAmanage.ScriptHub_CreateActionButton(actions, "Copy", 84, Color3.fromRGB(65, 68, 82), "chain-link")
+		copy.LayoutOrder = 3
 		NAlib.connect("NAScriptHubCards", copy.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_CopyEntry(data)
 		end))
 	end
 	if hub.tabMode == "public" and not catalogEntry and not savedEntry then
 		const save = NAmanage.ScriptHub_CreateActionButton(actions, "Save", 84, Color3.fromRGB(118, 82, 42), "floppy-disk")
+		save.LayoutOrder = 4
 		NAlib.connect("NAScriptHubCards", save.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_SaveEntry(data, save)
 		end))
 	end
 	if savedEntry then
 		const delete = NAmanage.ScriptHub_CreateActionButton(actions, "Delete", 84, Color3.fromRGB(132, 50, 57))
+		delete.LayoutOrder = 5
 		NAlib.connect("NAScriptHubCards", delete.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_DeleteSavedEntry(data, delete)
 		end))
@@ -368,11 +696,23 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const discordLink = type(data.discord) == "string" and data.discord ~= "" and data.discord or data.discordUrl
 	if type(discordLink) == "string" and discordLink ~= "" and type(setclipboard) == "function" then
 		const discord = NAmanage.ScriptHub_CreateActionButton(actions, "Discord", 84, Color3.fromRGB(52, 90, 155), "discord")
+		discord.LayoutOrder = 6
 		NAlib.connect("NAScriptHubCards", discord.MouseButton1Click:Connect(function()
 			local okCopy = pcall(setclipboard, discordLink)
 			DoNotif(okCopy and "Discord link copied." or "Failed to copy Discord link.", 2, "Script Hub")
 		end))
 	end
+
+	if type(data.pageUrl) == "string" and data.pageUrl ~= "" and type(setclipboard) == "function" then
+		const page = NAmanage.ScriptHub_CreateActionButton(actions, "Page Link", 94, Color3.fromRGB(65, 68, 82), "chain-link")
+		page.LayoutOrder = 7
+		NAlib.connect("NAScriptHubCards", page.MouseButton1Click:Connect(function()
+			const ok = pcall(setclipboard, data.pageUrl)
+			DoNotif(ok and "Script page link copied." or "Failed to copy script page link.", 2, "Script Hub")
+		end))
+	end
+
+	NAmanage.ScriptHub_BindCardResize(card)
 end
 
 NAmanage.ScriptHub_Render = function()
@@ -732,79 +1072,168 @@ NAmanage.ScriptHub_HydratePlaceIds = function(entries, engine, token)
 	return token == hub.fetchToken
 end
 
-NAmanage.ScriptHub_BuildURL = function(query, page)
-	const hub = NAmanage.ScriptHub
-	query = tostring(query or "")
-	page = math.max(tonumber(page) or 1, 1)
-	local encoded = Services.HttpService:UrlEncode(query)
-	if hub.engine == "RScripts" then
-		local url = Format("https://rscripts.net/api/v2/scripts?page=%d&orderBy=date&sort=desc", page)
-		if query ~= "" then
-			url ..= "&q="..encoded
-		end
-		return url
-	elseif hub.engine == "RoScripts" then
-		if query == "" then
-			return Format("https://api.roscripts.io/v1/scripts?page=%d&max=20&sortBy=updatedAt&order=desc", page)
-		end
-		return Format("https://api.roscripts.io/v1/scripts/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
-	elseif hub.engine == "RobloxScripts" then
-		if #query > 100 then
-			query = Sub(query, 1, 100)
-			encoded = Services.HttpService:UrlEncode(query)
-		end
-		local url = Format("https://robloxscripts.com/api/v1/scripts?page=%d&limit=24&sort=newest", page)
-		if query ~= "" then
-			url ..= "&q="..encoded
-		end
-		return url
-	elseif hub.engine == "HaxHell" then
-		if query == "" then
-			return Format("https://haxhell.com/api/v1/scripts?page=%d&limit=24&sort=latest", page)
-		end
-		return Format("https://haxhell.com/api/v1/search/scripts?q=%s&page=%d&limit=24&sort=latest", encoded, page)
-	elseif query == "" then
-		return Format("https://scriptblox.com/api/script/fetch?page=%d", page)
-	end
-	return Format("https://scriptblox.com/api/script/search?q=%s&page=%d", encoded, page)
+NAmanage.ScriptHub_CleanText = function(value)
+	if type(value) ~= "string" then return "" end
+	local text = value:gsub("<[^>]->", " "):gsub("&nbsp;", " "):gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+	return text:gsub("%c", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
 end
 
-NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage)
-	const hub = NAmanage.ScriptHub
-	local entries = {}
-	local totalPages = 1
-	local currentPage = requestedPage
-	if hub.engine == "RScripts" then
-		entries = type(decoded.scripts) == "table" and decoded.scripts or type(decoded.data) == "table" and decoded.data or {}
-		totalPages = tonumber(type(decoded.info) == "table" and decoded.info.maxPages) or tonumber(decoded.totalPages) or 1
-	elseif hub.engine == "RoScripts" then
-		const result = type(decoded.result) == "table" and decoded.result or {}
-		const meta = type(decoded.meta) == "table" and decoded.meta or {}
-		entries = type(result.scripts) == "table" and result.scripts or {}
-		totalPages = tonumber(meta.totalPages or result.totalPages) or 1
-		currentPage = tonumber(meta.page or result.page) or requestedPage
-	elseif hub.engine == "RobloxScripts" then
-		entries = type(decoded.data) == "table" and decoded.data or type(decoded.scripts) == "table" and decoded.scripts or {}
-		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
-		const totalItems = tonumber(pagination.total or pagination.totalItems)
-		const limit = tonumber(pagination.limit or pagination.perPage) or 24
-		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage)
-		if not totalPages and totalItems then
-			totalPages = math.ceil(totalItems / math.max(limit, 1))
-		end
-		currentPage = tonumber(pagination.page or pagination.currentPage) or requestedPage
-	elseif hub.engine == "HaxHell" then
-		entries = type(decoded.data) == "table" and decoded.data or {}
-		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
-		currentPage = tonumber(pagination.page or pagination.currentPage) or requestedPage
-		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage) or math.max(currentPage + (pagination.hasMore == true and 1 or 0), 1)
-	else
-		const result = type(decoded.result) == "table" and decoded.result or {}
-		entries = type(result.scripts) == "table" and result.scripts or type(decoded.scripts) == "table" and decoded.scripts or {}
-		totalPages = tonumber(result.totalPages or decoded.totalPages) or 1
+NAmanage.ScriptHub_NormalizeEntry = function(value, engine)
+	if type(value) ~= "table" then return nil end
+	const data = table.clone(value)
+	data.naProvider = engine
+	data.title = NAmanage.ScriptHub_CleanText(data.title or data.name)
+	if data.title == "" then data.title = "Untitled Script" end
+	data.description = NAmanage.ScriptHub_CleanText(data.description)
+	const game = type(data.game) == "table" and table.clone(data.game) or {}
+	game.name = NAmanage.ScriptHub_CleanText(game.name or game.title or game.gameName or data.gameName)
+	data.game = game
+	local author = data.author or data.creator or data.owner or data.user
+	if type(author) == "table" then
+		author = table.clone(author)
+		if author.verified == nil then author.verified = author.isVerified == true or author.isScripterVerified == true end
+		data.author = author
 	end
-	const pageCap = hub.engine == "HaxHell" and 10000 or 500
-	return entries, math.clamp(math.floor(tonumber(totalPages) or 1), 1, pageCap), math.max(math.floor(tonumber(currentPage) or requestedPage), 1)
+	const stats = type(data.stats) == "table" and data.stats or {}
+	const flags = type(data.flags) == "table" and data.flags or {}
+	data.views = tonumber(data.views or data.viewCount or stats.views or data.viewsTotal) or 0
+	data.likes = tonumber(data.likes or data.likeCount or stats.likes) or 0
+	if data.mobileReady == nil then data.mobileReady = data.isMobileReady end
+	if data.mobileReady == nil then data.mobileReady = flags.mobileSupported end
+	if data.keySystem == nil then data.keySystem = data.isKeySystem end
+	if data.isPatched == nil then data.isPatched = data.patched == true or flags.patched == true end
+	if data.paid == nil then data.paid = data.isPaid == true or flags.isPaid == true or data.scriptType == "paid" or data.accessType == "paid" end
+	data.updatedAt = data.updatedAt or data.lastUpdatedAt or data.lastUpdated or data.lastUpdate or data.lastBump
+	const links = type(data.links) == "table" and data.links or {}
+	data.pageUrl = data.scriptPageUrl or data.pageUrl or links.webpage
+	if type(data.pageUrl) ~= "string" or data.pageUrl == "" then
+		const slug = Services.HttpService:UrlEncode(tostring(data.slug or data._id or data.id or ""))
+		if slug ~= "" then
+			const roots = {
+				ScriptBlox = "https://scriptblox.com/script/";
+				RobloxScripts = "https://robloxscripts.com/script/";
+				RoScripts = "https://roscripts.io/s/";
+				RScripts = "https://rscripts.net/script/";
+				HaxHell = "https://haxhell.com/scripts/";
+			}
+			data.pageUrl = roots[engine] and roots[engine]..slug or nil
+		end
+	end
+	return data
+end
+
+NAmanage.ScriptHub_RequestHeaders = function(engine)
+	const headers = { Accept = "application/json" }
+	const key = NAmanage.ScriptHub.rsKey
+	if engine == "RScripts" and type(key) == "string" and key ~= "" then
+		headers.Authorization = "Bearer "..key
+	end
+	return headers
+end
+
+NAmanage.ScriptHub_BuildURL = function(query, page, engine)
+	const hub = NAmanage.ScriptHub
+	engine = engine or hub.engine
+	query = tostring(query or "")
+	page = math.max(math.floor(tonumber(page) or 1), 1)
+	if engine == "RobloxScripts" or engine == "RScripts" then query = Sub(query, 1, 100) end
+	const encoded = Services.HttpService:UrlEncode(query)
+	const mode = hub.filterMode
+	local url
+	if engine == "RScripts" then
+		if type(hub.rsKey) == "string" and hub.rsKey ~= "" then
+			page = math.min(page, 200)
+			url = Format("https://api.rscripts.net/v1/scripts?page=%d&limit=20&sort=newest", page)
+			if mode == "keyless" then url ..= "&noKeySystem=true" end
+		else
+			url = Format("https://rscripts.net/api/v2/scripts?page=%d&orderBy=date&sort=desc", page)
+		end
+		if query ~= "" then url ..= "&q="..encoded end
+	elseif engine == "RoScripts" then
+		if query == "" then
+			url = Format("https://api.roscripts.io/v1/scripts?page=%d&max=20&sortBy=updatedAt&order=desc", page)
+		else
+			url = Format("https://api.roscripts.io/v1/scripts/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
+		end
+		if mode == "keyless" then url ..= "&key=0" elseif mode == "key" then url ..= "&key=1" end
+	elseif engine == "RobloxScripts" then
+		page = math.min(page, 200)
+		url = Format("https://robloxscripts.com/api/v1/scripts?page=%d&limit=24&sort=newest", page)
+		if query ~= "" then url ..= "&q="..encoded end
+		if mode == "key" then url ..= "&access=key" end
+	elseif engine == "HaxHell" then
+		url = query == "" and Format("https://haxhell.com/api/v1/scripts?page=%d&limit=24&sort=latest", page) or Format("https://haxhell.com/api/v1/search/scripts?q=%s&page=%d&limit=24&sort=latest", encoded, page)
+		if mode == "keyless" then url ..= "&keySystem=false" elseif mode == "key" then url ..= "&keySystem=true" end
+	else
+		url = query == "" and Format("https://scriptblox.com/api/script/fetch?page=%d&max=20&sortBy=updatedAt&order=desc", page) or Format("https://scriptblox.com/api/script/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
+		if mode == "keyless" then url ..= "&key=0" elseif mode == "key" then url ..= "&key=1" end
+	end
+	return url
+end
+
+NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage, engine)
+	const hub = NAmanage.ScriptHub
+	engine = engine or hub.engine
+	requestedPage = math.max(math.floor(tonumber(requestedPage) or 1), 1)
+	if type(decoded) ~= "table" then return {}, 1, requestedPage, true end
+	const data = type(decoded.data) == "table" and decoded.data or {}
+	const result = type(decoded.result) == "table" and decoded.result or {}
+	const meta = type(decoded.meta) == "table" and decoded.meta or {}
+	local entries = {}
+	local pageInfo = {}
+	if engine == "RScripts" then
+		entries = type(decoded.scripts) == "table" and decoded.scripts or type(data.scripts) == "table" and data.scripts or data
+		const pag = type(meta.pagination) == "table" and meta.pagination or {}
+		pageInfo = type(pag.scripts) == "table" and pag.scripts or type(decoded.info) == "table" and decoded.info or meta
+	elseif engine == "RoScripts" then
+		entries = type(result.scripts) == "table" and result.scripts or type(data.scripts) == "table" and data.scripts or {}
+		pageInfo = next(meta) and meta or result
+	elseif engine == "RobloxScripts" or engine == "HaxHell" then
+		entries = type(decoded.data) == "table" and decoded.data or type(decoded.scripts) == "table" and decoded.scripts or {}
+		pageInfo = type(decoded.pagination) == "table" and decoded.pagination or meta
+	else
+		entries = type(result.scripts) == "table" and result.scripts or type(decoded.scripts) == "table" and decoded.scripts or {}
+		pageInfo = result
+	end
+	local current = tonumber(pageInfo.page or pageInfo.currentPage) or requestedPage
+	current = math.max(math.floor(current), 1)
+	local total = tonumber(pageInfo.totalPages or pageInfo.pages or pageInfo.lastPage or pageInfo.maxPages or decoded.totalPages)
+	const count = tonumber(pageInfo.total or pageInfo.totalItems)
+	const limit = tonumber(pageInfo.limit or pageInfo.perPage or pageInfo.max)
+	if not total and count and limit and limit > 0 then total = math.ceil(count / limit) end
+	const known = total ~= nil
+	const more = pageInfo.hasMore == true or pageInfo.hasNextPage == true or tonumber(pageInfo.nextPage) ~= nil and tonumber(pageInfo.nextPage) > current
+	total = math.max(math.floor(total or current + (more and 1 or 0)), current, 1)
+	if engine == "RobloxScripts" or engine == "RScripts" and type(hub.rsKey) == "string" and hub.rsKey ~= "" then
+		total = math.min(total, 200)
+		current = math.min(current, total)
+	end
+	const rows = {}
+	for index, value in entries do
+		const row = type(index) == "number" and NAmanage.ScriptHub_NormalizeEntry(value, engine)
+		if row then
+			local variants = 0
+			if engine == "RobloxScripts" and row.hasMultipleScripts == true and type(row.variants) == "table" then
+				for index, variant in row.variants do
+					if type(variant) == "table" and ((type(variant.script) == "string" and variant.script ~= "") or (type(variant.rawScriptUrl) == "string" and variant.rawScriptUrl ~= "")) then
+						const copy = table.clone(row)
+						copy.id = tostring(row.id or row.slug or row.title)..":variant:"..tostring(index)
+						copy._id = nil
+						copy.naVariant = index
+						copy.title = row.title.." · "..NAmanage.ScriptHub_CleanText(variant.name or tostring(index))
+						copy.script = variant.script
+						copy.rawScriptUrl = variant.rawScriptUrl
+						if type(variant.description) == "string" and variant.description ~= "" then copy.description = NAmanage.ScriptHub_CleanText(variant.description) end
+						copy.variants = nil
+						rows[#rows + 1] = copy
+						variants += 1
+					end
+				end
+			end
+			if variants == 0 then rows[#rows + 1] = row end
+		end
+	end
+	return rows, total, current, known
 end
 
 NAmanage.ScriptHub_Fetch = function(query, page)
@@ -833,11 +1262,11 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 	NAmanage.ScriptHub_Message("Searching "..hub.engine.."...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
-		const url = NAmanage.ScriptHub_BuildURL(query, page)
+		const url = NAmanage.ScriptHub_BuildURL(query, page, requestEngine)
 		local okFetch, body, fetchErr = NAmanage.HttpGet(url, {
 			timeout = 12;
-			maxAttempts = 3;
-			Headers = { Accept = "application/json" };
+			maxAttempts = 2;
+			Headers = NAmanage.ScriptHub_RequestHeaders(requestEngine);
 		})
 		if token ~= hub.fetchToken then
 			return
@@ -855,19 +1284,20 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end
-		if decoded.error ~= nil or decoded.success == false then
+		if decoded.error ~= nil or decoded.success == false or type(decoded.message) == "string" and decoded.result == nil and decoded.data == nil and decoded.scripts == nil then
 			hub.searching = false
-			local message = type(decoded.error) == "table" and decoded.error.message or decoded.error or "unknown error"
+			local message = type(decoded.error) == "table" and decoded.error.message or decoded.error or decoded.message or "unknown error"
 			NAmanage.ScriptHub_Message("API error: "..tostring(message), Color3.fromRGB(120, 55, 65))
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end
-		local entries, totalPages, currentPage = NAmanage.ScriptHub_ParseResponse(decoded, page)
+		local entries, totalPages, currentPage, pagesKnown = NAmanage.ScriptHub_ParseResponse(decoded, page, requestEngine)
 		if not NAmanage.ScriptHub_HydratePlaceIds(entries, requestEngine, token) or token ~= hub.fetchToken then
 			return
 		end
 		hub.entries = entries
 		hub.totalPages = totalPages
+		hub.pagesKnown = pagesKnown
 		hub.page = math.clamp(currentPage, 1, totalPages)
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
@@ -966,7 +1396,7 @@ NAmanage.ScriptHub_Init = function()
 			end
 			const index = table.find(hub.filterModes, hub.filterMode) or 1
 			hub.filterMode = hub.filterModes[index % #hub.filterModes + 1]
-			NAmanage.ScriptHub_Render()
+			NAmanage.ScriptHub_Fetch(hub.query, 1)
 		end))
 	end
 	NAmanage.ScriptHub_EnsureImageFolder()
@@ -3038,12 +3468,22 @@ do
 		if rec.holder.Parent ~= parent then rec.holder.Parent = parent end
 		const scale = scaleOf(target)
 		if not target.Parent:IsA("GuiBase2d") then rec.layoutBusy = false return end
-		const parentSize = target.Parent:IsA("ScrollingFrame") and target.Parent.AbsoluteCanvasSize or target.Parent.AbsoluteSize
+		const slim = rec.Y.config.style == "slim" or rec.X.config.style == "slim"
+		local parentSize = target.Parent:IsA("ScrollingFrame") and target.Parent.AbsoluteCanvasSize or target.Parent.AbsoluteSize
+		if slim then
+			const pad = target.Parent:FindFirstChildOfClass("UIPadding")
+			if pad then
+				parentSize = Vector2.new(
+					math.max(0, parentSize.X * (1 - pad.PaddingLeft.Scale - pad.PaddingRight.Scale) - (pad.PaddingLeft.Offset + pad.PaddingRight.Offset) * scale),
+					math.max(0, parentSize.Y * (1 - pad.PaddingTop.Scale - pad.PaddingBottom.Scale) - (pad.PaddingTop.Offset + pad.PaddingBottom.Offset) * scale)
+				)
+			end
+		end
 		const width = math.max(0, parentSize.X / scale * rec.size.X.Scale + rec.size.X.Offset)
 		const height = math.max(0, parentSize.Y / scale * rec.size.Y.Scale + rec.size.Y.Offset)
 		const vp = NAmanage.ExecutorWindowSizing and NAmanage.ExecutorWindowSizing.GetLogicalViewport()
 		const compact = IsOnMobile or (vp and NAmanage.ExecutorWindowSizing.IsTouchCompact(vp)) or Services.UserInputService.TouchEnabled and not Services.UserInputService.MouseEnabled
-		const thick = compact and (vp and vp.Y < 400 and 16 or 24) or 12
+		const thick = slim and (compact and 10 or 6) or (compact and (vp and vp.Y < 400 and 16 or 24) or 12)
 		const vSize = math.min(thick, math.max(4, width * 0.22))
 		const hSize = math.min(thick, math.max(4, height * 0.22))
 		const direction = target.ScrollingDirection
@@ -3065,7 +3505,14 @@ do
 		const holderScale = scaleOf(rec.holder)
 		const ratio = scale / holderScale
 		const parentPos = parent:IsA("GuiBase2d") and parent.AbsolutePosition or Vector2.zero
-		const pos = (target.AbsolutePosition - parentPos) / holderScale
+		local pos = (target.AbsolutePosition - parentPos) / holderScale
+		if slim then
+			const pad = parent:FindFirstChildOfClass("UIPadding")
+			if pad then
+				const logicalSize = parent.AbsoluteSize / holderScale
+				pos -= Vector2.new(logicalSize.X * pad.PaddingLeft.Scale + pad.PaddingLeft.Offset, logicalSize.Y * pad.PaddingTop.Scale + pad.PaddingTop.Offset)
+			end
+		end
 		set(rec.holder, "Position", UDim2.fromOffset(pos.X, pos.Y))
 		set(rec.holder, "Size", UDim2.fromOffset(width * ratio, height * ratio))
 		const z = math.max(target.ZIndex, target.Parent:IsA("GuiObject") and target.Parent.ZIndex or 1) + 3
@@ -3075,7 +3522,7 @@ do
 			const horizontal = axis == "X"
 			const cross = (horizontal and hSize or vSize) * ratio
 			const length = math.max(0, horizontal and width - reserveX or height - reserveY) * ratio
-			const arrow = math.min(cross, length / 3)
+			const arrow = slim and 0 or math.min(cross, length / 3)
 			set(widgets.bar, "Position", horizontal and UDim2.fromOffset(0, height * ratio - cross) or UDim2.fromOffset(width * ratio - cross, 0))
 			set(widgets.bar, "Size", horizontal and UDim2.fromOffset(length, cross) or UDim2.fromOffset(cross, length))
 			set(widgets.upButton, "Size", horizontal and UDim2.new(0, arrow, 1, 0) or UDim2.new(1, 0, 0, arrow))
@@ -3201,6 +3648,18 @@ do
 			if key ~= "axis" and key ~= "getWidgets" and key ~= "getTarget" and key ~= "layoutForTarget" then ctrl.config[key] = value end
 		end
 		ctrl.step = config.step or ctrl.step
+		if config.style == "slim" then
+			for _, widgets in rec.widgets do
+				widgets.bar.BackgroundTransparency = 1
+				widgets.track.BackgroundTransparency = 1
+				widgets.upButton.Visible = false
+				widgets.downButton.Visible = false
+				widgets.thumb.BackgroundColor3 = Color3.fromRGB(151, 133, 174)
+				widgets.thumb.BackgroundTransparency = 0.35
+				const stroke = widgets.bar:FindFirstChildOfClass("UIStroke")
+				if stroke then stroke.Transparency = 1 end
+			end
+		end
 		ctrl.scheduleRefresh()
 		return ctrl
 	end

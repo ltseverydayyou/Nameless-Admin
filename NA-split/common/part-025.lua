@@ -3187,8 +3187,16 @@ NAmanage.bindToDevConsole = function()
 			toggles[logType] = true;
 		end;
 	end;
-	const SELECTED_COLOR = Color3.fromRGB(0, 255, 0);
-	const DESELECTED_COLOR = Color3.fromRGB(255, 255, 255);
+	const TAG_COLORS = {
+		Output = Color3.fromRGB(150, 156, 172),
+		Info = Color3.fromRGB(96, 168, 255),
+		Warn = Color3.fromRGB(226, 179, 78),
+		Error = Color3.fromRGB(238, 104, 104)
+	};
+	const CHIP_BG = Color3.fromRGB(34, 35, 43);
+	const CHIP_IDLE = Color3.fromRGB(138, 142, 158);
+	const CHIP_TEXT = Color3.fromRGB(224, 226, 234);
+	const CHIP_TEXT_IDLE = Color3.fromRGB(138, 142, 158);
 	const virtualCanvas = InstanceNew("Frame");
 	virtualCanvas.Name = "VirtualCanvas";
 	virtualCanvas.BackgroundTransparency = 1;
@@ -3200,17 +3208,35 @@ NAmanage.bindToDevConsole = function()
 	NAmanage.SetAttr(virtualCanvas, "NA_DevConsoleVirtual", true);
 	const FilterButtons = InstanceNew("Frame");
 	FilterButtons.Name = "FilterButtons";
-	FilterButtons.Size = UDim2.new(1, -10, 0, 22);
-	FilterButtons.Position = UDim2.new(0.5, 0, 0, 30);
-	FilterButtons.AnchorPoint = Vector2.new(0.5, 0);
+	FilterButtons.Size = UDim2.new(1, -16, 0, 22);
+	FilterButtons.Position = UDim2.new(0, 8, 0, 32);
+	FilterButtons.AnchorPoint = Vector2.new(0, 0);
 	FilterButtons.BackgroundTransparency = 1;
 	FilterButtons.Parent = logsFrame.Parent;
 	const filterLayout = InstanceNew("UIListLayout");
 	filterLayout.FillDirection = Enum.FillDirection.Horizontal;
 	filterLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center;
+	filterLayout.VerticalAlignment = Enum.VerticalAlignment.Center;
 	filterLayout.SortOrder = Enum.SortOrder.LayoutOrder;
-	filterLayout.Padding = UDim.new(0, 6);
+	filterLayout.Padding = UDim.new(0, 4);
 	filterLayout.Parent = FilterButtons;
+	const statusLabel = InstanceNew("TextLabel");
+	statusLabel.Name = "Status";
+	statusLabel.BackgroundTransparency = 1;
+	statusLabel.BorderSizePixel = 0;
+	statusLabel.Font = Enum.Font.Gotham;
+	statusLabel.TextSize = 10;
+	statusLabel.TextColor3 = Color3.fromRGB(132, 136, 152);
+	statusLabel.TextXAlignment = Enum.TextXAlignment.Right;
+	statusLabel.TextYAlignment = Enum.TextYAlignment.Center;
+	statusLabel.TextTruncate = Enum.TextTruncate.AtEnd;
+	statusLabel.Size = UDim2.new(0, 64, 0, 22);
+	statusLabel.AnchorPoint = Vector2.new(1, 0);
+	statusLabel.Position = UDim2.new(1, -10, 0, 32);
+	statusLabel.Text = "";
+	statusLabel.Visible = false;
+	statusLabel.Parent = logsFrame.Parent;
+	const chipPainters = {};
 	const function getQuery()
 		const filterBox = NAUIMANAGER.NAfilter;
 		return tostring((filterBox and filterBox.Text) or ""):lower();
@@ -3258,14 +3284,14 @@ NAmanage.bindToDevConsole = function()
 		const scale = getMeasureScale();
 		const vec = __lt.cm("TextService", "GetTextSize", plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
 		local h = vec.Y / scale;
-		if h < 18 then
-			h = 18;
+		if h < 16 then
+			h = 16;
 		end;
 		return math.ceil(h);
 	end;
 	const function ensureRecordHeight(record, width, force)
 		if not record then
-			return 18;
+			return 16;
 		end;
 		width = width or getMeasureWidth();
 		const scale = getMeasureScale();
@@ -3354,7 +3380,7 @@ NAmanage.bindToDevConsole = function()
 			NAmanage.SetAttr(lbl, "NA_RecordId", record.id);
 			NAmanage.SetAttr(lbl, "NA_RecordRevision", record.revision);
 		end;
-		const size = UDim2.new(1, 0, 0, record.height or 18)
+		const size = UDim2.new(1, 0, 0, record.height or 16)
 		const pos = UDim2.new(0, 0, 0, record.top or 0)
 		if lbl.Size ~= size then lbl.Size = size end
 		if lbl.Position ~= pos then lbl.Position = pos end
@@ -3440,6 +3466,24 @@ NAmanage.bindToDevConsole = function()
 		requestSync({
 			followBottom = isNearBottom()
 		});
+	end;
+	const function updateStatus()
+		if not statusLabel or (not statusLabel.Parent) then
+			return;
+		end;
+		const shown = #filteredMessages;
+		const total = #allMessages;
+		local text;
+		if total == 0 then
+			text = "No logs";
+		elseif shown == total then
+			text = tostring(total).." logs";
+		else
+			text = tostring(shown).." / "..tostring(total);
+		end;
+		if statusLabel.Text ~= text then
+			statusLabel.Text = text;
+		end;
 	end;
 	const function appendRecord(rawText, tagText, tagColor, forceVisible, context, timestamp)
 		rawText = tostring(rawText or "");
@@ -3543,6 +3587,7 @@ NAmanage.bindToDevConsole = function()
 			logsFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 			if NAmanage.CustomScroll then NAmanage.CustomScroll.refreshByTarget(logsFrame) end
 		end;
+		updateStatus();
 	end;
 	syncVisibleMessages = function(opts)
 		opts = opts or {};
@@ -3593,37 +3638,42 @@ NAmanage.bindToDevConsole = function()
 		if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
 			NAmanage.CustomScroll.refreshByTarget(logsFrame)
 		end
+		updateStatus();
 	end;
 	for _, logType in buttonTypes do
+		const typeName = logType;
 		const btnContainer = InstanceNew("Frame");
-		btnContainer.Name = logType;
-		btnContainer.Size = UDim2.new(0, 90, 1, 0);
-		btnContainer.BackgroundColor3 = Color3.fromRGB(30, 30, 30);
+		btnContainer.Name = typeName;
+		btnContainer.Size = UDim2.new(0, 62, 1, 0);
+		btnContainer.BackgroundColor3 = CHIP_BG;
+		btnContainer.BackgroundTransparency = 0.55;
+		btnContainer.BorderSizePixel = 0;
 		btnContainer.Parent = FilterButtons;
 		const corner = InstanceNew("UICorner");
 		corner.CornerRadius = UDim.new(0, 6);
 		corner.Parent = btnContainer;
-		const checkbox = InstanceNew("Frame");
-		checkbox.Name = "Checkbox";
-		checkbox.Size = UDim2.new(0, 18, 0, 18);
-		checkbox.Position = UDim2.new(0, 5, 0.5, 0);
-		checkbox.AnchorPoint = Vector2.new(0, 0.5);
-		checkbox.BackgroundColor3 = toggles[logType] and SELECTED_COLOR or DESELECTED_COLOR;
-		checkbox.BorderSizePixel = 0;
-		checkbox.Parent = btnContainer;
-		const boxCorner = InstanceNew("UICorner");
-		boxCorner.CornerRadius = UDim.new(0, 6);
-		boxCorner.Parent = checkbox;
+		const dot = InstanceNew("Frame");
+		dot.Name = "Dot";
+		dot.Size = UDim2.new(0, 6, 0, 6);
+		dot.Position = UDim2.new(0, 7, 0.5, 0);
+		dot.AnchorPoint = Vector2.new(0, 0.5);
+		dot.BackgroundColor3 = CHIP_IDLE;
+		dot.BorderSizePixel = 0;
+		dot.Parent = btnContainer;
+		const dotCorner = InstanceNew("UICorner");
+		dotCorner.CornerRadius = UDim.new(0, 3);
+		dotCorner.Parent = dot;
 		const label = InstanceNew("TextLabel");
 		label.Name = "Label";
-		label.Text = logType;
-		label.Position = UDim2.new(0, 28, 0, 0);
-		label.Size = UDim2.new(1, -28, 1, 0);
+		label.Text = typeName;
+		label.Position = UDim2.new(0, 17, 0, 0);
+		label.Size = UDim2.new(1, -21, 1, 0);
 		label.BackgroundTransparency = 1;
 		label.Font = Enum.Font.Gotham;
-		label.TextSize = 14;
-		label.TextColor3 = Color3.fromRGB(255, 255, 255);
-		label.TextXAlignment = Enum.TextXAlignment.Center;
+		label.TextSize = 11;
+		label.TextColor3 = CHIP_TEXT_IDLE;
+		label.TextXAlignment = Enum.TextXAlignment.Left;
+		label.TextTruncate = Enum.TextTruncate.AtEnd;
 		label.Parent = btnContainer;
 		const clickZone = InstanceNew("TextButton");
 		clickZone.Name = "ClickArea";
@@ -3631,8 +3681,28 @@ NAmanage.bindToDevConsole = function()
 		clickZone.BackgroundTransparency = 1;
 		clickZone.Text = "";
 		clickZone.Parent = btnContainer;
+		local hovered = false;
+		const function paintChip()
+			if not btnContainer.Parent then
+				return;
+			end;
+			const active = toggles[typeName] == true;
+			btnContainer.BackgroundTransparency = active and 0.08 or (hovered and 0.34 or 0.55);
+			dot.BackgroundColor3 = active and TAG_COLORS[typeName] or CHIP_IDLE;
+			dot.BackgroundTransparency = active and 0 or 0.45;
+			label.TextColor3 = active and CHIP_TEXT or CHIP_TEXT_IDLE;
+		end;
+		chipPainters[typeName] = paintChip;
+		clickZone.MouseEnter:Connect(function()
+			hovered = true;
+			paintChip();
+		end);
+		clickZone.MouseLeave:Connect(function()
+			hovered = false;
+			paintChip();
+		end);
 		MouseButtonFix(clickZone, function()
-			toggles[logType] = not toggles[logType];
+			toggles[typeName] = not toggles[typeName];
 			if NAmanage and NAmanage.NASettingsSet then
 				local ok, saved = pcall(function()
 					return NAmanage.NASettingsSet("devConsoleFilters", toggles);
@@ -3646,13 +3716,15 @@ NAmanage.bindToDevConsole = function()
 					end;
 				end;
 			end;
-			const targetColor = toggles[logType] and SELECTED_COLOR or DESELECTED_COLOR;
-			const tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut);
-			(__lt.cm("TweenService", "Create", checkbox, tweenInfo, {
-				BackgroundColor3 = targetColor
-			})):Play();
+			for _, key in buttonTypes do
+				const painter = chipPainters[key];
+				if painter then
+					painter();
+				end;
+			end;
 			rebuildFilteredMessages();
 		end);
+		paintChip();
 	end;
 	NAlib.connect(CONN_KEY, (NAUIMANAGER.NAfilter:GetPropertyChangedSignal("Text")):Connect(function()
 		rebuildFilteredMessages();
@@ -3665,25 +3737,60 @@ NAmanage.bindToDevConsole = function()
 		end;
 		const container = logs.Parent;
 		const containerPos = container.AbsolutePosition;
-		const scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(container) or 1;
-		const height = NAmanage.GetLogicalAbsoluteSize and NAmanage.GetLogicalAbsoluteSize(container).Y or (container.AbsoluteSize.Y / scale);
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(container) or 1);
+		const logicalSize = NAmanage.GetLogicalAbsoluteSize and NAmanage.GetLogicalAbsoluteSize(container) or nil;
+		const width = math.max(1, math.floor(logicalSize and logicalSize.X or (container.AbsoluteSize.X / scale)));
+		const height = math.max(0, logicalSize and logicalSize.Y or (container.AbsoluteSize.Y / scale));
 		local cursorY = 0;
 		if filterBox and filterBox.Parent == container then
 			cursorY = (filterBox.AbsolutePosition.Y - containerPos.Y + filterBox.AbsoluteSize.Y) / scale;
 		end;
-		cursorY = cursorY + 6;
-		FilterButtons.AnchorPoint = Vector2.new(0.5, 0);
-		FilterButtons.Position = UDim2.new(0.5, 0, 0, cursorY);
-		cursorY = cursorY + FilterButtons.AbsoluteSize.Y / scale + 6;
-		logs.AnchorPoint = Vector2.new(0.5, 0);
-		logs.Position = UDim2.new(0.5, 0, 0, cursorY);
-		const availableHeight = math.max(0, height - cursorY - 8);
-		logs.Size = UDim2.new(1, -28, 0, availableHeight);
-		const width = getMeasureWidth();
+		if cursorY < 20 then
+			cursorY = 28;
+		end;
+		const compact = width < 340 or height < 260;
+		const gap = compact and 4 or 6;
+		const rowH = compact and 20 or 22;
+		const layoutPad = compact and 3 or 4;
+		const statusVisible = width >= 356;
+		const statusW = 64;
+		const rowW = math.max(0, width - (statusVisible and (statusW + 24) or 16));
+		filterLayout.Padding = UDim.new(0, layoutPad);
+		const chipW = math.clamp(math.floor((rowW - layoutPad * 3) / 4), 48, 72);
+		for _, child in FilterButtons:GetChildren() do
+			if child:IsA("GuiObject") then
+				child.Size = UDim2.new(0, chipW, 1, 0);
+			end;
+		end;
+		cursorY = cursorY + gap;
+		if FilterButtons.AnchorPoint ~= Vector2.new(0, 0) then FilterButtons.AnchorPoint = Vector2.new(0, 0) end;
+		const rowPos = UDim2.new(0, 8, 0, cursorY);
+		if FilterButtons.Position ~= rowPos then FilterButtons.Position = rowPos end;
+		const rowSize = UDim2.new(0, rowW, 0, rowH);
+		if FilterButtons.Size ~= rowSize then FilterButtons.Size = rowSize end;
+		if statusLabel then
+			const showStatus = statusVisible and statusLabel.Parent ~= nil;
+			if statusLabel.Visible ~= showStatus then statusLabel.Visible = showStatus end;
+			if showStatus then
+				const statusPos = UDim2.new(1, -10, 0, cursorY);
+				const statusSize = UDim2.new(0, statusW, 0, rowH);
+				if statusLabel.Position ~= statusPos then statusLabel.Position = statusPos end;
+				if statusLabel.Size ~= statusSize then statusLabel.Size = statusSize end;
+			end;
+		end;
+		cursorY = cursorY + rowH + gap;
+		const logsAnchor = Vector2.new(0.5, 0);
+		if logs.AnchorPoint ~= logsAnchor then logs.AnchorPoint = logsAnchor end;
+		const logsPos = UDim2.new(0.5, 0, 0, cursorY);
+		if logs.Position ~= logsPos then logs.Position = logsPos end;
+		const availableHeight = math.max(24, height - cursorY - (compact and 6 or 8));
+		const logsSize = UDim2.new(1, -16, 0, availableHeight);
+		if logs.Size ~= logsSize then logs.Size = logsSize end;
+		const measureWidth = getMeasureWidth();
 		for i = 1, #filteredMessages do
 			const record = filteredMessages[i];
 			if record then
-				ensureRecordHeight(record, width, true);
+				ensureRecordHeight(record, measureWidth, true);
 			end;
 		end;
 		layoutDirty = true;
@@ -3888,6 +3995,11 @@ NAmanage.bindToDevConsole = function()
 		pcall(function()
 			if FilterButtons then
 				FilterButtons:Destroy()
+			end
+		end)
+		pcall(function()
+			if statusLabel then
+				statusLabel:Destroy()
 			end
 		end)
 		pcall(function()

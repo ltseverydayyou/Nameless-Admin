@@ -4747,7 +4747,7 @@ cmd.add({"stoploop", "uncmdloop", "sloop", "stopl"}, {"stoploop", "Stop a runnin
 	cmd.stopLoop()
 end)
 
-cmd.add({"scripthub","hub"},{"scripthub (hub)","Open the built-in Script Hub using RScripts, RoScripts, RobloxScripts, HaxHell, and ScriptBlox"},function()
+cmd.add({"scripthub","hub"},{"scripthub (hub)","Open the built-in Script Hub using ScriptBlox, RobloxScripts, RoScripts, RScripts, and HaxHell"},function()
 	if NAmanage.ScriptHub_Toggle then
 		NAmanage.ScriptHub_Toggle()
 	else
