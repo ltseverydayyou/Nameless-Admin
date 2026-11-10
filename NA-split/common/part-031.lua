@@ -1474,9 +1474,22 @@ NAmanage.OpenEmotePicker = function(force)
 	return ok and result or false
 end
 
-cmd.add({ "emotes", "emotepicker", "emotewheel" }, { "emotes", "Browse catalog emotes, play them, and choose your eight wheel slots" }, function() NAmanage.OpenEmotePicker() end, false, { category = "Avatar" })
-cmd.add({ "restoreemotes" }, { "restoreemotes", "Restore the emote wheel you had before using the picker" }, function()
-	const picker = NAStuff.EmotePicker
-	if picker and not picker.dead then picker.restore()
-	else DoNotif("Your emote wheel hasn't been changed by the picker.", 3) end
-end, false, { category = "Avatar" })
+cmd.register({
+	name = "emotes",
+	aliases = { "emotepicker", "emotewheel" },
+	description = "Browse catalog emotes, play them, and choose your eight wheel slots",
+	requiresArguments = false,
+	category = "Avatar",
+	callback = function() NAmanage.OpenEmotePicker() end,
+})
+cmd.register({
+	name = "restoreemotes",
+	description = "Restore the emote wheel you had before using the picker",
+	requiresArguments = false,
+	category = "Avatar",
+	callback = function()
+		const picker = NAStuff.EmotePicker
+		if picker and not picker.dead then picker.restore()
+		else DoNotif("Your emote wheel hasn't been changed by the picker.", 3) end
+	end,
+})

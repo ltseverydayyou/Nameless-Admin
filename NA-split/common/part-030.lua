@@ -1960,35 +1960,90 @@ NAmanage.ToolsCommand = function(args)
 	T.addStep({ kind = "command", value = table.concat(parts, " ") }, true)
 end
 
-cmd.add({ "actionrecorder", "recorder", "macros" }, { "actionrecorder", "Record, edit, save, and replay actions" }, function() NAmanage.OpenWindowTool("ActionRecorder") end, false, { category = "Utility" })
-cmd.add({ "interactionbrowser", "interactions" }, { "interactionbrowser", "Browse and manage loaded prompts, click detectors, touches, and game buttons" }, function() NAmanage.OpenWindowTool("InteractionBrowser") end, false, { category = "Utility" })
-cmd.add({ "gameprofiles", "profiles" }, { "gameprofiles", "Save and apply setups for different games" }, function() NAmanage.OpenWindowTool("GameProfiles") end, false, { category = "Utility" })
-cmd.add({ "assetbrowser", "assets" }, { "assetbrowser", "Browse, preview, and favorite loaded assets" }, function() NAmanage.OpenWindowTool("AssetBrowser") end, false, { category = "Utility" })
-cmd.add({ "recordactions" }, { "recordactions", "Start capturing actions in the Action Recorder" }, function()
-	NAmanage.OpenWindowTool("ActionRecorder", true)
-	const T = NAmanage.InitWindowTools()
-	T.record()
-end, false, { category = "Utility" })
-cmd.add({ "stopactions" }, { "stopactions", "Stop recorder playback, capture, and interaction repeats" }, function() NAmanage.InitWindowTools().stopAll() end, false, { category = "Utility" })
-cmd.add({ "playrecord" }, { "playrecord <name|id|JSON> [repeats]", "Play a recording saved for this place" }, function(name, count)
-	const T = NAmanage.InitWindowTools()
-	local data = T.decode(name)
-	if not data then
-		data = T.data.records[name]
+cmd.register({
+	name = "actionrecorder",
+	aliases = { "recorder", "macros" },
+	description = "Record, edit, save, and replay actions",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function() NAmanage.OpenWindowTool("ActionRecorder") end,
+})
+cmd.register({
+	name = "interactionbrowser",
+	aliases = { "interactions" },
+	description = "Browse and manage loaded prompts, click detectors, touches, and game buttons",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function() NAmanage.OpenWindowTool("InteractionBrowser") end,
+})
+cmd.register({
+	name = "gameprofiles",
+	aliases = { "profiles" },
+	description = "Save and apply setups for different games",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function() NAmanage.OpenWindowTool("GameProfiles") end,
+})
+cmd.register({
+	name = "assetbrowser",
+	aliases = { "assets" },
+	description = "Browse, preview, and favorite loaded assets",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function() NAmanage.OpenWindowTool("AssetBrowser") end,
+})
+cmd.register({
+	name = "recordactions",
+	description = "Start capturing actions in the Action Recorder",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function()
+		NAmanage.OpenWindowTool("ActionRecorder", true)
+		const T = NAmanage.InitWindowTools()
+		T.record()
+	end,
+})
+cmd.register({
+	name = "stopactions",
+	description = "Stop recorder playback, capture, and interaction repeats",
+	requiresArguments = false,
+	category = "Utility",
+	callback = function() NAmanage.InitWindowTools().stopAll() end,
+})
+cmd.register({
+	name = "playrecord",
+	description = "Play a recording saved for this place",
+	usage = "playrecord <name|id|JSON> [repeats]",
+	requiresArguments = true,
+	category = "Utility",
+	callback = function(name, count)
+		const T = NAmanage.InitWindowTools()
+		local data = T.decode(name)
 		if not data then
-			for _, rec in T.data.records do if type(rec) == "table" and rec.name == name and tostring(rec.place) == tostring(game.PlaceId) then data = rec break end end
+			data = T.data.records[name]
+			if not data then
+				for _, rec in T.data.records do if type(rec) == "table" and rec.name == name and tostring(rec.place) == tostring(game.PlaceId) then data = rec break end end
+			end
 		end
-	end
-	const ok, err = T.play(data, count, 1)
-	if not ok then DoNotif(err, 4, "Action Recorder") end
-end, true, { category = "Utility" })
-cmd.add({ "applyprofile", "loadprofile" }, { "applyprofile <name|id>", "Apply a saved profile assigned to this game" }, function(name)
-	const T = NAmanage.InitWindowTools()
-	local data = T.data.profiles[name]
-	if not data then for _, prof in T.data.profiles do if type(prof) == "table" and prof.name == name and T.allowed(prof) then data = prof break end end end
-	const ok, err = T.apply(data)
-	if not ok then DoNotif(err, 4, "Game Profiles") end
-end, true, { category = "Utility" })
+		const ok, err = T.play(data, count, 1)
+		if not ok then DoNotif(err, 4, "Action Recorder") end
+	end,
+})
+cmd.register({
+	name = "applyprofile",
+	aliases = { "loadprofile" },
+	description = "Apply a saved profile assigned to this game",
+	usage = "applyprofile <name|id>",
+	requiresArguments = true,
+	category = "Utility",
+	callback = function(name)
+		const T = NAmanage.InitWindowTools()
+		local data = T.data.profiles[name]
+		if not data then for _, prof in T.data.profiles do if type(prof) == "table" and prof.name == name and T.allowed(prof) then data = prof break end end end
+		const ok, err = T.apply(data)
+		if not ok then DoNotif(err, 4, "Game Profiles") end
+	end,
+})
 
 task.defer(function()
 	if type(readfile) ~= "function" then return end

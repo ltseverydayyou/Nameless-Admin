@@ -4474,7 +4474,6 @@ cmds={
 	Commands={};
 	Aliases={};
 	NASAVEDALIASES = {};
-	_skipAutoSuffix = false;
 }
 
 NAmanage.resolveCommandName=function(name)
@@ -6368,7 +6367,7 @@ NAmanage.CmdArgDetect.aliasSet = NAmanage.CmdArgDetect.aliasSet or function(alia
 	NAmanage.CmdArgDetect._aliasSet = NAmanage.CmdArgDetect._aliasSet or {}
 	table.clear(NAmanage.CmdArgDetect._aliasSet)
 	if type(aliases) == "table" then
-		for i = 2, #aliases do
+		for i = 1, #aliases do
 			if type(aliases[i]) == "string" and aliases[i] ~= "" then
 				NAmanage.CmdArgDetect._aliasSet[Lower(aliases[i])] = true
 			end
@@ -6596,106 +6595,98 @@ NAmanage.SetSFWMode = function(enabled, opts)
 	return NAStuff.SFWMode
 end
 
-cmd.add = function(aliases, info, func, requiresArguments, meta)
-	if type(requiresArguments) == "table" and meta == nil then
-		meta = requiresArguments
-		requiresArguments = nil
+--[[
+Add commands alongside the other built-ins after cmd.register is defined.
+Keep the fields above the callback so the command catalog can read them.
+
+cmd.register({
+	name = "greet",
+	aliases = { "hello" },
+	description = "Show a greeting",
+	usage = "greet <name>",
+	callback = function(name)
+		DoNotif("Hello "..tostring(name), 3)
+	end,
+})
+
+Aliases are optional. Usage defaults to the command name and is used to
+infer requiresArguments unless you set it explicitly. Arguments are passed
+to the callback individually. Refresh metadata after editing the split runtime.
+
+python tools/build_split_na.py --refresh-metadata
+]]
+
+-- BEGIN GENERATED COMMAND REGISTER
+cmd.register = function(lllllI)
+	assert(type(lllllI) == "\x74\x61\x62\x6C\x65", "\x45\x78\x70\x65\x63\x74\x65\x64\x20\x61\x20\x63\x6F\x6D\x6D\x61\x6E\x64\x20\x64\x65\x66\x69\x6E\x69\x74\x69\x6F\x6E")
+	const llllIl, llllII = lllllI["\x6E\x61\x6D\x65"], lllllI["\x61\x6C\x69\x61\x73\x65\x73"]
+	assert(type(llllIl) == "\x73\x74\x72\x69\x6E\x67" and llllIl ~= "", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x6E\x61\x6D\x65\x20\x69\x73\x20\x72\x65\x71\x75\x69\x72\x65\x64")
+	assert(llllII == nil or type(llllII) == "\x74\x61\x62\x6C\x65", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x61\x6C\x69\x61\x73\x65\x73\x20\x6D\x75\x73\x74\x20\x62\x65\x20\x61\x20\x74\x61\x62\x6C\x65")
+	assert(type(lllllI["\x63\x61\x6C\x6C\x62\x61\x63\x6B"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x63\x61\x6C\x6C\x62\x61\x63\x6B\x20\x69\x73\x20\x72\x65\x71\x75\x69\x72\x65\x64")
+
+	local lllIll = { lllllI["\x75\x73\x61\x67\x65"] or llllIl, lllllI["\x64\x65\x73\x63\x72\x69\x70\x74\x69\x6F\x6E"] }
+	local lllIlI = lllllI["\x63\x61\x6C\x6C\x62\x61\x63\x6B"]
+	if lllllI["\x70\x61\x74\x63\x68\x65\x64"] then
+		lllIll = NAmanage["\x65\x6E\x73\x75\x72\x65\x50\x61\x74\x63\x68\x65\x64\x49\x6E\x66\x6F"](lllIll)
+		lllIlI = NAmanage["\x77\x72\x61\x70\x50\x61\x74\x63\x68\x65\x64\x46\x75\x6E\x63"](lllIlI)
+	end
+	local lllIIl = lllllI["\x72\x65\x71\x75\x69\x72\x65\x73\x41\x72\x67\x75\x6D\x65\x6E\x74\x73"]
+	if lllIIl == nil then
+		lllIIl = NAmanage["\x69\x6E\x66\x65\x72\x52\x65\x71\x75\x69\x72\x65\x73\x41\x72\x67\x75\x6D\x65\x6E\x74\x73"](lllIll, llllII)
 	end
 
-	if requiresArguments == nil then
-		requiresArguments = NAmanage.inferRequiresArguments(info, aliases) or false
-	end
-
-	meta = type(meta) == "table" and meta or {}
-
-	if type(aliases) ~= "table" or #aliases == 0 then
-		return
-	end
-
-	const autoSuffix = cmds._skipAutoSuffix ~= true
-	const seen = {}
-	const normalized = {}
-	local renamed = false
-
-	for _, aliasName in aliases do
-		if type(aliasName) == "string" and aliasName ~= "" then
-			local finalName = aliasName
-			if autoSuffix then
-				local uniqueName, didRename = NAmanage.makeUniqueAlias(aliasName, seen)
-				if uniqueName then
-					finalName = uniqueName
-				end
-				if didRename then
-					renamed = true
-				end
-			else
-				finalName = tostring(aliasName)
+	const lllIII = {}
+	const llIlll = {}
+	const llIllI = lllllI["\x73\x6B\x69\x70\x41\x75\x74\x6F\x53\x75\x66\x66\x69\x78"] ~= true
+	local llIlIl
+	local llIlII = false
+	for llIIll = 0, llllII and #llllII or 0 do
+		const llIIlI = llIIll == 0 and llllIl or llllII[llIIll]
+		if type(llIIlI) == "\x73\x74\x72\x69\x6E\x67" and llIIlI ~= "" then
+			local llIIIl = llIIlI
+			if llIllI then
+				local llIIII
+				llIIIl, llIIII = NAmanage["\x6D\x61\x6B\x65\x55\x6E\x69\x71\x75\x65\x41\x6C\x69\x61\x73"](llIIlI, llIlll)
+				llIlII = llIlII or llIIII
 			end
-			const lowerFinal = Lower(finalName)
-			if not seen[lowerFinal] then
-				seen[lowerFinal] = true
-				Insert(normalized, finalName)
+			const lIllll = Lower(llIIIl)
+			if not llIlll[lIllll] then
+				llIlll[lIllll] = true
+				lllIII[#lllIII + 1] = lIllll
+				llIlIl = llIlIl or llIIIl
 			end
 		end
 	end
 
-	if #normalized == 0 then
-		return
+	if llIlII then
+		lllIll[1] = Format("\x25\x73\x20\x5B\x72\x65\x6E\x61\x6D\x65\x64\x20\x74\x6F\x20\x25\x73\x5D", tostring(lllIll[1] or llIlIl), llIlIl)
+		lllIll[2] = tostring(lllIll[2] or "")
 	end
 
-	const primary = normalized[1]
-	const primaryLower = primary and primary:lower() or nil
-	local infoTable = info
-	if renamed and type(info) == "table" then
-		infoTable = {
-			Format("%s [renamed to %s]", tostring(info[1] or primary), tostring(primary)),
-			tostring(info[2] or "")
-		}
+	const lIlllI = {
+		["\x70\x61\x74\x63\x68\x65\x64"] = lllllI["\x70\x61\x74\x63\x68\x65\x64"],
+		["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"] = lllllI["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"],
+		["\x61\x72\x67\x75\x6D\x65\x6E\x74\x48\x69\x6E\x74"] = lllllI["\x61\x72\x67\x75\x6D\x65\x6E\x74\x48\x69\x6E\x74"],
+		["\x63\x61\x74\x65\x67\x6F\x72\x79"] = lllllI["\x63\x61\x74\x65\x67\x6F\x72\x79"],
+	}
+	const lIllIl = { lllIlI, lllIll, lllIIl, lIlllI }
+	const lIllII = lllllI["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"] == true and NAStuff["\x53\x46\x57\x4D\x6F\x64\x65"] == true and NAStuff["\x53\x46\x57\x48\x69\x64\x64\x65\x6E\x43\x6F\x6D\x6D\x61\x6E\x64\x73"] or cmds
+	if not lIllII["\x43\x6F\x6D\x6D\x61\x6E\x64\x73"][lllIII[1]] then
+		commandcount += 1
 	end
-	if meta.patched then
-		infoTable = NAmanage.ensurePatchedInfo(infoTable)
+	lIllII["\x43\x6F\x6D\x6D\x61\x6E\x64\x73"][lllIII[1]] = lIllIl
+	for llIIll = 2, #lllIII do
+		lIllII["\x41\x6C\x69\x61\x73\x65\x73"][lllIII[llIIll]] = lIllIl
 	end
-	const data = {func, infoTable, requiresArguments, meta}
-	local commandTarget = cmds.Commands
-	local aliasTarget = cmds.Aliases
-	if meta.sfwRestricted == true and NAStuff.SFWMode == true then
-		commandTarget = NAStuff.SFWHiddenCommands.Commands
-		aliasTarget = NAStuff.SFWHiddenCommands.Aliases
+	if type(NAmanage["\x69\x6E\x76\x61\x6C\x69\x64\x61\x74\x65\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x69\x6C\x64"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E" then
+		NAmanage["\x69\x6E\x76\x61\x6C\x69\x64\x61\x74\x65\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x69\x6C\x64"]()
 	end
-	if primaryLower then
-		if not commandTarget[primaryLower] then
-			commandcount += 1
-		end
-		commandTarget[primaryLower] = data
+	if type(NAmanage["\x53\x74\x61\x72\x74\x75\x70\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x64\x67\x65\x74\x53\x74\x65\x70"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E" then
+		NAmanage["\x53\x74\x61\x72\x74\x75\x70\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x64\x67\x65\x74\x53\x74\x65\x70"]()
 	end
-
-	for index = 2, #normalized do
-		const aliasName = normalized[index]
-		if type(aliasName) == "string" and aliasName ~= "" then
-			aliasTarget[Lower(aliasName)] = data
-		end
-	end
-	if type(NAmanage.invalidateCommandBuild) == "function" then
-		NAmanage.invalidateCommandBuild()
-	end
-	if type(NAmanage.StartupCommandBudgetStep) == "function" then
-		NAmanage.StartupCommandBudgetStep()
-	end
+	return lIllIl
 end
-
-cmd.addRestricted = function(aliases, info, func, requiresArguments, meta)
-	if type(requiresArguments) == "table" and meta == nil then
-		meta = requiresArguments
-		requiresArguments = nil
-	end
-	meta = type(meta) == "table" and meta or {}
-	meta.sfwRestricted = true
-	return cmd.add(aliases, info, func, requiresArguments, meta)
-end
-
-cmd.addPatched = function(aliases, info, func, requiresArguments)
-	return cmd.add(aliases, NAmanage.ensurePatchedInfo(info), NAmanage.wrapPatchedFunc(func), requiresArguments, { patched = true })
-end
+-- END GENERATED COMMAND REGISTER
 
 NAmanage._unloadCleanups = type(NAmanage._unloadCleanups) == "table" and NAmanage._unloadCleanups or {}
 

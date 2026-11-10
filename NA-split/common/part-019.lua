@@ -1,351 +1,387 @@
-cmd.add({"fullbright","fullb","fb"},{"fullbright (fullb,fb)","makes dark games bright without destroying effects"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const function ensureFB()
-		st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-		if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
-		if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
-		if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
-		if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
-		if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
-		if not st.initFB then
-			st.initFB = function()
-				st.hook("fb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
-						if st.fb and st.fb.enabled then
+cmd.register({
+	name = "fullbright",
+	aliases = { "fullb", "fb" },
+	description = "makes dark games bright without destroying effects",
+	usage = "fullbright (fullb,fb)",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		const function ensureFB()
+			st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+			if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
+			if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
+			if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
+			if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
+			if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
+			if not st.initFB then
+				st.initFB = function()
+					st.hook("fb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
+							else
+								st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.fb.baseline.Brightness
+							end
+						end) end)
+					st.hook("fb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
+							else
+								st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.fb.baseline.ClockTime
+							end
+						end) end)
+					st.hook("fb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
+							else
+								st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.fb.baseline.FogEnd
+							end
+						end) end)
+					st.hook("fb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
+							else
+								const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.fb.baseline.GlobalShadows=v end
+							end
+						end) end)
+					st.hook("fb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
+							else
+								st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.fb.baseline.Ambient
+							end
+						end) end)
+					st.hook("fb_loop", function() return Services.RunService.RenderStepped:Connect(function()
+							if not (st.fb and st.fb.enabled) then return end
 							if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
-						else
-							st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.fb.baseline.Brightness
-						end
-					end) end)
-				st.hook("fb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
-						if st.fb and st.fb.enabled then
 							if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
-						else
-							st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.fb.baseline.ClockTime
-						end
-					end) end)
-				st.hook("fb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
-						if st.fb and st.fb.enabled then
 							if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
-						else
-							st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.fb.baseline.FogEnd
-						end
-					end) end)
-				st.hook("fb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
-						if st.fb and st.fb.enabled then
-							if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
-						else
-							const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.fb.baseline.GlobalShadows=v end
-						end
-					end) end)
-				st.hook("fb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
-						if st.fb and st.fb.enabled then
+							const gs = st.safeGet(Services.Lighting,"GlobalShadows")
+							if gs~=nil and gs ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
 							if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
-						else
-							st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.fb.baseline.Ambient
-						end
-					end) end)
-				st.hook("fb_loop", function() return Services.RunService.RenderStepped:Connect(function()
-						if not (st.fb and st.fb.enabled) then return end
-						if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
-						if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
-						if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
-						const gs = st.safeGet(Services.Lighting,"GlobalShadows")
-						if gs~=nil and gs ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
-						if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
-					end) end)
+						end) end)
+				end
+			end
+			if not st.applyFB then
+				st.applyFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
+				end
+			end
+			if not st.restoreFB then
+				st.restoreFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
+				end
+			end
+			if not st.toggleFB then
+				st.toggleFB = function(on)
+					st.initFB()
+					st.fb.enabled = on
+					if on then st.applyFB() else st.restoreFB() end
+					_na_env.FullBrightExecuted = true
+					_na_env.FullBrightEnabled = st.fb.enabled
+				end
 			end
 		end
-		if not st.applyFB then
-			st.applyFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
-			end
-		end
-		if not st.restoreFB then
-			st.restoreFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
-			end
-		end
-		if not st.toggleFB then
-			st.toggleFB = function(on)
-				st.initFB()
-				st.fb.enabled = on
-				if on then st.applyFB() else st.restoreFB() end
-				_na_env.FullBrightExecuted = true
-				_na_env.FullBrightEnabled = st.fb.enabled
-			end
-		end
-	end
-	ensureFB()
-	if not st.fb.enabled then st.cancelFor("fb") end
-	st.toggleFB(not st.fb.enabled)
-end)
+		ensureFB()
+		if not st.fb.enabled then st.cancelFor("fb") end
+		st.toggleFB(not st.fb.enabled)
+	end,
+})
 
-cmd.add({"loopday","lday"},{"loopday","Sunshiiiine!"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	st.fb = st.fb or {enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-	st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12
-	st.cancelFor("day")
-	NAlib.disconnect("time_day")
-	st.safeSet(Services.Lighting,"ClockTime",14)
-	NAlib.connect("time_day", __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
-		if st.safeGet(Services.Lighting,"ClockTime") ~= 14 then st.safeSet(Services.Lighting,"ClockTime",14) end
-	end))
-end)
+cmd.register({
+	name = "loopday",
+	aliases = { "lday" },
+	description = "Sunshiiiine!",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		st.fb = st.fb or {enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+		st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12
+		st.cancelFor("day")
+		NAlib.disconnect("time_day")
+		st.safeSet(Services.Lighting,"ClockTime",14)
+		NAlib.connect("time_day", __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
+			if st.safeGet(Services.Lighting,"ClockTime") ~= 14 then st.safeSet(Services.Lighting,"ClockTime",14) end
+		end))
+	end,
+})
 
-cmd.add({"unloopday","unlday"},{"unloopday","No more sunshine"},function()
-	if not Services.Lighting then return end
-	const st = _na_env._LState
-	if not st then return end
-	NAlib.disconnect("time_day")
-	const target = (st.fb and st.fb.enabled) and ((st.fb.target and st.fb.target.ClockTime) or 12) or ((st.fb and st.fb.baseline and st.fb.baseline.ClockTime) or (st.safeGet and st.safeGet(Services.Lighting,"ClockTime")) or 12)
-	if st.safeSet then st.safeSet(Services.Lighting,"ClockTime",target) else Services.Lighting.ClockTime = target end
-end)
+cmd.register({
+	name = "unloopday",
+	aliases = { "unlday" },
+	description = "No more sunshine",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = _na_env._LState
+		if not st then return end
+		NAlib.disconnect("time_day")
+		const target = (st.fb and st.fb.enabled) and ((st.fb.target and st.fb.target.ClockTime) or 12) or ((st.fb and st.fb.baseline and st.fb.baseline.ClockTime) or (st.safeGet and st.safeGet(Services.Lighting,"ClockTime")) or 12)
+		if st.safeSet then st.safeSet(Services.Lighting,"ClockTime",target) else Services.Lighting.ClockTime = target end
+	end,
+})
 
-cmd.add({"loopfullbright","loopfb","lfb"},{"loopfullbright","Sunshiiiine!"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const function ensureFB()
-		st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-		if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
-		if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
-		if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
-		if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
-		if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
-		if not st.initFB then
-			st.initFB = function()
-				st.hook("fb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
-						if st.fb and st.fb.enabled then
+cmd.register({
+	name = "loopfullbright",
+	aliases = { "loopfb", "lfb" },
+	description = "Sunshiiiine!",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		const function ensureFB()
+			st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+			if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
+			if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
+			if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
+			if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
+			if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
+			if not st.initFB then
+				st.initFB = function()
+					st.hook("fb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
+							else
+								st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.fb.baseline.Brightness
+							end
+						end) end)
+					st.hook("fb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
+							else
+								st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.fb.baseline.ClockTime
+							end
+						end) end)
+					st.hook("fb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
+							else
+								st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.fb.baseline.FogEnd
+							end
+						end) end)
+					st.hook("fb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
+							else
+								const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.fb.baseline.GlobalShadows=v end
+							end
+						end) end)
+					st.hook("fb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
+							if st.fb and st.fb.enabled then
+								if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
+							else
+								st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.fb.baseline.Ambient
+							end
+						end) end)
+					st.hook("fb_loop", function() return Services.RunService.RenderStepped:Connect(function()
+							if not (st.fb and st.fb.enabled) then return end
 							if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
-						else
-							st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.fb.baseline.Brightness
-						end
-					end) end)
-				st.hook("fb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
-						if st.fb and st.fb.enabled then
 							if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
-						else
-							st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.fb.baseline.ClockTime
-						end
-					end) end)
-				st.hook("fb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
-						if st.fb and st.fb.enabled then
 							if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
-						else
-							st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.fb.baseline.FogEnd
-						end
-					end) end)
-				st.hook("fb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
-						if st.fb and st.fb.enabled then
-							if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
-						else
-							const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.fb.baseline.GlobalShadows=v end
-						end
-					end) end)
-				st.hook("fb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
-						if st.fb and st.fb.enabled then
+							const gs = st.safeGet(Services.Lighting,"GlobalShadows")
+							if gs~=nil and gs ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
 							if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
-						else
-							st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.fb.baseline.Ambient
-						end
-					end) end)
-				st.hook("fb_loop", function() return Services.RunService.RenderStepped:Connect(function()
-						if not (st.fb and st.fb.enabled) then return end
-						if st.safeGet(Services.Lighting,"Brightness") ~= st.fb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness) end
-						if st.safeGet(Services.Lighting,"ClockTime") ~= st.fb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime) end
-						if st.safeGet(Services.Lighting,"FogEnd") ~= st.fb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd) end
-						const gs = st.safeGet(Services.Lighting,"GlobalShadows")
-						if gs~=nil and gs ~= st.fb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows) end
-						if st.safeGet(Services.Lighting,"Ambient") ~= st.fb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient) end
-					end) end)
+						end) end)
+				end
+			end
+			if not st.applyFB then
+				st.applyFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
+				end
+			end
+			if not st.restoreFB then
+				st.restoreFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
+				end
+			end
+			if not st.toggleFB then
+				st.toggleFB = function(on)
+					st.initFB()
+					st.fb.enabled = on
+					if on then st.applyFB() else st.restoreFB() end
+					_na_env.FullBrightExecuted = true
+					_na_env.FullBrightEnabled = st.fb.enabled
+				end
 			end
 		end
-		if not st.applyFB then
-			st.applyFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
-			end
-		end
-		if not st.restoreFB then
-			st.restoreFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
-			end
-		end
-		if not st.toggleFB then
-			st.toggleFB = function(on)
-				st.initFB()
-				st.fb.enabled = on
-				if on then st.applyFB() else st.restoreFB() end
-				_na_env.FullBrightExecuted = true
-				_na_env.FullBrightEnabled = st.fb.enabled
-			end
-		end
-	end
-	ensureFB()
-	st.cancelFor("fb")
-	st.toggleFB(true)
-end)
+		ensureFB()
+		st.cancelFor("fb")
+		st.toggleFB(true)
+	end,
+})
 
-cmd.add({"unloopfullbright","unloopfb","unlfb"},{"unloopfullbright","No more sunshine"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const function ensureFB()
-		st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-		if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
-		if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
-		if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
-		if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
-		if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
-		if not st.applyFB then
-			st.applyFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
+cmd.register({
+	name = "unloopfullbright",
+	aliases = { "unloopfb", "unlfb" },
+	description = "No more sunshine",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		const function ensureFB()
+			st.fb = st.fb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=12,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+			if st.fb.baseline.Brightness == nil then st.fb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
+			if st.fb.baseline.ClockTime == nil then st.fb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
+			if st.fb.baseline.FogEnd == nil then st.fb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
+			if st.fb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.fb.baseline.GlobalShadows = v~=nil and v or true end
+			if st.fb.baseline.Ambient == nil then st.fb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
+			if not st.applyFB then
+				st.applyFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.target.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.target.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.target.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.target.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.target.Ambient)
+				end
+			end
+			if not st.restoreFB then
+				st.restoreFB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
+				end
 			end
 		end
-		if not st.restoreFB then
-			st.restoreFB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.fb.baseline.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.fb.baseline.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.fb.baseline.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.fb.baseline.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.fb.baseline.Ambient)
-			end
+		ensureFB()
+		if st.fb and st.fb.enabled then
+			st.toggleFB(false)
 		end
-	end
-	ensureFB()
-	if st.fb and st.fb.enabled then
-		st.toggleFB(false)
-	end
-end)
+	end,
+})
 
-cmd.add({"loopnight","loopn","ln"},{"loopnight","Moonlight."},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	st.cancelFor("night")
-	const function ensureNB()
-		st.nb = st.nb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=0,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-		if st.nb.baseline.Brightness == nil then st.nb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
-		if st.nb.baseline.ClockTime == nil then st.nb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
-		if st.nb.baseline.FogEnd == nil then st.nb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
-		if st.nb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.nb.baseline.GlobalShadows = v~=nil and v or true end
-		if st.nb.baseline.Ambient == nil then st.nb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
-		if not st.initNB then
-			st.initNB = function()
-				st.hook("nb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
-						if st.nb and st.nb.enabled then
+cmd.register({
+	name = "loopnight",
+	aliases = { "loopn", "ln" },
+	description = "Moonlight.",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		st.cancelFor("night")
+		const function ensureNB()
+			st.nb = st.nb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=0,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+			if st.nb.baseline.Brightness == nil then st.nb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or 2 end
+			if st.nb.baseline.ClockTime == nil then st.nb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12 end
+			if st.nb.baseline.FogEnd == nil then st.nb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000 end
+			if st.nb.baseline.GlobalShadows == nil then const v=st.safeGet(Services.Lighting,"GlobalShadows") st.nb.baseline.GlobalShadows = v~=nil and v or true end
+			if st.nb.baseline.Ambient == nil then st.nb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128) end
+			if not st.initNB then
+				st.initNB = function()
+					st.hook("nb_brightness", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
+							if st.nb and st.nb.enabled then
+								if st.safeGet(Services.Lighting,"Brightness") ~= st.nb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nb.target.Brightness) end
+							else
+								st.nb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.nb.baseline.Brightness
+							end
+						end) end)
+					st.hook("nb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
+							if st.nb and st.nb.enabled then
+								if st.safeGet(Services.Lighting,"ClockTime") ~= st.nb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nb.target.ClockTime) end
+							else
+								st.nb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.nb.baseline.ClockTime
+							end
+						end) end)
+					st.hook("nb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
+							if st.nb and st.nb.enabled then
+								if st.safeGet(Services.Lighting,"FogEnd") ~= st.nb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nb.target.FogEnd) end
+							else
+								st.nb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.nb.baseline.FogEnd
+							end
+						end) end)
+					st.hook("nb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
+							if st.nb and st.nb.enabled then
+								if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.nb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows) end
+							else
+								const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.nb.baseline.GlobalShadows=v end
+							end
+						end) end)
+					st.hook("nb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
+							if st.nb and st.nb.enabled then
+								if st.safeGet(Services.Lighting,"Ambient") ~= st.nb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nb.target.Ambient) end
+							else
+								st.nb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.nb.baseline.Ambient
+							end
+						end) end)
+					st.hook("nb_loop", function() return Services.RunService.RenderStepped:Connect(function()
+							if not (st.nb and st.nb.enabled) then return end
 							if st.safeGet(Services.Lighting,"Brightness") ~= st.nb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nb.target.Brightness) end
-						else
-							st.nb.baseline.Brightness = st.safeGet(Services.Lighting,"Brightness") or st.nb.baseline.Brightness
-						end
-					end) end)
-				st.hook("nb_clocktime", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
-						if st.nb and st.nb.enabled then
 							if st.safeGet(Services.Lighting,"ClockTime") ~= st.nb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nb.target.ClockTime) end
-						else
-							st.nb.baseline.ClockTime = st.safeGet(Services.Lighting,"ClockTime") or st.nb.baseline.ClockTime
-						end
-					end) end)
-				st.hook("nb_fogend", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
-						if st.nb and st.nb.enabled then
 							if st.safeGet(Services.Lighting,"FogEnd") ~= st.nb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nb.target.FogEnd) end
-						else
-							st.nb.baseline.FogEnd = st.safeGet(Services.Lighting,"FogEnd") or st.nb.baseline.FogEnd
-						end
-					end) end)
-				st.hook("nb_shadows", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
-						if st.nb and st.nb.enabled then
-							if st.safeGet(Services.Lighting,"GlobalShadows") ~= st.nb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows) end
-						else
-							const v=st.safeGet(Services.Lighting,"GlobalShadows") if v~=nil then st.nb.baseline.GlobalShadows=v end
-						end
-					end) end)
-				st.hook("nb_ambient", function() return __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
-						if st.nb and st.nb.enabled then
+							const gs = st.safeGet(Services.Lighting,"GlobalShadows")
+							if gs~=nil and gs ~= st.nb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows) end
 							if st.safeGet(Services.Lighting,"Ambient") ~= st.nb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nb.target.Ambient) end
-						else
-							st.nb.baseline.Ambient = st.safeGet(Services.Lighting,"Ambient") or st.nb.baseline.Ambient
-						end
-					end) end)
-				st.hook("nb_loop", function() return Services.RunService.RenderStepped:Connect(function()
-						if not (st.nb and st.nb.enabled) then return end
-						if st.safeGet(Services.Lighting,"Brightness") ~= st.nb.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nb.target.Brightness) end
-						if st.safeGet(Services.Lighting,"ClockTime") ~= st.nb.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nb.target.ClockTime) end
-						if st.safeGet(Services.Lighting,"FogEnd") ~= st.nb.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nb.target.FogEnd) end
-						const gs = st.safeGet(Services.Lighting,"GlobalShadows")
-						if gs~=nil and gs ~= st.nb.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows) end
-						if st.safeGet(Services.Lighting,"Ambient") ~= st.nb.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nb.target.Ambient) end
-					end) end)
+						end) end)
+				end
+			end
+			if not st.applyNB then
+				st.applyNB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.nb.target.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.nb.target.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.nb.target.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.nb.target.Ambient)
+				end
+			end
+			if not st.restoreNB then
+				st.restoreNB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.nb.baseline.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.nb.baseline.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.nb.baseline.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.nb.baseline.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.nb.baseline.Ambient)
+				end
+			end
+			if not st.toggleNB then
+				st.toggleNB = function(on)
+					st.initNB()
+					st.nb.enabled = on
+					if on then st.applyNB() else st.restoreNB() end
+				end
 			end
 		end
-		if not st.applyNB then
-			st.applyNB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.nb.target.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.nb.target.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.nb.target.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.nb.target.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.nb.target.Ambient)
-			end
-		end
-		if not st.restoreNB then
-			st.restoreNB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.nb.baseline.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.nb.baseline.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.nb.baseline.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.nb.baseline.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.nb.baseline.Ambient)
-			end
-		end
-		if not st.toggleNB then
-			st.toggleNB = function(on)
-				st.initNB()
-				st.nb.enabled = on
-				if on then st.applyNB() else st.restoreNB() end
-			end
-		end
-	end
-	ensureNB()
-	st.toggleNB(true)
-end)
+		ensureNB()
+		st.toggleNB(true)
+	end,
+})
 
-cmd.add({"unloopnight","unloopn","unln"},{"unloopnight","No more moonlight."},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const function ensureNB()
-		st.nb = st.nb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=0,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
-		if not st.restoreNB then
-			st.restoreNB = function()
-				st.safeSet(Services.Lighting,"Brightness",st.nb.baseline.Brightness)
-				st.safeSet(Services.Lighting,"ClockTime",st.nb.baseline.ClockTime)
-				st.safeSet(Services.Lighting,"FogEnd",st.nb.baseline.FogEnd)
-				st.safeSet(Services.Lighting,"GlobalShadows",st.nb.baseline.GlobalShadows)
-				st.safeSet(Services.Lighting,"Ambient",st.nb.baseline.Ambient)
+cmd.register({
+	name = "unloopnight",
+	aliases = { "unloopn", "unln" },
+	description = "No more moonlight.",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		const function ensureNB()
+			st.nb = st.nb or {init=false,enabled=false,baseline={},target={Brightness=1,ClockTime=0,FogEnd=786543,GlobalShadows=false,Ambient=Color3.fromRGB(178,178,178)}}
+			if not st.restoreNB then
+				st.restoreNB = function()
+					st.safeSet(Services.Lighting,"Brightness",st.nb.baseline.Brightness)
+					st.safeSet(Services.Lighting,"ClockTime",st.nb.baseline.ClockTime)
+					st.safeSet(Services.Lighting,"FogEnd",st.nb.baseline.FogEnd)
+					st.safeSet(Services.Lighting,"GlobalShadows",st.nb.baseline.GlobalShadows)
+					st.safeSet(Services.Lighting,"Ambient",st.nb.baseline.Ambient)
+				end
 			end
 		end
-	end
-	ensureNB()
-	if st.nb and st.nb.enabled then
-		st.toggleNB(false)
-	end
-end)
+		ensureNB()
+		if st.nb and st.nb.enabled then
+			st.toggleNB(false)
+		end
+	end,
+})
 
 NAmanage.NoEffects = {}
 
@@ -525,52 +561,172 @@ NAmanage.RegisterUnloadCleanup("noeffects_restore", function()
 	NAmanage.NoEffects.Stop()
 end, 120)
 
-cmd.add({"loopnoeffect","loopnoeffects","lnoeffect","loopne","lne"},{"loopnoeffect","Keeps effects and fog disabled until unloopnoeffect"},function()
-	NAmanage.NoEffects.Start()
-end)
+cmd.register({
+	name = "loopnoeffect",
+	aliases = { "loopnoeffects", "lnoeffect", "loopne", "lne" },
+	description = "Keeps effects and fog disabled until unloopnoeffect",
+	callback = function()
+		NAmanage.NoEffects.Start()
+	end,
+})
 
-cmd.add({"unloopnoeffect","unloopnoeffects","unlnoeffect","unloopne","unlne"},{"unloopnoeffect","Stops disabling effects and restores their previous settings"},function()
-	NAmanage.NoEffects.Stop()
-end)
+cmd.register({
+	name = "unloopnoeffect",
+	aliases = { "unloopnoeffects", "unlnoeffect", "unloopne", "unlne" },
+	description = "Stops disabling effects and restores their previous settings",
+	callback = function()
+		NAmanage.NoEffects.Stop()
+	end,
+})
 
-cmd.add({"noeffect","noeffects","cleareffects","disableeffects"},{"noeffect","Disables Lighting and CurrentCamera effects and fog once"},function()
-	NAmanage.NoEffects.Clear()
-end)
+cmd.register({
+	name = "noeffect",
+	aliases = { "noeffects", "cleareffects", "disableeffects" },
+	description = "Disables Lighting and CurrentCamera effects and fog once",
+	callback = function()
+		NAmanage.NoEffects.Clear()
+	end,
+})
 
 NAmanage.RegisterUnloadCleanup("nofog_restore", function()
 	NAmanage.NoFog.Stop()
 end, 120)
 
-cmd.add({"loopnofog","lnofog","lnf","loopnf"},{"loopnofog","Keeps fog and haze disabled, including effects added later"},function()
-	NAmanage.NoFog.Start()
-end)
+cmd.register({
+	name = "loopnofog",
+	aliases = { "lnofog", "lnf", "loopnf" },
+	description = "Keeps fog and haze disabled, including effects added later",
+	callback = function()
+		NAmanage.NoFog.Start()
+	end,
+})
 
-cmd.add({"unloopnofog","unlnofog","unlnf","unloopnf","unnf"},{"unloopnofog","Stops clearing fog and restores the previous settings"},function()
-	NAmanage.NoFog.Stop()
-end)
+cmd.register({
+	name = "unloopnofog",
+	aliases = { "unlnofog", "unlnf", "unloopnf", "unnf" },
+	description = "Stops clearing fog and restores the previous settings",
+	callback = function()
+		NAmanage.NoFog.Stop()
+	end,
+})
 
-cmd.add({"nofog"},{"nofog","Removes all fog from the game"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	const function disableEffect(inst)
-		if inst and inst:IsA("PostEffect") then st.safeSet(inst,"Enabled",false) end
-		if inst and inst:IsA("Atmosphere") then
-			if st.safeGet(inst,"Density")~=nil then st.safeSet(inst,"Density",0) end
-			if st.safeGet(inst,"Haze")~=nil then st.safeSet(inst,"Haze",0) end
-			if st.safeGet(inst,"Glare")~=nil then st.safeSet(inst,"Glare",0) end
+cmd.register({
+	name = "nofog",
+	description = "Removes all fog from the game",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		const function disableEffect(inst)
+			if inst and inst:IsA("PostEffect") then st.safeSet(inst,"Enabled",false) end
+			if inst and inst:IsA("Atmosphere") then
+				if st.safeGet(inst,"Density")~=nil then st.safeSet(inst,"Density",0) end
+				if st.safeGet(inst,"Haze")~=nil then st.safeSet(inst,"Haze",0) end
+				if st.safeGet(inst,"Glare")~=nil then st.safeSet(inst,"Glare",0) end
+			end
 		end
-	end
-	st.safeSet(Services.Lighting,"FogEnd",786543)
-	if st.safeGet(Services.Lighting,"FogStart")~=nil then st.safeSet(Services.Lighting,"FogStart",0) end
-	for _,v in NAmanage.QueryDescendants(Services.Lighting, "Instance") do disableEffect(v) end
-end)
+		st.safeSet(Services.Lighting,"FogEnd",786543)
+		if st.safeGet(Services.Lighting,"FogStart")~=nil then st.safeSet(Services.Lighting,"FogStart",0) end
+		for _,v in NAmanage.QueryDescendants(Services.Lighting, "Instance") do disableEffect(v) end
+	end,
+})
 
-cmd.add({"nightmare","nm"},{"nightmare","Make it dark and spooky"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	if not st.disableNM then
-		const prevCancel = st.cancelFor
-		st.disableNM = function()
+cmd.register({
+	name = "nightmare",
+	aliases = { "nm" },
+	description = "Make it dark and spooky",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		if not st.disableNM then
+			const prevCancel = st.cancelFor
+			st.disableNM = function()
+				NAlib.disconnect("nm_brightness")
+				NAlib.disconnect("nm_clocktime")
+				NAlib.disconnect("nm_fogstart")
+				NAlib.disconnect("nm_fogend")
+				NAlib.disconnect("nm_shadows")
+				NAlib.disconnect("nm_ambient")
+				NAlib.disconnect("nm_loop")
+				if st.nm and st.nm.enabled then
+					if st.restoreNM then st.restoreNM() end
+					st.nm.enabled = false
+				end
+			end
+			st.cancelFor = function(mode)
+				if prevCancel then prevCancel(mode) end
+				if mode=="nm" then
+					st.disableTimeLoops()
+					if st.disableNB then st.disableNB() end
+					st.disableFB()
+					st.disableNF(true)
+					st.disableNM()
+				end
+			end
+		end
+		st.cancelFor("nm")
+		st.nm = st.nm or {enabled=false,baseline={},target={Brightness=0.4,ClockTime=0,FogStart=0,FogEnd=28,GlobalShadows=true,Ambient=Color3.fromRGB(50,50,65)},effects={}}
+		const function ensureEffect(className, key)
+			const name = "NA_nm_"..key
+			local inst = __lt.cm("Lighting", "FindFirstChild", name)
+			if not inst then inst = InstanceNew(className); inst.Name = name; inst.Parent = Services.Lighting end
+			st.nm.effects[key] = inst
+			return inst
+		end
+		if not st.captureNM then
+			st.captureNM = function()
+				st.nm.baseline = {
+					Brightness = st.safeGet(Services.Lighting,"Brightness") or 2,
+					ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12,
+					FogStart = st.safeGet(Services.Lighting,"FogStart"),
+					FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000,
+					GlobalShadows = st.safeGet(Services.Lighting,"GlobalShadows"),
+					Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128)
+				}
+			end
+		end
+		if not st.applyNM then
+			st.applyNM = function()
+				st.captureNM()
+				st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness)
+				st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime)
+				if st.safeGet(Services.Lighting,"FogStart")~=nil then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end
+				st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd)
+				const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs~=nil then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end
+				st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient)
+				const cc = ensureEffect("ColorCorrectionEffect","cc")
+				st.safeSet(cc,"Enabled",true)
+				st.safeSet(cc,"Brightness",-0.05)
+				st.safeSet(cc,"Contrast",0.2)
+				st.safeSet(cc,"Saturation",-0.25)
+				st.safeSet(cc,"TintColor",Color3.fromRGB(180,170,255))
+				const bloom = ensureEffect("BloomEffect","bloom")
+				st.safeSet(bloom,"Enabled",true)
+				st.safeSet(bloom,"Intensity",0.15)
+				st.safeSet(bloom,"Size",20)
+				const dof = ensureEffect("DepthOfFieldEffect","dof")
+				st.safeSet(dof,"Enabled",true)
+				st.safeSet(dof,"NearIntensity",0.15)
+				st.safeSet(dof,"FarIntensity",0.6)
+				st.safeSet(dof,"FocusDistance",25)
+				st.safeSet(dof,"InFocusRadius",14)
+				const blur = ensureEffect("BlurEffect","blur")
+				st.safeSet(blur,"Enabled",true)
+				st.safeSet(blur,"Size",1)
+			end
+		end
+		if not st.restoreNM then
+			st.restoreNM = function()
+				st.safeSet(Services.Lighting,"Brightness",st.nm.baseline.Brightness)
+				st.safeSet(Services.Lighting,"ClockTime",st.nm.baseline.ClockTime)
+				if st.nm.baseline.FogStart~=nil then st.safeSet(Services.Lighting,"FogStart",st.nm.baseline.FogStart) end
+				st.safeSet(Services.Lighting,"FogEnd",st.nm.baseline.FogEnd)
+				if st.nm.baseline.GlobalShadows~=nil then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.baseline.GlobalShadows) end
+				st.safeSet(Services.Lighting,"Ambient",st.nm.baseline.Ambient)
+				for _,inst in st.nm.effects do if inst and inst.Parent then inst:Destroy() end end
+				st.nm.effects = {}
+			end
+		end
+		const function rehookNM()
 			NAlib.disconnect("nm_brightness")
 			NAlib.disconnect("nm_clocktime")
 			NAlib.disconnect("nm_fogstart")
@@ -578,219 +734,201 @@ cmd.add({"nightmare","nm"},{"nightmare","Make it dark and spooky"},function()
 			NAlib.disconnect("nm_shadows")
 			NAlib.disconnect("nm_ambient")
 			NAlib.disconnect("nm_loop")
-			if st.nm and st.nm.enabled then
-				if st.restoreNM then st.restoreNM() end
-				st.nm.enabled = false
-			end
+			NAlib.connect("nm_brightness", __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
+				if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"Brightness") ~= st.nm.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness) end
+			end))
+			NAlib.connect("nm_clocktime", __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
+				if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"ClockTime") ~= st.nm.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime) end
+			end))
+			NAlib.connect("nm_fogstart", __lt.cm("Lighting", "GetPropertyChangedSignal", "FogStart"):Connect(function()
+				if st.nm and st.nm.enabled then const fs = st.safeGet(Services.Lighting,"FogStart"); if fs==nil or fs ~= st.nm.target.FogStart then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end end
+			end))
+			NAlib.connect("nm_fogend", __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
+				if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"FogEnd") ~= st.nm.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd) end
+			end))
+			NAlib.connect("nm_shadows", __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
+				if st.nm and st.nm.enabled then const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs==nil or gs ~= st.nm.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end end
+			end))
+			NAlib.connect("nm_ambient", __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
+				if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"Ambient") ~= st.nm.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient) end
+			end))
+			NAlib.connect("nm_loop", Services.RunService.RenderStepped:Connect(function()
+				if not (st.nm and st.nm.enabled) then return end
+				if st.safeGet(Services.Lighting,"Brightness") ~= st.nm.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness) end
+				if st.safeGet(Services.Lighting,"ClockTime") ~= st.nm.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime) end
+				const fs = st.safeGet(Services.Lighting,"FogStart"); if fs==nil or fs ~= st.nm.target.FogStart then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end
+				if st.safeGet(Services.Lighting,"FogEnd") ~= st.nm.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd) end
+				const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs==nil or gs ~= st.nm.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end
+				if st.safeGet(Services.Lighting,"Ambient") ~= st.nm.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient) end
+				ensureEffect("ColorCorrectionEffect","cc")
+				ensureEffect("BloomEffect","bloom")
+				ensureEffect("DepthOfFieldEffect","dof")
+				ensureEffect("BlurEffect","blur")
+				const cc = st.nm.effects.cc
+				if cc then
+					if st.safeGet(cc,"Enabled") ~= true then st.safeSet(cc,"Enabled",true) end
+					if st.safeGet(cc,"Brightness") ~= -0.05 then st.safeSet(cc,"Brightness",-0.05) end
+					if st.safeGet(cc,"Contrast") ~= 0.2 then st.safeSet(cc,"Contrast",0.2) end
+					if st.safeGet(cc,"Saturation") ~= -0.25 then st.safeSet(cc,"Saturation",-0.25) end
+					if st.safeGet(cc,"TintColor") ~= Color3.fromRGB(180,170,255) then st.safeSet(cc,"TintColor",Color3.fromRGB(180,170,255)) end
+				end
+				const bloom = st.nm.effects.bloom
+				if bloom then
+					if st.safeGet(bloom,"Enabled") ~= true then st.safeSet(bloom,"Enabled",true) end
+					if st.safeGet(bloom,"Intensity") ~= 0.15 then st.safeSet(bloom,"Intensity",0.15) end
+					if st.safeGet(bloom,"Size") ~= 20 then st.safeSet(bloom,"Size",20) end
+				end
+				const dof = st.nm.effects.dof
+				if dof then
+					if st.safeGet(dof,"Enabled") ~= true then st.safeSet(dof,"Enabled",true) end
+					if st.safeGet(dof,"NearIntensity") ~= 0.15 then st.safeSet(dof,"NearIntensity",0.15) end
+					if st.safeGet(dof,"FarIntensity") ~= 0.6 then st.safeSet(dof,"FarIntensity",0.6) end
+					if st.safeGet(dof,"FocusDistance") ~= 25 then st.safeSet(dof,"FocusDistance",25) end
+					if st.safeGet(dof,"InFocusRadius") ~= 14 then st.safeSet(dof,"InFocusRadius",14) end
+				end
+				const blur = st.nm.effects.blur
+				if blur then
+					if st.safeGet(blur,"Enabled") ~= true then st.safeSet(blur,"Enabled",true) end
+					if st.safeGet(blur,"Size") ~= 1 then st.safeSet(blur,"Size",1) end
+				end
+			end))
 		end
-		st.cancelFor = function(mode)
-			if prevCancel then prevCancel(mode) end
-			if mode=="nm" then
-				st.disableTimeLoops()
-				if st.disableNB then st.disableNB() end
-				st.disableFB()
-				st.disableNF(true)
-				st.disableNM()
-			end
-		end
-	end
-	st.cancelFor("nm")
-	st.nm = st.nm or {enabled=false,baseline={},target={Brightness=0.4,ClockTime=0,FogStart=0,FogEnd=28,GlobalShadows=true,Ambient=Color3.fromRGB(50,50,65)},effects={}}
-	const function ensureEffect(className, key)
-		const name = "NA_nm_"..key
-		local inst = __lt.cm("Lighting", "FindFirstChild", name)
-		if not inst then inst = InstanceNew(className); inst.Name = name; inst.Parent = Services.Lighting end
-		st.nm.effects[key] = inst
-		return inst
-	end
-	if not st.captureNM then
-		st.captureNM = function()
-			st.nm.baseline = {
-				Brightness = st.safeGet(Services.Lighting,"Brightness") or 2,
-				ClockTime = st.safeGet(Services.Lighting,"ClockTime") or 12,
-				FogStart = st.safeGet(Services.Lighting,"FogStart"),
-				FogEnd = st.safeGet(Services.Lighting,"FogEnd") or 100000,
-				GlobalShadows = st.safeGet(Services.Lighting,"GlobalShadows"),
-				Ambient = st.safeGet(Services.Lighting,"Ambient") or Color3.fromRGB(128,128,128)
-			}
-		end
-	end
-	if not st.applyNM then
-		st.applyNM = function()
-			st.captureNM()
-			st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness)
-			st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime)
-			if st.safeGet(Services.Lighting,"FogStart")~=nil then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end
-			st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd)
-			const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs~=nil then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end
-			st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient)
-			const cc = ensureEffect("ColorCorrectionEffect","cc")
-			st.safeSet(cc,"Enabled",true)
-			st.safeSet(cc,"Brightness",-0.05)
-			st.safeSet(cc,"Contrast",0.2)
-			st.safeSet(cc,"Saturation",-0.25)
-			st.safeSet(cc,"TintColor",Color3.fromRGB(180,170,255))
-			const bloom = ensureEffect("BloomEffect","bloom")
-			st.safeSet(bloom,"Enabled",true)
-			st.safeSet(bloom,"Intensity",0.15)
-			st.safeSet(bloom,"Size",20)
-			const dof = ensureEffect("DepthOfFieldEffect","dof")
-			st.safeSet(dof,"Enabled",true)
-			st.safeSet(dof,"NearIntensity",0.15)
-			st.safeSet(dof,"FarIntensity",0.6)
-			st.safeSet(dof,"FocusDistance",25)
-			st.safeSet(dof,"InFocusRadius",14)
-			const blur = ensureEffect("BlurEffect","blur")
-			st.safeSet(blur,"Enabled",true)
-			st.safeSet(blur,"Size",1)
-		end
-	end
-	if not st.restoreNM then
-		st.restoreNM = function()
-			st.safeSet(Services.Lighting,"Brightness",st.nm.baseline.Brightness)
-			st.safeSet(Services.Lighting,"ClockTime",st.nm.baseline.ClockTime)
-			if st.nm.baseline.FogStart~=nil then st.safeSet(Services.Lighting,"FogStart",st.nm.baseline.FogStart) end
-			st.safeSet(Services.Lighting,"FogEnd",st.nm.baseline.FogEnd)
-			if st.nm.baseline.GlobalShadows~=nil then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.baseline.GlobalShadows) end
-			st.safeSet(Services.Lighting,"Ambient",st.nm.baseline.Ambient)
-			for _,inst in st.nm.effects do if inst and inst.Parent then inst:Destroy() end end
-			st.nm.effects = {}
-		end
-	end
-	const function rehookNM()
-		NAlib.disconnect("nm_brightness")
-		NAlib.disconnect("nm_clocktime")
-		NAlib.disconnect("nm_fogstart")
-		NAlib.disconnect("nm_fogend")
-		NAlib.disconnect("nm_shadows")
-		NAlib.disconnect("nm_ambient")
-		NAlib.disconnect("nm_loop")
-		NAlib.connect("nm_brightness", __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
-			if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"Brightness") ~= st.nm.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness) end
-		end))
-		NAlib.connect("nm_clocktime", __lt.cm("Lighting", "GetPropertyChangedSignal", "ClockTime"):Connect(function()
-			if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"ClockTime") ~= st.nm.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime) end
-		end))
-		NAlib.connect("nm_fogstart", __lt.cm("Lighting", "GetPropertyChangedSignal", "FogStart"):Connect(function()
-			if st.nm and st.nm.enabled then const fs = st.safeGet(Services.Lighting,"FogStart"); if fs==nil or fs ~= st.nm.target.FogStart then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end end
-		end))
-		NAlib.connect("nm_fogend", __lt.cm("Lighting", "GetPropertyChangedSignal", "FogEnd"):Connect(function()
-			if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"FogEnd") ~= st.nm.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd) end
-		end))
-		NAlib.connect("nm_shadows", __lt.cm("Lighting", "GetPropertyChangedSignal", "GlobalShadows"):Connect(function()
-			if st.nm and st.nm.enabled then const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs==nil or gs ~= st.nm.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end end
-		end))
-		NAlib.connect("nm_ambient", __lt.cm("Lighting", "GetPropertyChangedSignal", "Ambient"):Connect(function()
-			if st.nm and st.nm.enabled and st.safeGet(Services.Lighting,"Ambient") ~= st.nm.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient) end
-		end))
-		NAlib.connect("nm_loop", Services.RunService.RenderStepped:Connect(function()
-			if not (st.nm and st.nm.enabled) then return end
-			if st.safeGet(Services.Lighting,"Brightness") ~= st.nm.target.Brightness then st.safeSet(Services.Lighting,"Brightness",st.nm.target.Brightness) end
-			if st.safeGet(Services.Lighting,"ClockTime") ~= st.nm.target.ClockTime then st.safeSet(Services.Lighting,"ClockTime",st.nm.target.ClockTime) end
-			const fs = st.safeGet(Services.Lighting,"FogStart"); if fs==nil or fs ~= st.nm.target.FogStart then st.safeSet(Services.Lighting,"FogStart",st.nm.target.FogStart) end
-			if st.safeGet(Services.Lighting,"FogEnd") ~= st.nm.target.FogEnd then st.safeSet(Services.Lighting,"FogEnd",st.nm.target.FogEnd) end
-			const gs = st.safeGet(Services.Lighting,"GlobalShadows"); if gs==nil or gs ~= st.nm.target.GlobalShadows then st.safeSet(Services.Lighting,"GlobalShadows",st.nm.target.GlobalShadows) end
-			if st.safeGet(Services.Lighting,"Ambient") ~= st.nm.target.Ambient then st.safeSet(Services.Lighting,"Ambient",st.nm.target.Ambient) end
-			ensureEffect("ColorCorrectionEffect","cc")
-			ensureEffect("BloomEffect","bloom")
-			ensureEffect("DepthOfFieldEffect","dof")
-			ensureEffect("BlurEffect","blur")
-			const cc = st.nm.effects.cc
-			if cc then
-				if st.safeGet(cc,"Enabled") ~= true then st.safeSet(cc,"Enabled",true) end
-				if st.safeGet(cc,"Brightness") ~= -0.05 then st.safeSet(cc,"Brightness",-0.05) end
-				if st.safeGet(cc,"Contrast") ~= 0.2 then st.safeSet(cc,"Contrast",0.2) end
-				if st.safeGet(cc,"Saturation") ~= -0.25 then st.safeSet(cc,"Saturation",-0.25) end
-				if st.safeGet(cc,"TintColor") ~= Color3.fromRGB(180,170,255) then st.safeSet(cc,"TintColor",Color3.fromRGB(180,170,255)) end
-			end
-			const bloom = st.nm.effects.bloom
-			if bloom then
-				if st.safeGet(bloom,"Enabled") ~= true then st.safeSet(bloom,"Enabled",true) end
-				if st.safeGet(bloom,"Intensity") ~= 0.15 then st.safeSet(bloom,"Intensity",0.15) end
-				if st.safeGet(bloom,"Size") ~= 20 then st.safeSet(bloom,"Size",20) end
-			end
-			const dof = st.nm.effects.dof
-			if dof then
-				if st.safeGet(dof,"Enabled") ~= true then st.safeSet(dof,"Enabled",true) end
-				if st.safeGet(dof,"NearIntensity") ~= 0.15 then st.safeSet(dof,"NearIntensity",0.15) end
-				if st.safeGet(dof,"FarIntensity") ~= 0.6 then st.safeSet(dof,"FarIntensity",0.6) end
-				if st.safeGet(dof,"FocusDistance") ~= 25 then st.safeSet(dof,"FocusDistance",25) end
-				if st.safeGet(dof,"InFocusRadius") ~= 14 then st.safeSet(dof,"InFocusRadius",14) end
-			end
-			const blur = st.nm.effects.blur
-			if blur then
-				if st.safeGet(blur,"Enabled") ~= true then st.safeSet(blur,"Enabled",true) end
-				if st.safeGet(blur,"Size") ~= 1 then st.safeSet(blur,"Size",1) end
+		st.nm.enabled = true
+		st.applyNM()
+		rehookNM()
+	end,
+})
+
+cmd.register({
+	name = "unnightmare",
+	aliases = { "unnm" },
+	description = "Disable nightmare mode",
+	usage = "unnightmare (unnm)",
+	callback = function()
+		if not Services.Lighting then return end
+		const st = NAmanage._ensureL()
+		if st.disableNM then st.disableNM() end
+	end,
+})
+
+cmd.register({
+	name = "brightness",
+	description = "Changes the brightness lighting property",
+	usage = "brightness <number>",
+	requiresArguments = true,
+	callback = function(num)
+		loopBrightnessValue = tonumber(num)
+		Services.Lighting.Brightness = loopBrightnessValue
+	end,
+})
+
+cmd.register({
+	name = "loopbrightness",
+	aliases = { "loopbri", "loopb" },
+	description = "Lock the brightness lighting property",
+	usage = "loopbrightness (loopbri,loopb)",
+	requiresArguments = true,
+	callback = function(num)
+		loopBrightnessValue = tonumber(num)
+		NAlib.disconnect("loopbrightness")
+		Services.Lighting.Brightness = loopBrightnessValue
+		NAlib.connect("loopbrightness", __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
+			if Services.Lighting.Brightness ~= loopBrightnessValue then
+				Services.Lighting.Brightness = loopBrightnessValue
 			end
 		end))
-	end
-	st.nm.enabled = true
-	st.applyNM()
-	rehookNM()
-end)
+	end,
+})
 
-cmd.add({"unnightmare","unnm"},{"unnightmare (unnm)","Disable nightmare mode"},function()
-	if not Services.Lighting then return end
-	const st = NAmanage._ensureL()
-	if st.disableNM then st.disableNM() end
-end)
+cmd.register({
+	name = "unloopbrightness",
+	aliases = { "unloopbri", "unloopb" },
+	description = "Stop locking brightness",
+	usage = "unloopbrightness (unloopbri,unloopb)",
+	callback = function()
+		NAlib.disconnect("loopbrightness")
+	end,
+})
 
-cmd.add({"brightness"},{"brightness <number>","Changes the brightness lighting property"},function(num)
-	loopBrightnessValue = tonumber(num)
-	Services.Lighting.Brightness = loopBrightnessValue
-end,true)
+cmd.register({
+	name = "globalshadows",
+	aliases = { "gshadows" },
+	description = "Enables global shadows",
+	callback = function()
+		Services.Lighting.GlobalShadows=true
+	end,
+})
 
-cmd.add({"loopbrightness","loopbri","loopb"},{"loopbrightness (loopbri,loopb)","Lock the brightness lighting property"},function(num)
-	loopBrightnessValue = tonumber(num)
-	NAlib.disconnect("loopbrightness")
-	Services.Lighting.Brightness = loopBrightnessValue
-	NAlib.connect("loopbrightness", __lt.cm("Lighting", "GetPropertyChangedSignal", "Brightness"):Connect(function()
-		if Services.Lighting.Brightness ~= loopBrightnessValue then
-			Services.Lighting.Brightness = loopBrightnessValue
-		end
-	end))
-end,true)
+cmd.register({
+	name = "unglobalshadows",
+	aliases = { "nogshadows", "ungshadows", "noglobalshadows" },
+	description = "Disables global shadows",
+	usage = "unglobalshadows (nogshadows,ungshadows,noglobalshadows)",
+	callback = function()
+		Services.Lighting.GlobalShadows=false
+	end,
+})
 
-cmd.add({"unloopbrightness","unloopbri","unloopb"},{"unloopbrightness (unloopbri,unloopb)","Stop locking brightness"},function()
-	NAlib.disconnect("loopbrightness")
-end)
+cmd.register({
+	name = "gamma",
+	aliases = { "exposure" },
+	description = "gamma vision (real)",
+	usage = "gamma (exposure)",
+	requiresArguments = true,
+	callback = function(num)
+		expose = tonumber(num) or 0
+		Services.Lighting.ExposureCompensation = expose
+	end,
+})
 
-cmd.add({"globalshadows","gshadows"},{"globalshadows","Enables global shadows"},function()
-	Services.Lighting.GlobalShadows=true
-end)
+cmd.register({
+	name = "loopgamma",
+	aliases = { "loopexposure" },
+	description = "loop gamma vision (mega real)",
+	usage = "loopgamma (loopexposure)",
+	requiresArguments = true,
+	callback = function(num)
+		expose = tonumber(num) or 0
+		NAlib.disconnect("loopgamma")
+		Services.Lighting.ExposureCompensation = expose
+		NAlib.connect("loopgamma", __lt.cm("Lighting", "GetPropertyChangedSignal", "ExposureCompensation"):Connect(function()
+			if Services.Lighting.ExposureCompensation ~= expose then
+				Services.Lighting.ExposureCompensation = expose
+			end
+		end))
+	end,
+})
 
-cmd.add({"unglobalshadows","nogshadows","ungshadows","noglobalshadows"},{"unglobalshadows (nogshadows,ungshadows,noglobalshadows)","Disables global shadows"},function()
-	Services.Lighting.GlobalShadows=false
-end)
+cmd.register({
+	name = "unloopgamma",
+	aliases = { "unlgamma", "unloopexposure", "unlexposure" },
+	description = "stop gamma vision (real)",
+	usage = "unloopgamma (unlgamma, unloopexposure, unlexposure)",
+	callback = function()
+		NAlib.disconnect("loopgamma")
+	end,
+})
 
-cmd.add({"gamma", "exposure"},{"gamma (exposure)","gamma vision (real)"},function(num)
-	expose = tonumber(num) or 0
-	Services.Lighting.ExposureCompensation = expose
-end,true)
+cmd.register({
+	name = "firstp",
+	aliases = { "1stp", "firstperson", "fp" },
+	description = "Makes you go in first person mode",
+	usage = "firstperson (1stp,firstp,fp)",
+	callback = function()
+		Player.CameraMode="LockFirstPerson"
+	end,
+})
 
-cmd.add({"loopgamma", "loopexposure"},{"loopgamma (loopexposure)","loop gamma vision (mega real)"},function(num)
-	expose = tonumber(num) or 0
-	NAlib.disconnect("loopgamma")
-	Services.Lighting.ExposureCompensation = expose
-	NAlib.connect("loopgamma", __lt.cm("Lighting", "GetPropertyChangedSignal", "ExposureCompensation"):Connect(function()
-		if Services.Lighting.ExposureCompensation ~= expose then
-			Services.Lighting.ExposureCompensation = expose
-		end
-	end))
-end, true)
-
-cmd.add({"unloopgamma", "unlgamma", "unloopexposure", "unlexposure"},{"unloopgamma (unlgamma, unloopexposure, unlexposure)","stop gamma vision (real)"},function()
-	NAlib.disconnect("loopgamma")
-end)
-
-cmd.add({"firstp","1stp","firstperson","fp"},{"firstperson (1stp,firstp,fp)","Makes you go in first person mode"},function()
-	Player.CameraMode="LockFirstPerson"
-end)
-
-cmd.add({"thirdp","3rdp","thirdperson"},{"thirdperson (3rdp,thirdp)","Makes you go in third person mode"},function()
-	Player.CameraMaxZoomDistance=math.huge
-	Player.CameraMode="Classic"
-end)
+cmd.register({
+	name = "thirdp",
+	aliases = { "3rdp", "thirdperson" },
+	description = "Makes you go in third person mode",
+	usage = "thirdperson (3rdp,thirdp)",
+	callback = function()
+		Player.CameraMaxZoomDistance=math.huge
+		Player.CameraMode="Classic"
+	end,
+})
 
 NAStuff.loopZoomState = NAStuff.loopZoomState or {}
 NAStuff.loopZoomState.maxApply = false
@@ -884,351 +1022,421 @@ originalIO.stopLoopMinZoom=function()
 	NAlib.disconnect("loopminzoom")
 end
 
-cmd.add({"maxzoom"},{"maxzoom <amount>","Set your maximum camera distance"},function(num)
-	const num=tonumber(num) or 128
-	Services.Players.LocalPlayer.CameraMaxZoomDistance=num
-end,true)
+cmd.register({
+	name = "maxzoom",
+	description = "Set your maximum camera distance",
+	usage = "maxzoom <amount>",
+	requiresArguments = true,
+	callback = function(num)
+		const num=tonumber(num) or 128
+		Services.Players.LocalPlayer.CameraMaxZoomDistance=num
+	end,
+})
 
-cmd.add({"minzoom"},{"minzoom <amount>","Set your minimum camera distance"},function(...)
-	const args={...}
-	local num=args[1]
+cmd.register({
+	name = "minzoom",
+	description = "Set your minimum camera distance",
+	usage = "minzoom <amount>",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		local num=args[1]
 
-	if num==nil then
-		num=0
-	else
-		num=tonumber(num)
-	end
-	Services.Players.LocalPlayer.CameraMinZoomDistance=num
-end,true)
+		if num==nil then
+			num=0
+		else
+			num=tonumber(num)
+		end
+		Services.Players.LocalPlayer.CameraMinZoomDistance=num
+	end,
+})
 
-cmd.add({"loopmaxzoom","lmaxzoom","lmzoom","lmz","forcemaxzoom","fmaxzoom"},{"loopmaxzoom <amount> (lmaxzoom,lmzoom,lmz,forcemaxzoom,fmaxzoom)","Loop your maximum camera distance and restore it when changed"},function(num)
-	const num=tonumber(num) or 128
-	originalIO.startLoopMaxZoom(num)
-end,true)
+cmd.register({
+	name = "loopmaxzoom",
+	aliases = { "lmaxzoom", "lmzoom", "lmz", "forcemaxzoom", "fmaxzoom" },
+	description = "Loop your maximum camera distance and restore it when changed",
+	usage = "loopmaxzoom <amount> (lmaxzoom,lmzoom,lmz,forcemaxzoom,fmaxzoom)",
+	requiresArguments = true,
+	callback = function(num)
+		const num=tonumber(num) or 128
+		originalIO.startLoopMaxZoom(num)
+	end,
+})
 
-cmd.add({"unloopmaxzoom","unlmaxzoom","unlmzoom","unlmz","unforcemaxzoom","unfmaxzoom"},{"unloopmaxzoom (unlmaxzoom,unlmzoom,unlmz,unforcemaxzoom,unfmaxzoom)","Stop looping your maximum camera distance"},function()
-	if NAStuff.loopZoomState and NAStuff.loopZoomState.max ~= nil then
-		originalIO.stopLoopMaxZoom()
-		DoNotif("Max zoom loop disabled",2)
-	else
-		DoNotif("Max zoom loop is already off",2)
-	end
-end)
+cmd.register({
+	name = "unloopmaxzoom",
+	aliases = { "unlmaxzoom", "unlmzoom", "unlmz", "unforcemaxzoom", "unfmaxzoom" },
+	description = "Stop looping your maximum camera distance",
+	usage = "unloopmaxzoom (unlmaxzoom,unlmzoom,unlmz,unforcemaxzoom,unfmaxzoom)",
+	callback = function()
+		if NAStuff.loopZoomState and NAStuff.loopZoomState.max ~= nil then
+			originalIO.stopLoopMaxZoom()
+			DoNotif("Max zoom loop disabled",2)
+		else
+			DoNotif("Max zoom loop is already off",2)
+		end
+	end,
+})
 
-cmd.add({"loopminzoom","lminzoom","lnzoom","lnz","forceminzoom","fminzoom"},{"loopminzoom <amount> (lminzoom,lnzoom,lnz,forceminzoom,fminzoom)","Loop your minimum camera distance and restore it when changed"},function(...)
-	const args={...}
-	local num=args[1]
+cmd.register({
+	name = "loopminzoom",
+	aliases = { "lminzoom", "lnzoom", "lnz", "forceminzoom", "fminzoom" },
+	description = "Loop your minimum camera distance and restore it when changed",
+	usage = "loopminzoom <amount> (lminzoom,lnzoom,lnz,forceminzoom,fminzoom)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		local num=args[1]
 
-	if num==nil then
-		num=0
-	else
-		num=tonumber(num) or 0
-	end
-	originalIO.startLoopMinZoom(num)
-end,true)
+		if num==nil then
+			num=0
+		else
+			num=tonumber(num) or 0
+		end
+		originalIO.startLoopMinZoom(num)
+	end,
+})
 
-cmd.add({"unloopminzoom","unlminzoom","unlnzoom","unlnz","unforceminzoom","unfminzoom"},{"unloopminzoom (unlminzoom,unlnzoom,unlnz,unforceminzoom,unfminzoom)","Stop looping your minimum camera distance"},function()
-	if NAStuff.loopZoomState and NAStuff.loopZoomState.min ~= nil then
-		originalIO.stopLoopMinZoom()
-		DoNotif("Min zoom loop disabled",2)
-	else
-		DoNotif("Min zoom loop is already off",2)
-	end
-end)
+cmd.register({
+	name = "unloopminzoom",
+	aliases = { "unlminzoom", "unlnzoom", "unlnz", "unforceminzoom", "unfminzoom" },
+	description = "Stop looping your minimum camera distance",
+	usage = "unloopminzoom (unlminzoom,unlnzoom,unlnz,unforceminzoom,unfminzoom)",
+	callback = function()
+		if NAStuff.loopZoomState and NAStuff.loopZoomState.min ~= nil then
+			originalIO.stopLoopMinZoom()
+			DoNotif("Min zoom loop disabled",2)
+		else
+			DoNotif("Min zoom loop is already off",2)
+		end
+	end,
+})
 
-cmd.add({"cameranoclip","camnoclip","cnoclip","nccam"},{"cameranoclip (camnoclip,cnoclip,nccam)","Makes your camera clip through walls"}, function()
-	const player = Services.Players.LocalPlayer
-	const camera = Services.Workspace.CurrentCamera
+cmd.register({
+	name = "cameranoclip",
+	aliases = { "camnoclip", "cnoclip", "nccam" },
+	description = "Makes your camera clip through walls",
+	usage = "cameranoclip (camnoclip,cnoclip,nccam)",
+	callback = function()
+		const player = Services.Players.LocalPlayer
+		const camera = Services.Workspace.CurrentCamera
 
-	const SetConstant = (debug and debug.setconstant) or setconstant
-	const GetConstants = (debug and debug.getconstants) or getconstants
-	const HasAdvancedAccess = (getgc and SetConstant and GetConstants)
+		const SetConstant = (debug and debug.setconstant) or setconstant
+		const GetConstants = (debug and debug.getconstants) or getconstants
+		const HasAdvancedAccess = (getgc and SetConstant and GetConstants)
 
-	const function useAdvancedMode()
-		if not HasAdvancedAccess then return end
-		const PlayerModule = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
-		const Popper = PlayerModule and PlayerModule:FindFirstChild("CameraModule") and PlayerModule.CameraModule:FindFirstChild("ZoomController") and PlayerModule.CameraModule.ZoomController:FindFirstChild("Popper")
+		const function useAdvancedMode()
+			if not HasAdvancedAccess then return end
+			const PlayerModule = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
+			const Popper = PlayerModule and PlayerModule:FindFirstChild("CameraModule") and PlayerModule.CameraModule:FindFirstChild("ZoomController") and PlayerModule.CameraModule.ZoomController:FindFirstChild("Popper")
 
-		if Popper then
-			for i, v in getgc() do
-				if type(v) == "function" and getfenv(v).script == Popper then
-					for i2, v2 in GetConstants(v) do
-						if tonumber(v2) == 0.25 then
-							SetConstant(v, i2, 0)
-						elseif tonumber(v2) == 0 then
-							SetConstant(v, i2, 0.25)
+			if Popper then
+				for i, v in getgc() do
+					if type(v) == "function" and getfenv(v).script == Popper then
+						for i2, v2 in GetConstants(v) do
+							if tonumber(v2) == 0.25 then
+								SetConstant(v, i2, 0)
+							elseif tonumber(v2) == 0 then
+								SetConstant(v, i2, 0.25)
+							end
 						end
 					end
 				end
 			end
 		end
-	end
 
-	const function useInvisCamMode()
-		if NAlib.isConnected("ilovesolara") then
-			NAlib.disconnect("ilovesolara")
-			player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
+		const function useInvisCamMode()
+			if NAlib.isConnected("ilovesolara") then
+				NAlib.disconnect("ilovesolara")
+				player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
+				return
+			end
+			NAlib.connect("ilovesolara", player:GetPropertyChangedSignal("DevCameraOcclusionMode"):Connect(function()
+				if player.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam then
+					player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+				end
+			end))
+			player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+		end
+
+		const currentMode = NAStuff.cameranoclipMode
+		if currentMode == "advanced" then
+			useAdvancedMode()
+			NAStuff.cameranoclipMode = nil
+			return
+		elseif currentMode == "invis" then
+			useInvisCamMode()
+			NAStuff.cameranoclipMode = nil
+			return
+		elseif NAlib.isConnected("ilovesolara") then
+			useInvisCamMode()
+			NAStuff.cameranoclipMode = nil
 			return
 		end
-		NAlib.connect("ilovesolara", player:GetPropertyChangedSignal("DevCameraOcclusionMode"):Connect(function()
-			if player.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam then
-				player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-			end
-		end))
-		player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-	end
 
-	const currentMode = NAStuff.cameranoclipMode
-	if currentMode == "advanced" then
-		useAdvancedMode()
+		if not HasAdvancedAccess then
+			useInvisCamMode()
+			NAStuff.cameranoclipMode = "invis"
+			return
+		end
+
+		const show = Window or DoWindow
+		const buttons = {
+			{
+				Text = "Invisicam (DevCameraOcclusionMode.Invisicam)",
+				Callback = function()
+					useInvisCamMode()
+					NAStuff.cameranoclipMode = "invis"
+				end
+			},
+			{
+				Text = "Current method (Popper getgc tweak)",
+				Callback = function()
+					useAdvancedMode()
+					NAStuff.cameranoclipMode = "advanced"
+				end
+			},
+		}
+
+		if type(show) == "function" then
+			show({
+				Title = "Camera noclip mode",
+				Description = "Choose how cameranoclip should behave.",
+				Buttons = buttons
+			})
+		else
+			useAdvancedMode()
+			NAStuff.cameranoclipMode = "advanced"
+		end
+	end,
+})
+
+cmd.register({
+	name = "uncameranoclip",
+	aliases = { "uncamnoclip", "uncnoclip", "unnccam" },
+	description = "Restores normal camera",
+	usage = "uncameranoclip (uncamnoclip,uncnoclip,unnccam)",
+	callback = function()
+		const player = Services.Players.LocalPlayer
+		const camera = Services.Workspace.CurrentCamera
+
+		const SetConstant = (debug and debug.setconstant) or setconstant
+		const GetConstants = (debug and debug.getconstants) or getconstants
+		const HasAdvancedAccess = (getgc and SetConstant and GetConstants)
+
+		const mode = NAStuff.cameranoclipMode
 		NAStuff.cameranoclipMode = nil
-		return
-	elseif currentMode == "invis" then
-		useInvisCamMode()
-		NAStuff.cameranoclipMode = nil
-		return
-	elseif NAlib.isConnected("ilovesolara") then
-		useInvisCamMode()
-		NAStuff.cameranoclipMode = nil
-		return
-	end
 
-	if not HasAdvancedAccess then
-		useInvisCamMode()
-		NAStuff.cameranoclipMode = "invis"
-		return
-	end
+		if mode == "advanced" and HasAdvancedAccess then
+			const PlayerModule = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
+			const Popper = PlayerModule and PlayerModule:FindFirstChild("CameraModule") and PlayerModule.CameraModule:FindFirstChild("ZoomController") and PlayerModule.CameraModule.ZoomController:FindFirstChild("Popper")
 
-	const show = Window or DoWindow
-	const buttons = {
-		{
-			Text = "Invisicam (DevCameraOcclusionMode.Invisicam)",
-			Callback = function()
-				useInvisCamMode()
-				NAStuff.cameranoclipMode = "invis"
-			end
-		},
-		{
-			Text = "Current method (Popper getgc tweak)",
-			Callback = function()
-				useAdvancedMode()
-				NAStuff.cameranoclipMode = "advanced"
-			end
-		},
-	}
-
-	if type(show) == "function" then
-		show({
-			Title = "Camera noclip mode",
-			Description = "Choose how cameranoclip should behave.",
-			Buttons = buttons
-		})
-	else
-		useAdvancedMode()
-		NAStuff.cameranoclipMode = "advanced"
-	end
-end)
-
-cmd.add({"uncameranoclip","uncamnoclip","uncnoclip","unnccam"},{"uncameranoclip (uncamnoclip,uncnoclip,unnccam)","Restores normal camera"}, function()
-	const player = Services.Players.LocalPlayer
-	const camera = Services.Workspace.CurrentCamera
-
-	const SetConstant = (debug and debug.setconstant) or setconstant
-	const GetConstants = (debug and debug.getconstants) or getconstants
-	const HasAdvancedAccess = (getgc and SetConstant and GetConstants)
-
-	const mode = NAStuff.cameranoclipMode
-	NAStuff.cameranoclipMode = nil
-
-	if mode == "advanced" and HasAdvancedAccess then
-		const PlayerModule = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
-		const Popper = PlayerModule and PlayerModule:FindFirstChild("CameraModule") and PlayerModule.CameraModule:FindFirstChild("ZoomController") and PlayerModule.CameraModule.ZoomController:FindFirstChild("Popper")
-
-		if Popper then
-			for i, v in getgc() do
-				if type(v) == "function" and getfenv(v).script == Popper then
-					for i2, v2 in GetConstants(v) do
-						if tonumber(v2) == 0.25 then
-							SetConstant(v, i2, 0)
-						elseif tonumber(v2) == 0 then
-							SetConstant(v, i2, 0.25)
+			if Popper then
+				for i, v in getgc() do
+					if type(v) == "function" and getfenv(v).script == Popper then
+						for i2, v2 in GetConstants(v) do
+							if tonumber(v2) == 0.25 then
+								SetConstant(v, i2, 0)
+							elseif tonumber(v2) == 0 then
+								SetConstant(v, i2, 0.25)
+							end
 						end
 					end
 				end
 			end
 		end
-	end
 
-	if NAlib.isConnected("ilovesolara") then
-		NAlib.disconnect("ilovesolara")
-	end
-
-	if player and player.DevCameraOcclusionMode then
-		player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
-	end
-end)
-
-cmd.add({"oganims"},{"oganims","Old animations from 2007"},function()
-	Wait();
-	DebugNotif("OG animations set")
-	NAmanage.RunURL(('https://pastebin.com/raw/6GNkQUu6'),true)
-end)
-
-cmd.add({"fakechat"},{"fakechat","Fake a chat gui"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/fake%20chatte")
-end)
-
-cmd.add({"fpscap"},{"fpscap <number>","Sets the fps cap to whatever you want"},function(arg)
-	const cap = tonumber(arg)
-	if cap then
-		setfpscap(math.clamp(cap, 1, 999))
-	else
-		DoNotif("invalid input",1.3)
-	end
-end,true)
-
-cmd.add({"toolinvisible", "tinvis"}, {"toolinvisible (tinvis)", "Be invisible while still being able to use tools"}, function()
-	const offset = 1100
-	invisible = false
-	const grips = {}
-	local heldTool
-	local gripChanged
-	local handle
-	local weld
-	HH = getHum().HipHeight
-
-	function setDisplayDistance(distance)
-		for _, player in __lt.cm("Players", "GetPlayers") do
-			if getPlrChar(player) and getPlrHum(player) then
-				getPlrHum(player).NameDisplayDistance = distance
-				getPlrHum(player).HealthDisplayDistance = distance
-			end
+		if NAlib.isConnected("ilovesolara") then
+			NAlib.disconnect("ilovesolara")
 		end
-	end
 
-	const tool = InstanceNew("Tool", Services.Players.LocalPlayer.Backpack)
-	tool.Name = "Turn Invisible"
-	tool.RequiresHandle = false
-	tool.CanBeDropped = false
+		if player and player.DevCameraOcclusionMode then
+			player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
+		end
+	end,
+})
 
-	tool.Equipped:Connect(function()
-		Wait()
-		if not invisible then
-			invisible = true
-			tool.Name = "Visible Enabled"
+cmd.register({
+	name = "oganims",
+	description = "Old animations from 2007",
+	callback = function()
+		Wait();
+		DebugNotif("OG animations set")
+		NAmanage.RunURL(('https://pastebin.com/raw/6GNkQUu6'),true)
+	end,
+})
 
-			if handle then
-				handle:Destroy()
-			end
-			if weld then
-				weld:Destroy()
-			end
+cmd.register({
+	name = "fakechat",
+	description = "Fake a chat gui",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/fake%20chatte")
+	end,
+})
 
-			handle = InstanceNew("Part", Services.Workspace)
-			handle.Name = "Handle"
-			handle.Transparency = 1
-			handle.CanCollide = false
-			handle.Size = Vector3.new(2, 1, 1)
-
-			weld = InstanceNew("Weld", handle)
-			weld.Part0 = handle
-			weld.Part1 = getRoot(getChar())
-			weld.C0 = CFrame.new(0, offset - 1.5, 0)
-
-			setDisplayDistance(offset + 100)
-			Services.Workspace.CurrentCamera.CameraSubject = handle
-			getRoot(getChar()).CFrame = getRoot(getChar()).CFrame * CFrame.new(0, offset, 0)
-			getHum().HipHeight = offset
-			getHum():ChangeState(11)
-
-			for _, child in Services.Players.LocalPlayer.Backpack:GetChildren() do
-				if child:IsA("Tool") and child ~= tool then
-					grips[child] = child.Grip
-				end
-			end
-			if getHum() then
-				getHum():SetStateEnabled("Seated", false)
-				getHum().Sit = true
-			end
+cmd.register({
+	name = "fpscap",
+	description = "Sets the fps cap to whatever you want",
+	usage = "fpscap <number>",
+	requiresArguments = true,
+	callback = function(arg)
+		const cap = tonumber(arg)
+		if cap then
+			setfpscap(math.clamp(cap, 1, 999))
 		else
-			invisible = false
-			tool.Name = "Visible Disabled"
+			DoNotif("invalid input",1.3)
+		end
+	end,
+})
 
-			if handle then
-				handle:Destroy()
-			end
-			if weld then
-				weld:Destroy()
-			end
+cmd.register({
+	name = "toolinvisible",
+	aliases = { "tinvis" },
+	description = "Be invisible while still being able to use tools",
+	usage = "toolinvisible (tinvis)",
+	callback = function()
+		const offset = 1100
+		invisible = false
+		const grips = {}
+		local heldTool
+		local gripChanged
+		local handle
+		local weld
+		HH = getHum().HipHeight
 
-			for _, child in getChar():GetChildren() do
-				if child:IsA("Tool") then
-					child.Parent = Services.Players.LocalPlayer.Backpack
+		function setDisplayDistance(distance)
+			for _, player in __lt.cm("Players", "GetPlayers") do
+				if getPlrChar(player) and getPlrHum(player) then
+					getPlrHum(player).NameDisplayDistance = distance
+					getPlrHum(player).HealthDisplayDistance = distance
 				end
-			end
-
-			for tool, grip in grips do
-				if tool then
-					tool.Grip = grip
-				end
-			end
-
-			heldTool = nil
-			setDisplayDistance(100)
-			Services.Workspace.CurrentCamera.CameraSubject = getHum()
-			getRoot(getChar()).CFrame = getRoot(getChar()).CFrame * CFrame.new(0, -offset, 0)
-			getHum().HipHeight = HH
-
-			if getHum() then
-				getHum():SetStateEnabled("Seated", true)
-				getHum().Sit = false
 			end
 		end
 
-		tool.Parent = Services.Players.LocalPlayer.Backpack
-	end)
+		const tool = InstanceNew("Tool", Services.Players.LocalPlayer.Backpack)
+		tool.Name = "Turn Invisible"
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
 
-	NAmanage.childAdd(getChar(), function(child)
-		Wait()
-		if invisible and child:IsA("Tool") and child ~= heldTool and child ~= tool then
-			heldTool = child
-			local lastGrip = heldTool.Grip
+		tool.Equipped:Connect(function()
+			Wait()
+			if not invisible then
+				invisible = true
+				tool.Name = "Visible Enabled"
 
-			if not grips[heldTool] then
-				grips[heldTool] = lastGrip
+				if handle then
+					handle:Destroy()
+				end
+				if weld then
+					weld:Destroy()
+				end
+
+				handle = InstanceNew("Part", Services.Workspace)
+				handle.Name = "Handle"
+				handle.Transparency = 1
+				handle.CanCollide = false
+				handle.Size = Vector3.new(2, 1, 1)
+
+				weld = InstanceNew("Weld", handle)
+				weld.Part0 = handle
+				weld.Part1 = getRoot(getChar())
+				weld.C0 = CFrame.new(0, offset - 1.5, 0)
+
+				setDisplayDistance(offset + 100)
+				Services.Workspace.CurrentCamera.CameraSubject = handle
+				getRoot(getChar()).CFrame = getRoot(getChar()).CFrame * CFrame.new(0, offset, 0)
+				getHum().HipHeight = offset
+				getHum():ChangeState(11)
+
+				for _, child in Services.Players.LocalPlayer.Backpack:GetChildren() do
+					if child:IsA("Tool") and child ~= tool then
+						grips[child] = child.Grip
+					end
+				end
+				if getHum() then
+					getHum():SetStateEnabled("Seated", false)
+					getHum().Sit = true
+				end
+			else
+				invisible = false
+				tool.Name = "Visible Disabled"
+
+				if handle then
+					handle:Destroy()
+				end
+				if weld then
+					weld:Destroy()
+				end
+
+				for _, child in getChar():GetChildren() do
+					if child:IsA("Tool") then
+						child.Parent = Services.Players.LocalPlayer.Backpack
+					end
+				end
+
+				for tool, grip in grips do
+					if tool then
+						tool.Grip = grip
+					end
+				end
+
+				heldTool = nil
+				setDisplayDistance(100)
+				Services.Workspace.CurrentCamera.CameraSubject = getHum()
+				getRoot(getChar()).CFrame = getRoot(getChar()).CFrame * CFrame.new(0, -offset, 0)
+				getHum().HipHeight = HH
+
+				if getHum() then
+					getHum():SetStateEnabled("Seated", true)
+					getHum().Sit = false
+				end
 			end
 
-			for _, track in getHum():GetPlayingAnimationTracks() do
-				track:Stop()
-			end
+			tool.Parent = Services.Players.LocalPlayer.Backpack
+		end)
 
-			getChar().Animate.Disabled = true
-			heldTool.Grip = heldTool.Grip * (CFrame.new(0, offset - 1.5, 1.5) * CFrame.Angles(math.rad(-90), 0, 0))
-			heldTool.Parent = Services.Players.LocalPlayer.Backpack
-			heldTool.Parent = getChar()
+		NAmanage.childAdd(getChar(), function(child)
+			Wait()
+			if invisible and child:IsA("Tool") and child ~= heldTool and child ~= tool then
+				heldTool = child
+				local lastGrip = heldTool.Grip
 
-			if gripChanged then
-				gripChanged:Disconnect()
-			end
+				if not grips[heldTool] then
+					grips[heldTool] = lastGrip
+				end
 
-			gripChanged = heldTool:GetPropertyChangedSignal("Grip"):Connect(function()
-				Wait()
-				if not invisible then
+				for _, track in getHum():GetPlayingAnimationTracks() do
+					track:Stop()
+				end
+
+				getChar().Animate.Disabled = true
+				heldTool.Grip = heldTool.Grip * (CFrame.new(0, offset - 1.5, 1.5) * CFrame.Angles(math.rad(-90), 0, 0))
+				heldTool.Parent = Services.Players.LocalPlayer.Backpack
+				heldTool.Parent = getChar()
+
+				if gripChanged then
 					gripChanged:Disconnect()
 				end
 
-				if heldTool.Grip ~= lastGrip then
-					lastGrip = heldTool.Grip * (CFrame.new(0, offset - 1.5, 1.5) * CFrame.Angles(math.rad(-90), 0, 0))
-					heldTool.Grip = lastGrip
-					heldTool.Parent = Services.Players.LocalPlayer.Backpack
-					heldTool.Parent = getChar()
-				end
-			end)
-		end
-	end, function(child)
-		return child and child:IsA("Tool")
-	end)
-end)
+				gripChanged = heldTool:GetPropertyChangedSignal("Grip"):Connect(function()
+					Wait()
+					if not invisible then
+						gripChanged:Disconnect()
+					end
+
+					if heldTool.Grip ~= lastGrip then
+						lastGrip = heldTool.Grip * (CFrame.new(0, offset - 1.5, 1.5) * CFrame.Angles(math.rad(-90), 0, 0))
+						heldTool.Grip = lastGrip
+						heldTool.Parent = Services.Players.LocalPlayer.Backpack
+						heldTool.Parent = getChar()
+					end
+				end)
+			end
+		end, function(child)
+			return child and child:IsA("Tool")
+		end)
+	end,
+})
 
 invisBtnlol = nil
 invisKeybindConnection = nil
@@ -1237,425 +1445,464 @@ InvisibleCharacter = nil
 OriginalPosition = nil
 InvisBindLol = Enum.KeyCode.E
 
-cmd.add({"invisible", "invis"},{"invisible (invis)", "Sets invisibility to scare people or something"}, function()
-	if invisKeybindConnection then
-		DebugNotif("Invisibility is already loaded!")
-		return
-	end
-
-	const Character = Services.Players.LocalPlayer.Character or Services.Players.LocalPlayer.CharacterAdded:Wait()
-	Character.Archivable = true
-	OriginalPosition = getRoot(Character).CFrame
-
-	const function TurnVisible()
-		if not IsInvis then return end
-		IsInvis = false
-		OriginalPosition = getRoot(InvisibleCharacter).CFrame
-		if InvisibleCharacter then
-			InvisibleCharacter:Destroy()
-			InvisibleCharacter = nil
+cmd.register({
+	name = "invisible",
+	aliases = { "invis" },
+	description = "Sets invisibility to scare people or something",
+	usage = "invisible (invis)",
+	callback = function()
+		if invisKeybindConnection then
+			DebugNotif("Invisibility is already loaded!")
+			return
 		end
-		Services.Players.LocalPlayer.Character = Character
-		Character.Parent = Services.Workspace
-		Services.RunService.Heartbeat:Wait()
-		const root = getRoot(Character)
-		if root then
-			NAmanage.UG_setRootCFrame(root, OriginalPosition)
-		end
-		DebugNotif("Invisibility turned off.")
-		__lt.cm("StarterGui", "SetCore", "ResetButtonCallback", true)
-	end
 
-	const function ToggleInvisibility()
-		if not IsInvis then
-			IsInvis = true
-			InvisibleCharacter = Character:Clone()
-			InvisibleCharacter.Parent = Services.Workspace
-			for _, v in InvisibleCharacter:QueryDescendants("BasePart") do
-				v.Transparency = v.Name:lower() == "humanoidrootpart" and 1 or 0.5
+		const Character = Services.Players.LocalPlayer.Character or Services.Players.LocalPlayer.CharacterAdded:Wait()
+		Character.Archivable = true
+		OriginalPosition = getRoot(Character).CFrame
+
+		const function TurnVisible()
+			if not IsInvis then return end
+			IsInvis = false
+			OriginalPosition = getRoot(InvisibleCharacter).CFrame
+			if InvisibleCharacter then
+				InvisibleCharacter:Destroy()
+				InvisibleCharacter = nil
 			end
+			Services.Players.LocalPlayer.Character = Character
+			Character.Parent = Services.Workspace
+			Services.RunService.Heartbeat:Wait()
 			const root = getRoot(Character)
 			if root then
-				OriginalPosition = root.CFrame
-				NAmanage.UG_setRootCFrame(root, CFrame.new(0, math.pi * 1000000, 0))
+				NAmanage.UG_setRootCFrame(root, OriginalPosition)
 			end
-			Wait(0.1)
-			Character.Parent = Services.ReplicatedStorage
-			const invisRoot = getRoot(InvisibleCharacter)
-			if invisRoot then
-				invisRoot.CFrame = OriginalPosition
+			DebugNotif("Invisibility turned off.")
+			__lt.cm("StarterGui", "SetCore", "ResetButtonCallback", true)
+		end
+
+		const function ToggleInvisibility()
+			if not IsInvis then
+				IsInvis = true
+				InvisibleCharacter = Character:Clone()
+				InvisibleCharacter.Parent = Services.Workspace
+				for _, v in InvisibleCharacter:QueryDescendants("BasePart") do
+					v.Transparency = v.Name:lower() == "humanoidrootpart" and 1 or 0.5
+				end
+				const root = getRoot(Character)
+				if root then
+					OriginalPosition = root.CFrame
+					NAmanage.UG_setRootCFrame(root, CFrame.new(0, math.pi * 1000000, 0))
+				end
+				Wait(0.1)
+				Character.Parent = Services.ReplicatedStorage
+				const invisRoot = getRoot(InvisibleCharacter)
+				if invisRoot then
+					invisRoot.CFrame = OriginalPosition
+				end
+				Services.Players.LocalPlayer.Character = InvisibleCharacter
+				Services.Workspace.CurrentCamera.CameraSubject = getPlrHum(InvisibleCharacter)
+				DebugNotif("You are now invisible.")
+				__lt.cm("StarterGui", "SetCore", "ResetButtonCallback", false)
+			else
+				TurnVisible()
 			end
-			Services.Players.LocalPlayer.Character = InvisibleCharacter
-			Services.Workspace.CurrentCamera.CameraSubject = getPlrHum(InvisibleCharacter)
-			DebugNotif("You are now invisible.")
-			__lt.cm("StarterGui", "SetCore", "ResetButtonCallback", false)
+		end
+
+		if invisKeybindConnection then
+			invisKeybindConnection:Disconnect()
+			invisKeybindConnection = nil
+		end
+
+		invisKeybindConnection = Services.UserInputService.InputBegan:Connect(function(input, gameProcessed)
+			if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == InvisBindLol and not gameProcessed then
+				ToggleInvisibility()
+			end
+		end)
+
+		const humanoid = getPlrHum(Character)
+		if humanoid then
+			NAmanage.ConnectHumanoidDeath(humanoid, function()
+				cmd.run({"vis"})
+			end)
+		end
+
+		if IsOnMobile then
+			if invisBtnlol then invisBtnlol:Destroy() invisBtnlol = nil end
+			invisBtnlol = InstanceNew("ScreenGui")
+			const TextButton = InstanceNew("TextButton")
+			const UICorner = InstanceNew("UICorner")
+			UICorner.CornerRadius = UDim.new(0, 6)
+			const UIAspectRatioConstraint = InstanceNew("UIAspectRatioConstraint")
+			NAgui.NaProtectUI(invisBtnlol)
+			invisBtnlol.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+			TextButton.Parent = invisBtnlol
+			TextButton.BackgroundColor3 = Color3.fromRGB(12, 4, 20)
+			TextButton.BackgroundTransparency = 0.14
+			TextButton.Position = UDim2.new(0.9, 0, 0.8, 0)
+			TextButton.Size = UDim2.new(0.1, 0, 0.1, 0)
+			TextButton.Font = Enum.Font.SourceSansBold
+			TextButton.Text = "Invisible"
+			TextButton.TextColor3 = Color3.new(1, 1, 1)
+			TextButton.TextSize = 15
+			TextButton.TextWrapped = true
+			TextButton.TextScaled = true
+			TextButton.Active = true
+			UICorner.Parent = TextButton
+			UIAspectRatioConstraint.Parent = TextButton
+			UIAspectRatioConstraint.AspectRatio = 1
+			NAgui.draggerV2(TextButton)
+			MouseButtonFix(TextButton, function()
+				ToggleInvisibility()
+				TextButton.Text = IsInvis and "Visible" or "Invisible"
+			end)
+		end
+
+		Wait()
+		DebugNotif("Invisible loaded. Press "..InvisBindLol.Name.." or use the mobile button",2.5)
+	end,
+})
+
+cmd.register({
+	name = "visible",
+	aliases = { "vis" },
+	description = "turn visible",
+	callback = function()
+		if invisKeybindConnection then
+			invisKeybindConnection:Disconnect()
+			invisKeybindConnection = nil
+		end
+		if invisBtnlol then
+			invisBtnlol:Destroy()
+			invisBtnlol = nil
+		end
+		const Character = Services.Players.LocalPlayer.Character or Services.Players.LocalPlayer.CharacterAdded:Wait()
+		if IsInvis then
+			IsInvis = false
+			if InvisibleCharacter then InvisibleCharacter:Destroy() InvisibleCharacter = nil end
+			Services.Players.LocalPlayer.Character = Character
+			Character.Parent = Services.Workspace
+		end
+		DebugNotif("Invisibility Disabled",2)
+	end,
+})
+
+cmd.register({
+	name = "invisbind",
+	aliases = { "invisiblebind", "bindinvis" },
+	description = "set a custom keybind for the 'Invisible' command",
+	usage = "invisbind (invisiblebind, bindinvis)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		if args[1] then
+			InvisBindLol = Enum.KeyCode[args[1]] or Enum.KeyCode[args[1]:upper()]
+			if InvisBindLol then
+				DebugNotif("Invis bind set to "..InvisBindLol.Name)
+			else
+				DebugNotif("Invalid keybind, defaulting to E")
+				InvisBindLol = Enum.KeyCode.E
+			end
 		else
-			TurnVisible()
+			DebugNotif("No keybind provided")
 		end
-	end
+	end,
+})
 
-	if invisKeybindConnection then
-		invisKeybindConnection:Disconnect()
-		invisKeybindConnection = nil
-	end
+cmd.register({
+	name = "fireremote",
+	aliases = { "fremote", "frmt" },
+	description = "Fire one remote by selection, name, or full path",
+	usage = "fireremote [select|remote name/full name] (fremote, frmt)",
+	requiresArguments = true,
+	callback = function(...)
+		const RawCoreGui = __lt.gs("CoreGui")
+		const args = {...}
+		local q = Concat(args, " ")
+		q = (tostring(q or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 
-	invisKeybindConnection = Services.UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == InvisBindLol and not gameProcessed then
-			ToggleInvisibility()
+		const function isRem(r)
+			return typeof(r) == "Instance" and (r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent") or r:IsA("RemoteFunction"))
 		end
-	end)
 
-	const humanoid = getPlrHum(Character)
-	if humanoid then
-		NAmanage.ConnectHumanoidDeath(humanoid, function()
-			cmd.run({"vis"})
-		end)
-	end
-
-	if IsOnMobile then
-		if invisBtnlol then invisBtnlol:Destroy() invisBtnlol = nil end
-		invisBtnlol = InstanceNew("ScreenGui")
-		const TextButton = InstanceNew("TextButton")
-		const UICorner = InstanceNew("UICorner")
-		UICorner.CornerRadius = UDim.new(0, 6)
-		const UIAspectRatioConstraint = InstanceNew("UIAspectRatioConstraint")
-		NAgui.NaProtectUI(invisBtnlol)
-		invisBtnlol.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		TextButton.Parent = invisBtnlol
-		TextButton.BackgroundColor3 = Color3.fromRGB(12, 4, 20)
-		TextButton.BackgroundTransparency = 0.14
-		TextButton.Position = UDim2.new(0.9, 0, 0.8, 0)
-		TextButton.Size = UDim2.new(0.1, 0, 0.1, 0)
-		TextButton.Font = Enum.Font.SourceSansBold
-		TextButton.Text = "Invisible"
-		TextButton.TextColor3 = Color3.new(1, 1, 1)
-		TextButton.TextSize = 15
-		TextButton.TextWrapped = true
-		TextButton.TextScaled = true
-		TextButton.Active = true
-		UICorner.Parent = TextButton
-		UIAspectRatioConstraint.Parent = TextButton
-		UIAspectRatioConstraint.AspectRatio = 1
-		NAgui.draggerV2(TextButton)
-		MouseButtonFix(TextButton, function()
-			ToggleInvisibility()
-			TextButton.Text = IsInvis and "Visible" or "Invisible"
-		end)
-	end
-
-	Wait()
-	DebugNotif("Invisible loaded. Press "..InvisBindLol.Name.." or use the mobile button",2.5)
-end)
-
-cmd.add({"visible", "vis"}, {"visible", "turn visible"}, function()
-	if invisKeybindConnection then
-		invisKeybindConnection:Disconnect()
-		invisKeybindConnection = nil
-	end
-	if invisBtnlol then
-		invisBtnlol:Destroy()
-		invisBtnlol = nil
-	end
-	const Character = Services.Players.LocalPlayer.Character or Services.Players.LocalPlayer.CharacterAdded:Wait()
-	if IsInvis then
-		IsInvis = false
-		if InvisibleCharacter then InvisibleCharacter:Destroy() InvisibleCharacter = nil end
-		Services.Players.LocalPlayer.Character = Character
-		Character.Parent = Services.Workspace
-	end
-	DebugNotif("Invisibility Disabled",2)
-end)
-
-cmd.add({"invisbind", "invisiblebind","bindinvis"}, {"invisbind (invisiblebind, bindinvis)", "set a custom keybind for the 'Invisible' command"}, function(...)
-	const args = {...}
-	if args[1] then
-		InvisBindLol = Enum.KeyCode[args[1]] or Enum.KeyCode[args[1]:upper()]
-		if InvisBindLol then
-			DebugNotif("Invis bind set to "..InvisBindLol.Name)
-		else
-			DebugNotif("Invalid keybind, defaulting to E")
-			InvisBindLol = Enum.KeyCode.E
+		const function full(r)
+			local ok, res = pcall(function()
+				return r:GetFullName()
+			end)
+			return ok and tostring(res or r.Name) or tostring(r and r.Name or "Remote")
 		end
-	else
-		DebugNotif("No keybind provided")
-	end
-end,true)
 
-cmd.add({"fireremote", "fremote", "frmt"}, {"fireremote [select|remote name/full name] (fremote, frmt)", "Fire one remote by selection, name, or full path"}, function(...)
-	const RawCoreGui = __lt.gs("CoreGui")
-	const args = {...}
-	local q = Concat(args, " ")
-	q = (tostring(q or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+		const function norm(v)
+			v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", "")
+			v = Lower(v)
+			v = v:gsub("^game%.", "")
+			return v
+		end
 
-	const function isRem(r)
-		return typeof(r) == "Instance" and (r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent") or r:IsA("RemoteFunction"))
-	end
+		const function scan()
+			const list, seen = {}, {}
+			const qlist = {game}
+			local qi, qn = 1, 1
+			local hit = 0
 
-	const function full(r)
-		local ok, res = pcall(function()
-			return r:GetFullName()
-		end)
-		return ok and tostring(res or r.Name) or tostring(r and r.Name or "Remote")
-	end
+			while qi <= qn do
+				const inst = qlist[qi]
+				qlist[qi] = nil
+				qi += 1
 
-	const function norm(v)
-		v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", "")
-		v = Lower(v)
-		v = v:gsub("^game%.", "")
-		return v
-	end
+				if typeof(inst) == "Instance" and inst ~= RawCoreGui then
+					if isRem(inst) and not seen[inst] then
+						seen[inst] = true
+						list[#list + 1] = inst
+					end
 
-	const function scan()
-		const list, seen = {}, {}
-		const qlist = {game}
-		local qi, qn = 1, 1
-		local hit = 0
-
-		while qi <= qn do
-			const inst = qlist[qi]
-			qlist[qi] = nil
-			qi += 1
-
-			if typeof(inst) == "Instance" and inst ~= RawCoreGui then
-				if isRem(inst) and not seen[inst] then
-					seen[inst] = true
-					list[#list + 1] = inst
+					local ok, ch = pcall(function()
+						return inst:GetChildren()
+					end)
+					if ok and type(ch) == "table" then
+						for i = 1, #ch do
+							const c = ch[i]
+							if c ~= RawCoreGui then
+								qn += 1
+								qlist[qn] = c
+							end
+						end
+					end
 				end
 
-				local ok, ch = pcall(function()
-					return inst:GetChildren()
+				hit += 1
+				if hit >= 180 then
+					hit = 0
+					Wait()
+				end
+			end
+
+			table.sort(list, function(a, b)
+				return full(a) < full(b)
+			end)
+
+			return list
+		end
+
+		const function fire(r)
+			if not isRem(r) or not NAmanage.isLiveInstance(r) then
+				DebugNotif("Remote is no longer available.", 3, "Fire Remote")
+				return
+			end
+
+			const name = full(r)
+			if r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent") then
+				local ok, err = pcall(function()
+					r:FireServer()
 				end)
-				if ok and type(ch) == "table" then
-					for i = 1, #ch do
-						const c = ch[i]
-						if c ~= RawCoreGui then
-							qn += 1
-							qlist[qn] = c
+				if ok then
+					DebugNotif("Fired: "..name, 3, "Fire Remote")
+				else
+					DebugNotif("Failed: "..tostring(err), 3, "Fire Remote")
+				end
+				return
+			end
+
+			Spawn(function()
+				local ok, err = pcall(function()
+					r:InvokeServer()
+				end)
+				if ok then
+					DebugNotif("Invoked: "..name, 3, "Fire Remote")
+				else
+					DebugNotif("Failed: "..tostring(err), 3, "Fire Remote")
+				end
+			end)
+		end
+
+		local findOne
+
+		const function open(list, titleText)
+			if #list == 0 then
+				DebugNotif("No remotes found.", 3, "Fire Remote")
+				return
+			end
+
+			const buttons = {
+				{
+					Text = "Fire typed remote",
+					Callback = function(input)
+						const text = tostring(input or ""):gsub("^%s+", ""):gsub("%s+$", "")
+						if text == "" then
+							DebugNotif("Enter a remote name or full path.", 3, "Fire Remote")
+							return
 						end
+						findOne(text)
+					end
+				}
+			}
+
+			for _, r in list do
+				const rem = r
+				buttons[#buttons + 1] = {
+					Text = ("%s | %s"):format(rem.Name, full(rem)),
+					Callback = function()
+						fire(rem)
+					end
+				}
+			end
+
+			Window({
+				Title = titleText or "Fire Remote Select",
+				Description = "Select one remote, or enter a remote name/full path.",
+				InputField = true,
+				Buttons = buttons
+			})
+		end
+
+		findOne = function(text)
+			const list = scan()
+			const n = norm(text)
+			const fullHits, nameHits, fuzzy = {}, {}, {}
+
+			for _, r in list do
+				const fn = norm(full(r))
+				const rn = norm(r.Name)
+
+				if fn == n then
+					fullHits[#fullHits + 1] = r
+				elseif rn == n then
+					nameHits[#nameHits + 1] = r
+				elseif Find(fn, n, 1, true) or Find(rn, n, 1, true) then
+					fuzzy[#fuzzy + 1] = r
+				end
+			end
+
+			if #fullHits == 1 then
+				fire(fullHits[1])
+				return
+			elseif #fullHits > 1 then
+				open(fullHits, ("Select remote for full path '%s'"):format(text))
+				return
+			end
+
+			if #nameHits == 1 then
+				fire(nameHits[1])
+				return
+			elseif #nameHits > 1 then
+				open(nameHits, ("Select remote named '%s'"):format(text))
+				return
+			end
+
+			if #fuzzy == 1 then
+				fire(fuzzy[1])
+				return
+			elseif #fuzzy > 1 then
+				open(fuzzy, ("Select remote matching '%s'"):format(text))
+				return
+			end
+
+			DebugNotif(("No remote matches '%s'"):format(text), 3, "Fire Remote")
+		end
+
+		if q == "" or norm(q) == "select" then
+			open(scan(), "Fire Remote Select")
+			return
+		end
+
+		findOne(q)
+	end,
+})
+
+cmd.register({
+	name = "fireremotes",
+	aliases = { "fremotes", "frem" },
+	description = "Fires every remote with arguments",
+	usage = "fireremotes (fremotes, frem)",
+	callback = function()
+		const RawCoreGui = __lt.gs("CoreGui")
+		const remoteList = {}
+		local remoteCount = 0
+		local failedCount = 0
+
+		const q = {game}
+		local qi, qn = 1, 1
+		const step = 120
+		local n = 0
+
+		while qi <= qn do
+			const inst = q[qi]
+			qi += 1
+
+			if inst ~= RawCoreGui then
+				if inst:IsA("RemoteEvent") or inst:IsA("UnreliableRemoteEvent") or inst:IsA("RemoteFunction") then
+					remoteList[#remoteList + 1] = inst
+				end
+
+				const ch = inst:GetChildren()
+				for i = 1, #ch do
+					const c = ch[i]
+					if c ~= RawCoreGui then
+						qn += 1
+						q[qn] = c
 					end
 				end
 			end
 
-			hit += 1
-			if hit >= 180 then
-				hit = 0
+			n += 1
+			if n >= step then
+				n = 0
 				Wait()
 			end
 		end
 
-		table.sort(list, function(a, b)
-			return full(a) < full(b)
-		end)
-
-		return list
-	end
-
-	const function fire(r)
-		if not isRem(r) or not NAmanage.isLiveInstance(r) then
-			DebugNotif("Remote is no longer available.", 3, "Fire Remote")
-			return
-		end
-
-		const name = full(r)
-		if r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent") then
-			local ok, err = pcall(function()
-				r:FireServer()
-			end)
-			if ok then
-				DebugNotif("Fired: "..name, 3, "Fire Remote")
-			else
-				DebugNotif("Failed: "..tostring(err), 3, "Fire Remote")
-			end
-			return
-		end
-
-		Spawn(function()
-			local ok, err = pcall(function()
-				r:InvokeServer()
-			end)
-			if ok then
-				DebugNotif("Invoked: "..name, 3, "Fire Remote")
-			else
-				DebugNotif("Failed: "..tostring(err), 3, "Fire Remote")
-			end
-		end)
-	end
-
-	local findOne
-
-	const function open(list, titleText)
-		if #list == 0 then
-			DebugNotif("No remotes found.", 3, "Fire Remote")
-			return
-		end
-
-		const buttons = {
-			{
-				Text = "Fire typed remote",
-				Callback = function(input)
-					const text = tostring(input or ""):gsub("^%s+", ""):gsub("%s+$", "")
-					if text == "" then
-						DebugNotif("Enter a remote name or full path.", 3, "Fire Remote")
-						return
-					end
-					findOne(text)
-				end
-			}
-		}
-
-		for _, r in list do
-			const rem = r
-			buttons[#buttons + 1] = {
-				Text = ("%s | %s"):format(rem.Name, full(rem)),
-				Callback = function()
-					fire(rem)
-				end
-			}
-		end
-
-		Window({
-			Title = titleText or "Fire Remote Select",
-			Description = "Select one remote, or enter a remote name/full path.",
-			InputField = true,
-			Buttons = buttons
-		})
-	end
-
-	findOne = function(text)
-		const list = scan()
-		const n = norm(text)
-		const fullHits, nameHits, fuzzy = {}, {}, {}
-
-		for _, r in list do
-			const fn = norm(full(r))
-			const rn = norm(r.Name)
-
-			if fn == n then
-				fullHits[#fullHits + 1] = r
-			elseif rn == n then
-				nameHits[#nameHits + 1] = r
-			elseif Find(fn, n, 1, true) or Find(rn, n, 1, true) then
-				fuzzy[#fuzzy + 1] = r
-			end
-		end
-
-		if #fullHits == 1 then
-			fire(fullHits[1])
-			return
-		elseif #fullHits > 1 then
-			open(fullHits, ("Select remote for full path '%s'"):format(text))
-			return
-		end
-
-		if #nameHits == 1 then
-			fire(nameHits[1])
-			return
-		elseif #nameHits > 1 then
-			open(nameHits, ("Select remote named '%s'"):format(text))
-			return
-		end
-
-		if #fuzzy == 1 then
-			fire(fuzzy[1])
-			return
-		elseif #fuzzy > 1 then
-			open(fuzzy, ("Select remote matching '%s'"):format(text))
-			return
-		end
-
-		DebugNotif(("No remote matches '%s'"):format(text), 3, "Fire Remote")
-	end
-
-	if q == "" or norm(q) == "select" then
-		open(scan(), "Fire Remote Select")
-		return
-	end
-
-	findOne(q)
-end,true)
-
-cmd.add({"fireremotes", "fremotes", "frem"}, {"fireremotes (fremotes, frem)", "Fires every remote with arguments"}, function()
-	const RawCoreGui = __lt.gs("CoreGui")
-	const remoteList = {}
-	local remoteCount = 0
-	local failedCount = 0
-
-	const q = {game}
-	local qi, qn = 1, 1
-	const step = 120
-	local n = 0
-
-	while qi <= qn do
-		const inst = q[qi]
-		qi += 1
-
-		if inst ~= RawCoreGui then
-			if inst:IsA("RemoteEvent") or inst:IsA("UnreliableRemoteEvent") or inst:IsA("RemoteFunction") then
-				remoteList[#remoteList + 1] = inst
-			end
-
-			const ch = inst:GetChildren()
-			for i = 1, #ch do
-				const c = ch[i]
-				if c ~= RawCoreGui then
-					qn += 1
-					q[qn] = c
-				end
-			end
-		end
-
-		n += 1
-		if n >= step then
-			n = 0
-			Wait()
-		end
-	end
-
-	for i = 1, #remoteList do
-		const obj = remoteList[i]
-		if obj:IsA("RemoteEvent") or obj:IsA("UnreliableRemoteEvent") then
-			const ok = pcall(function()
-				obj:FireServer()
-			end)
-			if ok then
-				remoteCount = remoteCount + 1
-			else
-				failedCount = failedCount + 1
-			end
-		elseif obj:IsA("RemoteFunction") then
-			SpawnCall(function()
+		for i = 1, #remoteList do
+			const obj = remoteList[i]
+			if obj:IsA("RemoteEvent") or obj:IsA("UnreliableRemoteEvent") then
 				const ok = pcall(function()
-					obj:InvokeServer()
+					obj:FireServer()
 				end)
 				if ok then
 					remoteCount = remoteCount + 1
 				else
 					failedCount = failedCount + 1
 				end
-			end)
+			elseif obj:IsA("RemoteFunction") then
+				SpawnCall(function()
+					const ok = pcall(function()
+						obj:InvokeServer()
+					end)
+					if ok then
+						remoteCount = remoteCount + 1
+					else
+						failedCount = failedCount + 1
+					end
+				end)
+			end
+
+			if i % 25 == 0 then
+				Wait()
+			end
 		end
 
-		if i % 25 == 0 then
-			Wait()
-		end
-	end
+		Delay(2, function()
+			DebugNotif("Fired " .. remoteCount .. " remotes\nFailed: " .. failedCount .. " remotes")
+		end)
+	end,
+})
 
-	Delay(2, function()
-		DebugNotif("Fired " .. remoteCount .. " remotes\nFailed: " .. failedCount .. " remotes")
-	end)
-end)
+cmd.register({
+	name = "keepna",
+	description = "keep executing "..adminName.." every time you teleport",
+	callback = function()
+		NAQoTEnabled = true
+		NAmanage.NASettingsSet("queueOnTeleport", true)
+		DoNotif(adminName.." will now auto-load after teleport (QueueOnTeleport enabled)")
+	end,
+})
 
-cmd.add({"keepna"}, {"keepna", "keep executing "..adminName.." every time you teleport"}, function()
-	NAQoTEnabled = true
-	NAmanage.NASettingsSet("queueOnTeleport", true)
-	DoNotif(adminName.." will now auto-load after teleport (QueueOnTeleport enabled)")
-end)
-
-cmd.add({"unkeepna"}, {"unkeepna", "Stop executing "..adminName.." every time you teleport"}, function()
-	NAQoTEnabled = false
-	NAmanage.NASettingsSet("queueOnTeleport", false)
-	DoNotif("QueueOnTeleport has been disabled. "..adminName.." will no longer auto-run after teleport")
-end)
+cmd.register({
+	name = "unkeepna",
+	description = "Stop executing "..adminName.." every time you teleport",
+	callback = function()
+		NAQoTEnabled = false
+		NAmanage.NASettingsSet("queueOnTeleport", false)
+		DoNotif("QueueOnTeleport has been disabled. "..adminName.." will no longer auto-run after teleport")
+	end,
+})
 
 do
 	const FOVhandler = {mem={parent=nil,o=0,r=Vector3.new(0, 0, 0),u=Vector3.new(0, 0, 0),base={}}, loop=false, cam=nil, refreshConn=nil, loopHoldConn=nil, watchConn=nil}
@@ -1844,60 +2091,79 @@ do
 
 	connectCameraWatcher()
 
-	cmd.add({"fov"}, {"fov <number>", "Sets your FOV to a custom value (1–300)"}, function(num)
-		const t = math.clamp(tonumber(num) or 70, 1, 300)
-		const parent = NAmanage.guiCHECKINGAHHHHH(); if not parent then return end
-		syncFovMemFromParent(parent)
-		if FOVhandler.loop then
+	cmd.register({
+		name = "fov",
+		description = "Sets your FOV to a custom value (1–300)",
+		usage = "fov <number>",
+		requiresArguments = true,
+		callback = function(num)
+			const t = math.clamp(tonumber(num) or 70, 1, 300)
+			const parent = NAmanage.guiCHECKINGAHHHHH(); if not parent then return end
+			syncFovMemFromParent(parent)
+			if FOVhandler.loop then
+				FOVhandler.mem.o = t
+				setFovNumberAttr(parent, FOV_ATTR.o, t)
+			else
+				FOVhandler.mem.base[1] = t
+				setFovNumberAttr(parent, FOV_ATTR.base1, t)
+			end
+			const cam = Services.Workspace.CurrentCamera
+			if cam then
+				const vis = math.clamp(t, 25, 120)
+				__lt.cm("TweenService", "Create", cam, TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {FieldOfView = vis}):Play()
+			end
+		end,
+	})
+
+	cmd.register({
+		name = "loopfov",
+		aliases = { "lfov" },
+		description = "Locks your FOV target (1–300)",
+		usage = "loopfov <number> (lfov)",
+		requiresArguments = true,
+		callback = function(num)
+			const t = math.clamp(tonumber(num) or 70, 1, 300)
+			const parent = NAmanage.guiCHECKINGAHHHHH(); if not parent then return end
+			syncFovMemFromParent(parent)
 			FOVhandler.mem.o = t
 			setFovNumberAttr(parent, FOV_ATTR.o, t)
-		else
-			FOVhandler.mem.base[1] = t
-			setFovNumberAttr(parent, FOV_ATTR.base1, t)
-		end
-		const cam = Services.Workspace.CurrentCamera
-		if cam then
-			const vis = math.clamp(t, 25, 120)
-			__lt.cm("TweenService", "Create", cam, TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {FieldOfView = vis}):Play()
-		end
-	end, true)
+			FOVhandler.loop = true
+			if not hasFovRefresh() then
+				FOVhandler.cam = nil
+			end
+			disconnectLoopHold()
+			const cam = Services.Workspace.CurrentCamera
+			if cam then
+				const vis = math.clamp(t, 25, 120)
+				if cam.FieldOfView ~= vis then cam.FieldOfView = vis end
+			end
+		end,
+	})
 
-	cmd.add({"loopfov","lfov"}, {"loopfov <number> (lfov)", "Locks your FOV target (1–300)"}, function(num)
-		const t = math.clamp(tonumber(num) or 70, 1, 300)
-		const parent = NAmanage.guiCHECKINGAHHHHH(); if not parent then return end
-		syncFovMemFromParent(parent)
-		FOVhandler.mem.o = t
-		setFovNumberAttr(parent, FOV_ATTR.o, t)
-		FOVhandler.loop = true
-		if not hasFovRefresh() then
-			FOVhandler.cam = nil
-		end
-		disconnectLoopHold()
-		const cam = Services.Workspace.CurrentCamera
-		if cam then
-			const vis = math.clamp(t, 25, 120)
-			if cam.FieldOfView ~= vis then cam.FieldOfView = vis end
-		end
-	end, true)
-
-	cmd.add({"unloopfov","unlfov"}, {"unloopfov (unlfov)", "Stops FOV loop"}, function()
-		FOVhandler.loop = false
-		disconnectLoopHold()
-		disconnectFovRefresh()
-		FOVhandler.mem.o = 0
-		FOVhandler.mem.r = ZERO_VECTOR
-		FOVhandler.mem.u = ZERO_VECTOR
-		const parent = NAmanage.guiCHECKINGAHHHHH()
-		if parent then
-			syncFovMemFromParent(parent)
+	cmd.register({
+		name = "unloopfov",
+		aliases = { "unlfov" },
+		description = "Stops FOV loop",
+		usage = "unloopfov (unlfov)",
+		callback = function()
+			FOVhandler.loop = false
+			disconnectLoopHold()
+			disconnectFovRefresh()
 			FOVhandler.mem.o = 0
 			FOVhandler.mem.r = ZERO_VECTOR
 			FOVhandler.mem.u = ZERO_VECTOR
-			setFovNumberAttr(parent, FOV_ATTR.o, 0)
-			setFovVectorAttr(parent, FOV_ATTR.rx, FOV_ATTR.ry, FOV_ATTR.rz, ZERO_VECTOR)
-			setFovVectorAttr(parent, FOV_ATTR.ux, FOV_ATTR.uy, FOV_ATTR.uz, ZERO_VECTOR)
-		end
-	end)
+			const parent = NAmanage.guiCHECKINGAHHHHH()
+			if parent then
+				syncFovMemFromParent(parent)
+				FOVhandler.mem.o = 0
+				FOVhandler.mem.r = ZERO_VECTOR
+				FOVhandler.mem.u = ZERO_VECTOR
+				setFovNumberAttr(parent, FOV_ATTR.o, 0)
+				setFovVectorAttr(parent, FOV_ATTR.rx, FOV_ATTR.ry, FOV_ATTR.rz, ZERO_VECTOR)
+				setFovVectorAttr(parent, FOV_ATTR.ux, FOV_ATTR.uy, FOV_ATTR.uz, ZERO_VECTOR)
+			end
+		end,
+	})
 end
 
 -- deleted
@@ -1913,102 +2179,140 @@ end)]]
 
 storedTools = {}
 
-cmd.add({"savetools", "stools"}, {"savetools (stools)", "Saves your tools to memory"}, function()
-	storedTools = {}
+cmd.register({
+	name = "savetools",
+	aliases = { "stools" },
+	description = "Saves your tools to memory",
+	usage = "savetools (stools)",
+	callback = function()
+		storedTools = {}
 
-	for _, tool in LocalPlayer.Backpack:GetChildren() do
-		if tool:IsA("Tool") then
-			const clonedTool = tool:Clone()
-			Insert(storedTools, clonedTool)
+		for _, tool in LocalPlayer.Backpack:GetChildren() do
+			if tool:IsA("Tool") then
+				const clonedTool = tool:Clone()
+				Insert(storedTools, clonedTool)
+			end
 		end
-	end
 
-	for _, tool in LocalPlayer.Character:GetChildren() do
-		if tool:IsA("Tool") then
-			const clonedTool = tool:Clone()
-			Insert(storedTools, clonedTool)
+		for _, tool in LocalPlayer.Character:GetChildren() do
+			if tool:IsA("Tool") then
+				const clonedTool = tool:Clone()
+				Insert(storedTools, clonedTool)
+			end
 		end
-	end
 
-	DebugNotif("Tools saved: "..#storedTools,2)
-end)
+		DebugNotif("Tools saved: "..#storedTools,2)
+	end,
+})
 
-cmd.add({"loadtools", "ltools"}, {"loadtools (ltools)", "Restores your saved tools to your backpack"}, function()
-	for _, tool in storedTools do
-		if not LocalPlayer.Backpack:FindFirstChild(tool.Name) then
-			const clonedTool = tool:Clone()
-			clonedTool.Parent = LocalPlayer.Backpack
+cmd.register({
+	name = "loadtools",
+	aliases = { "ltools" },
+	description = "Restores your saved tools to your backpack",
+	usage = "loadtools (ltools)",
+	callback = function()
+		for _, tool in storedTools do
+			if not LocalPlayer.Backpack:FindFirstChild(tool.Name) then
+				const clonedTool = tool:Clone()
+				clonedTool.Parent = LocalPlayer.Backpack
+			end
 		end
-	end
 
-	DebugNotif("Tools loaded: "..#storedTools,2)
-end)
+		DebugNotif("Tools loaded: "..#storedTools,2)
+	end,
+})
 
-cmd.add({"preventtools", "noequip", "antiequip"}, {"preventtools (noequip,antiequip)", "Prevents any item from being equipped"}, function()
-	const p = Services.Players.LocalPlayer
-	const c = p.Character
+cmd.register({
+	name = "preventtools",
+	aliases = { "noequip", "antiequip" },
+	description = "Prevents any item from being equipped",
+	usage = "preventtools (noequip,antiequip)",
+	callback = function()
+		const p = Services.Players.LocalPlayer
+		const c = p.Character
 
-	NAlib.disconnect("noequip_char")
-	NAlib.disconnect("noequip_hum")
+		NAlib.disconnect("noequip_char")
+		NAlib.disconnect("noequip_hum")
 
-	const h = getHum()
-	if not h then return end
+		const h = getHum()
+		if not h then return end
 
-	h:UnequipTools()
+		h:UnequipTools()
 
-	const function onTool(t)
-		if t:IsA("Tool") then
-			t.Enabled = false
-			Defer(function()
-				h:UnequipTools()
-				DebugNotif("Tool "..t.Name.." blocked", 2)
-			end)
+		const function onTool(t)
+			if t:IsA("Tool") then
+				t.Enabled = false
+				Defer(function()
+					h:UnequipTools()
+					DebugNotif("Tool "..t.Name.." blocked", 2)
+				end)
+			end
 		end
-	end
 
-	NAlib.connect("noequip_char", NAmanage.childAdd(c, onTool, function(child)
-		return child and child:IsA("Tool")
-	end, function(inst)
-		return inst and (inst:IsA("ProximityPrompt") or inst:IsA("ClickDetector"))
-	end))
-	NAlib.connect("noequip_hum", NAmanage.childAdd(h, onTool, function(child)
-		return child and child:IsA("Tool")
-	end))
+		NAlib.connect("noequip_char", NAmanage.childAdd(c, onTool, function(child)
+			return child and child:IsA("Tool")
+		end, function(inst)
+			return inst and (inst:IsA("ProximityPrompt") or inst:IsA("ClickDetector"))
+		end))
+		NAlib.connect("noequip_hum", NAmanage.childAdd(h, onTool, function(child)
+			return child and child:IsA("Tool")
+		end))
 
-	DebugNotif("Tool prevention on", 3)
-end)
+		DebugNotif("Tool prevention on", 3)
+	end,
+})
 
-cmd.add({"unpreventtools", "unnoequip", "unantiequip"}, {"unpreventtools (unnoequip,unantiequip)", "Self-explanatory"}, function()
-	NAlib.disconnect("noequip_char")
-	NAlib.disconnect("noequip_hum")
-	DebugNotif("Tool prevention off", 2)
-end)
+cmd.register({
+	name = "unpreventtools",
+	aliases = { "unnoequip", "unantiequip" },
+	description = "Self-explanatory",
+	usage = "unpreventtools (unnoequip,unantiequip)",
+	callback = function()
+		NAlib.disconnect("noequip_char")
+		NAlib.disconnect("noequip_hum")
+		DebugNotif("Tool prevention off", 2)
+	end,
+})
 
-cmd.add({"ws", "speed", "walkspeed"}, {"walkspeed <number> (speed,ws)", "Sets your WalkSpeed"}, function(...)
-	const a = {...}
-	const s = tonumber(a[2] or a[1]) or 16
-	if s then
-		_na_env.NamelessSpeed = s
-		if NAStuff.SafeSpeedMethod ~= false then
-			NAmanage.RefreshVelocityWalkSpeed()
-		else
-			NAmanage.ApplyWalkSpeed(s)
+cmd.register({
+	name = "ws",
+	aliases = { "speed", "walkspeed" },
+	description = "Sets your WalkSpeed",
+	usage = "walkspeed <number> (speed,ws)",
+	requiresArguments = true,
+	callback = function(...)
+		const a = {...}
+		const s = tonumber(a[2] or a[1]) or 16
+		if s then
+			_na_env.NamelessSpeed = s
+			if NAStuff.SafeSpeedMethod ~= false then
+				NAmanage.RefreshVelocityWalkSpeed()
+			else
+				NAmanage.ApplyWalkSpeed(s)
+			end
 		end
-	end
-end, true)
+	end,
+})
 
-cmd.add({"jp", "jumppower"}, {"jumppower <number> (jp)", "Sets your JumpPower"}, function(...)
-	const a = {...}
-	const j = tonumber(a[1]) or 50
-	const h = getHum()
-	if j and h then
-		if h.UseJumpPower then
-			h.JumpPower = j
-		else
-			h.JumpHeight = NAmanage.GetJumpHeightFromJumpPower(j) or j
+cmd.register({
+	name = "jp",
+	aliases = { "jumppower" },
+	description = "Sets your JumpPower",
+	usage = "jumppower <number> (jp)",
+	requiresArguments = true,
+	callback = function(...)
+		const a = {...}
+		const j = tonumber(a[1]) or 50
+		const h = getHum()
+		if j and h then
+			if h.UseJumpPower then
+				h.JumpPower = j
+			else
+				h.JumpHeight = NAmanage.GetJumpHeightFromJumpPower(j) or j
+			end
 		end
-	end
-end, true)
+	end,
+})
 
 NAmanage.isCoreFunc=function(fn)
 	local ok, env = pcall(getfenv, fn)
@@ -2646,73 +2950,87 @@ NAmanage.EnsureHook = function()
 	return true
 end
 
-cmd.add({ "blockremote", "blockremotes", "br" }, { "blockremote [name|path|#id]", "Choose matching remotes and block with Hooks, Signals, or Both" }, function(...)
-	const query = table.concat({ ... }, " ")
-	local openList
-	const function choose(list)
-		const function block(method, mode)
-			local count, failed, reason = 0, 0, nil
-			for i = 1, #list do
-				const ok, err = NAmanage.BlockRemote(list[i], mode, method, true)
-				if ok then count += 1 else failed += 1; reason = err end
-				if i % 16 == 0 then Wait() end
+cmd.register({
+	name = "blockremote",
+	aliases = { "blockremotes", "br" },
+	description = "Choose matching remotes and block with Hooks, Signals, or Both",
+	usage = "blockremote [name|path|#id]",
+	requiresArguments = true,
+	callback = function(...)
+		const query = table.concat({ ... }, " ")
+		local openList
+		const function choose(list)
+			const function block(method, mode)
+				local count, failed, reason = 0, 0, nil
+				for i = 1, #list do
+					const ok, err = NAmanage.BlockRemote(list[i], mode, method, true)
+					if ok then count += 1 else failed += 1; reason = err end
+					if i % 16 == 0 then Wait() end
+				end
+				DebugNotif(("Blocked %d remote(s) using %s."):format(count, method)..(failed > 0 and (" %d failed: %s"):format(failed, tostring(reason)) or ""), 4, "Remote Block")
 			end
-			DebugNotif(("Blocked %d remote(s) using %s."):format(count, method)..(failed > 0 and (" %d failed: %s"):format(failed, tostring(reason)) or ""), 4, "Remote Block")
-		end
-		const function mode(method)
-			if method == "signals" then block(method, "fakeok"); return end
-			Window({ Title = "Remote Block Response", Buttons = {
-				{ Text = "Fake Success", Callback = function() block(method, "fakeok") end },
-				{ Text = "Error", Callback = function() block(method, "error") end },
+			const function mode(method)
+				if method == "signals" then block(method, "fakeok"); return end
+				Window({ Title = "Remote Block Response", Buttons = {
+					{ Text = "Fake Success", Callback = function() block(method, "fakeok") end },
+					{ Text = "Error", Callback = function() block(method, "error") end },
+				} })
+			end
+			Window({ Title = "Remote Blocking Method", Buttons = {
+				{ Text = "Both | outgoing hooks + incoming connections", Callback = function() mode("both") end },
+				{ Text = "Hooks | outgoing calls + future subscriptions", Callback = function() mode("hooks") end },
+				{ Text = "Signals | incoming events (0.5s refresh)", Callback = function() mode("signals") end },
 			} })
 		end
-		Window({ Title = "Remote Blocking Method", Buttons = {
-			{ Text = "Both | outgoing hooks + incoming connections", Callback = function() mode("both") end },
-			{ Text = "Hooks | outgoing calls + future subscriptions", Callback = function() mode("hooks") end },
-			{ Text = "Signals | incoming events (0.5s refresh)", Callback = function() mode("signals") end },
-		} })
-	end
-	openList = function(extra)
-		const list = NAmanage.MatchRemotes(NAmanage.ScanRemotes(extra), query)
-		const buttons = {}
-		if #list > 1 then
-			buttons[#buttons + 1] = { Text = ("[ Block ALL %d matches ]"):format(#list), Callback = function() choose(list) end }
+		openList = function(extra)
+			const list = NAmanage.MatchRemotes(NAmanage.ScanRemotes(extra), query)
+			const buttons = {}
+			if #list > 1 then
+				buttons[#buttons + 1] = { Text = ("[ Block ALL %d matches ]"):format(#list), Callback = function() choose(list) end }
+			end
+			for _, remote in list do
+				buttons[#buttons + 1] = { Text = NAmanage.RemoteLabel(remote), Callback = function() choose({ remote }) end }
+			end
+			buttons[#buttons + 1] = { Text = "[ Refresh remotes ]", Callback = function() openList(extra) end }
+			if not extra and type(getinstances) == "function" then
+				buttons[#buttons + 1] = { Text = "[ Include unparented remotes ]", Callback = function() openList(true) end }
+			end
+			if #list == 0 then DebugNotif("No accessible remotes match '"..query.."'. Refresh after they load.", 4, "Remote Block") end
+			Window({ Title = "Select remote to BLOCK ("..#list.." matches)", Buttons = buttons })
 		end
-		for _, remote in list do
-			buttons[#buttons + 1] = { Text = NAmanage.RemoteLabel(remote), Callback = function() choose({ remote }) end }
-		end
-		buttons[#buttons + 1] = { Text = "[ Refresh remotes ]", Callback = function() openList(extra) end }
-		if not extra and type(getinstances) == "function" then
-			buttons[#buttons + 1] = { Text = "[ Include unparented remotes ]", Callback = function() openList(true) end }
-		end
-		if #list == 0 then DebugNotif("No accessible remotes match '"..query.."'. Refresh after they load.", 4, "Remote Block") end
-		Window({ Title = "Select remote to BLOCK ("..#list.." matches)", Buttons = buttons })
-	end
-	openList(false)
-end, true)
+		openList(false)
+	end,
+})
 
-cmd.add({ "unblockremote", "unblockremotes", "ubr" }, { "unblockremote [name|path|#id|all]", "Choose a blocked remote to restore, or unblock all" }, function(...)
-	const query = table.concat({ ... }, " "):gsub("^%s+", ""):gsub("%s+$", "")
-	NAmanage.pruneBlockedRemoteState()
-	const list = table.clone(NAStuff.BlockedRemotes)
-	if query:lower() == "all" or query == "*" then
-		for _, remote in list do NAmanage.UnblockRemote(remote, true) end
-		DebugNotif("Unblocked "..#list.." remote(s).", 3, "Remote Block")
-		return
-	end
-	const found = NAmanage.MatchRemotes(list, query)
-	if #found == 0 then DebugNotif("No blocked remotes match '"..query.."'.", 3, "Remote Block"); return end
-	if #found == 1 and query ~= "" then NAmanage.UnblockRemote(found[1]); return end
-	const buttons = {}
-	for _, remote in found do
-		buttons[#buttons + 1] = { Text = NAmanage.RemoteLabel(remote), Callback = function() NAmanage.UnblockRemote(remote) end }
-	end
-	buttons[#buttons + 1] = { Text = "[ Unblock ALL matches ]", Callback = function()
-		for _, remote in found do NAmanage.UnblockRemote(remote, true) end
-		DebugNotif("Unblocked "..#found.." remote(s).", 3, "Remote Block")
-	end }
-	Window({ Title = "Blocked Remotes", Buttons = buttons })
-end, true)
+cmd.register({
+	name = "unblockremote",
+	aliases = { "unblockremotes", "ubr" },
+	description = "Choose a blocked remote to restore, or unblock all",
+	usage = "unblockremote [name|path|#id|all]",
+	requiresArguments = true,
+	callback = function(...)
+		const query = table.concat({ ... }, " "):gsub("^%s+", ""):gsub("%s+$", "")
+		NAmanage.pruneBlockedRemoteState()
+		const list = table.clone(NAStuff.BlockedRemotes)
+		if query:lower() == "all" or query == "*" then
+			for _, remote in list do NAmanage.UnblockRemote(remote, true) end
+			DebugNotif("Unblocked "..#list.." remote(s).", 3, "Remote Block")
+			return
+		end
+		const found = NAmanage.MatchRemotes(list, query)
+		if #found == 0 then DebugNotif("No blocked remotes match '"..query.."'.", 3, "Remote Block"); return end
+		if #found == 1 and query ~= "" then NAmanage.UnblockRemote(found[1]); return end
+		const buttons = {}
+		for _, remote in found do
+			buttons[#buttons + 1] = { Text = NAmanage.RemoteLabel(remote), Callback = function() NAmanage.UnblockRemote(remote) end }
+		end
+		buttons[#buttons + 1] = { Text = "[ Unblock ALL matches ]", Callback = function()
+			for _, remote in found do NAmanage.UnblockRemote(remote, true) end
+			DebugNotif("Unblocked "..#found.." remote(s).", 3, "Remote Block")
+		end }
+		Window({ Title = "Blocked Remotes", Buttons = buttons })
+	end,
+})
 
 
 NAmanage.EnsureWalkSpeedBypassHook = function()
@@ -2771,126 +3089,176 @@ NAmanage.StopBypassSpeedLoop = function()
 	DebugNotif("LoopBypassSpeed: OFF", 2, "Bypass Speed")
 end
 
-cmd.add({"bypassspeed","bps","bypasswalkspeed","bpws"},{"bypassspeed <number> (bps,bpws)","Set WalkSpeed (bypass variant)"},function(...)
-	const a = {...}
-	const arg = tostring(a[2] or a[1] or "")
-	if arg == "" then return end
-	if Lower(arg) == "off" then
+cmd.register({
+	name = "bypassspeed",
+	aliases = { "bps", "bypasswalkspeed", "bpws" },
+	description = "Set WalkSpeed (bypass variant)",
+	usage = "bypassspeed <number> (bps,bpws)",
+	requiresArguments = true,
+	callback = function(...)
+		const a = {...}
+		const arg = tostring(a[2] or a[1] or "")
+		if arg == "" then return end
+		if Lower(arg) == "off" then
+			NAmanage.StopBypassSpeedLoop()
+			return
+		end
+		const val = tonumber(arg)
+		if not val or val <= 0 then return end
+		NAmanage.EnsureWalkSpeedBypassHook()
+		NAmanage.ApplyBypassSpeedOnce(val)
+	end,
+})
+
+cmd.register({
+	name = "loopbypassspeed",
+	aliases = { "lbps", "loopbypasswalkspeed", "lbws" },
+	description = "Loop WalkSpeed (bypass variant)",
+	usage = "loopbypassspeed <number|off> (lbps,lbws)",
+	requiresArguments = true,
+	callback = function(...)
+		const arg = tostring((...) or "")
+		if arg == "" then return end
+		if Lower(arg) == "off" then
+			NAmanage.StopBypassSpeedLoop()
+			return
+		end
+		const val = tonumber(arg)
+		if not val or val <= 0 then return end
+		NAmanage.EnsureWalkSpeedBypassHook()
+		NAmanage.StartBypassSpeedLoop(val)
+	end,
+})
+
+cmd.register({
+	name = "unloopbypassspeed",
+	aliases = { "unlbps", "unloopbypasswalkspeed", "unlbws" },
+	description = "Disable loop WalkSpeed (bypass variant)",
+	usage = "unloopbypassspeed (unlbps,unlbws)",
+	callback = function()
 		NAmanage.StopBypassSpeedLoop()
-		return
-	end
-	const val = tonumber(arg)
-	if not val or val <= 0 then return end
-	NAmanage.EnsureWalkSpeedBypassHook()
-	NAmanage.ApplyBypassSpeedOnce(val)
-end, true)
+	end,
+})
 
-cmd.add({"loopbypassspeed","lbps","loopbypasswalkspeed","lbws"},{"loopbypassspeed <number|off> (lbps,lbws)","Loop WalkSpeed (bypass variant)"},function(...)
-	const arg = tostring((...) or "")
-	if arg == "" then return end
-	if Lower(arg) == "off" then
-		NAmanage.StopBypassSpeedLoop()
-		return
-	end
-	const val = tonumber(arg)
-	if not val or val <= 0 then return end
-	NAmanage.EnsureWalkSpeedBypassHook()
-	NAmanage.StartBypassSpeedLoop(val)
-end, true)
-
-cmd.add({"unloopbypassspeed","unlbps","unloopbypasswalkspeed","unlbws"},{"unloopbypassspeed (unlbps,unlbws)","Disable loop WalkSpeed (bypass variant)"},function()
-	NAmanage.StopBypassSpeedLoop()
-end)
-
-cmd.add({"oofspam"},{"oofspam","Spams oof"},function()
-	_na_env.enabled = true
-	_na_env.speed = 100
-	const HRP = Humanoid.RootPart or getRoot(Humanoid.Parent)
-	if not Humanoid or not _na_env.enabled then
-		if Humanoid and Humanoid.Health <= 0 then
-			Humanoid:Destroy()
-		end
-		return
-	end
-	Humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
-	Humanoid.BreakJointsOnDeath = false
-	Humanoid.RequiresNeck = false
-
-	NAlib.connect("oofspam_forcerun", Services.RunService.PreSimulation:Connect(function()
-		if not Humanoid then return NAlib.disconnect("oofspam_forcerun") end
-		Humanoid:ChangeState(Enum.HumanoidStateType.Running)
-	end))
-
-	LocalPlayer.Character = nil
-	LocalPlayer.Character = Character
-	Wait(Services.Players.RespawnTime + 0.1)
-
-	NAlib.connect("oofspam_loop", Services.RunService.Heartbeat:Connect(function()
-		if not _na_env.enabled then
-			NAlib.disconnect("oofspam_loop")
+cmd.register({
+	name = "oofspam",
+	description = "Spams oof",
+	callback = function()
+		_na_env.enabled = true
+		_na_env.speed = 100
+		const HRP = Humanoid.RootPart or getRoot(Humanoid.Parent)
+		if not Humanoid or not _na_env.enabled then
+			if Humanoid and Humanoid.Health <= 0 then
+				Humanoid:Destroy()
+			end
 			return
 		end
-		Humanoid:ChangeState(Enum.HumanoidStateType.Dead)
-	end))
-end)
+		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
+		Humanoid.BreakJointsOnDeath = false
+		Humanoid.RequiresNeck = false
 
-cmd.add({"httpspy"},{"httpspy","HTTP Spy"},function()
-	NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/httpspy.lua')
-end)
+		NAlib.connect("oofspam_forcerun", Services.RunService.PreSimulation:Connect(function()
+			if not Humanoid then return NAlib.disconnect("oofspam_forcerun") end
+			Humanoid:ChangeState(Enum.HumanoidStateType.Running)
+		end))
 
-cmd.add({"keystroke"},{"keystroke","Executes a keystroke ui script"},function()
-	NAmanage.RunURL("https://system-exodus.com/scripts/misc-releases/Keystrokes.lua",true)
-end)
+		LocalPlayer.Character = nil
+		LocalPlayer.Character = Character
+		Wait(Services.Players.RespawnTime + 0.1)
 
-cmd.add({"errorchat"},{"errorchat","Makes the chat error appear when roblox chat is slow"},function()
-	for i=1,3 do
-		NAlib.LocalPlayerChat("\0","All")
-	end
-end)
-
-cmd.add({"clearerror", "noerror"}, {"clearerror", "Clears any current error or disconnected UI immediately"}, function()
-	__lt.cm("GuiService", "ClearError")
-end)
-
-cmd.add({"antierror"}, {"antierror", "Continuously blocks and clears any future error or disconnected UI"}, function()
-	NAlib.disconnect("antierror")
-	NAStuff.AntiErrorState = type(NAStuff.AntiErrorState) == "table" and NAStuff.AntiErrorState or {}
-	NAStuff.AntiErrorState.clearing = false
-	NAlib.connect("antierror", Services.GuiService.ErrorMessageChanged:Connect(function(message)
-		const st = NAStuff.AntiErrorState
-		if type(st) ~= "table" then
-			return
-		end
-		if st.clearing then
-			return
-		end
-		const msg = tostring(message or "")
-		if msg == "" then
-			local ok, current = pcall(function()
-				return Services.GuiService.ErrorMessage
-			end)
-			if not ok or tostring(current or "") == "" then
+		NAlib.connect("oofspam_loop", Services.RunService.Heartbeat:Connect(function()
+			if not _na_env.enabled then
+				NAlib.disconnect("oofspam_loop")
 				return
 			end
-		end
-		st.clearing = true
-		Spawn(function()
-			pcall(function()
-				__lt.cm("GuiService", "ClearError")
-			end)
-			st.clearing = false
-		end)
-	end))
-	DebugNotif("Anti Error is now enabled!", 2)
-end)
+			Humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+		end))
+	end,
+})
 
-cmd.add({"unantierror", "noantierror"}, {"unantierror", "Disables Anti Error"}, function()
-	NAlib.disconnect("antierror")
-	if type(NAStuff.AntiErrorState) == "table" then
+cmd.register({
+	name = "httpspy",
+	description = "HTTP Spy",
+	callback = function()
+		NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/httpspy.lua')
+	end,
+})
+
+cmd.register({
+	name = "keystroke",
+	description = "Executes a keystroke ui script",
+	callback = function()
+		NAmanage.RunURL("https://system-exodus.com/scripts/misc-releases/Keystrokes.lua",true)
+	end,
+})
+
+cmd.register({
+	name = "errorchat",
+	description = "Makes the chat error appear when roblox chat is slow",
+	callback = function()
+		for i=1,3 do
+			NAlib.LocalPlayerChat("\0","All")
+		end
+	end,
+})
+
+cmd.register({
+	name = "clearerror",
+	aliases = { "noerror" },
+	description = "Clears any current error or disconnected UI immediately",
+	callback = function()
+		__lt.cm("GuiService", "ClearError")
+	end,
+})
+
+cmd.register({
+	name = "antierror",
+	description = "Continuously blocks and clears any future error or disconnected UI",
+	callback = function()
+		NAlib.disconnect("antierror")
+		NAStuff.AntiErrorState = type(NAStuff.AntiErrorState) == "table" and NAStuff.AntiErrorState or {}
 		NAStuff.AntiErrorState.clearing = false
-	end
-	DebugNotif("Anti Error is now disabled!",2)
-end)
+		NAlib.connect("antierror", Services.GuiService.ErrorMessageChanged:Connect(function(message)
+			const st = NAStuff.AntiErrorState
+			if type(st) ~= "table" then
+				return
+			end
+			if st.clearing then
+				return
+			end
+			const msg = tostring(message or "")
+			if msg == "" then
+				local ok, current = pcall(function()
+					return Services.GuiService.ErrorMessage
+				end)
+				if not ok or tostring(current or "") == "" then
+					return
+				end
+			end
+			st.clearing = true
+			Spawn(function()
+				pcall(function()
+					__lt.cm("GuiService", "ClearError")
+				end)
+				st.clearing = false
+			end)
+		end))
+		DebugNotif("Anti Error is now enabled!", 2)
+	end,
+})
+
+cmd.register({
+	name = "unantierror",
+	aliases = { "noantierror" },
+	description = "Disables Anti Error",
+	callback = function()
+		NAlib.disconnect("antierror")
+		if type(NAStuff.AntiErrorState) == "table" then
+			NAStuff.AntiErrorState.clearing = false
+		end
+		DebugNotif("Anti Error is now disabled!",2)
+	end,
+})
 
 -- [[ Body Mods Section ]] --
 do
@@ -3904,73 +4272,105 @@ do
 	originalIO.bodyModsEnsurePlayerAppearanceHook()
 	originalIO.bodyModsEnsureSpawnConnection()
 
-	cmd.addRestricted({"\x62\x6f\x6f\x62\x73","\x62\x6f\x6f\x62\x69\x65\x73"},{"\x62\x6f\x6f\x62\x73 <size> (\x62\x6f\x6f\x62\x69\x65\x73)","\x42\x6f\x6f\x62\x73"},function(arg)
-		local value = tonumber(arg) or state[chestKey].size or 1
-		value = math.clamp(value, 1, 8)
-		originalIO[addChest](value)
-	end,true)
+	cmd.register({
+		name = "\x62\x6f\x6f\x62\x73",
+		aliases = { "\x62\x6f\x6f\x62\x69\x65\x73" },
+		description = "\x42\x6f\x6f\x62\x73",
+		usage = "\x62\x6f\x6f\x62\x73 <size> (\x62\x6f\x6f\x62\x69\x65\x73)",
+		requiresArguments = true,
+		sfwRestricted = true,
+		callback = function(arg)
+			local value = tonumber(arg) or state[chestKey].size or 1
+			value = math.clamp(value, 1, 8)
+			originalIO[addChest](value)
+		end,
+	})
 
-	cmd.addRestricted({"\x75\x6e\x62\x6f\x6f\x62\x73","\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73","\x6e\x6f\x62\x6f\x6f\x62\x73","\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73"},{"\x75\x6e\x62\x6f\x6f\x62\x73 (\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73,\x6e\x6f\x62\x6f\x6f\x62\x73,\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73)","\x42\x6f\x6f\x62\x73"},function()
-		originalIO[delChest]()
-	end)
+	cmd.register({
+		name = "\x75\x6e\x62\x6f\x6f\x62\x73",
+		aliases = { "\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73", "\x6e\x6f\x62\x6f\x6f\x62\x73", "\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73" },
+		description = "\x42\x6f\x6f\x62\x73",
+		usage = "\x75\x6e\x62\x6f\x6f\x62\x73 (\x75\x6e\x62\x6f\x6f\x62\x69\x65\x73,\x6e\x6f\x62\x6f\x6f\x62\x73,\x6e\x6f\x62\x6f\x6f\x62\x69\x65\x73)",
+		sfwRestricted = true,
+		callback = function()
+			originalIO[delChest]()
+		end,
+	})
 
-	cmd.addRestricted({"\x61\x73\x73","booty"},{"\x61\x73\x73 <size> (booty)","\x41\x73\x73"},function(arg)
-		local value = tonumber(arg) or state[hipsKey].size or 1
-		value = math.clamp(value, 1, 8)
-		originalIO[addHips](value)
-	end,true)
+	cmd.register({
+		name = "\x61\x73\x73",
+		aliases = { "booty" },
+		description = "\x41\x73\x73",
+		usage = "\x61\x73\x73 <size> (booty)",
+		requiresArguments = true,
+		sfwRestricted = true,
+		callback = function(arg)
+			local value = tonumber(arg) or state[hipsKey].size or 1
+			value = math.clamp(value, 1, 8)
+			originalIO[addHips](value)
+		end,
+	})
 
-	cmd.addRestricted({"\x75\x6e\x61\x73\x73","\x6e\x6f\x61\x73\x73"},{"\x75\x6e\x61\x73\x73 (\x6e\x6f\x61\x73\x73)","\x41\x73\x73"},function()
-		originalIO[delHips]()
-	end)
+	cmd.register({
+		name = "\x75\x6e\x61\x73\x73",
+		aliases = { "\x6e\x6f\x61\x73\x73" },
+		description = "\x41\x73\x73",
+		usage = "\x75\x6e\x61\x73\x73 (\x6e\x6f\x61\x73\x73)",
+		sfwRestricted = true,
+		callback = function()
+			originalIO[delHips]()
+		end,
+	})
 
-	cmd.addRestricted({"\x70\x65\x6e\x69\x73","pp"},{"\x70\x65\x6e\x69\x73 <length> (pp)","\x70\x65\x6e\x69\x73"},function(arg)
-		local value = tonumber(arg) or state.pp.len or 1
-		value = math.clamp(value, 0.5, 6)
-		originalIO.bodyModsApplyPP(value)
-	end,true)
+	cmd.register({
+		name = "\x70\x65\x6e\x69\x73",
+		aliases = { "pp" },
+		description = "\x70\x65\x6e\x69\x73",
+		usage = "\x70\x65\x6e\x69\x73 <length> (pp)",
+		requiresArguments = true,
+		sfwRestricted = true,
+		callback = function(arg)
+			local value = tonumber(arg) or state.pp.len or 1
+			value = math.clamp(value, 0.5, 6)
+			originalIO.bodyModsApplyPP(value)
+		end,
+	})
 
-	cmd.addRestricted({"\x75\x6e\x70\x65\x6e\x69\x73","unpp","\x6e\x6f\x70\x65\x6e\x69\x73","nopp"},{"\x75\x6e\x70\x65\x6e\x69\x73 (unpp,\x6e\x6f\x70\x65\x6e\x69\x73,nopp)","\x70\x65\x6e\x69\x73"},function()
-		originalIO.bodyModsRemovePP()
-	end)
+	cmd.register({
+		name = "\x75\x6e\x70\x65\x6e\x69\x73",
+		aliases = { "unpp", "\x6e\x6f\x70\x65\x6e\x69\x73", "nopp" },
+		description = "\x70\x65\x6e\x69\x73",
+		usage = "\x75\x6e\x70\x65\x6e\x69\x73 (unpp,\x6e\x6f\x70\x65\x6e\x69\x73,nopp)",
+		sfwRestricted = true,
+		callback = function()
+			originalIO.bodyModsRemovePP()
+		end,
+	})
 end
 
 -- [[ NPC SECTION ]] --
-cmd.add({"flingnpcs"}, {"flingnpcs", "Flings NPCs"}, function()
-	const npcs = {}
+cmd.register({
+	name = "flingnpcs",
+	description = "Flings NPCs",
+	callback = function()
+		const npcs = {}
 
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			hum.HipHeight = 1024
+		const function disappear(hum)
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcs,{hum,hum.HipHeight})
+				hum.HipHeight = 1024
+			end
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
-
-cmd.add({"npcfollow"}, {"npcfollow", "Makes NPCS follow you"}, function()
-	const npcs = {}
-
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			const rootPart = getRoot(hum.Parent)
-			const targetPos = getRoot(LocalPlayer.Character).Position
-			hum:MoveTo(targetPos)
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			disappear(hum)
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
+	end,
+})
 
-npcfollowloop = false
-cmd.add({"loopnpcfollow"}, {"loopnpcfollow", "Makes NPCS follow you in a loop"}, function()
-	npcfollowloop = true
-
-	repeat Wait(0.1)
+cmd.register({
+	name = "npcfollow",
+	description = "Makes NPCS follow you",
+	callback = function()
 		const npcs = {}
 
 		const function disappear(hum)
@@ -3984,103 +4384,163 @@ cmd.add({"loopnpcfollow"}, {"loopnpcfollow", "Makes NPCS follow you in a loop"},
 		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
 			disappear(hum)
 		end
-	until npcfollowloop == false
-end)
+	end,
+})
 
-cmd.add({"unloopnpcfollow"}, {"unloopnpcfollow", "Makes NPCS not follow you in a loop"}, function()
-	npcfollowloop = false
-end)
+npcfollowloop = false
+cmd.register({
+	name = "loopnpcfollow",
+	description = "Makes NPCS follow you in a loop",
+	callback = function()
+		npcfollowloop = true
 
-cmd.add({"sitnpcs"}, {"sitnpcs", "Makes NPCS sit"}, function()
-	const npcs = {}
+		repeat Wait(0.1)
+			const npcs = {}
 
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			const rootPart = getRoot(hum.Parent)
-			if rootPart then
-				hum.Sit = true
+			const function disappear(hum)
+				if CheckIfNPC(hum.Parent) then
+					Insert(npcs,{hum,hum.HipHeight})
+					const rootPart = getRoot(hum.Parent)
+					const targetPos = getRoot(LocalPlayer.Character).Position
+					hum:MoveTo(targetPos)
+				end
+			end
+			for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+				disappear(hum)
+			end
+		until npcfollowloop == false
+	end,
+})
+
+cmd.register({
+	name = "unloopnpcfollow",
+	description = "Makes NPCS not follow you in a loop",
+	callback = function()
+		npcfollowloop = false
+	end,
+})
+
+cmd.register({
+	name = "sitnpcs",
+	description = "Makes NPCS sit",
+	callback = function()
+		const npcs = {}
+
+		const function disappear(hum)
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcs,{hum,hum.HipHeight})
+				const rootPart = getRoot(hum.Parent)
+				if rootPart then
+					hum.Sit = true
+				end
 			end
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			disappear(hum)
+		end
+	end,
+})
 
-cmd.add({"unsitnpcs"}, {"unsitnpcs", "Makes NPCS unsit"}, function()
-	const npcs = {}
+cmd.register({
+	name = "unsitnpcs",
+	description = "Makes NPCS unsit",
+	callback = function()
+		const npcs = {}
 
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			const rootPart = getRoot(hum.Parent)
-			if rootPart then
-				hum.Sit = true
+		const function disappear(hum)
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcs,{hum,hum.HipHeight})
+				const rootPart = getRoot(hum.Parent)
+				if rootPart then
+					hum.Sit = true
+				end
 			end
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			disappear(hum)
+		end
+	end,
+})
 
-cmd.add({"killnpcs"}, {"killnpcs", "Kills NPCs"}, function()
-	const npcs = {}
+cmd.register({
+	name = "killnpcs",
+	description = "Kills NPCs",
+	callback = function()
+		const npcs = {}
 
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			const rootPart = getRoot(hum.Parent)
-			if rootPart then
-				hum.Health = 0
+		const function disappear(hum)
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcs,{hum,hum.HipHeight})
+				const rootPart = getRoot(hum.Parent)
+				if rootPart then
+					hum.Health = 0
+				end
 			end
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
-
-cmd.add({"npcwalkspeed","npcws"},{"npcwalkspeed <speed>","Sets all NPC WalkSpeed to <speed> (default 16)"},function(speedStr)
-	const speed = tonumber(speedStr) or 16
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		if CheckIfNPC(hum.Parent) then
-			const root = getRoot(hum.Parent)
-			if root then hum.WalkSpeed = speed end
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			disappear(hum)
 		end
-	end
-end,true)
+	end,
+})
 
-cmd.add({"npcjumppower","npcjp"},{"npcjumppower <power>","Sets all NPC JumpPower to <power> (default 50)"},function(powerStr)
-	const power=tonumber(powerStr) or 50
-	for _,hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		if CheckIfNPC(hum.Parent) then
-			const root=getRoot(hum.Parent)
-			if root then hum.JumpPower=power end
-		end
-	end
-end,true)
-
-cmd.add({"bringnpcs"}, {"bringnpcs [distance]", "Brings NPCs"}, function(...)
-	const args = {...}
-	const distance = NAmanage.parseBringDistance(args, 0)
-	const npcs = {}
-
-	const function disappear(hum)
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcs,{hum,hum.HipHeight})
-			const rootPart = getRoot(hum.Parent)
-			const localRoot = LocalPlayer.Character and getRoot(LocalPlayer.Character)
-			if rootPart and localRoot then
-				rootPart.CFrame = NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
+cmd.register({
+	name = "npcwalkspeed",
+	aliases = { "npcws" },
+	description = "Sets all NPC WalkSpeed to <speed> (default 16)",
+	usage = "npcwalkspeed <speed>",
+	requiresArguments = true,
+	callback = function(speedStr)
+		const speed = tonumber(speedStr) or 16
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			if CheckIfNPC(hum.Parent) then
+				const root = getRoot(hum.Parent)
+				if root then hum.WalkSpeed = speed end
 			end
 		end
-	end
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		disappear(hum)
-	end
-end)
+	end,
+})
+
+cmd.register({
+	name = "npcjumppower",
+	aliases = { "npcjp" },
+	description = "Sets all NPC JumpPower to <power> (default 50)",
+	usage = "npcjumppower <power>",
+	requiresArguments = true,
+	callback = function(powerStr)
+		const power=tonumber(powerStr) or 50
+		for _,hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			if CheckIfNPC(hum.Parent) then
+				const root=getRoot(hum.Parent)
+				if root then hum.JumpPower=power end
+			end
+		end
+	end,
+})
+
+cmd.register({
+	name = "bringnpcs",
+	description = "Brings NPCs",
+	usage = "bringnpcs [distance]",
+	callback = function(...)
+		const args = {...}
+		const distance = NAmanage.parseBringDistance(args, 0)
+		const npcs = {}
+
+		const function disappear(hum)
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcs,{hum,hum.HipHeight})
+				const rootPart = getRoot(hum.Parent)
+				const localRoot = LocalPlayer.Character and getRoot(LocalPlayer.Character)
+				if rootPart and localRoot then
+					rootPart.CFrame = NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
+				end
+			end
+		end
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			disappear(hum)
+		end
+	end,
+})
 
 npcCache = {}
 NAStuff._npcBringParts = {}
@@ -4094,70 +4554,86 @@ NAmanage.NPCBringStop = function()
 end
 NAmanage.RegisterUnloadCleanup("npc_bring_cleanup", NAmanage.NPCBringStop)
 
-cmd.add({"loopbringnpcs", "lbnpcs", "loopbnpcs", "lbringnpcs", "lbringnpc", "loopbringnpc"}, {"loopbringnpcs [distance] (lbnpcs, loopbnpcs, lbringnpcs)", "Loops NPC bringing"}, function(...)
-	const args = {...}
-	const distance = NAmanage.parseBringDistance(args, 0)
-	NAmanage.NPCBringStop()
-	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		if CheckIfNPC(hum.Parent) then
-			Insert(npcCache, hum)
-			NAStuff._npcBringParts[hum] = NAmanage.CreatePartCache(hum.Parent)
+cmd.register({
+	name = "loopbringnpcs",
+	aliases = { "lbnpcs", "loopbnpcs", "lbringnpcs", "lbringnpc", "loopbringnpc" },
+	description = "Loops NPC bringing",
+	usage = "loopbringnpcs [distance] (lbnpcs, loopbnpcs, lbringnpcs)",
+	callback = function(...)
+		const args = {...}
+		const distance = NAmanage.parseBringDistance(args, 0)
+		NAmanage.NPCBringStop()
+		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			if CheckIfNPC(hum.Parent) then
+				Insert(npcCache, hum)
+				NAStuff._npcBringParts[hum] = NAmanage.CreatePartCache(hum.Parent)
+			end
 		end
-	end
-	NAlib.connect("loopbringnpcs", Services.RunService.PreSimulation:Connect(function()
-		const char = getChar()
-		const localRoot = char and getRoot(char)
-		const cf = localRoot and NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
-		local w = 1
-		for i = 1, #npcCache do
-			const hum = npcCache[i]
-			const cache = NAStuff._npcBringParts[hum]
-			if hum and hum.Parent and hum.Health > 0 and cache and cache.root == hum.Parent
-				and hum:IsDescendantOf(Services.Workspace) then
-				npcCache[w] = hum
-				w += 1
-				const root = getRoot(hum.Parent)
-				if root and cf then root.CFrame = cf end
-				for part in cache.parts do
-					if part.Parent and part.CanCollide then part.CanCollide = false end
+		NAlib.connect("loopbringnpcs", Services.RunService.PreSimulation:Connect(function()
+			const char = getChar()
+			const localRoot = char and getRoot(char)
+			const cf = localRoot and NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
+			local w = 1
+			for i = 1, #npcCache do
+				const hum = npcCache[i]
+				const cache = NAStuff._npcBringParts[hum]
+				if hum and hum.Parent and hum.Health > 0 and cache and cache.root == hum.Parent
+					and hum:IsDescendantOf(Services.Workspace) then
+					npcCache[w] = hum
+					w += 1
+					const root = getRoot(hum.Parent)
+					if root and cf then root.CFrame = cf end
+					for part in cache.parts do
+						if part.Parent and part.CanCollide then part.CanCollide = false end
+					end
+				elseif cache then
+					cache:Disconnect()
+					NAStuff._npcBringParts[hum] = nil
 				end
-			elseif cache then
-				cache:Disconnect()
-				NAStuff._npcBringParts[hum] = nil
 			end
-		end
-		for i = w, #npcCache do npcCache[i] = nil end
-		for hum, cache in NAStuff._npcBringParts do
-			if not hum.Parent or hum.Health <= 0 or not cache.Connected then
-				cache:Disconnect()
-				NAStuff._npcBringParts[hum] = nil
+			for i = w, #npcCache do npcCache[i] = nil end
+			for hum, cache in NAStuff._npcBringParts do
+				if not hum.Parent or hum.Health <= 0 or not cache.Connected then
+					cache:Disconnect()
+					NAStuff._npcBringParts[hum] = nil
+				end
 			end
-		end
-	end))
-end)
+		end))
+	end,
+})
 
-cmd.add({"unloopbringnpcs", "unlbnpcs", "unloopbnpcs", "unlbringnpcs", "unlbringnpc", "unloopbringnpc"}, {"unloopbringnpcs (unlbnpcs, unloopbnpcs, unlbringnpcs)", "Stops NPC bring loop"}, NAmanage.NPCBringStop)
+cmd.register({
+	name = "unloopbringnpcs",
+	aliases = { "unlbnpcs", "unloopbnpcs", "unlbringnpcs", "unlbringnpc", "unloopbringnpc" },
+	description = "Stops NPC bring loop",
+	usage = "unloopbringnpcs (unlbnpcs, unloopbnpcs, unlbringnpcs)",
+	callback = NAmanage.NPCBringStop,
+})
 
-cmd.add({"gotonpcs"}, {"gotonpcs", "Teleports to each NPC"}, function()
-	const LocalPlayer = Services.Players.LocalPlayer
-	const npcs = {}
-	for _, d in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		if CheckIfNPC(d.Parent) then
-			const root = getRoot(d.Parent)
-			if root then
-				Insert(npcs, root)
+cmd.register({
+	name = "gotonpcs",
+	description = "Teleports to each NPC",
+	callback = function()
+		const LocalPlayer = Services.Players.LocalPlayer
+		const npcs = {}
+		for _, d in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			if CheckIfNPC(d.Parent) then
+				const root = getRoot(d.Parent)
+				if root then
+					Insert(npcs, root)
+				end
 			end
 		end
-	end
-	SpawnCall(function()
-		for _, npcRoot in npcs do
-			const char = LocalPlayer.Character
-			if char and getRoot(char) then
-				getRoot(char).CFrame = npcRoot.CFrame + Vector3.new(0, 3, 0)
+		SpawnCall(function()
+			for _, npcRoot in npcs do
+				const char = LocalPlayer.Character
+				if char and getRoot(char) then
+					getRoot(char).CFrame = npcRoot.CFrame + Vector3.new(0, 3, 0)
+				end
 			end
-		end
-	end)
-end)
+		end)
+	end,
+})
 
 NAStuff.NPCControl = {
 	Enabled = false,
@@ -4168,91 +4644,101 @@ NAStuff.NPCControl = {
 
 NPCControl = NAStuff.NPCControl
 
-cmd.add({"actnpc"}, {"actnpc", "Start acting like an NPC"}, function()
-	if NPCControl.Enabled then return end
-	NPCControl.Enabled = true
+cmd.register({
+	name = "actnpc",
+	description = "Start acting like an NPC",
+	callback = function()
+		if NPCControl.Enabled then return end
+		NPCControl.Enabled = true
 
-	const function moveToRandom()
-		const char = LocalPlayer.Character
-		const hum = getHum()
-		const root = getRoot(char)
-		if not (char and hum and root) then return end
+		const function moveToRandom()
+			const char = LocalPlayer.Character
+			const hum = getHum()
+			const root = getRoot(char)
+			if not (char and hum and root) then return end
 
-		const randomOffset = Vector3.new(math.random(-30, 30), 0, math.random(-30, 30))
-		const targetPos = root.Position + randomOffset
+			const randomOffset = Vector3.new(math.random(-30, 30), 0, math.random(-30, 30))
+			const targetPos = root.Position + randomOffset
 
-		NPCControl.CurrentTarget = targetPos
-		hum:MoveTo(targetPos)
+			NPCControl.CurrentTarget = targetPos
+			hum:MoveTo(targetPos)
 
-		DebugNotif("Moving to: "..Format("X: %.0f, Y: %.0f, Z: %.0f", targetPos.X, targetPos.Y, targetPos.Z), 1.5)
-	end
-
-	NPCControl.Connection = NAlib.reconnect("actnpc_loop", Services.RunService.Heartbeat:Connect(function(dt)
-		const char = LocalPlayer.Character
-		const hum = getHum()
-		const root = getRoot(char)
-		if not (char and hum and root) then return end
-
-		NPCControl.MoveCooldown=NPCControl.MoveCooldown - dt
-		NPCControl._jumpCooldown = (NPCControl._jumpCooldown or 0) - dt
-		NPCControl._moveTimeout = (NPCControl._moveTimeout or 0) + dt
-
-		if hum.Sit then
-			DebugNotif("Sitting detected — jumping to escape", 1.5)
-			hum.Sit = false
-			NAmanage.LaunchHumanoid(hum, root)
-			NPCControl._jumpCooldown = 1.5
-			return
+			DebugNotif("Moving to: "..Format("X: %.0f, Y: %.0f, Z: %.0f", targetPos.X, targetPos.Y, targetPos.Z), 1.5)
 		end
 
-		if NPCControl.CurrentTarget and (root.Position - NPCControl.CurrentTarget).Magnitude < 2 then
-			DebugNotif("Reached target", 1.5)
-			NPCControl.CurrentTarget = nil
-		end
+		NPCControl.Connection = NAlib.reconnect("actnpc_loop", Services.RunService.Heartbeat:Connect(function(dt)
+			const char = LocalPlayer.Character
+			const hum = getHum()
+			const root = getRoot(char)
+			if not (char and hum and root) then return end
 
-		if not NPCControl.CurrentTarget or NPCControl._moveTimeout > 5 then
-			if NPCControl._moveTimeout > 5 then
-				DebugNotif("Stuck — retrying new path", 1.5)
+			NPCControl.MoveCooldown=NPCControl.MoveCooldown - dt
+			NPCControl._jumpCooldown = (NPCControl._jumpCooldown or 0) - dt
+			NPCControl._moveTimeout = (NPCControl._moveTimeout or 0) + dt
+
+			if hum.Sit then
+				DebugNotif("Sitting detected — jumping to escape", 1.5)
+				hum.Sit = false
+				NAmanage.LaunchHumanoid(hum, root)
+				NPCControl._jumpCooldown = 1.5
+				return
 			end
-			if NPCControl.MoveCooldown <= 0 then
-				moveToRandom()
-				NPCControl.MoveCooldown = math.random(2, 4)
-				NPCControl._moveTimeout = 0
+
+			if NPCControl.CurrentTarget and (root.Position - NPCControl.CurrentTarget).Magnitude < 2 then
+				DebugNotif("Reached target", 1.5)
+				NPCControl.CurrentTarget = nil
 			end
-		end
 
-		const forward = root.CFrame.LookVector
-		const origin = root.Position + Vector3.new(0, 2, 0)
-		const rayParams = RaycastParams.new()
-		rayParams.FilterType = Enum.RaycastFilterType.Blacklist
-		rayParams.FilterDescendantsInstances = {char}
-		const result = Services.Workspace:Raycast(origin, forward * 3 + Vector3.new(0, -2, 0), rayParams)
-
-		if result and NPCControl._jumpCooldown <= 0 then
-			const part = result.Instance
-			const model = part:FindFirstAncestorOfClass("Model")
-			const isPlayerChar = model and __lt.cm("Players", "GetPlayerFromCharacter", model)
-
-			if part.CanCollide and not isPlayerChar then
-				if hum:GetState() == Enum.HumanoidStateType.Running then
-					DebugNotif("Obstacle detected — jumping", 1.5)
-					NAmanage.LaunchHumanoid(hum, root)
-					NPCControl._jumpCooldown = 1.5
+			if not NPCControl.CurrentTarget or NPCControl._moveTimeout > 5 then
+				if NPCControl._moveTimeout > 5 then
+					DebugNotif("Stuck — retrying new path", 1.5)
+				end
+				if NPCControl.MoveCooldown <= 0 then
+					moveToRandom()
+					NPCControl.MoveCooldown = math.random(2, 4)
+					NPCControl._moveTimeout = 0
 				end
 			end
-		end
-	end))
-end)
 
-cmd.add({"unactnpc", "stopnpc"}, {"unactnpc (stopnpc)", "Stop acting like an NPC"}, function()
-	if not NPCControl.Enabled then return end
-	NPCControl.Enabled = false
-	if NPCControl.Connection then
-		NPCControl.Connection:Disconnect()
-		NPCControl.Connection = nil
-	end
-	NAlib.disconnect("actnpc_loop")
-end)
+			const forward = root.CFrame.LookVector
+			const origin = root.Position + Vector3.new(0, 2, 0)
+			const rayParams = RaycastParams.new()
+			rayParams.FilterType = Enum.RaycastFilterType.Blacklist
+			rayParams.FilterDescendantsInstances = {char}
+			const result = Services.Workspace:Raycast(origin, forward * 3 + Vector3.new(0, -2, 0), rayParams)
+
+			if result and NPCControl._jumpCooldown <= 0 then
+				const part = result.Instance
+				const model = part:FindFirstAncestorOfClass("Model")
+				const isPlayerChar = model and __lt.cm("Players", "GetPlayerFromCharacter", model)
+
+				if part.CanCollide and not isPlayerChar then
+					if hum:GetState() == Enum.HumanoidStateType.Running then
+						DebugNotif("Obstacle detected — jumping", 1.5)
+						NAmanage.LaunchHumanoid(hum, root)
+						NPCControl._jumpCooldown = 1.5
+					end
+				end
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unactnpc",
+	aliases = { "stopnpc" },
+	description = "Stop acting like an NPC",
+	usage = "unactnpc (stopnpc)",
+	callback = function()
+		if not NPCControl.Enabled then return end
+		NPCControl.Enabled = false
+		if NPCControl.Connection then
+			NPCControl.Connection:Disconnect()
+			NPCControl.Connection = nil
+		end
+		NAlib.disconnect("actnpc_loop")
+	end,
+})
 
 NAStuff.clicktouchUI = nil
 NAStuff.clicktouchEnabled = false
@@ -4323,358 +4809,420 @@ NAmanage.ClickTouchStop = function()
 	NAStuff.clicktouchTargetTouch = nil
 end
 
-cmd.add({"clicktouch", "ctouch"}, {"clicktouch (ctouch)", "Click a TouchTransmitter part to fire a touch"}, function()
-	if typeof(firetouchinterest) ~= "function" then
-		return DoNotif("firetouchinterest not available", 3)
-	end
-	NAStuff.clicktouchEnabled = true
-	NAindex.init()
-
-	if NAStuff.clicktouchUI then NAStuff.clicktouchUI:Destroy() end
-	NAlib.disconnect("clicktouch_mouse")
-	NAlib.disconnect("clicktouch_track")
-
-	const Mouse = NAmanage.GetMouse(player)
-	NAStuff.clicktouchUI = InstanceNew("ScreenGui")
-	NAStuff.clicktouchUI.Name = "NAClickTouch"
-	pcall(function()
-		NAStuff.clicktouchUI.ResetOnSpawn = false
-	end)
-	NAgui.NaProtectUI(NAStuff.clicktouchUI)
-
-	const toggleButton = InstanceNew("TextButton")
-	toggleButton.Name = "ToggleButton"
-	toggleButton.Size = UDim2.new(0, 142, 0, 40)
-	toggleButton.Text = "ClickTouch: ON"
-	toggleButton.Position = UDim2.new(0.5, -71, 0, 54)
-	toggleButton.TextScaled = true
-	toggleButton.TextColor3 = Color3.new(1, 1, 1)
-	toggleButton.Font = Enum.Font.GothamBold
-	toggleButton.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
-	toggleButton.BackgroundTransparency = 0.18
-	toggleButton.Parent = NAStuff.clicktouchUI
-
-	const uiCorner = InstanceNew("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, 6)
-	uiCorner.Parent = toggleButton
-
-	const targetLabel = InstanceNew("TextLabel")
-	targetLabel.Name = "TargetLabel"
-	targetLabel.Size = UDim2.new(0, 300, 0, 26)
-	targetLabel.Position = UDim2.new(0.5, -150, 0, 98)
-	targetLabel.BackgroundTransparency = 1
-	targetLabel.Text = "No touch target"
-	targetLabel.TextScaled = true
-	targetLabel.TextColor3 = Color3.fromRGB(255, 235, 120)
-	targetLabel.TextStrokeTransparency = 0.25
-	targetLabel.Font = Enum.Font.GothamBold
-	targetLabel.Parent = NAStuff.clicktouchUI
-
-	local okBox, box = pcall(InstanceNew, "BoxHandleAdornment")
-	if okBox and box then
-		box.Name = "TargetBox"
-		box.Color3 = Color3.fromRGB(255, 214, 64)
-		box.Transparency = 0.35
-		box.ZIndex = 10
-		box.AlwaysOnTop = NAStuff.ClickTouchAlwaysOnTop == true
-		box.Parent = NAStuff.clicktouchUI
-	end
-
-	NAgui.draggerV2(toggleButton)
-
-	MouseButtonFix(toggleButton, function()
-		NAStuff.clicktouchEnabled = not NAStuff.clicktouchEnabled
-		toggleButton.Text = NAStuff.clicktouchEnabled and "ClickTouch: ON" or "ClickTouch: OFF"
-		if not NAStuff.clicktouchEnabled then
-			NAmanage.ClickTouchClearVisuals()
+cmd.register({
+	name = "clicktouch",
+	aliases = { "ctouch" },
+	description = "Click a TouchTransmitter part to fire a touch",
+	usage = "clicktouch (ctouch)",
+	callback = function()
+		if typeof(firetouchinterest) ~= "function" then
+			return DoNotif("firetouchinterest not available", 3)
 		end
-	end)
+		NAStuff.clicktouchEnabled = true
+		NAindex.init()
 
-	local lastScan = 0
-	NAlib.connect("clicktouch_track", Services.RunService.RenderStepped:Connect(function()
-		if not NAStuff.clicktouchEnabled then
-			return
-		end
-		const now = tick()
-		if now - lastScan < 0.04 then
-			return
-		end
-		lastScan = now
-		local part, ti = NAmanage.ClickTouchPickTarget(Mouse, { player and player.Character })
-		if part ~= NAStuff.clicktouchTargetPart or ti ~= NAStuff.clicktouchTargetTouch then
-			NAmanage.ClickTouchSetVisualTarget(part, ti)
-		end
-	end))
+		if NAStuff.clicktouchUI then NAStuff.clicktouchUI:Destroy() end
+		NAlib.disconnect("clicktouch_mouse")
+		NAlib.disconnect("clicktouch_track")
 
-	NAlib.connect("clicktouch_mouse", Mouse.Button1Down:Connect(function()
-		if not NAStuff.clicktouchEnabled then return end
-		if NAmanage.ClickTouchMouseOverPanel(Mouse) then return end
-		local part, ti = NAmanage.ClickTouchPickTarget(Mouse, { player and player.Character })
-		if part and ti then
-			NAmanage.ClickTouchSetVisualTarget(part, ti)
-			local ok, err = NAmanage.ClickTouchFire(part)
-			if ok then
-				DebugNotif("Touched "..NAmanage.ClickTouchName(ti, part), 2)
-			else
-				DoNotif(tostring(err or "Failed to fire touch"), 3)
+		const Mouse = NAmanage.GetMouse(player)
+		NAStuff.clicktouchUI = InstanceNew("ScreenGui")
+		NAStuff.clicktouchUI.Name = "NAClickTouch"
+		pcall(function()
+			NAStuff.clicktouchUI.ResetOnSpawn = false
+		end)
+		NAgui.NaProtectUI(NAStuff.clicktouchUI)
+
+		const toggleButton = InstanceNew("TextButton")
+		toggleButton.Name = "ToggleButton"
+		toggleButton.Size = UDim2.new(0, 142, 0, 40)
+		toggleButton.Text = "ClickTouch: ON"
+		toggleButton.Position = UDim2.new(0.5, -71, 0, 54)
+		toggleButton.TextScaled = true
+		toggleButton.TextColor3 = Color3.new(1, 1, 1)
+		toggleButton.Font = Enum.Font.GothamBold
+		toggleButton.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
+		toggleButton.BackgroundTransparency = 0.18
+		toggleButton.Parent = NAStuff.clicktouchUI
+
+		const uiCorner = InstanceNew("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 6)
+		uiCorner.Parent = toggleButton
+
+		const targetLabel = InstanceNew("TextLabel")
+		targetLabel.Name = "TargetLabel"
+		targetLabel.Size = UDim2.new(0, 300, 0, 26)
+		targetLabel.Position = UDim2.new(0.5, -150, 0, 98)
+		targetLabel.BackgroundTransparency = 1
+		targetLabel.Text = "No touch target"
+		targetLabel.TextScaled = true
+		targetLabel.TextColor3 = Color3.fromRGB(255, 235, 120)
+		targetLabel.TextStrokeTransparency = 0.25
+		targetLabel.Font = Enum.Font.GothamBold
+		targetLabel.Parent = NAStuff.clicktouchUI
+
+		local okBox, box = pcall(InstanceNew, "BoxHandleAdornment")
+		if okBox and box then
+			box.Name = "TargetBox"
+			box.Color3 = Color3.fromRGB(255, 214, 64)
+			box.Transparency = 0.35
+			box.ZIndex = 10
+			box.AlwaysOnTop = NAStuff.ClickTouchAlwaysOnTop == true
+			box.Parent = NAStuff.clicktouchUI
+		end
+
+		NAgui.draggerV2(toggleButton)
+
+		MouseButtonFix(toggleButton, function()
+			NAStuff.clicktouchEnabled = not NAStuff.clicktouchEnabled
+			toggleButton.Text = NAStuff.clicktouchEnabled and "ClickTouch: ON" or "ClickTouch: OFF"
+			if not NAStuff.clicktouchEnabled then
+				NAmanage.ClickTouchClearVisuals()
 			end
-		end
-	end))
-end)
+		end)
 
-cmd.add({"unclicktouch", "unctouch"}, {"unclicktouch (unctouch)", "Disable clicktouch"}, function()
-	NAmanage.ClickTouchStop()
-end)
+		local lastScan = 0
+		NAlib.connect("clicktouch_track", Services.RunService.RenderStepped:Connect(function()
+			if not NAStuff.clicktouchEnabled then
+				return
+			end
+			const now = tick()
+			if now - lastScan < 0.04 then
+				return
+			end
+			lastScan = now
+			local part, ti = NAmanage.ClickTouchPickTarget(Mouse, { player and player.Character })
+			if part ~= NAStuff.clicktouchTargetPart or ti ~= NAStuff.clicktouchTargetTouch then
+				NAmanage.ClickTouchSetVisualTarget(part, ti)
+			end
+		end))
+
+		NAlib.connect("clicktouch_mouse", Mouse.Button1Down:Connect(function()
+			if not NAStuff.clicktouchEnabled then return end
+			if NAmanage.ClickTouchMouseOverPanel(Mouse) then return end
+			local part, ti = NAmanage.ClickTouchPickTarget(Mouse, { player and player.Character })
+			if part and ti then
+				NAmanage.ClickTouchSetVisualTarget(part, ti)
+				local ok, err = NAmanage.ClickTouchFire(part)
+				if ok then
+					DebugNotif("Touched "..NAmanage.ClickTouchName(ti, part), 2)
+				else
+					DoNotif(tostring(err or "Failed to fire touch"), 3)
+				end
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unclicktouch",
+	aliases = { "unctouch" },
+	description = "Disable clicktouch",
+	usage = "unclicktouch (unctouch)",
+	callback = function()
+		NAmanage.ClickTouchStop()
+	end,
+})
 
 NAStuff.clickkillUI = nil
 NAStuff.clickkillEnabled = false
 
-cmd.add({"clickkillnpc", "cknpc"}, {"clickkillnpc (cknpc)", "Click on an NPC to kill it"}, function()
-	NAStuff.clickkillEnabled = true
+cmd.register({
+	name = "clickkillnpc",
+	aliases = { "cknpc" },
+	description = "Click on an NPC to kill it",
+	usage = "clickkillnpc (cknpc)",
+	callback = function()
+		NAStuff.clickkillEnabled = true
 
-	if NAStuff.clickkillUI then NAStuff.clickkillUI:Destroy() end
-	NAlib.disconnect("clickkill_mouse")
+		if NAStuff.clickkillUI then NAStuff.clickkillUI:Destroy() end
+		NAlib.disconnect("clickkill_mouse")
 
-	const Mouse = NAmanage.GetMouse(player)
+		const Mouse = NAmanage.GetMouse(player)
 
-	NAStuff.clickkillUI = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(NAStuff.clickkillUI)
+		NAStuff.clickkillUI = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(NAStuff.clickkillUI)
 
-	const toggleButton = InstanceNew("TextButton")
-	toggleButton.Size = UDim2.new(0, 120, 0, 40)
-	toggleButton.Text = "ClickKill: ON"
-	toggleButton.Position = UDim2.new(0.5, -60, 0, 10)
-	toggleButton.TextScaled = 16
-	toggleButton.TextColor3 = Color3.new(1, 1, 1)
-	toggleButton.Font = Enum.Font.GothamBold
-	toggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-	toggleButton.BackgroundTransparency = 0.2
-	toggleButton.Parent = NAStuff.clickkillUI
+		const toggleButton = InstanceNew("TextButton")
+		toggleButton.Size = UDim2.new(0, 120, 0, 40)
+		toggleButton.Text = "ClickKill: ON"
+		toggleButton.Position = UDim2.new(0.5, -60, 0, 10)
+		toggleButton.TextScaled = 16
+		toggleButton.TextColor3 = Color3.new(1, 1, 1)
+		toggleButton.Font = Enum.Font.GothamBold
+		toggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		toggleButton.BackgroundTransparency = 0.2
+		toggleButton.Parent = NAStuff.clickkillUI
 
-	const uiCorner = InstanceNew("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, 6)
-	uiCorner.Parent = toggleButton
+		const uiCorner = InstanceNew("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 6)
+		uiCorner.Parent = toggleButton
 
-	NAgui.draggerV2(toggleButton)
+		NAgui.draggerV2(toggleButton)
 
-	MouseButtonFix(toggleButton, function()
-		NAStuff.clickkillEnabled = not NAStuff.clickkillEnabled
-		toggleButton.Text = NAStuff.clickkillEnabled and "ClickKill: ON" or "ClickKill: OFF"
-	end)
+		MouseButtonFix(toggleButton, function()
+			NAStuff.clickkillEnabled = not NAStuff.clickkillEnabled
+			toggleButton.Text = NAStuff.clickkillEnabled and "ClickKill: ON" or "ClickKill: OFF"
+		end)
 
-	NAlib.connect("clickkill_mouse", Mouse.Button1Down:Connect(function()
-		if not NAStuff.clickkillEnabled then return end
+		NAlib.connect("clickkill_mouse", Mouse.Button1Down:Connect(function()
+			if not NAStuff.clickkillEnabled then return end
 
-		const Target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
-		const Character = NAmanage.ResolveHumanoidModelFromPart(Target)
-		if Character and CheckIfNPC(Character) then
-			const Humanoid = getPlrHum(Character)
-			if Humanoid then
-				Humanoid.Health = 0
+			const Target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
+			const Character = NAmanage.ResolveHumanoidModelFromPart(Target)
+			if Character and CheckIfNPC(Character) then
+				const Humanoid = getPlrHum(Character)
+				if Humanoid then
+					Humanoid.Health = 0
+				end
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unclickkillnpc",
+	aliases = { "uncknpc" },
+	description = "Disable clickkillnpc",
+	usage = "unclickkillnpc (uncknpc)",
+	callback = function()
+		NAStuff.clickkillEnabled = false
+		if NAStuff.clickkillUI then NAStuff.clickkillUI:Destroy() end
+		NAlib.disconnect("clickkill_mouse")
+	end,
+})
+
+cmd.register({
+	name = "voidnpcs",
+	aliases = { "vnpcs" },
+	description = "Teleports NPC's to void",
+	usage = "voidnpcs (vnpcs)",
+	callback = function()
+		for _, d in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+			if CheckIfNPC(d.Parent) then
+				const root = getPlrHum(d.Parent)
+				if root then
+					root.HipHeight = math.huge
+				end
 			end
 		end
-	end))
-end)
-
-cmd.add({"unclickkillnpc", "uncknpc"}, {"unclickkillnpc (uncknpc)", "Disable clickkillnpc"}, function()
-	NAStuff.clickkillEnabled = false
-	if NAStuff.clickkillUI then NAStuff.clickkillUI:Destroy() end
-	NAlib.disconnect("clickkill_mouse")
-end)
-
-cmd.add({"voidnpcs", "vnpcs"}, {"voidnpcs (vnpcs)", "Teleports NPC's to void"}, function()
-	for _, d in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-		if CheckIfNPC(d.Parent) then
-			const root = getPlrHum(d.Parent)
-			if root then
-				root.HipHeight = math.huge
-			end
-		end
-	end
-end)
+	end,
+})
 
 clickVoidUI = nil
 clickVoidEnabled = false
 
-cmd.add({"clickvoidnpc", "cvnpc"}, {"clickvoidnpc (cvnpc)", "Click to void NPCs"}, function()
-	clickVoidEnabled = true
+cmd.register({
+	name = "clickvoidnpc",
+	aliases = { "cvnpc" },
+	description = "Click to void NPCs",
+	usage = "clickvoidnpc (cvnpc)",
+	callback = function()
+		clickVoidEnabled = true
 
-	if clickVoidUI then clickVoidUI:Destroy() end
-	NAlib.disconnect("clickvoid_mouse")
+		if clickVoidUI then clickVoidUI:Destroy() end
+		NAlib.disconnect("clickvoid_mouse")
 
-	clickVoidUI = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(clickVoidUI)
+		clickVoidUI = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(clickVoidUI)
 
-	const button = InstanceNew("TextButton")
-	button.Size = UDim2.new(0, 120, 0, 40)
-	button.Text = "ClickVoid: ON"
-	button.Position = UDim2.new(0.5, -60, 0, 10)
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Font = Enum.Font.GothamBold
-	button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-	button.BackgroundTransparency = 0.2
-	button.Parent = clickVoidUI
+		const button = InstanceNew("TextButton")
+		button.Size = UDim2.new(0, 120, 0, 40)
+		button.Text = "ClickVoid: ON"
+		button.Position = UDim2.new(0.5, -60, 0, 10)
+		button.TextScaled = true
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Font = Enum.Font.GothamBold
+		button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		button.BackgroundTransparency = 0.2
+		button.Parent = clickVoidUI
 
-	const corner = InstanceNew("UICorner", button)
-	corner.CornerRadius = UDim.new(0, 6)
-	NAgui.draggerV2(button)
+		const corner = InstanceNew("UICorner", button)
+		corner.CornerRadius = UDim.new(0, 6)
+		NAgui.draggerV2(button)
 
-	MouseButtonFix(button, function()
-		clickVoidEnabled = not clickVoidEnabled
-		button.Text = clickVoidEnabled and "ClickVoid: ON" or "ClickVoid: OFF"
-	end)
+		MouseButtonFix(button, function()
+			clickVoidEnabled = not clickVoidEnabled
+			button.Text = clickVoidEnabled and "ClickVoid: ON" or "ClickVoid: OFF"
+		end)
 
-	const mouse = NAmanage.GetMouse(player)
-	NAlib.connect("clickvoid_mouse", mouse.Button1Down:Connect(function()
-		if not clickVoidEnabled then return end
+		const mouse = NAmanage.GetMouse(player)
+		NAlib.connect("clickvoid_mouse", mouse.Button1Down:Connect(function()
+			if not clickVoidEnabled then return end
 
-		const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
-		const character = NAmanage.ResolveHumanoidModelFromPart(target)
-		if character and CheckIfNPC(character) then
-			const root = getPlrHum(character)
-			if root then
-				root.HipHeight = math.huge
+			const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+			const character = NAmanage.ResolveHumanoidModelFromPart(target)
+			if character and CheckIfNPC(character) then
+				const root = getPlrHum(character)
+				if root then
+					root.HipHeight = math.huge
+				end
 			end
-		end
-	end))
-end)
+		end))
+	end,
+})
 
-cmd.add({"unclickvoidnpc", "uncvnpc"}, {"unclickvoidnpc (uncvnpc)","Disable click-void"}, function()
-	clickVoidEnabled = false
-	if clickVoidUI then clickVoidUI:Destroy() end
-	NAlib.disconnect("clickvoid_mouse")
-end)
+cmd.register({
+	name = "unclickvoidnpc",
+	aliases = { "uncvnpc" },
+	description = "Disable click-void",
+	usage = "unclickvoidnpc (uncvnpc)",
+	callback = function()
+		clickVoidEnabled = false
+		if clickVoidUI then clickVoidUI:Destroy() end
+		NAlib.disconnect("clickvoid_mouse")
+	end,
+})
 
 clickSpeedUI,clickSpeedEnabled=nil,false
 
-cmd.add({"clicknpcws","cnpcws"},{"clicknpcws","Click on an NPC to set its WalkSpeed"},function()
-	clickSpeedEnabled=true
-	if clickSpeedUI then clickSpeedUI:Destroy() end
-	NAlib.disconnect("clickspeed_mouse")
-	const player=Services.Players.LocalPlayer
-	const mouse=NAmanage.GetMouse(player)
-	clickSpeedUI=InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(clickSpeedUI)
-	const btn=InstanceNew("TextButton")
-	btn.Size=UDim2.new(0,120,0,40)
-	btn.Position=UDim2.new(0.5,-130,0,10)
-	btn.Text="SetSpeed: ON"
-	btn.TextSize=16
-	btn.TextColor3=Color3.new(1,1,1)
-	btn.Font=Enum.Font.GothamBold
-	btn.BackgroundColor3=Color3.fromRGB(40,40,40)
-	btn.BackgroundTransparency=0.2
-	btn.Parent=clickSpeedUI
-	const cor1=InstanceNew("UICorner")
-	cor1.CornerRadius=UDim.new(0, 6)
-	cor1.Parent=btn
-	NAgui.draggerV2(btn)
-	const tb=InstanceNew("TextBox")
-	tb.Size=UDim2.new(0,120,0,40)
-	tb.Position=UDim2.new(0.5,10,0,10)
-	tb.Text="16"
-	tb.PlaceholderText="Speed"
-	tb.TextSize=16
-	tb.TextColor3=Color3.new(1,1,1)
-	tb.Font=Enum.Font.Gotham
-	tb.BackgroundColor3=Color3.fromRGB(50,50,50)
-	tb.BackgroundTransparency=0.2
-	tb.Parent=clickSpeedUI
-	const cor2=InstanceNew("UICorner")
-	cor2.CornerRadius=UDim.new(0, 6)
-	cor2.Parent=tb
-	NAgui.draggerV2(tb)
-	local speedNumber=16
-	tb.FocusLost:Connect(function(enterPressed)
-		const n=tonumber(tb.Text)
-		if n then speedNumber=n else tb.Text=tostring(speedNumber) end
-	end)
-	MouseButtonFix(btn,function()
-		clickSpeedEnabled=not clickSpeedEnabled
-		btn.Text=clickSpeedEnabled and "SetSpeed: ON" or "SetSpeed: OFF"
-	end)
-	NAlib.connect("clickspeed_mouse",mouse.Button1Down:Connect(function()
-		if not clickSpeedEnabled then return end
-		const hit=NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
-		const character=NAmanage.ResolveHumanoidModelFromPart(hit)
-		if character and CheckIfNPC(character) then
-			const hum=getPlrHum(character)
-			if hum then hum.WalkSpeed=speedNumber end
-		end
-	end))
-end)
+cmd.register({
+	name = "clicknpcws",
+	aliases = { "cnpcws" },
+	description = "Click on an NPC to set its WalkSpeed",
+	callback = function()
+		clickSpeedEnabled=true
+		if clickSpeedUI then clickSpeedUI:Destroy() end
+		NAlib.disconnect("clickspeed_mouse")
+		const player=Services.Players.LocalPlayer
+		const mouse=NAmanage.GetMouse(player)
+		clickSpeedUI=InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(clickSpeedUI)
+		const btn=InstanceNew("TextButton")
+		btn.Size=UDim2.new(0,120,0,40)
+		btn.Position=UDim2.new(0.5,-130,0,10)
+		btn.Text="SetSpeed: ON"
+		btn.TextSize=16
+		btn.TextColor3=Color3.new(1,1,1)
+		btn.Font=Enum.Font.GothamBold
+		btn.BackgroundColor3=Color3.fromRGB(40,40,40)
+		btn.BackgroundTransparency=0.2
+		btn.Parent=clickSpeedUI
+		const cor1=InstanceNew("UICorner")
+		cor1.CornerRadius=UDim.new(0, 6)
+		cor1.Parent=btn
+		NAgui.draggerV2(btn)
+		const tb=InstanceNew("TextBox")
+		tb.Size=UDim2.new(0,120,0,40)
+		tb.Position=UDim2.new(0.5,10,0,10)
+		tb.Text="16"
+		tb.PlaceholderText="Speed"
+		tb.TextSize=16
+		tb.TextColor3=Color3.new(1,1,1)
+		tb.Font=Enum.Font.Gotham
+		tb.BackgroundColor3=Color3.fromRGB(50,50,50)
+		tb.BackgroundTransparency=0.2
+		tb.Parent=clickSpeedUI
+		const cor2=InstanceNew("UICorner")
+		cor2.CornerRadius=UDim.new(0, 6)
+		cor2.Parent=tb
+		NAgui.draggerV2(tb)
+		local speedNumber=16
+		tb.FocusLost:Connect(function(enterPressed)
+			const n=tonumber(tb.Text)
+			if n then speedNumber=n else tb.Text=tostring(speedNumber) end
+		end)
+		MouseButtonFix(btn,function()
+			clickSpeedEnabled=not clickSpeedEnabled
+			btn.Text=clickSpeedEnabled and "SetSpeed: ON" or "SetSpeed: OFF"
+		end)
+		NAlib.connect("clickspeed_mouse",mouse.Button1Down:Connect(function()
+			if not clickSpeedEnabled then return end
+			const hit=NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+			const character=NAmanage.ResolveHumanoidModelFromPart(hit)
+			if character and CheckIfNPC(character) then
+				const hum=getPlrHum(character)
+				if hum then hum.WalkSpeed=speedNumber end
+			end
+		end))
+	end,
+})
 
-cmd.add({"unclicknpcws","uncnpcws"},{"unclicknpcws","Disable clicknpcws"},function()
-	clickSpeedEnabled=false
-	if clickSpeedUI then clickSpeedUI:Destroy() end
-	NAlib.disconnect("clickspeed_mouse")
-end)
+cmd.register({
+	name = "unclicknpcws",
+	aliases = { "uncnpcws" },
+	description = "Disable clicknpcws",
+	callback = function()
+		clickSpeedEnabled=false
+		if clickSpeedUI then clickSpeedUI:Destroy() end
+		NAlib.disconnect("clickspeed_mouse")
+	end,
+})
 
 clickJumpUI,clickJumpEnabled=nil,false
 
-cmd.add({"clicknpcjp","cnpcjp"},{"clicknpcjp","Click on an NPC to set its JumpPower"},function()
-	clickJumpEnabled=true
-	if clickJumpUI then clickJumpUI:Destroy() end
-	NAlib.disconnect("clickjump_mouse")
-	const player=Services.Players.LocalPlayer
-	const mouse=NAmanage.GetMouse(player)
-	clickJumpUI=InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(clickJumpUI)
-	const btn=InstanceNew("TextButton")
-	btn.Size=UDim2.new(0,120,0,40)
-	btn.Position=UDim2.new(0.5,-130,0,10)
-	btn.Text="SetJump: ON"
-	btn.TextSize=16
-	btn.TextColor3=Color3.new(1,1,1)
-	btn.Font=Enum.Font.GothamBold
-	btn.BackgroundColor3=Color3.fromRGB(40,40,40)
-	btn.BackgroundTransparency=0.2
-	btn.Parent=clickJumpUI
-	const cor1=InstanceNew("UICorner")
-	cor1.CornerRadius=UDim.new(0, 6)
-	cor1.Parent=btn
-	NAgui.draggerV2(btn)
-	const tb=InstanceNew("TextBox")
-	tb.Size=UDim2.new(0,120,0,40)
-	tb.Position=UDim2.new(0.5,10,0,10)
-	tb.Text="50"
-	tb.PlaceholderText="JumpPower"
-	tb.TextSize=16
-	tb.TextColor3=Color3.new(1,1,1)
-	tb.Font=Enum.Font.Gotham
-	tb.BackgroundColor3=Color3.fromRGB(50,50,50)
-	tb.BackgroundTransparency=0.2
-	tb.Parent=clickJumpUI
-	const cor2=InstanceNew("UICorner")
-	cor2.CornerRadius=UDim.new(0, 6)
-	cor2.Parent=tb
-	NAgui.draggerV2(tb)
-	local jumpPowerNumber=50
-	tb.FocusLost:Connect(function(enterPressed)
-		const n=tonumber(tb.Text)
-		if n then jumpPowerNumber=n else tb.Text=tostring(jumpPowerNumber) end
-	end)
-	MouseButtonFix(btn,function()
-		clickJumpEnabled=not clickJumpEnabled
-		btn.Text=clickJumpEnabled and "SetJump: ON" or "SetJump: OFF"
-	end)
-	NAlib.connect("clickjump_mouse",mouse.Button1Down:Connect(function()
-		if not clickJumpEnabled then return end
-		const hit=NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
-		const character=NAmanage.ResolveHumanoidModelFromPart(hit)
-		if character and CheckIfNPC(character) then
-			const hum=getPlrHum(character)
-			if hum then hum.JumpPower=jumpPowerNumber end
-		end
-	end))
-end)
+cmd.register({
+	name = "clicknpcjp",
+	aliases = { "cnpcjp" },
+	description = "Click on an NPC to set its JumpPower",
+	callback = function()
+		clickJumpEnabled=true
+		if clickJumpUI then clickJumpUI:Destroy() end
+		NAlib.disconnect("clickjump_mouse")
+		const player=Services.Players.LocalPlayer
+		const mouse=NAmanage.GetMouse(player)
+		clickJumpUI=InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(clickJumpUI)
+		const btn=InstanceNew("TextButton")
+		btn.Size=UDim2.new(0,120,0,40)
+		btn.Position=UDim2.new(0.5,-130,0,10)
+		btn.Text="SetJump: ON"
+		btn.TextSize=16
+		btn.TextColor3=Color3.new(1,1,1)
+		btn.Font=Enum.Font.GothamBold
+		btn.BackgroundColor3=Color3.fromRGB(40,40,40)
+		btn.BackgroundTransparency=0.2
+		btn.Parent=clickJumpUI
+		const cor1=InstanceNew("UICorner")
+		cor1.CornerRadius=UDim.new(0, 6)
+		cor1.Parent=btn
+		NAgui.draggerV2(btn)
+		const tb=InstanceNew("TextBox")
+		tb.Size=UDim2.new(0,120,0,40)
+		tb.Position=UDim2.new(0.5,10,0,10)
+		tb.Text="50"
+		tb.PlaceholderText="JumpPower"
+		tb.TextSize=16
+		tb.TextColor3=Color3.new(1,1,1)
+		tb.Font=Enum.Font.Gotham
+		tb.BackgroundColor3=Color3.fromRGB(50,50,50)
+		tb.BackgroundTransparency=0.2
+		tb.Parent=clickJumpUI
+		const cor2=InstanceNew("UICorner")
+		cor2.CornerRadius=UDim.new(0, 6)
+		cor2.Parent=tb
+		NAgui.draggerV2(tb)
+		local jumpPowerNumber=50
+		tb.FocusLost:Connect(function(enterPressed)
+			const n=tonumber(tb.Text)
+			if n then jumpPowerNumber=n else tb.Text=tostring(jumpPowerNumber) end
+		end)
+		MouseButtonFix(btn,function()
+			clickJumpEnabled=not clickJumpEnabled
+			btn.Text=clickJumpEnabled and "SetJump: ON" or "SetJump: OFF"
+		end)
+		NAlib.connect("clickjump_mouse",mouse.Button1Down:Connect(function()
+			if not clickJumpEnabled then return end
+			const hit=NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+			const character=NAmanage.ResolveHumanoidModelFromPart(hit)
+			if character and CheckIfNPC(character) then
+				const hum=getPlrHum(character)
+				if hum then hum.JumpPower=jumpPowerNumber end
+			end
+		end))
+	end,
+})
 
-cmd.add({"unclicknpcjp","uncnpcjp"},{"unclicknpcjp","Disable clicknpcjp"},function()
-	clickJumpEnabled=false
-	if clickJumpUI then clickJumpUI:Destroy() end
-	NAlib.disconnect("clickjump_mouse")
-end)
+cmd.register({
+	name = "unclicknpcjp",
+	aliases = { "uncnpcjp" },
+	description = "Disable clicknpcjp",
+	callback = function()
+		clickJumpEnabled=false
+		if clickJumpUI then clickJumpUI:Destroy() end
+		NAlib.disconnect("clickjump_mouse")
+	end,
+})
 
 --[[ FUNCTIONALITY ]]--
 NAlib.connect("local_player_chatted", LocalPlayer.Chatted:Connect(function(str)

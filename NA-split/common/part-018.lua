@@ -434,259 +434,359 @@ NAmanage.ItemESPDisable = NAmanage.ItemESPDisable or function()
 	DebugNotif("Item ESP disabled.", 2)
 end
 
-cmd.add({"touchesp","tesp"},{"touchesp"},function()
-	NAmanage.EnableEsp("TouchTransmitter", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Touch", Color3.fromRGB(255,0,0))
-	end, NAStuff.touchESPList)
-end)
+cmd.register({
+	name = "touchesp",
+	aliases = { "tesp" },
+	callback = function()
+		NAmanage.EnableEsp("TouchTransmitter", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Touch", Color3.fromRGB(255,0,0))
+		end, NAStuff.touchESPList)
+	end,
+})
 
-cmd.add({"untouchesp","untesp"},{"untouchesp"},function()
-	NAmanage.DisableEsp("TouchTransmitter", NAStuff.touchESPList)
-end)
+cmd.register({
+	name = "untouchesp",
+	aliases = { "untesp" },
+	callback = function()
+		NAmanage.DisableEsp("TouchTransmitter", NAStuff.touchESPList)
+	end,
+})
 
-cmd.add({"proximityesp","prxesp","proxiesp"},{"proximityesp"},function()
-	NAmanage.EnableEsp("ProximityPrompt", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Proximity", Color3.fromRGB(0,0,255))
-	end, NAStuff.proximityESPList)
-end)
+cmd.register({
+	name = "proximityesp",
+	aliases = { "prxesp", "proxiesp" },
+	callback = function()
+		NAmanage.EnableEsp("ProximityPrompt", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Proximity", Color3.fromRGB(0,0,255))
+		end, NAStuff.proximityESPList)
+	end,
+})
 
-cmd.add({"unproximityesp","unprxesp","unproxiesp"},{"unproximityesp"},function()
-	NAmanage.DisableEsp("ProximityPrompt", NAStuff.proximityESPList)
-end)
+cmd.register({
+	name = "unproximityesp",
+	aliases = { "unprxesp", "unproxiesp" },
+	callback = function()
+		NAmanage.DisableEsp("ProximityPrompt", NAStuff.proximityESPList)
+	end,
+})
 
-cmd.add({"clickesp","cesp"},{"clickesp"},function()
-	NAmanage.EnableEsp("ClickDetector", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Click", Color3.fromRGB(255,165,0))
-	end, NAStuff.clickESPList)
-end)
+cmd.register({
+	name = "clickesp",
+	aliases = { "cesp" },
+	callback = function()
+		NAmanage.EnableEsp("ClickDetector", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Click", Color3.fromRGB(255,165,0))
+		end, NAStuff.clickESPList)
+	end,
+})
 
-cmd.add({"unclickesp","uncesp"},{"unclickesp"},function()
-	NAmanage.DisableEsp("ClickDetector", NAStuff.clickESPList)
-end)
+cmd.register({
+	name = "unclickesp",
+	aliases = { "uncesp" },
+	callback = function()
+		NAmanage.DisableEsp("ClickDetector", NAStuff.clickESPList)
+	end,
+})
 
-cmd.add({"itemesp", "toolesp", "iesp"}, {"itemesp", "Highlight dropped in-game tools/items"}, function()
-	NAmanage.ItemESPEnable()
-end)
+cmd.register({
+	name = "itemesp",
+	aliases = { "toolesp", "iesp" },
+	description = "Highlight dropped in-game tools/items",
+	callback = function()
+		NAmanage.ItemESPEnable()
+	end,
+})
 
-cmd.add({"unitemesp", "untoolesp", "uniesp"}, {"unitemesp", "Disable dropped item ESP"}, function()
-	NAmanage.ItemESPDisable()
-end)
+cmd.register({
+	name = "unitemesp",
+	aliases = { "untoolesp", "uniesp" },
+	description = "Disable dropped item ESP",
+	callback = function()
+		NAmanage.ItemESPDisable()
+	end,
+})
 
-cmd.add({"sitesp","ssp"},{"sitesp"},function()
-	NAmanage.EnableEsp("Seat", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Seat", Color3.fromRGB(0,255,0))
-	end, NAStuff.siteESPList)
-end)
+cmd.register({
+	name = "sitesp",
+	aliases = { "ssp" },
+	callback = function()
+		NAmanage.EnableEsp("Seat", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Seat", Color3.fromRGB(0,255,0))
+		end, NAStuff.siteESPList)
+	end,
+})
 
-cmd.add({"unsitesp","unssp"},{"unsitesp"},function()
-	NAmanage.DisableEsp("Seat", NAStuff.siteESPList)
-end)
+cmd.register({
+	name = "unsitesp",
+	aliases = { "unssp" },
+	callback = function()
+		NAmanage.DisableEsp("Seat", NAStuff.siteESPList)
+	end,
+})
 
-cmd.add({"vehiclesitesp","vsitesp","vsp"},{"vehiclesitesp"},function()
-	NAmanage.EnableEsp("VehicleSeat", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_VehicleSeat", Color3.fromRGB(255,0,255))
-	end, NAStuff.vehicleSiteESPList)
-end)
+cmd.register({
+	name = "vehiclesitesp",
+	aliases = { "vsitesp", "vsp" },
+	callback = function()
+		NAmanage.EnableEsp("VehicleSeat", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_VehicleSeat", Color3.fromRGB(255,0,255))
+		end, NAStuff.vehicleSiteESPList)
+	end,
+})
 
-cmd.add({"unvehiclesitesp","unvsitesp","unvsp"},{"unvehiclesitesp"},function()
-	NAmanage.DisableEsp("VehicleSeat", NAStuff.vehicleSiteESPList)
-end)
+cmd.register({
+	name = "unvehiclesitesp",
+	aliases = { "unvsitesp", "unvsp" },
+	callback = function()
+		NAmanage.DisableEsp("VehicleSeat", NAStuff.vehicleSiteESPList)
+	end,
+})
 
-cmd.add({"pesp","esppart","partesp"},{"pesp {partname}"},function(...)
-	const name = Concat({...}," ")
-	if name=="" then
-		NAmanage.DisableNameEsp("exact")
-	else
-		NAmanage.EnableNameEsp("exact", nil, name)
-	end
-end,true)
-
-cmd.add({"unpesp","unesppart","unpartesp"},{"unpesp [name|All]","Remove exact-name part ESP by name or All"},function(...)
-	const mode = "exact"
-	const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
-	const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
-	const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
-	if type(terms) ~= "table" or #terms == 0 then
-		DoNotif("No exact-name ESP terms are active.", 2)
-		return
-	end
-
-	const filter = Lower(Concat({...}," "))
-
-	const function removeAll()
-		NAmanage.DisableNameEsp(mode)
-		DoNotif("Cleared all exact-name part ESP.", 2)
-	end
-
-	const function removeByTerm(term)
-		for i = #terms, 1, -1 do
-			if terms[i] == term then
-				table.remove(terms, i)
-			end
+cmd.register({
+	name = "pesp",
+	aliases = { "esppart", "partesp" },
+	usage = "pesp {partname}",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}," ")
+		if name=="" then
+			NAmanage.DisableNameEsp("exact")
+		else
+			NAmanage.EnableNameEsp("exact", nil, name)
 		end
-		local i = #parts
-		while i >= 1 do
-			const p = parts[i]
-			if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
-				NAmanage.RemoveEspFromPart(p)
-				const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
-				if not removed then
-					i -= 1
-				end
-			else
-				i -= 1
-			end
-		end
-		DoNotif("Removed exact-name ESP for '"..term.."'.", 2)
-	end
+	end,
+})
 
-	if filter ~= "" then
-		if filter == "all" then
-			removeAll()
+cmd.register({
+	name = "unpesp",
+	aliases = { "unesppart", "unpartesp" },
+	description = "Remove exact-name part ESP by name or All",
+	usage = "unpesp [name|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const mode = "exact"
+		const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
+		const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
+		const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
+		if type(terms) ~= "table" or #terms == 0 then
+			DoNotif("No exact-name ESP terms are active.", 2)
 			return
 		end
-		local picked = nil
-		for _, t in terms do
-			if t == filter then picked = t break end
+
+		const filter = Lower(Concat({...}," "))
+
+		const function removeAll()
+			NAmanage.DisableNameEsp(mode)
+			DoNotif("Cleared all exact-name part ESP.", 2)
 		end
-		if not picked then
-			for _, t in terms do
-				if Match(t, filter) then picked = t break end
+
+		const function removeByTerm(term)
+			for i = #terms, 1, -1 do
+				if terms[i] == term then
+					table.remove(terms, i)
+				end
 			end
-		end
-		if picked then
-			removeByTerm(picked)
-		else
-			DoNotif("No matching exact-name ESP term for: "..filter, 3)
-		end
-		return
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Remove Exact Part ESP",
-		Description = "Select a term to stop tracking (future spawns included).",
-		Buttons = buttons
-	})
-end,true)
-
-cmd.add({"pespfind","partespfind","esppartfind"},{"pespfind {partname}"},function(...)
-	const name = Concat({...}," ")
-	if name=="" then
-		NAmanage.DisableNameEsp("partial")
-	else
-		NAmanage.EnableNameEsp("partial", nil, name)
-	end
-end,true)
-
-cmd.add({"unpespfind","unpartespfind","unesppartfind"},{"unpespfind [name|All]","Remove partial-name part ESP by name or All"},function(...)
-	const mode = "partial"
-	const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
-	const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
-	const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
-	if type(terms) ~= "table" or #terms == 0 then
-		DoNotif("No partial-name ESP terms are active.", 2)
-		return
-	end
-
-	const filter = Lower(Concat({...}," "))
-
-	const function removeAll()
-		NAmanage.DisableNameEsp(mode)
-		DoNotif("Cleared all partial-name part ESP.", 2)
-	end
-
-	const function removeByTerm(term)
-		for i = #terms, 1, -1 do
-			if terms[i] == term then
-				table.remove(terms, i)
-			end
-		end
-		local i = #parts
-		while i >= 1 do
-			const p = parts[i]
-			if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
-				NAmanage.RemoveEspFromPart(p)
-				const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
-				if not removed then
+			local i = #parts
+			while i >= 1 do
+				const p = parts[i]
+				if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
+					NAmanage.RemoveEspFromPart(p)
+					const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
+					if not removed then
+						i -= 1
+					end
+				else
 					i -= 1
 				end
-			else
-				i -= 1
 			end
+			DoNotif("Removed exact-name ESP for '"..term.."'.", 2)
 		end
-		DoNotif("Removed partial-name ESP for '"..term.."'.", 2)
-	end
 
-	if filter ~= "" then
-		if filter == "all" then
-			removeAll()
+		if filter ~= "" then
+			if filter == "all" then
+				removeAll()
+				return
+			end
+			local picked = nil
+			for _, t in terms do
+				if t == filter then picked = t break end
+			end
+			if not picked then
+				for _, t in terms do
+					if Match(t, filter) then picked = t break end
+				end
+			end
+			if picked then
+				removeByTerm(picked)
+			else
+				DoNotif("No matching exact-name ESP term for: "..filter, 3)
+			end
 			return
 		end
-		local picked = nil
+
+		const buttons = {}
+		Insert(buttons, { Text = "All", Callback = removeAll })
 		for _, t in terms do
-			if t == filter then picked = t break end
+			Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
 		end
-		if not picked then
-			for _, t in terms do
-				if Match(t, filter) then picked = t break end
-			end
-		end
-		if picked then
-			removeByTerm(picked)
+
+		Window({
+			Title = "Remove Exact Part ESP",
+			Description = "Select a term to stop tracking (future spawns included).",
+			Buttons = buttons
+		})
+	end,
+})
+
+cmd.register({
+	name = "pespfind",
+	aliases = { "partespfind", "esppartfind" },
+	usage = "pespfind {partname}",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}," ")
+		if name=="" then
+			NAmanage.DisableNameEsp("partial")
 		else
-			DoNotif("No matching partial-name ESP term for: "..filter, 3)
+			NAmanage.EnableNameEsp("partial", nil, name)
 		end
-		return
-	end
+	end,
+})
 
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
+cmd.register({
+	name = "unpespfind",
+	aliases = { "unpartespfind", "unesppartfind" },
+	description = "Remove partial-name part ESP by name or All",
+	usage = "unpespfind [name|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const mode = "partial"
+		const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
+		const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
+		const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
+		if type(terms) ~= "table" or #terms == 0 then
+			DoNotif("No partial-name ESP terms are active.", 2)
+			return
+		end
 
-	Window({
-		Title = "Remove Partial Part ESP",
-		Description = "Select a term to stop tracking (future spawns included).",
-		Buttons = buttons
-	})
-end,true)
+		const filter = Lower(Concat({...}," "))
 
-cmd.add({"unanchored","unanchoredesp","uaesp"},{"unanchored"},function()
-	NAmanage.EnableUnanchoredEsp(function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Unanchored", Color3.fromRGB(255,220,0))
-	end)
-end)
+		const function removeAll()
+			NAmanage.DisableNameEsp(mode)
+			DoNotif("Cleared all partial-name part ESP.", 2)
+		end
 
-cmd.add({"ununanchored","ununanchoredesp","unuaesp"},{"ununanchored"},function()
-	NAmanage.DisableUnanchoredEsp()
-end)
+		const function removeByTerm(term)
+			for i = #terms, 1, -1 do
+				if terms[i] == term then
+					table.remove(terms, i)
+				end
+			end
+			local i = #parts
+			while i >= 1 do
+				const p = parts[i]
+				if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
+					NAmanage.RemoveEspFromPart(p)
+					const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
+					if not removed then
+						i -= 1
+					end
+				else
+					i -= 1
+				end
+			end
+			DoNotif("Removed partial-name ESP for '"..term.."'.", 2)
+		end
 
-cmd.add({"collisionesp","colesp"},{"collisionesp"},function()
-	NAmanage.EnableCollisionEsp(true, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_CollisionTrue", Color3.fromRGB(0,200,255))
-	end)
-end)
+		if filter ~= "" then
+			if filter == "all" then
+				removeAll()
+				return
+			end
+			local picked = nil
+			for _, t in terms do
+				if t == filter then picked = t break end
+			end
+			if not picked then
+				for _, t in terms do
+					if Match(t, filter) then picked = t break end
+				end
+			end
+			if picked then
+				removeByTerm(picked)
+			else
+				DoNotif("No matching partial-name ESP term for: "..filter, 3)
+			end
+			return
+		end
 
-cmd.add({"uncollisionesp","uncolesp"},{"uncollisionesp"},function()
-	NAmanage.DisableCollisionEsp(true)
-end)
+		const buttons = {}
+		Insert(buttons, { Text = "All", Callback = removeAll })
+		for _, t in terms do
+			Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
+		end
 
-cmd.add({"nocollisionesp","ncolesp"},{"nocollisionesp"},function()
-	NAmanage.EnableCollisionEsp(false, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_CollisionFalse", Color3.fromRGB(255,120,120))
-	end)
-end)
+		Window({
+			Title = "Remove Partial Part ESP",
+			Description = "Select a term to stop tracking (future spawns included).",
+			Buttons = buttons
+		})
+	end,
+})
 
-cmd.add({"unnocollisionesp","unncolesp"},{"unnocollisionesp"},function()
-	NAmanage.DisableCollisionEsp(false)
-end)
+cmd.register({
+	name = "unanchored",
+	aliases = { "unanchoredesp", "uaesp" },
+	callback = function()
+		NAmanage.EnableUnanchoredEsp(function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Unanchored", Color3.fromRGB(255,220,0))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "ununanchored",
+	aliases = { "ununanchoredesp", "unuaesp" },
+	callback = function()
+		NAmanage.DisableUnanchoredEsp()
+	end,
+})
+
+cmd.register({
+	name = "collisionesp",
+	aliases = { "colesp" },
+	callback = function()
+		NAmanage.EnableCollisionEsp(true, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_CollisionTrue", Color3.fromRGB(0,200,255))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "uncollisionesp",
+	aliases = { "uncolesp" },
+	callback = function()
+		NAmanage.DisableCollisionEsp(true)
+	end,
+})
+
+cmd.register({
+	name = "nocollisionesp",
+	aliases = { "ncolesp" },
+	callback = function()
+		NAmanage.EnableCollisionEsp(false, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_CollisionFalse", Color3.fromRGB(255,120,120))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "unnocollisionesp",
+	aliases = { "unncolesp" },
+	callback = function()
+		NAmanage.DisableCollisionEsp(false)
+	end,
+})
 
 NAmanage.PropertyESP_EnsureState = function()
 	NAStuff.propertyESPList = type(NAStuff.propertyESPList) == "table" and NAStuff.propertyESPList or {}
@@ -1206,78 +1306,116 @@ NAmanage.PropertyESP_OpenPartShapePicker = function()
 	})
 end
 
-cmd.add({"propertyesp", "propesp", "espproperty", "propertyfinder", "findproperty"}, {"propertyesp <Property> <Value> [class:ClassName]", "ESP instances with a matching readable property value"}, function(...)
-	local propertyName, valueText, className = NAmanage.PropertyESP_ParseArgs(...)
-	if not propertyName or propertyName == "" or not valueText or valueText == "" then
-		DoNotif("Usage: propertyesp Shape Block or propertyesp Shape=Block", 3)
-		return
-	end
-	NAStuff.ESP_LastPropertyESP = propertyName.." "..valueText
-	if className and className ~= "" then
-		NAStuff.ESP_LastPropertyESP = NAStuff.ESP_LastPropertyESP.." class:"..className
-	end
-	NAmanage.PropertyESP_Enable(propertyName, valueText, className, propertyName.." = "..valueText, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Property", Color3.fromRGB(190, 120, 255))
-	end)
-end, true)
-
-cmd.add({"unpropertyesp", "unpropesp", "unespproperty", "unpropertyfinder", "unfindproperty"}, {"unpropertyesp [Property] [Value|All]", "Disable property ESP entries"}, function(...)
-	const rawInput = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	local removed = 0
-	if rawInput == "" or NAmanage.PropertyESP_NormalizeText(rawInput) == "all" then
-		removed = NAmanage.PropertyESP_Disable()
-	else
-		local propertyName, valueText = NAmanage.PropertyESP_ParseArgs(...)
-		removed = NAmanage.PropertyESP_Disable(propertyName, valueText)
-	end
-	if removed > 0 then
-		DoNotif("Disabled "..tostring(removed).." property ESP entr"..(removed == 1 and "y" or "ies")..".", 2)
-	else
-		DoNotif("No matching property ESP entries are active.", 2)
-	end
-end, true)
-
-cmd.add({"shapeesp", "shapesp", "partshapeesp", "shapefinder", "shapefinderesp"}, {"shapeesp [Block|Ball|Cylinder|Wedge|CornerWedge]", "ESP Part instances with the selected Shape"}, function(...)
-	const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	if rawShape == "" then
-		NAmanage.PropertyESP_OpenPartShapePicker()
-		return
-	end
-	const shapeName = NAmanage.PropertyESP_ResolvePartShape(rawShape)
-	if not shapeName then
-		DoNotif("No matching part shape for: "..rawShape, 3)
-		return
-	end
-	NAmanage.PropertyESP_EnableShape(shapeName)
-end, true)
-
-cmd.add({"unshapeesp", "unshapesp", "unpartshapeesp", "unshapefinder", "unshapefinderesp"}, {"unshapeesp [shape|All]", "Disable Shape ESP entries"}, function(...)
-	const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	local removed
-	if rawShape == "" or NAmanage.PropertyESP_NormalizeText(rawShape) == "all" then
-		removed = NAmanage.PropertyESP_Disable("Shape")
-	else
-		const shapeName = NAmanage.PropertyESP_NormalizePartShape(rawShape)
-		if not shapeName then
-			DoNotif("Usage: unshapeesp [Block|Ball|Cylinder|Wedge|CornerWedge|All]", 3)
+cmd.register({
+	name = "propertyesp",
+	aliases = { "propesp", "espproperty", "propertyfinder", "findproperty" },
+	description = "ESP instances with a matching readable property value",
+	usage = "propertyesp <Property> <Value> [class:ClassName]",
+	requiresArguments = true,
+	callback = function(...)
+		local propertyName, valueText, className = NAmanage.PropertyESP_ParseArgs(...)
+		if not propertyName or propertyName == "" or not valueText or valueText == "" then
+			DoNotif("Usage: propertyesp Shape Block or propertyesp Shape=Block", 3)
 			return
 		end
-		removed = NAmanage.PropertyESP_Disable("Shape", shapeName)
-	end
-	if removed and removed > 0 then
-		DoNotif("Disabled Shape ESP.", 2)
-	else
-		DoNotif("Shape ESP is not active.", 2)
-	end
-end, true)
+		NAStuff.ESP_LastPropertyESP = propertyName.." "..valueText
+		if className and className ~= "" then
+			NAStuff.ESP_LastPropertyESP = NAStuff.ESP_LastPropertyESP.." class:"..className
+		end
+		NAmanage.PropertyESP_Enable(propertyName, valueText, className, propertyName.." = "..valueText, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Property", Color3.fromRGB(190, 120, 255))
+		end)
+	end,
+})
 
-cmd.add({"esplocator","locator","trackesp"},{"esplocator",""},function()
-	NAmanage.ESP_SetLocatorEnabled(true)
-end)
+cmd.register({
+	name = "unpropertyesp",
+	aliases = { "unpropesp", "unespproperty", "unpropertyfinder", "unfindproperty" },
+	description = "Disable property ESP entries",
+	usage = "unpropertyesp [Property] [Value|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawInput = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		local removed = 0
+		if rawInput == "" or NAmanage.PropertyESP_NormalizeText(rawInput) == "all" then
+			removed = NAmanage.PropertyESP_Disable()
+		else
+			local propertyName, valueText = NAmanage.PropertyESP_ParseArgs(...)
+			removed = NAmanage.PropertyESP_Disable(propertyName, valueText)
+		end
+		if removed > 0 then
+			DoNotif("Disabled "..tostring(removed).." property ESP entr"..(removed == 1 and "y" or "ies")..".", 2)
+		else
+			DoNotif("No matching property ESP entries are active.", 2)
+		end
+	end,
+})
 
-cmd.add({"unesplocator","unlocator","untrackesp"},{"unesplocator",""},function()
-	NAmanage.ESP_SetLocatorEnabled(false)
-end)
+cmd.register({
+	name = "shapeesp",
+	aliases = { "shapesp", "partshapeesp", "shapefinder", "shapefinderesp" },
+	description = "ESP Part instances with the selected Shape",
+	usage = "shapeesp [Block|Ball|Cylinder|Wedge|CornerWedge]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		if rawShape == "" then
+			NAmanage.PropertyESP_OpenPartShapePicker()
+			return
+		end
+		const shapeName = NAmanage.PropertyESP_ResolvePartShape(rawShape)
+		if not shapeName then
+			DoNotif("No matching part shape for: "..rawShape, 3)
+			return
+		end
+		NAmanage.PropertyESP_EnableShape(shapeName)
+	end,
+})
+
+cmd.register({
+	name = "unshapeesp",
+	aliases = { "unshapesp", "unpartshapeesp", "unshapefinder", "unshapefinderesp" },
+	description = "Disable Shape ESP entries",
+	usage = "unshapeesp [shape|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		local removed
+		if rawShape == "" or NAmanage.PropertyESP_NormalizeText(rawShape) == "all" then
+			removed = NAmanage.PropertyESP_Disable("Shape")
+		else
+			const shapeName = NAmanage.PropertyESP_NormalizePartShape(rawShape)
+			if not shapeName then
+				DoNotif("Usage: unshapeesp [Block|Ball|Cylinder|Wedge|CornerWedge|All]", 3)
+				return
+			end
+			removed = NAmanage.PropertyESP_Disable("Shape", shapeName)
+		end
+		if removed and removed > 0 then
+			DoNotif("Disabled Shape ESP.", 2)
+		else
+			DoNotif("Shape ESP is not active.", 2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "esplocator",
+	aliases = { "locator", "trackesp" },
+	description = "",
+	callback = function()
+		NAmanage.ESP_SetLocatorEnabled(true)
+	end,
+})
+
+cmd.register({
+	name = "unesplocator",
+	aliases = { "unlocator", "untrackesp" },
+	description = "",
+	callback = function()
+		NAmanage.ESP_SetLocatorEnabled(false)
+	end,
+})
 
 originalIO.folderESPMode=function()
 	return (Lower(tostring(NAStuff.ESP_FolderMode or "parts")) == "models") and "models" or "parts"
@@ -2042,283 +2180,341 @@ NAmanage.ModelESP_RefreshActive = function()
 	end
 end
 
-cmd.add({"folderesp","fesp"},{"folderesp {folderName}","Highlights folder contents (parts or models)"},function(...)
-	const rawInput = Concat({...}, " ")
-	const name = Lower(rawInput)
-	if name == "" then
-		return
-	end
-	if NAStuff.folderSearchToken then
-		NAmanage.CancelTokenCancel(NAStuff.folderSearchToken)
-	end
-	const searchToken = NAmanage.NewCancelToken()
-	NAStuff.folderSearchToken = searchToken
-
-	SpawnCall(function()
-		local exactFolder, matches = originalIO.espCollectNameMatches(rawInput, searchToken, function(obj)
-			return obj and obj:IsA("Folder")
-		end)
-
-		if searchToken.cancelled then
+cmd.register({
+	name = "folderesp",
+	aliases = { "fesp" },
+	description = "Highlights folder contents (parts or models)",
+	usage = "folderesp {folderName}",
+	requiresArguments = true,
+	callback = function(...)
+		const rawInput = Concat({...}, " ")
+		const name = Lower(rawInput)
+		if name == "" then
 			return
 		end
-		if NAStuff.folderSearchToken == searchToken then
-			NAStuff.folderSearchToken = nil
+		if NAStuff.folderSearchToken then
+			NAmanage.CancelTokenCancel(NAStuff.folderSearchToken)
 		end
+		const searchToken = NAmanage.NewCancelToken()
+		NAStuff.folderSearchToken = searchToken
 
-		if exactFolder then
-			NAmanage.FolderESP_Enable(exactFolder)
-			return
-		end
+		SpawnCall(function()
+			local exactFolder, matches = originalIO.espCollectNameMatches(rawInput, searchToken, function(obj)
+				return obj and obj:IsA("Folder")
+			end)
 
-		if #matches == 0 then
-			DoNotif(Format("No folders found containing '%s'.", rawInput), 3)
-			return
-		end
+			if searchToken.cancelled then
+				return
+			end
+			if NAStuff.folderSearchToken == searchToken then
+				NAStuff.folderSearchToken = nil
+			end
 
-		originalIO.espSortNameMatches(matches, name)
+			if exactFolder then
+				NAmanage.FolderESP_Enable(exactFolder)
+				return
+			end
 
-		const buttons = {}
-		if #matches > 1 then
-			Insert(buttons, {
-				Text = "All Matches",
-				Callback = function()
-					for _, folder in matches do
-						if folder and folder:IsA("Folder") then
-							NAmanage.FolderESP_Enable(folder)
+			if #matches == 0 then
+				DoNotif(Format("No folders found containing '%s'.", rawInput), 3)
+				return
+			end
+
+			originalIO.espSortNameMatches(matches, name)
+
+			const buttons = {}
+			if #matches > 1 then
+				Insert(buttons, {
+					Text = "All Matches",
+					Callback = function()
+						for _, folder in matches do
+							if folder and folder:IsA("Folder") then
+								NAmanage.FolderESP_Enable(folder)
+							end
 						end
 					end
-				end
-			})
-		end
-		for _, folder in matches do
-			const folderRef = folder
-			Insert(buttons, {
-				Text = originalIO.espDisplayName(folderRef),
-				Callback = function()
-					if folderRef and folderRef:IsA("Folder") then
-						NAmanage.FolderESP_Enable(folderRef)
+				})
+			end
+			for _, folder in matches do
+				const folderRef = folder
+				Insert(buttons, {
+					Text = originalIO.espDisplayName(folderRef),
+					Callback = function()
+						if folderRef and folderRef:IsA("Folder") then
+							NAmanage.FolderESP_Enable(folderRef)
+						end
 					end
-				end
+				})
+			end
+
+			Window({
+				Title = "Folder ESP",
+				Description = "Select folder(s) to highlight. Toggle multi-select in the header to pick several.",
+				Buttons = buttons
 			})
-		end
-
-		Window({
-			Title = "Folder ESP",
-			Description = "Select folder(s) to highlight. Toggle multi-select in the header to pick several.",
-			Buttons = buttons
-		})
-	end)
-end,true)
-
-
-cmd.add({"unfolderesp","unfesp"},{"unfolderesp [folderName]","Disables folder ESP for a folder or all"},function(...)
-	const members = NAStuff.folderESPMembers
-	if type(members) ~= "table" then
-		DoNotif("No folder ESP entries are active.", 2)
-		return
-	end
-
-	const function detachFolder(folder)
-		return NAmanage.FolderESP_Disable(folder)
-	end
-
-	const function collectTrackedFolders()
-		const tracked = {}
-		for folder, _ in members do
-			if typeof(folder) == "Instance" then
-				tracked[#tracked + 1] = folder
-			else
-				members[folder] = nil
-			end
-		end
-		table.sort(tracked, function(a, b)
-			return Lower(a.Name) < Lower(b.Name)
 		end)
-		return tracked
-	end
+	end,
+})
 
-	const function removeAllFolders()
-		const tracked = collectTrackedFolders()
-		local removed = 0
-		for _, folder in tracked do
-			if detachFolder(folder) then
-				removed += 1
-			end
-		end
-		if removed > 0 then
-			DoNotif(Format("Stopped folder ESP for %d folder(s).", removed), 2)
-		else
-			DoNotif("No folder ESP entries were active.", 2)
-		end
-	end
 
-	const trackedFolders = collectTrackedFolders()
-
-	local rawInput = Concat({...}, " ")
-	rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
-	const loweredInput = Lower(rawInput)
-
-	if loweredInput ~= "" then
-		if loweredInput == "all" or loweredInput == "*" then
-			removeAllFolders()
+cmd.register({
+	name = "unfolderesp",
+	aliases = { "unfesp" },
+	description = "Disables folder ESP for a folder or all",
+	usage = "unfolderesp [folderName]",
+	requiresArguments = true,
+	callback = function(...)
+		const members = NAStuff.folderESPMembers
+		if type(members) ~= "table" then
+			DoNotif("No folder ESP entries are active.", 2)
 			return
 		end
 
-		local picked = nil
-		for _, folder in trackedFolders do
-			if Lower(folder.Name) == loweredInput then
-				picked = folder
-				break
+		const function detachFolder(folder)
+			return NAmanage.FolderESP_Disable(folder)
+		end
+
+		const function collectTrackedFolders()
+			const tracked = {}
+			for folder, _ in members do
+				if typeof(folder) == "Instance" then
+					tracked[#tracked + 1] = folder
+				else
+					members[folder] = nil
+				end
+			end
+			table.sort(tracked, function(a, b)
+				return Lower(a.Name) < Lower(b.Name)
+			end)
+			return tracked
+		end
+
+		const function removeAllFolders()
+			const tracked = collectTrackedFolders()
+			local removed = 0
+			for _, folder in tracked do
+				if detachFolder(folder) then
+					removed += 1
+				end
+			end
+			if removed > 0 then
+				DoNotif(Format("Stopped folder ESP for %d folder(s).", removed), 2)
+			else
+				DoNotif("No folder ESP entries were active.", 2)
 			end
 		end
 
-		if not picked then
+		const trackedFolders = collectTrackedFolders()
+
+		local rawInput = Concat({...}, " ")
+		rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
+		const loweredInput = Lower(rawInput)
+
+		if loweredInput ~= "" then
+			if loweredInput == "all" or loweredInput == "*" then
+				removeAllFolders()
+				return
+			end
+
+			local picked = nil
 			for _, folder in trackedFolders do
-				if Find(Lower(folder.Name), loweredInput, 1, true) then
+				if Lower(folder.Name) == loweredInput then
 					picked = folder
 					break
 				end
 			end
-		end
 
-		if picked and detachFolder(picked) then
-			DoNotif(Format("Stopped folder ESP for '%s'.", picked.Name), 2)
-		else
-			DoNotif(Format("No folder ESP entry matching '%s'.", rawInput ~= "" and rawInput or loweredInput), 3)
-		end
-		return
-	end
-
-	if #trackedFolders == 0 then
-		DoNotif("No folder ESP entries are active.", 2)
-		return
-	end
-
-	const buttons = {
-		{
-			Text = "All",
-			Callback = removeAllFolders
-		}
-	}
-
-	for _, folder in trackedFolders do
-		const folderRef = folder
-		buttons[#buttons + 1] = {
-			Text = folderRef.Name,
-			Callback = function()
-				if detachFolder(folderRef) then
-					DoNotif(Format("Stopped folder ESP for '%s'.", folderRef.Name), 2)
-				else
-					DoNotif("Folder ESP entry was not active.", 2)
+			if not picked then
+				for _, folder in trackedFolders do
+					if Find(Lower(folder.Name), loweredInput, 1, true) then
+						picked = folder
+						break
+					end
 				end
 			end
+
+			if picked and detachFolder(picked) then
+				DoNotif(Format("Stopped folder ESP for '%s'.", picked.Name), 2)
+			else
+				DoNotif(Format("No folder ESP entry matching '%s'.", rawInput ~= "" and rawInput or loweredInput), 3)
+			end
+			return
+		end
+
+		if #trackedFolders == 0 then
+			DoNotif("No folder ESP entries are active.", 2)
+			return
+		end
+
+		const buttons = {
+			{
+				Text = "All",
+				Callback = removeAllFolders
+			}
 		}
-	end
 
-	Window({
-		Title = "Folder ESP",
-		Description = "Select a folder ESP entry to disable.",
-		Buttons = buttons
-	})
-end,true)
+		for _, folder in trackedFolders do
+			const folderRef = folder
+			buttons[#buttons + 1] = {
+				Text = folderRef.Name,
+				Callback = function()
+					if detachFolder(folderRef) then
+						DoNotif(Format("Stopped folder ESP for '%s'.", folderRef.Name), 2)
+					else
+						DoNotif("Folder ESP entry was not active.", 2)
+					end
+				end
+			}
+		end
+
+		Window({
+			Title = "Folder ESP",
+			Description = "Select a folder ESP entry to disable.",
+			Buttons = buttons
+		})
+	end,
+})
 
 
-cmd.add({"viewpart", "viewp", "vpart"}, {"viewpart {partName} (viewp, vpart)", "Focuses camera on a part, model, or folder"},function(...)
-	const partName = Concat({...}, " "):lower()
-	const ws = Services.Workspace
-	const camera = ws.CurrentCamera
+cmd.register({
+	name = "viewpart",
+	aliases = { "viewp", "vpart" },
+	description = "Focuses camera on a part, model, or folder",
+	usage = "viewpart {partName} (viewp, vpart)",
+	requiresArguments = true,
+	callback = function(...)
+		const partName = Concat({...}, " "):lower()
+		const ws = Services.Workspace
+		const camera = ws.CurrentCamera
 
-	for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
-		if obj.Name:lower() == partName then
-			if obj:IsA("BasePart") then
-				camera.CameraSubject = obj
-				return
-			elseif obj:IsA("Model") or obj:IsA("Folder") then
-				for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
-					camera.CameraSubject = child
+		for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
+			if obj.Name:lower() == partName then
+				if obj:IsA("BasePart") then
+					camera.CameraSubject = obj
 					return
+				elseif obj:IsA("Model") or obj:IsA("Folder") then
+					for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
+						camera.CameraSubject = child
+						return
+					end
 				end
 			end
 		end
-	end
 
-	DebugNotif("No matching part, model, or folder with a BasePart found named '"..partName.."'")
-end,true)
+		DebugNotif("No matching part, model, or folder with a BasePart found named '"..partName.."'")
+	end,
+})
 
-cmd.add({"unviewpart", "unviewp"}, {"unviewpart (unviewp)", "Resets the camera to the local humanoid"}, function()
-	const camera = Services.Workspace.CurrentCamera
-	const humanoid = getHum()
-	if humanoid then
-		camera.CameraSubject = humanoid
-	end
-end)
+cmd.register({
+	name = "unviewpart",
+	aliases = { "unviewp" },
+	description = "Resets the camera to the local humanoid",
+	usage = "unviewpart (unviewp)",
+	callback = function()
+		const camera = Services.Workspace.CurrentCamera
+		const humanoid = getHum()
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end,
+})
 
-cmd.add({"viewpartfind", "viewpfind", "vpartfind"}, {"viewpartfind {name} (viewpfind, vpartfind)", "Focuses camera on a part, model, or folder with name containing the given text"}, function(...)
-	const name = Concat({...}, " "):lower()
-	const ws = Services.Workspace
-	const cam = ws.CurrentCamera
+cmd.register({
+	name = "viewpartfind",
+	aliases = { "viewpfind", "vpartfind" },
+	description = "Focuses camera on a part, model, or folder with name containing the given text",
+	usage = "viewpartfind {name} (viewpfind, vpartfind)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " "):lower()
+		const ws = Services.Workspace
+		const cam = ws.CurrentCamera
 
-	for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
-		if obj.Name:lower():find(name) then
-			if obj:IsA("BasePart") then
-				cam.CameraSubject = obj
-				return
-			elseif obj:IsA("Model") or obj:IsA("Folder") then
-				for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
-					cam.CameraSubject = child
+		for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
+			if obj.Name:lower():find(name) then
+				if obj:IsA("BasePart") then
+					cam.CameraSubject = obj
 					return
+				elseif obj:IsA("Model") or obj:IsA("Folder") then
+					for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
+						cam.CameraSubject = child
+						return
+					end
 				end
 			end
 		end
-	end
 
-	DebugNotif("No part, model, or folder containing '"..name.."' with a BasePart found")
-end, true)
+		DebugNotif("No part, model, or folder containing '"..name.."' with a BasePart found")
+	end,
+})
 
-cmd.add({"unviewpart", "unviewp"}, {"unviewpart (unviewp)", "Resets the camera to the local humanoid"}, function()
-	const cam = Services.Workspace.CurrentCamera
-	const hum = getHum()
-	if hum then
-		cam.CameraSubject = hum
-	end
-end)
+cmd.register({
+	name = "unviewpart",
+	aliases = { "unviewp" },
+	description = "Resets the camera to the local humanoid",
+	usage = "unviewpart (unviewp)",
+	callback = function()
+		const cam = Services.Workspace.CurrentCamera
+		const hum = getHum()
+		if hum then
+			cam.CameraSubject = hum
+		end
+	end,
+})
 
-cmd.add({"console", "debug"}, {"console [roblox|custom] (debug)", "Opens developer console"}, function(mode)
-	const consoleButtons = {
-		{
-			Text = "Roblox Console",
-			Value = "roblox",
-			Callback = function()
-				__lt.cm("StarterGui", "SetCore", "DevConsoleVisible", true)
-			end
-		},
-		{
-			Text = "Custom Console",
-			Value = "custom",
-			Callback = function()
-				NAgui.consoleeee()
-			end
+cmd.register({
+	name = "console",
+	aliases = { "debug" },
+	description = "Opens developer console",
+	usage = "console [roblox|custom] (debug)",
+	callback = function(mode)
+		const consoleButtons = {
+			{
+				Text = "Roblox Console",
+				Value = "roblox",
+				Callback = function()
+					__lt.cm("StarterGui", "SetCore", "DevConsoleVisible", true)
+				end
+			},
+			{
+				Text = "Custom Console",
+				Value = "custom",
+				Callback = function()
+					NAgui.consoleeee()
+				end
+			}
 		}
-	}
 
-	NAmanage.RunPicker({
-		Title = "Select Console",
-		Buttons = consoleButtons
-	}, mode)
-end)
+		NAmanage.RunPicker({
+			Title = "Select Console",
+			Buttons = consoleButtons
+		}, mode)
+	end,
+})
 
-cmd.add({"oldconsole", "olddebug"}, {"oldconsole", "opens old version of the developer console"}, function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/OldConsole.lua")
-end)
+cmd.register({
+	name = "oldconsole",
+	aliases = { "olddebug" },
+	description = "opens old version of the developer console",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/OldConsole.lua")
+	end,
+})
 
-cmd.add({"exportconsole", "consoleexport", "conexport"}, {"exportconsole [txt|json] (consoleexport, conexport)", "Exports the current NA Console records with timestamps, duplicate counts, and structured context"}, function(formatName)
-	local ok, path, count = NAmanage.NAConsoleExport(formatName or "txt")
-	if not ok then
-		return DoNotif(tostring(path), 4)
-	end
-	DoNotif("Exported "..tostring(count or 0).." console entries to "..tostring(path), 3)
-end, true)
+cmd.register({
+	name = "exportconsole",
+	aliases = { "consoleexport", "conexport" },
+	description = "Exports the current NA Console records with timestamps, duplicate counts, and structured context",
+	usage = "exportconsole [txt|json] (consoleexport, conexport)",
+	requiresArguments = true,
+	callback = function(formatName)
+		local ok, path, count = NAmanage.NAConsoleExport(formatName or "txt")
+		if not ok then
+			return DoNotif(tostring(path), 4)
+		end
+		DoNotif("Exported "..tostring(count or 0).." console entries to "..tostring(path), 3)
+	end,
+})
 
 NAmanage.HB_Defaults=function()
 	return {
@@ -2497,566 +2693,517 @@ function NAmanage.HitboxUpdateActive(newOpts)
 	updateCfg(NAStuff.HB and NAStuff.HB.N)
 end
 
-cmd.add({"hitbox","hbox"}, {"hitbox <player|npc:filter> [size] [limb]","Resize a selected body part or All"}, function(pArg, sArg, ...)
-	NAStuff.HB = NAStuff.HB or {};
-	NAStuff.HB.P = NAStuff.HB.P or {
-		ps = {},
-		og = {},
-		ca = {},
-		da = {},
-		ac = {},
-		tc = {},
-		addConn = nil,
-		remConn = nil,
-		run = nil,
-		cfg = nil
-	};
-	NAStuff.HB.N = NAStuff.HB.N or {
-		ps = {},
-		og = {},
-		md = {},
-		ac = {},
-		wc = nil,
-		run = nil,
-		cfg = nil
-	};
-	const targets = getPlr(pArg);
-	const hbOpts = NAmanage.GetHitboxOpts();
-	const n = tonumber(sArg) or hbOpts.size or 10;
-	const argL = Lower(pArg or "");
-	const npc = argL == "npc";
-	const selectorMode = ({
-		all = true,
-		others = true,
-		nonteam = true,
-		noteam = true,
-		noteams = true,
-		nonteams = true,
-		notteam = true,
-		enemies = true,
-		enemy = true,
-		team = true,
-		allies = true,
-		ally = true,
-	})[argL] and argL or nil;
-	const glb = selectorMode == "all" or selectorMode == "others";
-	const allowEmpty = npc or selectorMode ~= nil;
-	if #targets == 0 and (not allowEmpty) then
-		DoNotif("No targets found", 2);
-		return;
-	end;
-	const defaultTransparency = math.clamp(tonumber(hbOpts.transparency) or 0.9, 0, 1);
-	const defaultColor = NAmanage.HB_ColorFromOpt(hbOpts.color);
-	const defaultMaterial = Enum.Material[NAmanage.HB_ResolveMaterial(hbOpts.material or "Neon")] or Enum.Material.Neon;
-	const defaultNoCollide = hbOpts.noCollide ~= false;
-	const defaultMassless = hbOpts.massless ~= false;
-	const function GetChar(t)
-		if typeof(t) == "Instance" and t:IsA("Player") then
-			return getPlrChar(t);
-		elseif typeof(t) == "Instance" and t:IsA("Model") then
-			return t;
-		end;
-	end;
-	const limbArg = Concat({...}, " ");
-	const partSet = {
-		All = true
-	};
-	if limbArg ~= "" then partSet[limbArg] = true end;
-	if #targets == 0 then
-		const defaults = {
-			"Head",
-			"UpperTorso",
-			"LowerTorso",
-			"Torso",
-			"LeftUpperArm",
-			"LeftLowerArm",
-			"LeftHand",
-			"RightUpperArm",
-			"RightLowerArm",
-			"RightHand",
-			"LeftUpperLeg",
-			"LeftLowerLeg",
-			"LeftFoot",
-			"RightUpperLeg",
-			"RightLowerLeg",
-			"RightFoot"
+cmd.register({
+	name = "hitbox",
+	aliases = { "hbox" },
+	description = "Resize a selected body part or All",
+	usage = "hitbox <player|npc:filter> [size] [limb]",
+	requiresArguments = true,
+	callback = function(pArg, sArg, ...)
+		NAStuff.HB = NAStuff.HB or {};
+		NAStuff.HB.P = NAStuff.HB.P or {
+			ps = {},
+			og = {},
+			ca = {},
+			da = {},
+			ac = {},
+			tc = {},
+			addConn = nil,
+			remConn = nil,
+			run = nil,
+			cfg = nil
 		};
-		for _, limb in defaults do
-			partSet[limb] = true;
+		NAStuff.HB.N = NAStuff.HB.N or {
+			ps = {},
+			og = {},
+			md = {},
+			ac = {},
+			wc = nil,
+			run = nil,
+			cfg = nil
+		};
+		const targets = getPlr(pArg);
+		const hbOpts = NAmanage.GetHitboxOpts();
+		const n = tonumber(sArg) or hbOpts.size or 10;
+		const argL = Lower(pArg or "");
+		const npc = argL == "npc";
+		const selectorMode = ({
+			all = true,
+			others = true,
+			nonteam = true,
+			noteam = true,
+			noteams = true,
+			nonteams = true,
+			notteam = true,
+			enemies = true,
+			enemy = true,
+			team = true,
+			allies = true,
+			ally = true,
+		})[argL] and argL or nil;
+		const glb = selectorMode == "all" or selectorMode == "others";
+		const allowEmpty = npc or selectorMode ~= nil;
+		if #targets == 0 and (not allowEmpty) then
+			DoNotif("No targets found", 2);
+			return;
 		end;
-	end;
-	for _, t in targets do
-		const c = GetChar(t);
-		if c then
-			for _, p in c:GetChildren() do
-				if p:IsA("BasePart") then
-					partSet[p.Name] = true;
+		const defaultTransparency = math.clamp(tonumber(hbOpts.transparency) or 0.9, 0, 1);
+		const defaultColor = NAmanage.HB_ColorFromOpt(hbOpts.color);
+		const defaultMaterial = Enum.Material[NAmanage.HB_ResolveMaterial(hbOpts.material or "Neon")] or Enum.Material.Neon;
+		const defaultNoCollide = hbOpts.noCollide ~= false;
+		const defaultMassless = hbOpts.massless ~= false;
+		const function GetChar(t)
+			if typeof(t) == "Instance" and t:IsA("Player") then
+				return getPlrChar(t);
+			elseif typeof(t) == "Instance" and t:IsA("Model") then
+				return t;
+			end;
+		end;
+		const limbArg = Concat({...}, " ");
+		const partSet = {
+			All = true
+		};
+		if limbArg ~= "" then partSet[limbArg] = true end;
+		if #targets == 0 then
+			const defaults = {
+				"Head",
+				"UpperTorso",
+				"LowerTorso",
+				"Torso",
+				"LeftUpperArm",
+				"LeftLowerArm",
+				"LeftHand",
+				"RightUpperArm",
+				"RightLowerArm",
+				"RightHand",
+				"LeftUpperLeg",
+				"LeftLowerLeg",
+				"LeftFoot",
+				"RightUpperLeg",
+				"RightLowerLeg",
+				"RightFoot"
+			};
+			for _, limb in defaults do
+				partSet[limb] = true;
+			end;
+		end;
+		for _, t in targets do
+			const c = GetChar(t);
+			if c then
+				for _, p in c:GetChildren() do
+					if p:IsA("BasePart") then
+						partSet[p.Name] = true;
+					end;
 				end;
 			end;
 		end;
-	end;
-	const btns = {};
-	for limb, _ in partSet do
-		Insert(btns, {
-			Text = limb,
-			Callback = function()
-				const sz = Vector3.new(n, n, n);
-				const bc = BrickColor.new(defaultColor);
-				const mat = defaultMaterial;
-				const limbL = Lower(limb);
-				const isAll = limb == "All";
-				const function MatchBp(bp)
-					if isAll then
-						return true;
+		const btns = {};
+		for limb, _ in partSet do
+			Insert(btns, {
+				Text = limb,
+				Callback = function()
+					const sz = Vector3.new(n, n, n);
+					const bc = BrickColor.new(defaultColor);
+					const mat = defaultMaterial;
+					const limbL = Lower(limb);
+					const isAll = limb == "All";
+					const function MatchBp(bp)
+						if isAll then
+							return true;
+						end;
+						return Lower(bp.Name) == limbL;
 					end;
-					return Lower(bp.Name) == limbL;
-				end;
-				const function Cache(D, key, bp)
-					D.og[key] = D.og[key] or {};
-					if not D.og[key][bp] then
-						D.og[key][bp] = {
-							Size = bp.Size,
-							Transparency = bp.Transparency,
-							BrickColor = bp.BrickColor,
-							Material = bp.Material,
-							CanCollide = bp.CanCollide,
-							Massless = bp.Massless
+					const function Cache(D, key, bp)
+						D.og[key] = D.og[key] or {};
+						if not D.og[key][bp] then
+							D.og[key][bp] = {
+								Size = bp.Size,
+								Transparency = bp.Transparency,
+								BrickColor = bp.BrickColor,
+								Material = bp.Material,
+								CanCollide = bp.CanCollide,
+								Massless = bp.Massless
+							};
+						end;
+						if not NAmanage.GetAttr(bp, "NAHB_HasOrig") then
+							const c = bp.BrickColor.Color;
+							NAmanage.SetAttr(bp, "NAHB_HasOrig", true);
+							NAmanage.SetAttr(bp, "NAHB_OSizeX", bp.Size.X);
+							NAmanage.SetAttr(bp, "NAHB_OSizeY", bp.Size.Y);
+							NAmanage.SetAttr(bp, "NAHB_OSizeZ", bp.Size.Z);
+							NAmanage.SetAttr(bp, "NAHB_OTransparency", bp.Transparency);
+							NAmanage.SetAttr(bp, "NAHB_OColorR", c.R);
+							NAmanage.SetAttr(bp, "NAHB_OColorG", c.G);
+							NAmanage.SetAttr(bp, "NAHB_OColorB", c.B);
+							NAmanage.SetAttr(bp, "NAHB_OMaterial", bp.Material.Name);
+							NAmanage.SetAttr(bp, "NAHB_OCanCollide", bp.CanCollide);
+							NAmanage.SetAttr(bp, "NAHB_OMassless", bp.Massless);
+						end;
+					end;
+					const function ApplyBp(D, key, bp)
+						Cache(D, key, bp);
+						const og = D.og[key] and D.og[key][bp] or nil;
+						if bp.Size ~= D.cfg.sz then
+							bp.Size = D.cfg.sz;
+						end;
+						if bp.Transparency ~= D.cfg.tr then
+							bp.Transparency = D.cfg.tr;
+						end;
+						if bp.BrickColor ~= D.cfg.bc then
+							bp.BrickColor = D.cfg.bc;
+						end;
+						if bp.Material ~= D.cfg.mat then
+							bp.Material = D.cfg.mat;
+						end;
+						if D.cfg.noCollide then
+							if bp.CanCollide then
+								bp.CanCollide = false;
+							end;
+						elseif og and bp.CanCollide ~= og.CanCollide then
+							bp.CanCollide = og.CanCollide;
+						end;
+						if D.cfg.massless then
+							if not bp.Massless then
+								bp.Massless = true;
+							end;
+						elseif og and bp.Massless ~= og.Massless then
+							bp.Massless = og.Massless;
+						end;
+					end;
+					if npc then
+						const D = NAStuff.HB.N;
+						if D.run then
+							D.run:Disconnect();
+							D.run = nil;
+						end;
+						NAlib.disconnect("hitbox_npc_loop");
+						if D.wc then
+							D.wc:Disconnect();
+							D.wc = nil;
+						end;
+						for m, c in D.md do
+							if c then
+								c:Disconnect();
+							end;
+							D.md[m] = nil;
+						end;
+						for m, c in D.ac do
+							if c then
+								c:Disconnect();
+							end;
+							D.ac[m] = nil;
+						end;
+						for m, _ in D.ps do
+							D.ps[m] = nil;
+						end;
+						D.cfg = {
+							limb = limb,
+							limbL = limbL,
+							sz = sz,
+							bc = bc,
+							mat = mat,
+							tr = defaultTransparency,
+							noCollide = defaultNoCollide,
+							massless = defaultMassless
 						};
-					end;
-					if not NAmanage.GetAttr(bp, "NAHB_HasOrig") then
-						const c = bp.BrickColor.Color;
-						NAmanage.SetAttr(bp, "NAHB_HasOrig", true);
-						NAmanage.SetAttr(bp, "NAHB_OSizeX", bp.Size.X);
-						NAmanage.SetAttr(bp, "NAHB_OSizeY", bp.Size.Y);
-						NAmanage.SetAttr(bp, "NAHB_OSizeZ", bp.Size.Z);
-						NAmanage.SetAttr(bp, "NAHB_OTransparency", bp.Transparency);
-						NAmanage.SetAttr(bp, "NAHB_OColorR", c.R);
-						NAmanage.SetAttr(bp, "NAHB_OColorG", c.G);
-						NAmanage.SetAttr(bp, "NAHB_OColorB", c.B);
-						NAmanage.SetAttr(bp, "NAHB_OMaterial", bp.Material.Name);
-						NAmanage.SetAttr(bp, "NAHB_OCanCollide", bp.CanCollide);
-						NAmanage.SetAttr(bp, "NAHB_OMassless", bp.Massless);
-					end;
-				end;
-				const function ApplyBp(D, key, bp)
-					Cache(D, key, bp);
-					const og = D.og[key] and D.og[key][bp] or nil;
-					if bp.Size ~= D.cfg.sz then
-						bp.Size = D.cfg.sz;
-					end;
-					if bp.Transparency ~= D.cfg.tr then
-						bp.Transparency = D.cfg.tr;
-					end;
-					if bp.BrickColor ~= D.cfg.bc then
-						bp.BrickColor = D.cfg.bc;
-					end;
-					if bp.Material ~= D.cfg.mat then
-						bp.Material = D.cfg.mat;
-					end;
-					if D.cfg.noCollide then
-						if bp.CanCollide then
-							bp.CanCollide = false;
-						end;
-					elseif og and bp.CanCollide ~= og.CanCollide then
-						bp.CanCollide = og.CanCollide;
-					end;
-					if D.cfg.massless then
-						if not bp.Massless then
-							bp.Massless = true;
-						end;
-					elseif og and bp.Massless ~= og.Massless then
-						bp.Massless = og.Massless;
-					end;
-				end;
-				if npc then
-					const D = NAStuff.HB.N;
-					if D.run then
-						D.run:Disconnect();
-						D.run = nil;
-					end;
-					NAlib.disconnect("hitbox_npc_loop");
-					if D.wc then
-						D.wc:Disconnect();
-						D.wc = nil;
-					end;
-					for m, c in D.md do
-						if c then
-							c:Disconnect();
-						end;
-						D.md[m] = nil;
-					end;
-					for m, c in D.ac do
-						if c then
-							c:Disconnect();
-						end;
-						D.ac[m] = nil;
-					end;
-					for m, _ in D.ps do
-						D.ps[m] = nil;
-					end;
-					D.cfg = {
-						limb = limb,
-						limbL = limbL,
-						sz = sz,
-						bc = bc,
-						mat = mat,
-						tr = defaultTransparency,
-						noCollide = defaultNoCollide,
-						massless = defaultMassless
-					};
-					const function Track(m, bp)
-						if not (bp and bp.Parent) then
-							return;
-						end;
-						if not bp:IsA("BasePart") then
-							return;
-						end;
-						if not MatchBp(bp) then
-							return;
-						end;
-						D.ps[m] = D.ps[m] or {};
-						D.ps[m][bp] = true;
-						ApplyBp(D, m, bp);
-					end;
-					const function Scan(m)
-						if not (m and m.Parent) then
-							return;
-						end;
-						for _, c in m:GetChildren() do
-							if c:IsA("BasePart") then
-								Track(m, c);
-							end;
-						end;
-					end;
-					const function Setup(m)
-						if not (m and m.Parent) then
-							return;
-						end;
-						if D.md[m] then
-							D.md[m]:Disconnect();
-						end;
-						D.md[m] = NAmanage.descAdd(m, function(inst)
-							if inst and inst:IsA("BasePart") then
-								Track(m, inst);
-							end;
-						end, function(inst)
-							return inst and inst:IsA("BasePart")
-						end);
-						if D.ac[m] then
-							D.ac[m]:Disconnect();
-						end;
-						D.ac[m] = m.AncestryChanged:Connect(function(_, parent)
-							if not D.cfg then
+						const function Track(m, bp)
+							if not (bp and bp.Parent) then
 								return;
 							end;
-							if parent and Services.Workspace and m:IsDescendantOf(Services.Workspace) then
+							if not bp:IsA("BasePart") then
+								return;
+							end;
+							if not MatchBp(bp) then
+								return;
+							end;
+							D.ps[m] = D.ps[m] or {};
+							D.ps[m][bp] = true;
+							ApplyBp(D, m, bp);
+						end;
+						const function Scan(m)
+							if not (m and m.Parent) then
+								return;
+							end;
+							for _, c in m:GetChildren() do
+								if c:IsA("BasePart") then
+									Track(m, c);
+								end;
+							end;
+						end;
+						const function Setup(m)
+							if not (m and m.Parent) then
+								return;
+							end;
+							if D.md[m] then
+								D.md[m]:Disconnect();
+							end;
+							D.md[m] = NAmanage.descAdd(m, function(inst)
+								if inst and inst:IsA("BasePart") then
+									Track(m, inst);
+								end;
+							end, function(inst)
+								return inst and inst:IsA("BasePart")
+							end);
+							if D.ac[m] then
+								D.ac[m]:Disconnect();
+							end;
+							D.ac[m] = m.AncestryChanged:Connect(function(_, parent)
+								if not D.cfg then
+									return;
+								end;
+								if parent and Services.Workspace and m:IsDescendantOf(Services.Workspace) then
+									Defer(function()
+										Scan(m);
+									end);
+								end;
+							end);
+							Scan(m);
+						end;
+						const function IsNPC(inst)
+							if inst and inst:IsA("Model") and CheckIfNPC(inst) then
+								return inst;
+							end;
+							const m = inst and inst:FindFirstAncestorWhichIsA("Model") or nil;
+							if m and CheckIfNPC(m) then
+								return m;
+							end;
+							return nil;
+						end;
+						for _, t in targets do
+							const m = GetChar(t);
+							if m then
+								Setup(m);
+							end;
+						end;
+						D.wc = NAmanage.wsAdd(function(inst)
+							const m = IsNPC(inst);
+							if m then
 								Defer(function()
-									Scan(m);
+									if not D.md[m] then
+										Setup(m);
+									end;
 								end);
 							end;
 						end);
-						Scan(m);
-					end;
-					const function IsNPC(inst)
-						if inst and inst:IsA("Model") and CheckIfNPC(inst) then
-							return inst;
-						end;
-						const m = inst and inst:FindFirstAncestorWhichIsA("Model") or nil;
-						if m and CheckIfNPC(m) then
-							return m;
-						end;
-						return nil;
-					end;
-					for _, t in targets do
-						const m = GetChar(t);
-						if m then
-							Setup(m);
-						end;
-					end;
-					D.wc = NAmanage.wsAdd(function(inst)
-						const m = IsNPC(inst);
-						if m then
-							Defer(function()
-								if not D.md[m] then
-									Setup(m);
-								end;
-							end);
-						end;
-					end);
-					local acc = 0;
-					local acc2 = 0;
-					D.run = NAlib.reconnect("hitbox_npc_loop", Services.RunService.Heartbeat:Connect(function(dt)
-						acc += dt;
-						acc2 += dt;
-						if acc >= 0.12 then
-							acc = 0;
-							for m, c in D.md do
-								if not (m and m.Parent) then
-									if c then
-										c:Disconnect();
-									end;
-									D.md[m] = nil;
-									if D.ac[m] then
-										D.ac[m]:Disconnect();
-										D.ac[m] = nil;
-									end;
-									D.ps[m] = nil;
-									D.og[m] = nil;
-								end;
-							end;
-							for m, set in D.ps do
-								if not (m and m.Parent) then
-									D.ps[m] = nil;
-									D.og[m] = nil;
-									if D.md[m] then
-										D.md[m]:Disconnect();
+						local acc = 0;
+						local acc2 = 0;
+						D.run = NAlib.reconnect("hitbox_npc_loop", Services.RunService.Heartbeat:Connect(function(dt)
+							acc += dt;
+							acc2 += dt;
+							if acc >= 0.12 then
+								acc = 0;
+								for m, c in D.md do
+									if not (m and m.Parent) then
+										if c then
+											c:Disconnect();
+										end;
 										D.md[m] = nil;
+										if D.ac[m] then
+											D.ac[m]:Disconnect();
+											D.ac[m] = nil;
+										end;
+										D.ps[m] = nil;
+										D.og[m] = nil;
 									end;
-									if D.ac[m] then
-										D.ac[m]:Disconnect();
-										D.ac[m] = nil;
-									end;
-								else
-									for bp, _ in set do
-										if not (bp and bp.Parent) then
-											set[bp] = nil;
-										elseif MatchBp(bp) then
-											ApplyBp(D, m, bp);
+								end;
+								for m, set in D.ps do
+									if not (m and m.Parent) then
+										D.ps[m] = nil;
+										D.og[m] = nil;
+										if D.md[m] then
+											D.md[m]:Disconnect();
+											D.md[m] = nil;
+										end;
+										if D.ac[m] then
+											D.ac[m]:Disconnect();
+											D.ac[m] = nil;
+										end;
+									else
+										for bp, _ in set do
+											if not (bp and bp.Parent) then
+												set[bp] = nil;
+											elseif MatchBp(bp) then
+												ApplyBp(D, m, bp);
+											end;
 										end;
 									end;
 								end;
 							end;
-						end;
-						if acc2 >= 0.35 then
-							acc2 = 0;
-							for _, ch in Services.Workspace:GetChildren() do
-								if ch:IsA("Model") and CheckIfNPC(ch) and (not D.md[ch]) then
-									Setup(ch);
+							if acc2 >= 0.35 then
+								acc2 = 0;
+								for _, ch in Services.Workspace:GetChildren() do
+									if ch:IsA("Model") and CheckIfNPC(ch) and (not D.md[ch]) then
+										Setup(ch);
+									end;
 								end;
 							end;
+						end));
+					else
+						const D = NAStuff.HB.P;
+						if D.run then
+							D.run:Disconnect();
+							D.run = nil;
 						end;
-					end));
-				else
-					const D = NAStuff.HB.P;
-					if D.run then
-						D.run:Disconnect();
-						D.run = nil;
-					end;
-					NAlib.disconnect("hitbox_player_loop");
-					if D.addConn then
-						D.addConn:Disconnect();
-						D.addConn = nil;
-					end;
-					if D.remConn then
-						D.remConn:Disconnect();
-						D.remConn = nil;
-					end;
-					for k, c in D.ca do
-						if c then
-							c:Disconnect();
+						NAlib.disconnect("hitbox_player_loop");
+						if D.addConn then
+							D.addConn:Disconnect();
+							D.addConn = nil;
 						end;
-						D.ca[k] = nil;
-					end;
-					for k, c in D.da do
-						if c then
-							c:Disconnect();
+						if D.remConn then
+							D.remConn:Disconnect();
+							D.remConn = nil;
 						end;
-						D.da[k] = nil;
-					end;
-					for k, c in D.ac do
-						if c then
-							c:Disconnect();
-						end;
-						D.ac[k] = nil;
-					end;
-					D.tc = D.tc or {};
-					for k, c in D.tc do
-						if c then
-							c:Disconnect();
-						end;
-						D.tc[k] = nil;
-					end;
-					for k, _ in D.ps do
-						D.ps[k] = nil;
-					end;
-					D.cfg = {
-						limb = limb,
-						limbL = limbL,
-						sz = sz,
-						bc = bc,
-						mat = mat,
-						tr = defaultTransparency,
-						noCollide = defaultNoCollide,
-						massless = defaultMassless
-					};
-					D.tc = D.tc or {};
-					D.selectorMode = selectorMode;
-					D.targetSet = {};
-					const function ModeAllows(plr)
-						if not (typeof(plr) == "Instance" and plr:IsA("Player")) then
-							return false;
-						end;
-						if selectorMode == "all" then
-							return true;
-						elseif selectorMode == "others" then
-							return plr ~= Services.Players.LocalPlayer;
-						elseif selectorMode == "nonteam" or selectorMode == "noteam" or selectorMode == "noteams" or selectorMode == "nonteams" or selectorMode == "notteam" or selectorMode == "enemies" or selectorMode == "enemy" then
-							return NAmanage.PlayerArgNonTeam(plr);
-						elseif selectorMode == "team" or selectorMode == "allies" or selectorMode == "ally" then
-							return NAmanage.PlayerArgSameTeam(plr);
-						end;
-						return D.targetSet[plr] == true;
-					end;
-					const function Track(k, bp)
-						if not (bp and bp.Parent) then
-							return;
-						end;
-						if not bp:IsA("BasePart") then
-							return;
-						end;
-						if not MatchBp(bp) then
-							return;
-						end;
-						D.ps[k] = D.ps[k] or {};
-						D.ps[k][bp] = true;
-						ApplyBp(D, k, bp);
-					end;
-					const function Scan(k, ch)
-						if not (ch and ch.Parent) then
-							return;
-						end;
-						for _, c in ch:GetChildren() do
-							if c:IsA("BasePart") then
-								Track(k, c);
+						for k, c in D.ca do
+							if c then
+								c:Disconnect();
 							end;
+							D.ca[k] = nil;
 						end;
-					end;
-					const function SetupChar(k, ch)
-						if D.da[k] then
-							D.da[k]:Disconnect();
-						end;
-						D.da[k] = NAmanage.descAdd(ch, function(inst)
-							if inst and inst:IsA("BasePart") then
-								Track(k, inst);
+						for k, c in D.da do
+							if c then
+								c:Disconnect();
 							end;
-						end, function(inst)
-							return inst and inst:IsA("BasePart")
-						end);
-						if D.ac[k] then
-							D.ac[k]:Disconnect();
+							D.da[k] = nil;
 						end;
-						D.ac[k] = ch.AncestryChanged:Connect(function(_, parent)
-							if not D.cfg then
+						for k, c in D.ac do
+							if c then
+								c:Disconnect();
+							end;
+							D.ac[k] = nil;
+						end;
+						D.tc = D.tc or {};
+						for k, c in D.tc do
+							if c then
+								c:Disconnect();
+							end;
+							D.tc[k] = nil;
+						end;
+						for k, _ in D.ps do
+							D.ps[k] = nil;
+						end;
+						D.cfg = {
+							limb = limb,
+							limbL = limbL,
+							sz = sz,
+							bc = bc,
+							mat = mat,
+							tr = defaultTransparency,
+							noCollide = defaultNoCollide,
+							massless = defaultMassless
+						};
+						D.tc = D.tc or {};
+						D.selectorMode = selectorMode;
+						D.targetSet = {};
+						const function ModeAllows(plr)
+							if not (typeof(plr) == "Instance" and plr:IsA("Player")) then
+								return false;
+							end;
+							if selectorMode == "all" then
+								return true;
+							elseif selectorMode == "others" then
+								return plr ~= Services.Players.LocalPlayer;
+							elseif selectorMode == "nonteam" or selectorMode == "noteam" or selectorMode == "noteams" or selectorMode == "nonteams" or selectorMode == "notteam" or selectorMode == "enemies" or selectorMode == "enemy" then
+								return NAmanage.PlayerArgNonTeam(plr);
+							elseif selectorMode == "team" or selectorMode == "allies" or selectorMode == "ally" then
+								return NAmanage.PlayerArgSameTeam(plr);
+							end;
+							return D.targetSet[plr] == true;
+						end;
+						const function Track(k, bp)
+							if not (bp and bp.Parent) then
 								return;
 							end;
-							if parent and Services.Workspace and ch:IsDescendantOf(Services.Workspace) then
-								Defer(function()
-									const cc = GetChar(k);
-									if cc then
-										Scan(k, cc);
-									end;
-								end);
+							if not bp:IsA("BasePart") then
+								return;
 							end;
-						end);
-						Scan(k, ch);
-					end;
-					const function SetupKey(k)
-						if not (k and typeof(k) == "Instance") then
-							return;
+							if not MatchBp(bp) then
+								return;
+							end;
+							D.ps[k] = D.ps[k] or {};
+							D.ps[k][bp] = true;
+							ApplyBp(D, k, bp);
 						end;
-						D.targetSet[k] = true;
-						const ch = GetChar(k);
-						if ch then
-							SetupChar(k, ch);
-						end;
-						if typeof(k) == "Instance" and k:IsA("Player") and k.CharacterAdded then
-							if D.ca[k] then
-								D.ca[k]:Disconnect();
-							end;
-							D.ca[k] = k.CharacterAdded:Connect(function(c)
-								Defer(function()
-									if c and ModeAllows(k) then
-										SetupChar(k, c);
-									end;
-								end);
-							end);
-							if D.tc[k] then
-								D.tc[k]:Disconnect();
-							end;
-							D.tc[k] = k:GetPropertyChangedSignal("Team"):Connect(function()
-								if ModeAllows(k) then
-									const cc = GetChar(k);
-									if cc then
-										SetupChar(k, cc);
-									end;
-								end;
-							end);
-						end;
-						Defer(function()
-							const cc = GetChar(k);
-							if cc and ModeAllows(k) then
-								Scan(k, cc);
-							end;
-						end);
-					end;
-					for _, t in targets do
-						if selectorMode == nil or ModeAllows(t) then
-							SetupKey(t);
-						end;
-					end;
-					if selectorMode then
-						for _, plr in __lt.cm("Players", "GetPlayers") do
-							if ModeAllows(plr) and not D.ca[plr] then
-								SetupKey(plr);
-							end;
-						end;
-					end;
-					if selectorMode then
-						D.addConn = Services.Players.PlayerAdded:Connect(function(plr)
-							if ModeAllows(plr) then
-								SetupKey(plr);
-							end;
-						end);
-						D.remConn = Services.Players.PlayerRemoving:Connect(function(plr)
-							if D.ca[plr] then
-								D.ca[plr]:Disconnect();
-								D.ca[plr] = nil;
-							end;
-							if D.da[plr] then
-								D.da[plr]:Disconnect();
-								D.da[plr] = nil;
-							end;
-							if D.ac[plr] then
-								D.ac[plr]:Disconnect();
-								D.ac[plr] = nil;
-							end;
-							if D.tc and D.tc[plr] then
-								D.tc[plr]:Disconnect();
-								D.tc[plr] = nil;
-							end;
-							D.ps[plr] = nil;
-							D.og[plr] = nil;
-						end);
-					end;
-					local acc = 0;
-					D.run = NAlib.reconnect("hitbox_player_loop", Services.RunService.Heartbeat:Connect(function(dt)
-						acc += dt;
-						if acc < 0.12 then
-							return;
-						end;
-						acc = 0;
-						for k, set in D.ps do
-							const ch = GetChar(k);
+						const function Scan(k, ch)
 							if not (ch and ch.Parent) then
-								D.ps[k] = nil;
-							else
-								for bp, _ in set do
-									if not (bp and bp.Parent) then
-										set[bp] = nil;
-									elseif MatchBp(bp) then
-										ApplyBp(D, k, bp);
-									end;
+								return;
+							end;
+							for _, c in ch:GetChildren() do
+								if c:IsA("BasePart") then
+									Track(k, c);
 								end;
+							end;
+						end;
+						const function SetupChar(k, ch)
+							if D.da[k] then
+								D.da[k]:Disconnect();
+							end;
+							D.da[k] = NAmanage.descAdd(ch, function(inst)
+								if inst and inst:IsA("BasePart") then
+									Track(k, inst);
+								end;
+							end, function(inst)
+								return inst and inst:IsA("BasePart")
+							end);
+							if D.ac[k] then
+								D.ac[k]:Disconnect();
+							end;
+							D.ac[k] = ch.AncestryChanged:Connect(function(_, parent)
+								if not D.cfg then
+									return;
+								end;
+								if parent and Services.Workspace and ch:IsDescendantOf(Services.Workspace) then
+									Defer(function()
+										const cc = GetChar(k);
+										if cc then
+											Scan(k, cc);
+										end;
+									end);
+								end;
+							end);
+							Scan(k, ch);
+						end;
+						const function SetupKey(k)
+							if not (k and typeof(k) == "Instance") then
+								return;
+							end;
+							D.targetSet[k] = true;
+							const ch = GetChar(k);
+							if ch then
+								SetupChar(k, ch);
+							end;
+							if typeof(k) == "Instance" and k:IsA("Player") and k.CharacterAdded then
+								if D.ca[k] then
+									D.ca[k]:Disconnect();
+								end;
+								D.ca[k] = k.CharacterAdded:Connect(function(c)
+									Defer(function()
+										if c and ModeAllows(k) then
+											SetupChar(k, c);
+										end;
+									end);
+								end);
+								if D.tc[k] then
+									D.tc[k]:Disconnect();
+								end;
+								D.tc[k] = k:GetPropertyChangedSignal("Team"):Connect(function()
+									if ModeAllows(k) then
+										const cc = GetChar(k);
+										if cc then
+											SetupChar(k, cc);
+										end;
+									end;
+								end);
+							end;
+							Defer(function()
+								const cc = GetChar(k);
+								if cc and ModeAllows(k) then
+									Scan(k, cc);
+								end;
+							end);
+						end;
+						for _, t in targets do
+							if selectorMode == nil or ModeAllows(t) then
+								SetupKey(t);
 							end;
 						end;
 						if selectorMode then
@@ -3066,300 +3213,363 @@ cmd.add({"hitbox","hbox"}, {"hitbox <player|npc:filter> [size] [limb]","Resize a
 								end;
 							end;
 						end;
-					end));
-				end;
-			end
-		});
-	end;
-	NAmanage.RunPicker({
-		Title = "Hitbox Menu",
-		Description = "Choose limb to resize",
-		Buttons = btns
-	}, limbArg);
-end, true);
+						if selectorMode then
+							D.addConn = Services.Players.PlayerAdded:Connect(function(plr)
+								if ModeAllows(plr) then
+									SetupKey(plr);
+								end;
+							end);
+							D.remConn = Services.Players.PlayerRemoving:Connect(function(plr)
+								if D.ca[plr] then
+									D.ca[plr]:Disconnect();
+									D.ca[plr] = nil;
+								end;
+								if D.da[plr] then
+									D.da[plr]:Disconnect();
+									D.da[plr] = nil;
+								end;
+								if D.ac[plr] then
+									D.ac[plr]:Disconnect();
+									D.ac[plr] = nil;
+								end;
+								if D.tc and D.tc[plr] then
+									D.tc[plr]:Disconnect();
+									D.tc[plr] = nil;
+								end;
+								D.ps[plr] = nil;
+								D.og[plr] = nil;
+							end);
+						end;
+						local acc = 0;
+						D.run = NAlib.reconnect("hitbox_player_loop", Services.RunService.Heartbeat:Connect(function(dt)
+							acc += dt;
+							if acc < 0.12 then
+								return;
+							end;
+							acc = 0;
+							for k, set in D.ps do
+								const ch = GetChar(k);
+								if not (ch and ch.Parent) then
+									D.ps[k] = nil;
+								else
+									for bp, _ in set do
+										if not (bp and bp.Parent) then
+											set[bp] = nil;
+										elseif MatchBp(bp) then
+											ApplyBp(D, k, bp);
+										end;
+									end;
+								end;
+							end;
+							if selectorMode then
+								for _, plr in __lt.cm("Players", "GetPlayers") do
+									if ModeAllows(plr) and not D.ca[plr] then
+										SetupKey(plr);
+									end;
+								end;
+							end;
+						end));
+					end;
+				end
+			});
+		end;
+		NAmanage.RunPicker({
+			Title = "Hitbox Menu",
+			Description = "Choose limb to resize",
+			Buttons = btns
+		}, limbArg);
+	end,
+});
 
-cmd.add({"unhitbox","unhbox"}, {"unhitbox <player|npc:filter>",""}, function(pArg)
-	NAStuff.HB = NAStuff.HB or {}
-	NAStuff.HB.P = NAStuff.HB.P or {
-		ps = {},
-		og = {},
-		ca = {},
-		da = {},
-		ac = {},
-		tc = {},
-		addConn = nil,
-		remConn = nil,
-		run = nil,
-		cfg = nil
-	}
-	NAStuff.HB.N = NAStuff.HB.N or {
-		ps = {},
-		og = {},
-		md = {},
-		ac = {},
-		wc = nil,
-		run = nil,
-		cfg = nil
-	}
+cmd.register({
+	name = "unhitbox",
+	aliases = { "unhbox" },
+	description = "",
+	usage = "unhitbox <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(pArg)
+		NAStuff.HB = NAStuff.HB or {}
+		NAStuff.HB.P = NAStuff.HB.P or {
+			ps = {},
+			og = {},
+			ca = {},
+			da = {},
+			ac = {},
+			tc = {},
+			addConn = nil,
+			remConn = nil,
+			run = nil,
+			cfg = nil
+		}
+		NAStuff.HB.N = NAStuff.HB.N or {
+			ps = {},
+			og = {},
+			md = {},
+			ac = {},
+			wc = nil,
+			run = nil,
+			cfg = nil
+		}
 
-	const argL = pArg and Lower(pArg) or ""
-	const targets = getPlr(pArg)
-	const npc = argL == "npc"
-	const glb = argL == "" or argL == "all" or argL == "others"
-	const allowEmpty = npc or glb
+		const argL = pArg and Lower(pArg) or ""
+		const targets = getPlr(pArg)
+		const npc = argL == "npc"
+		const glb = argL == "" or argL == "all" or argL == "others"
+		const allowEmpty = npc or glb
 
-	if #targets == 0 and not allowEmpty then
-		DoNotif("No targets found", 2)
-		return
-	end
-
-	const function RestorePart(bp, pr)
-		if not (bp and bp.Parent) then
+		if #targets == 0 and not allowEmpty then
+			DoNotif("No targets found", 2)
 			return
 		end
 
-		const sx = NAmanage.GetAttr(bp, "NAHB_OSizeX")
-		const sy = NAmanage.GetAttr(bp, "NAHB_OSizeY")
-		const sz = NAmanage.GetAttr(bp, "NAHB_OSizeZ")
-		if sx and sy and sz then
-			bp.Size = Vector3.new(sx, sy, sz)
-		elseif pr and pr.Size then
-			bp.Size = pr.Size
-		end
-
-		const tr = NAmanage.GetAttr(bp, "NAHB_OTransparency")
-		if tr ~= nil then
-			bp.Transparency = tr
-		elseif pr and pr.Transparency ~= nil then
-			bp.Transparency = pr.Transparency
-		end
-
-		const cr = NAmanage.GetAttr(bp, "NAHB_OColorR")
-		const cg = NAmanage.GetAttr(bp, "NAHB_OColorG")
-		const cb = NAmanage.GetAttr(bp, "NAHB_OColorB")
-		if cr and cg and cb then
-			bp.BrickColor = BrickColor.new(Color3.new(cr, cg, cb))
-		elseif pr and pr.BrickColor then
-			bp.BrickColor = pr.BrickColor
-		end
-
-		const matName = NAmanage.GetAttr(bp, "NAHB_OMaterial")
-		if matName then
-			const em = Enum.Material[matName]
-			if em then
-				bp.Material = em
+		const function RestorePart(bp, pr)
+			if not (bp and bp.Parent) then
+				return
 			end
-		elseif pr and pr.Material then
-			bp.Material = pr.Material
+
+			const sx = NAmanage.GetAttr(bp, "NAHB_OSizeX")
+			const sy = NAmanage.GetAttr(bp, "NAHB_OSizeY")
+			const sz = NAmanage.GetAttr(bp, "NAHB_OSizeZ")
+			if sx and sy and sz then
+				bp.Size = Vector3.new(sx, sy, sz)
+			elseif pr and pr.Size then
+				bp.Size = pr.Size
+			end
+
+			const tr = NAmanage.GetAttr(bp, "NAHB_OTransparency")
+			if tr ~= nil then
+				bp.Transparency = tr
+			elseif pr and pr.Transparency ~= nil then
+				bp.Transparency = pr.Transparency
+			end
+
+			const cr = NAmanage.GetAttr(bp, "NAHB_OColorR")
+			const cg = NAmanage.GetAttr(bp, "NAHB_OColorG")
+			const cb = NAmanage.GetAttr(bp, "NAHB_OColorB")
+			if cr and cg and cb then
+				bp.BrickColor = BrickColor.new(Color3.new(cr, cg, cb))
+			elseif pr and pr.BrickColor then
+				bp.BrickColor = pr.BrickColor
+			end
+
+			const matName = NAmanage.GetAttr(bp, "NAHB_OMaterial")
+			if matName then
+				const em = Enum.Material[matName]
+				if em then
+					bp.Material = em
+				end
+			elseif pr and pr.Material then
+				bp.Material = pr.Material
+			end
+
+			const cc = NAmanage.GetAttr(bp, "NAHB_OCanCollide")
+			if cc ~= nil then
+				bp.CanCollide = cc
+			elseif pr and pr.CanCollide ~= nil then
+				bp.CanCollide = pr.CanCollide
+			end
+
+			const ml = NAmanage.GetAttr(bp, "NAHB_OMassless")
+			if ml ~= nil then
+				bp.Massless = ml
+			elseif pr and pr.Massless ~= nil then
+				bp.Massless = pr.Massless
+			end
+
+			NAmanage.SetAttr(bp, "NAHB_HasOrig", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeX", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeY", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeZ", nil)
+			NAmanage.SetAttr(bp, "NAHB_OTransparency", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorR", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorG", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorB", nil)
+			NAmanage.SetAttr(bp, "NAHB_OMaterial", nil)
+			NAmanage.SetAttr(bp, "NAHB_OCanCollide", nil)
+			NAmanage.SetAttr(bp, "NAHB_OMassless", nil)
 		end
 
-		const cc = NAmanage.GetAttr(bp, "NAHB_OCanCollide")
-		if cc ~= nil then
-			bp.CanCollide = cc
-		elseif pr and pr.CanCollide ~= nil then
-			bp.CanCollide = pr.CanCollide
-		end
-
-		const ml = NAmanage.GetAttr(bp, "NAHB_OMassless")
-		if ml ~= nil then
-			bp.Massless = ml
-		elseif pr and pr.Massless ~= nil then
-			bp.Massless = pr.Massless
-		end
-
-		NAmanage.SetAttr(bp, "NAHB_HasOrig", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeX", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeY", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeZ", nil)
-		NAmanage.SetAttr(bp, "NAHB_OTransparency", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorR", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorG", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorB", nil)
-		NAmanage.SetAttr(bp, "NAHB_OMaterial", nil)
-		NAmanage.SetAttr(bp, "NAHB_OCanCollide", nil)
-		NAmanage.SetAttr(bp, "NAHB_OMassless", nil)
-	end
-
-	const function RestoreMap(mp)
-		for bp, pr in mp do
-			RestorePart(bp, pr)
-		end
-	end
-
-	const function GetChar(t)
-		if typeof(t) == "Instance" and t:IsA("Player") then
-			return getPlrChar(t)
-		elseif typeof(t) == "Instance" and t:IsA("Model") then
-			return t
-		end
-	end
-
-	const function restoreEntryPlayer(D, k)
-		const ch = GetChar(k)
-		if ch and ch.Parent then
-			const mp = D.og[k]
-			for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
-				const pr = mp and mp[bp] or nil
+		const function RestoreMap(mp)
+			for bp, pr in mp do
 				RestorePart(bp, pr)
 			end
-		elseif D.og[k] then
-			RestoreMap(D.og[k])
 		end
-		D.og[k] = nil
-		D.ps[k] = nil
-		if D.ca[k] then
-			D.ca[k]:Disconnect()
-			D.ca[k] = nil
-		end
-		if D.da[k] then
-			D.da[k]:Disconnect()
-			D.da[k] = nil
-		end
-		if D.ac[k] then
-			D.ac[k]:Disconnect()
-			D.ac[k] = nil
-		end
-		if type(D.tc) == "table" and D.tc[k] then
-			D.tc[k]:Disconnect()
-			D.tc[k] = nil
-		end
-	end
 
-	const function restoreEntryNPC(D, k)
-		const ch = GetChar(k)
-		if ch and ch.Parent then
-			const mp = D.og[k]
-			for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
-				const pr = mp and mp[bp] or nil
-				RestorePart(bp, pr)
+		const function GetChar(t)
+			if typeof(t) == "Instance" and t:IsA("Player") then
+				return getPlrChar(t)
+			elseif typeof(t) == "Instance" and t:IsA("Model") then
+				return t
 			end
-		elseif D.og[k] then
-			RestoreMap(D.og[k])
 		end
-		D.og[k] = nil
-		D.ps[k] = nil
-	end
 
-	const function cleanupPlayers(D)
-		local any = false
-		for _ in D.ps do
-			any = true
-			break
-		end
-		if any then
-			return
-		end
-		for _, c in D.ca do
-			if c then
-				c:Disconnect()
+		const function restoreEntryPlayer(D, k)
+			const ch = GetChar(k)
+			if ch and ch.Parent then
+				const mp = D.og[k]
+				for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
+					const pr = mp and mp[bp] or nil
+					RestorePart(bp, pr)
+				end
+			elseif D.og[k] then
+				RestoreMap(D.og[k])
+			end
+			D.og[k] = nil
+			D.ps[k] = nil
+			if D.ca[k] then
+				D.ca[k]:Disconnect()
+				D.ca[k] = nil
+			end
+			if D.da[k] then
+				D.da[k]:Disconnect()
+				D.da[k] = nil
+			end
+			if D.ac[k] then
+				D.ac[k]:Disconnect()
+				D.ac[k] = nil
+			end
+			if type(D.tc) == "table" and D.tc[k] then
+				D.tc[k]:Disconnect()
+				D.tc[k] = nil
 			end
 		end
-		for _, c in D.da do
-			if c then
-				c:Disconnect()
+
+		const function restoreEntryNPC(D, k)
+			const ch = GetChar(k)
+			if ch and ch.Parent then
+				const mp = D.og[k]
+				for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
+					const pr = mp and mp[bp] or nil
+					RestorePart(bp, pr)
+				end
+			elseif D.og[k] then
+				RestoreMap(D.og[k])
 			end
+			D.og[k] = nil
+			D.ps[k] = nil
 		end
-		for _, c in D.ac do
-			if c then
-				c:Disconnect()
+
+		const function cleanupPlayers(D)
+			local any = false
+			for _ in D.ps do
+				any = true
+				break
 			end
-		end
-		if type(D.tc) == "table" then
-			for _, c in D.tc do
+			if any then
+				return
+			end
+			for _, c in D.ca do
 				if c then
 					c:Disconnect()
 				end
 			end
+			for _, c in D.da do
+				if c then
+					c:Disconnect()
+				end
+			end
+			for _, c in D.ac do
+				if c then
+					c:Disconnect()
+				end
+			end
+			if type(D.tc) == "table" then
+				for _, c in D.tc do
+					if c then
+						c:Disconnect()
+					end
+				end
+			end
+			D.ca = {}
+			D.da = {}
+			D.ac = {}
+			D.tc = {}
+			if D.addConn then
+				D.addConn:Disconnect()
+				D.addConn = nil
+			end
+			if D.remConn then
+				D.remConn:Disconnect()
+				D.remConn = nil
+			end
+			if D.run then
+				D.run:Disconnect()
+				D.run = nil
+			end
+			NAlib.disconnect("hitbox_player_loop")
+			D.cfg = nil
 		end
-		D.ca = {}
-		D.da = {}
-		D.ac = {}
-		D.tc = {}
-		if D.addConn then
-			D.addConn:Disconnect()
-			D.addConn = nil
-		end
-		if D.remConn then
-			D.remConn:Disconnect()
-			D.remConn = nil
-		end
-		if D.run then
-			D.run:Disconnect()
-			D.run = nil
-		end
-		NAlib.disconnect("hitbox_player_loop")
-		D.cfg = nil
-	end
 
-	const function cleanupNPC(D)
-		local any = false
-		for _ in D.ps do
-			any = true
-			break
+		const function cleanupNPC(D)
+			local any = false
+			for _ in D.ps do
+				any = true
+				break
+			end
+			if any then
+				return
+			end
+			for _, c in D.md do
+				if c then
+					c:Disconnect()
+				end
+			end
+			for _, c in D.ac do
+				if c then
+					c:Disconnect()
+				end
+			end
+			D.md = {}
+			D.ac = {}
+			if D.wc then
+				D.wc:Disconnect()
+				D.wc = nil
+			end
+			if D.run then
+				D.run:Disconnect()
+				D.run = nil
+			end
+			NAlib.disconnect("hitbox_npc_loop")
+			D.cfg = nil
 		end
-		if any then
+
+		if npc then
+			const D = NAStuff.HB.N
+			for k in D.og do
+				restoreEntryNPC(D, k)
+			end
+			for _, t in targets do
+				restoreEntryNPC(D, t)
+			end
+			cleanupNPC(D)
 			return
 		end
-		for _, c in D.md do
-			if c then
-				c:Disconnect()
-			end
-		end
-		for _, c in D.ac do
-			if c then
-				c:Disconnect()
-			end
-		end
-		D.md = {}
-		D.ac = {}
-		if D.wc then
-			D.wc:Disconnect()
-			D.wc = nil
-		end
-		if D.run then
-			D.run:Disconnect()
-			D.run = nil
-		end
-		NAlib.disconnect("hitbox_npc_loop")
-		D.cfg = nil
-	end
 
-	if npc then
-		const D = NAStuff.HB.N
-		for k in D.og do
-			restoreEntryNPC(D, k)
-		end
-		for _, t in targets do
-			restoreEntryNPC(D, t)
-		end
-		cleanupNPC(D)
-		return
-	end
+		const D = NAStuff.HB.P
+		const lp = Services.Players.LocalPlayer
 
-	const D = NAStuff.HB.P
-	const lp = Services.Players.LocalPlayer
-
-	if glb then
-		if argL == "others" then
-			for _, plr in __lt.cm("Players", "GetPlayers") do
-				if plr ~= lp then
+		if glb then
+			if argL == "others" then
+				for _, plr in __lt.cm("Players", "GetPlayers") do
+					if plr ~= lp then
+						restoreEntryPlayer(D, plr)
+					end
+				end
+			else
+				for _, plr in __lt.cm("Players", "GetPlayers") do
 					restoreEntryPlayer(D, plr)
 				end
 			end
-		else
-			for _, plr in __lt.cm("Players", "GetPlayers") do
-				restoreEntryPlayer(D, plr)
-			end
+			cleanupPlayers(D)
+			return
+		end
+
+		for _, t in targets do
+			restoreEntryPlayer(D, t)
 		end
 		cleanupPlayers(D)
-		return
-	end
-
-	for _, t in targets do
-		restoreEntryPlayer(D, t)
-	end
-	cleanupPlayers(D)
-end, true)
+	end,
+})
 
 if type(NAStuff.PST) == "table" and type(NAStuff.PST.conn) == "table" then
 	for _, cs in NAStuff.PST.conn do
@@ -3731,21 +3941,47 @@ do
 		Window({ Title = title, Description = desc, Buttons = buttons })
 	end
 
-	cmd.add({"partsize","psize","sizepart"},{"partsize {name} {size}", "Grow a part or model named exactly <name> to the cube size you choose."},function(nameArg, sizeArg)
-		addRule(pst.sizeE, nameArg, sizeArg, "Invalid name")
-	end, true)
+	cmd.register({
+		name = "partsize",
+		aliases = { "psize", "sizepart" },
+		description = "Grow a part or model named exactly <name> to the cube size you choose.",
+		usage = "partsize {name} {size}",
+		requiresArguments = true,
+		callback = function(nameArg, sizeArg)
+			addRule(pst.sizeE, nameArg, sizeArg, "Invalid name")
+		end,
+	})
 
-	cmd.add({"partsizefind","psizefind","sizefind","partsizef"},{"partsizefind {term} {size}", "Grow every part or model whose name contains <term> to the cube size you choose."},function(termArg, sizeArg)
-		addRule(pst.sizeP, termArg, sizeArg, "Invalid term")
-	end, true)
+	cmd.register({
+		name = "partsizefind",
+		aliases = { "psizefind", "sizefind", "partsizef" },
+		description = "Grow every part or model whose name contains <term> to the cube size you choose.",
+		usage = "partsizefind {term} {size}",
+		requiresArguments = true,
+		callback = function(termArg, sizeArg)
+			addRule(pst.sizeP, termArg, sizeArg, "Invalid term")
+		end,
+	})
 
-	cmd.add({"unpartsize","unsizepart","unpsize"},{"unpartsize", "Undo partsize—return those parts back to their original size and collision."},function()
-		undo(pst.sizeE, "exact", "Undo Exact Partsize", "Select a name to restore original size (future spawns included).", "partsize")
-	end, true)
+	cmd.register({
+		name = "unpartsize",
+		aliases = { "unsizepart", "unpsize" },
+		description = "Undo partsize—return those parts back to their original size and collision.",
+		requiresArguments = true,
+		callback = function()
+			undo(pst.sizeE, "exact", "Undo Exact Partsize", "Select a name to restore original size (future spawns included).", "partsize")
+		end,
+	})
 
-	cmd.add({"unpartsizefind","unsizefind","unpsizefind"},{"unpartsizefind", "Undo partsizefind—return those resized parts back to their original size and collision."},function()
-		undo(pst.sizeP, "partial", "Undo Partial Partsize", "Select a term to restore original size (future spawns included).", "partsizefind")
-	end, true)
+	cmd.register({
+		name = "unpartsizefind",
+		aliases = { "unsizefind", "unpsizefind" },
+		description = "Undo partsizefind—return those resized parts back to their original size and collision.",
+		requiresArguments = true,
+		callback = function()
+			undo(pst.sizeP, "partial", "Undo Partial Partsize", "Select a term to restore original size (future spawns included).", "partsizefind")
+		end,
+	})
 
 	NAmanage.RegisterUnloadCleanup("partsize", function()
 		NAlib.disconnect("partsizeWatch")
@@ -3758,139 +3994,145 @@ do
 	end)
 end
 
-cmd.add({"breakcars", "bcars"}, {"breakcars (bcars)", "Breaks any car"}, function()
-	NAStuff = NAStuff or {}
-	const CONN_KEY = "breakcars"
-	if NAStuff._breakcarsEnabled then
-		NAStuff._breakcarsEnabled = false
+cmd.register({
+	name = "breakcars",
+	aliases = { "bcars" },
+	description = "Breaks any car",
+	usage = "breakcars (bcars)",
+	callback = function()
+		NAStuff = NAStuff or {}
+		const CONN_KEY = "breakcars"
+		if NAStuff._breakcarsEnabled then
+			NAStuff._breakcarsEnabled = false
+			NAlib.disconnect(CONN_KEY)
+			if NAStuff._breakcarsFolder then
+				pcall(function() NAStuff._breakcarsFolder:Destroy() end)
+			end
+			NAStuff._breakcarsFolder = nil
+			DoNotif("Breakcars disabled", 2, "BreakCars")
+			return
+		end
+		NAStuff._breakcarsEnabled = true
 		NAlib.disconnect(CONN_KEY)
 		if NAStuff._breakcarsFolder then
 			pcall(function() NAStuff._breakcarsFolder:Destroy() end)
-		end
-		NAStuff._breakcarsFolder = nil
-		DoNotif("Breakcars disabled", 2, "BreakCars")
-		return
-	end
-	NAStuff._breakcarsEnabled = true
-	NAlib.disconnect(CONN_KEY)
-	if NAStuff._breakcarsFolder then
-		pcall(function() NAStuff._breakcarsFolder:Destroy() end)
-		NAStuff._breakcarsFolder = nil
-	end
-
-	DebugNotif("Car breaker loaded, sit on a vehicle and be the driver")
-
-	const Player = Services.Players.LocalPlayer
-	const Mouse = NAmanage.GetMouse(Player)
-
-	const Folder = InstanceNew("Folder")
-	Folder.Parent = Services.Workspace
-	NAStuff._breakcarsFolder = Folder
-	NAlib.connect(CONN_KEY, Folder.AncestryChanged:Connect(function(_, parent)
-		if not parent then
-			NAStuff._breakcarsEnabled = false
 			NAStuff._breakcarsFolder = nil
-			Defer(function()
-				NAlib.disconnect(CONN_KEY)
-			end)
 		end
-	end))
 
-	const Part = InstanceNew("Part")
-	Part.Anchored = true
-	Part.CanCollide = false
-	Part.Transparency = 1
-	Part.Size = Vector3.new(1, 1, 1)
-	Part.Parent = Folder
+		DebugNotif("Car breaker loaded, sit on a vehicle and be the driver")
 
-	const Attachment1 = InstanceNew("Attachment")
-	Attachment1.Parent = Part
+		const Player = Services.Players.LocalPlayer
+		const Mouse = NAmanage.GetMouse(Player)
 
-	const function getBreakcarsTarget()
-		const cf = NAmanage.GetMouseWorldCFrame(Mouse, { Player and Player.Character, Folder }, 2048)
-		if cf then
-			return cf + Vector3.new(0, 5, 0)
+		const Folder = InstanceNew("Folder")
+		Folder.Parent = Services.Workspace
+		NAStuff._breakcarsFolder = Folder
+		NAlib.connect(CONN_KEY, Folder.AncestryChanged:Connect(function(_, parent)
+			if not parent then
+				NAStuff._breakcarsEnabled = false
+				NAStuff._breakcarsFolder = nil
+				Defer(function()
+					NAlib.disconnect(CONN_KEY)
+				end)
+			end
+		end))
+
+		const Part = InstanceNew("Part")
+		Part.Anchored = true
+		Part.CanCollide = false
+		Part.Transparency = 1
+		Part.Size = Vector3.new(1, 1, 1)
+		Part.Parent = Folder
+
+		const Attachment1 = InstanceNew("Attachment")
+		Attachment1.Parent = Part
+
+		const function getBreakcarsTarget()
+			const cf = NAmanage.GetMouseWorldCFrame(Mouse, { Player and Player.Character, Folder }, 2048)
+			if cf then
+				return cf + Vector3.new(0, 5, 0)
+			end
+			return CFrame.new(Part.Position)
 		end
-		return CFrame.new(Part.Position)
-	end
 
-	local UpdatedPosition = getBreakcarsTarget()
+		local UpdatedPosition = getBreakcarsTarget()
 
-	SpawnCall(function()
-		while NAStuff._breakcarsEnabled and Wait() do
-			for _, player in __lt.cm("Players", "GetPlayers") do
-				if player ~= Player then
-					pcall(function() player.MaximumSimulationRadius = 0 end)
-					pcall(function() if opt and opt.hiddenprop then opt.hiddenprop(player, "SimulationRadius", 0) end end)
+		SpawnCall(function()
+			while NAStuff._breakcarsEnabled and Wait() do
+				for _, player in __lt.cm("Players", "GetPlayers") do
+					if player ~= Player then
+						pcall(function() player.MaximumSimulationRadius = 0 end)
+						pcall(function() if opt and opt.hiddenprop then opt.hiddenprop(player, "SimulationRadius", 0) end end)
+					end
 				end
-			end
-			pcall(function() Player.MaximumSimulationRadius = math.pow(math.huge, math.huge) end)
-			pcall(function() if setsimulationradius then setsimulationradius(math.huge) end end)
-		end
-	end)
-
-	const function applyForceToPart(part)
-		if not part:IsA("BasePart") or part.Anchored then return end
-		if part.Name == "Handle" then return end
-		const parent = part.Parent
-		if getPlrHum(parent) or getHead(parent) then return end
-
-		Mouse.TargetFilter = part
-
-		for _, v in part:GetChildren() do
-			if v:IsA("BodyAngularVelocity") or v:IsA("BodyForce") or v:IsA("BodyGyro")
-				or v:IsA("BodyPosition") or v:IsA("BodyThrust") or v:IsA("BodyVelocity")
-				or v:IsA("RocketPropulsion") or v:IsA("Torque") or v:IsA("AlignPosition")
-				or v:IsA("Attachment") then
-				v:Destroy()
-			end
-		end
-
-		part.CanCollide = false
-
-		const torque = InstanceNew("Torque")
-		torque.Torque = Vector3.new(100000, 100000, 100000)
-		torque.Parent = part
-
-		const alignPosition = InstanceNew("AlignPosition")
-		alignPosition.MaxForce = math.huge
-		alignPosition.MaxVelocity = math.huge
-		alignPosition.Responsiveness = 200
-		alignPosition.Parent = part
-
-		const attachment2 = InstanceNew("Attachment")
-		attachment2.Parent = part
-
-		torque.Attachment0 = attachment2
-		alignPosition.Attachment0 = attachment2
-		alignPosition.Attachment1 = Attachment1
-	end
-
-	for _, descendant in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		applyForceToPart(descendant)
-	end
-
-	NAlib.connect(CONN_KEY, NAmanage.wsAdd(applyForceToPart))
-
-	NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input, isChatting)
-		if input.KeyCode == Enum.KeyCode.E and not isChatting then
-			UpdatedPosition = getBreakcarsTarget()
-		end
-	end))
-
-	SpawnCall(function()
-		while NAStuff._breakcarsEnabled and Wait() do
-			pcall(function()
-				Attachment1.WorldCFrame = UpdatedPosition
-			end)
-		end
-		pcall(function()
-			if Folder and Folder.Parent then
-				Folder:Destroy()
+				pcall(function() Player.MaximumSimulationRadius = math.pow(math.huge, math.huge) end)
+				pcall(function() if setsimulationradius then setsimulationradius(math.huge) end end)
 			end
 		end)
-	end)
-end)
+
+		const function applyForceToPart(part)
+			if not part:IsA("BasePart") or part.Anchored then return end
+			if part.Name == "Handle" then return end
+			const parent = part.Parent
+			if getPlrHum(parent) or getHead(parent) then return end
+
+			Mouse.TargetFilter = part
+
+			for _, v in part:GetChildren() do
+				if v:IsA("BodyAngularVelocity") or v:IsA("BodyForce") or v:IsA("BodyGyro")
+					or v:IsA("BodyPosition") or v:IsA("BodyThrust") or v:IsA("BodyVelocity")
+					or v:IsA("RocketPropulsion") or v:IsA("Torque") or v:IsA("AlignPosition")
+					or v:IsA("Attachment") then
+					v:Destroy()
+				end
+			end
+
+			part.CanCollide = false
+
+			const torque = InstanceNew("Torque")
+			torque.Torque = Vector3.new(100000, 100000, 100000)
+			torque.Parent = part
+
+			const alignPosition = InstanceNew("AlignPosition")
+			alignPosition.MaxForce = math.huge
+			alignPosition.MaxVelocity = math.huge
+			alignPosition.Responsiveness = 200
+			alignPosition.Parent = part
+
+			const attachment2 = InstanceNew("Attachment")
+			attachment2.Parent = part
+
+			torque.Attachment0 = attachment2
+			alignPosition.Attachment0 = attachment2
+			alignPosition.Attachment1 = Attachment1
+		end
+
+		for _, descendant in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
+			applyForceToPart(descendant)
+		end
+
+		NAlib.connect(CONN_KEY, NAmanage.wsAdd(applyForceToPart))
+
+		NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input, isChatting)
+			if input.KeyCode == Enum.KeyCode.E and not isChatting then
+				UpdatedPosition = getBreakcarsTarget()
+			end
+		end))
+
+		SpawnCall(function()
+			while NAStuff._breakcarsEnabled and Wait() do
+				pcall(function()
+					Attachment1.WorldCFrame = UpdatedPosition
+				end)
+			end
+			pcall(function()
+				if Folder and Folder.Parent then
+					Folder:Destroy()
+				end
+			end)
+		end)
+	end,
+})
 
 NAmanage.NetworkClaimGetState = function()
 	local state = NAStuff._networkClaimState
@@ -4146,124 +4388,178 @@ NAmanage.RegisterUnloadCleanup("network_claim_restore", function()
 	NAmanage.NetworkClaimStop(false)
 end, 115)
 
-cmd.add({"netclaim", "claimnetwork", "networkclaim"},{"netclaim [radius|all] (claimnetwork, networkclaim)","Try to acquire network ownership using SimulationRadius, automatic ownership, and awake physics without moving your character"},function(...)
-	NAmanage.NetworkClaimStart(...)
-end,true)
+cmd.register({
+	name = "netclaim",
+	aliases = { "claimnetwork", "networkclaim" },
+	description = "Try to acquire network ownership using SimulationRadius, automatic ownership, and awake physics without moving your character",
+	usage = "netclaim [radius|all] (claimnetwork, networkclaim)",
+	requiresArguments = true,
+	callback = function(...)
+		NAmanage.NetworkClaimStart(...)
+	end,
+})
 
-cmd.add({"unnetclaim", "unclaimnetwork", "unnetworkclaim"},{"unnetclaim (unclaimnetwork, unnetworkclaim)","Stop network ownership attempts and restore changed ownership rules, radius, and physics settings"},function()
-	NAmanage.NetworkClaimStop(true)
-end)
+cmd.register({
+	name = "unnetclaim",
+	aliases = { "unclaimnetwork", "unnetworkclaim" },
+	description = "Stop network ownership attempts and restore changed ownership rules, radius, and physics settings",
+	usage = "unnetclaim (unclaimnetwork, unnetworkclaim)",
+	callback = function()
+		NAmanage.NetworkClaimStop(true)
+	end,
+})
 
-cmd.add({"setsimradius", "ssr", "simrad"},{"setsimradius <number>","Set sim radius using available methods. Usage: setsimradius <radius>"},function(...)
-	const r = tonumber(...)
-	if not r then
-		return DoNotif("Invalid input. Usage: setsimradius <number>")
-	end
-
-	local ok = false
-
-	if setsimulationradius then
-		NACaller(function()
-			setsimulationradius(r)
-			ok = true
-			DebugNotif("SimRadius set with setsimulationradius: "..r)
-		end)
-	end
-
-	if not ok and opt.hiddenprop then
-		if NACaller(function()
-				opt.hiddenprop(LocalPlayer, "SimulationRadius", r)
-			end) then
-			ok = true
-			DebugNotif("SimRadius set with sethiddenproperty: "..r)
+cmd.register({
+	name = "setsimradius",
+	aliases = { "ssr", "simrad" },
+	description = "Set sim radius using available methods. Usage: setsimradius <radius>",
+	usage = "setsimradius <number>",
+	requiresArguments = true,
+	callback = function(...)
+		const r = tonumber(...)
+		if not r then
+			return DoNotif("Invalid input. Usage: setsimradius <number>")
 		end
-	end
 
-	if not ok then
-		if NACaller(function()
-				LocalPlayer.SimulationRadius = r
-			end) then
-			ok = true
-			DebugNotif("SimRadius set directly: "..r)
+		local ok = false
+
+		if setsimulationradius then
+			NACaller(function()
+				setsimulationradius(r)
+				ok = true
+				DebugNotif("SimRadius set with setsimulationradius: "..r)
+			end)
 		end
-	end
 
-	if not ok then
-		DebugNotif("No supported method to set sim radius.")
-	end
-end,true)
+		if not ok and opt.hiddenprop then
+			if NACaller(function()
+					opt.hiddenprop(LocalPlayer, "SimulationRadius", r)
+				end) then
+				ok = true
+				DebugNotif("SimRadius set with sethiddenproperty: "..r)
+			end
+		end
 
-cmd.add({"infjump", "infinitejump"}, {"infjump (infinitejump)", "Enables infinite jumping"}, function()
-	Wait()
-	DebugNotif("Infinite Jump Enabled", 2)
+		if not ok then
+			if NACaller(function()
+					LocalPlayer.SimulationRadius = r
+				end) then
+				ok = true
+				DebugNotif("SimRadius set directly: "..r)
+			end
+		end
 
-	const function doINFJUMPY()
+		if not ok then
+			DebugNotif("No supported method to set sim radius.")
+		end
+	end,
+})
+
+cmd.register({
+	name = "infjump",
+	aliases = { "infinitejump" },
+	description = "Enables infinite jumping",
+	usage = "infjump (infinitejump)",
+	callback = function()
+		Wait()
+		DebugNotif("Infinite Jump Enabled", 2)
+
+		const function doINFJUMPY()
+			NAlib.disconnect("infjump_jump")
+
+			local debounce = false
+			local humanoid = nil
+
+			while not humanoid do Wait(.1) humanoid = getHum() end
+
+			NAlib.connect("infjump_jump", Services.UserInputService.JumpRequest:Connect(function()
+				if not debounce and humanoid:GetState() ~= Enum.HumanoidStateType.Dead then
+					debounce = true
+					NAmanage.LaunchHumanoid(humanoid)
+
+					Delay(0.25, function()
+						debounce = false
+					end)
+				end
+			end))
+		end
+
+		NAlib.disconnect("infjump_char")
+		NAlib.connect("infjump_char", plr.CharacterAdded:Connect(function()
+			doINFJUMPY()
+		end))
+
+		doINFJUMPY()
+	end,
+})
+
+cmd.register({
+	name = "uninfjump",
+	aliases = { "uninfinitejump" },
+	description = "Disables infinite jumping",
+	usage = "uninfjump (uninfinitejump)",
+	callback = function()
+		Wait()
+		DebugNotif("Infinite Jump Disabled", 2)
+
 		NAlib.disconnect("infjump_jump")
+		NAlib.disconnect("infjump_char")
+	end,
+})
 
-		local debounce = false
-		local humanoid = nil
+cmd.register({
+	name = "flyjump",
+	description = "Allows you to hold space to fly up",
+	callback = function()
+		Wait()
+		DebugNotif("FlyJump Enabled", 3)
 
-		while not humanoid do Wait(.1) humanoid = getHum() end
-
-		NAlib.connect("infjump_jump", Services.UserInputService.JumpRequest:Connect(function()
-			if not debounce and humanoid:GetState() ~= Enum.HumanoidStateType.Dead then
-				debounce = true
-				NAmanage.LaunchHumanoid(humanoid)
-
-				Delay(0.25, function()
-					debounce = false
-				end)
+		NAlib.disconnect("flyjump")
+		NAlib.connect("flyjump", Services.UserInputService.JumpRequest:Connect(function()
+			const hum = getHum()
+			if hum then
+				NAmanage.LaunchHumanoid(hum)
 			end
 		end))
-	end
+	end,
+})
 
-	NAlib.disconnect("infjump_char")
-	NAlib.connect("infjump_char", plr.CharacterAdded:Connect(function()
-		doINFJUMPY()
-	end))
+cmd.register({
+	name = "unflyjump",
+	aliases = { "noflyjump" },
+	description = "Disables flyjump",
+	usage = "unflyjump (noflyjump)",
+	callback = function()
+		Wait()
+		DebugNotif("FlyJump Disabled", 3)
 
-	doINFJUMPY()
-end)
+		NAlib.disconnect("flyjump")
+	end,
+})
 
-cmd.add({"uninfjump", "uninfinitejump"}, {"uninfjump (uninfinitejump)", "Disables infinite jumping"}, function()
-	Wait()
-	DebugNotif("Infinite Jump Disabled", 2)
+cmd.register({
+	name = "xray",
+	aliases = { "xrayon" },
+	description = "Enables X-ray vision to see through walls",
+	usage = "xray (xrayon)",
+	callback = function()
+		Wait()
+		DebugNotif("X-ray enabled")
+		originalIO.togXray(true)
+	end,
+})
 
-	NAlib.disconnect("infjump_jump")
-	NAlib.disconnect("infjump_char")
-end)
-
-cmd.add({"flyjump"},{"flyjump","Allows you to hold space to fly up"},function()
-	Wait()
-	DebugNotif("FlyJump Enabled", 3)
-
-	NAlib.disconnect("flyjump")
-	NAlib.connect("flyjump", Services.UserInputService.JumpRequest:Connect(function()
-		const hum = getHum()
-		if hum then
-			NAmanage.LaunchHumanoid(hum)
-		end
-	end))
-end)
-
-cmd.add({"unflyjump","noflyjump"},{"unflyjump (noflyjump)","Disables flyjump"},function()
-	Wait()
-	DebugNotif("FlyJump Disabled", 3)
-
-	NAlib.disconnect("flyjump")
-end)
-
-cmd.add({"xray", "xrayon"}, {"xray (xrayon)", "Enables X-ray vision to see through walls"}, function()
-	Wait()
-	DebugNotif("X-ray enabled")
-	originalIO.togXray(true)
-end)
-
-cmd.add({"unxray", "xrayoff"}, {"unxray (xrayoff)", "Disables X-ray vision"}, function()
-	Wait()
-	DebugNotif("X-ray disabled")
-	originalIO.togXray(false)
-end)
+cmd.register({
+	name = "unxray",
+	aliases = { "xrayoff" },
+	description = "Disables X-ray vision",
+	usage = "unxray (xrayoff)",
+	callback = function()
+		Wait()
+		DebugNotif("X-ray disabled")
+		originalIO.togXray(false)
+	end,
+})
 
 NAmanage.Echolocation = NAmanage.Echolocation or {}
 
@@ -5943,28 +6239,46 @@ NAmanage.RegisterUnloadCleanup("echolocation_restore", function()
 	NAmanage.Echolocation.Stop(false)
 end, 120)
 
-cmd.add({"echolocation", "echo", "echolocate"}, {"echolocation (echo, echolocate)", "[BETA] Darkens the world and reveals geometry and entities from movement, landings, and spatial Sound/AudioEmitter sources"}, function()
-	NAmanage.Echolocation.Start(true)
-end)
+cmd.register({
+	name = "echolocation",
+	aliases = { "echo", "echolocate" },
+	description = "[BETA] Darkens the world and reveals geometry and entities from movement, landings, and spatial Sound/AudioEmitter sources",
+	usage = "echolocation (echo, echolocate)",
+	callback = function()
+		NAmanage.Echolocation.Start(true)
+	end,
+})
 
-cmd.add({"unecholocation", "unecho", "noecho"}, {"unecholocation (unecho, noecho)", "Disable echolocation and restore Lighting"}, function()
-	NAmanage.Echolocation.Stop(true)
-end)
+cmd.register({
+	name = "unecholocation",
+	aliases = { "unecho", "noecho" },
+	description = "Disable echolocation and restore Lighting",
+	usage = "unecholocation (unecho, noecho)",
+	callback = function()
+		NAmanage.Echolocation.Stop(true)
+	end,
+})
 
-cmd.add({"echoping", "eping", "sonarping"}, {"echoping (eping, sonarping)", "Emit a strong manual echolocation ping"}, function()
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled then
-		DoNotif("Enable echolocation first", 2, "Echolocation")
-		return
-	end
-	local character = Services.Players and Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character or nil
-	local root = character and getRoot(character) or nil
-	if not root then
-		DoNotif("Character root unavailable", 2, "Echolocation")
-		return
-	end
-	NAmanage.Echolocation.Emit(root.Position, math.min(140, (tonumber(state.config.range) or 74) * 1.45), 1.5)
-end)
+cmd.register({
+	name = "echoping",
+	aliases = { "eping", "sonarping" },
+	description = "Emit a strong manual echolocation ping",
+	usage = "echoping (eping, sonarping)",
+	callback = function()
+		local state = NAmanage.Echolocation.GetState()
+		if not state.enabled then
+			DoNotif("Enable echolocation first", 2, "Echolocation")
+			return
+		end
+		local character = Services.Players and Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character or nil
+		local root = character and getRoot(character) or nil
+		if not root then
+			DoNotif("Character root unavailable", 2, "Echolocation")
+			return
+		end
+		NAmanage.Echolocation.Emit(root.Position, math.min(140, (tonumber(state.config.range) or 74) * 1.45), 1.5)
+	end,
+})
 
 NAmanage._ensureL=function()
 	const st = _na_env._LState or {}

@@ -1354,309 +1354,328 @@ end
 
 --[[ COMMANDS ]]--
 
-cmd.add({"cmdbar2","cbar2"},{"cmdbar2 (cbar2)","Opens a HD-Admin style cmdbar (black & white)"},function()
-	local gui = NAmanage._cb2
-	local fr = NAmanage._cb2f
-	local bx = NAmanage._cb2bx
-	const hist = NAmanage._cb2h or {}
-	NAmanage._cb2h = hist
-	const initialWidth = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth)
-	const initialHeight = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Height, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight)
+cmd.register({
+	name = "cmdbar2",
+	aliases = { "cbar2" },
+	description = "Opens a HD-Admin style cmdbar (black & white)",
+	usage = "cmdbar2 (cbar2)",
+	callback = function()
+		local gui = NAmanage._cb2
+		local fr = NAmanage._cb2f
+		local bx = NAmanage._cb2bx
+		const hist = NAmanage._cb2h or {}
+		NAmanage._cb2h = hist
+		const initialWidth = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth)
+		const initialHeight = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Height, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight)
 
-	const function tw(o,t,p)
-		const ti = TweenInfo.new(t or 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		const tr = __lt.cm("TweenService", "Create", o, ti, p)
-		tr:Play()
-		return tr
-	end
-
-	const function trim(s)
-		s = tostring(s or "")
-		s = GSub(s, "^%s+", "")
-		s = GSub(s, "%s+$", "")
-		return s
-	end
-
-	const function parse(s)
-		s = trim(s)
-		s = GSub(s, "^[;:/!]+%s*", "")
-		if s == "" then return nil end
-
-		if type(ParseArguments) == "function" then
-			local ok, a = pcall(ParseArguments, s)
-			if ok and type(a) == "table" and #a > 0 then
-				return a
-			end
+		const function tw(o,t,p)
+			const ti = TweenInfo.new(t or 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			const tr = __lt.cm("TweenService", "Create", o, ti, p)
+			tr:Play()
+			return tr
 		end
 
-		local a, q, cur = {}, false, ""
-		local i = 1
-		while i <= #s do
-			const ch = Sub(s, i, i)
-			if ch == '"' then
-				q = not q
-			elseif not q and (ch == " " or ch == "\t" or ch == "\n" or ch == "\r") then
-				if cur ~= "" then
-					Insert(a, cur)
-					cur = ""
+		const function trim(s)
+			s = tostring(s or "")
+			s = GSub(s, "^%s+", "")
+			s = GSub(s, "%s+$", "")
+			return s
+		end
+
+		const function parse(s)
+			s = trim(s)
+			s = GSub(s, "^[;:/!]+%s*", "")
+			if s == "" then return nil end
+
+			if type(ParseArguments) == "function" then
+				local ok, a = pcall(ParseArguments, s)
+				if ok and type(a) == "table" and #a > 0 then
+					return a
 				end
-			else
-				cur ..= ch
 			end
-			i += 1
+
+			local a, q, cur = {}, false, ""
+			local i = 1
+			while i <= #s do
+				const ch = Sub(s, i, i)
+				if ch == '"' then
+					q = not q
+				elseif not q and (ch == " " or ch == "\t" or ch == "\n" or ch == "\r") then
+					if cur ~= "" then
+						Insert(a, cur)
+						cur = ""
+					end
+				else
+					cur ..= ch
+				end
+				i += 1
+			end
+			if cur ~= "" then Insert(a, cur) end
+			if #a == 0 then return nil end
+			return a
 		end
-		if cur ~= "" then Insert(a, cur) end
-		if #a == 0 then return nil end
-		return a
-	end
 
-	const function run()
-		if not bx then return end
-		const s = trim(bx.Text)
-		if s == "" then return end
-		const a = parse(s)
-		if not a then return end
-		pcall(function() cmd.run(a) end)
-	end
-
-	const function getDefaultCmdBar2Position()
-		const width = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth)
-		return UDim2.new(0.5, -math.floor(width / 2), 0, 70)
-	end
-
-	const function show(v)
-		if not gui or not fr then return end
-		gui.Enabled = v and true or false
-		if v then
-			fr.Visible = true
-			fr.BackgroundTransparency = 1
-			const p = NAmanage._cb2p or getDefaultCmdBar2Position()
-			fr.Position = p
-			tw(fr, 0.14, {BackgroundTransparency = 0})
-		else
-			NAmanage._cb2p = fr.Position
-			const tr = tw(fr, 0.12, {BackgroundTransparency = 1})
-			tr.Completed:Connect(function()
-				if fr then fr.Visible = false end
-			end)
+		const function run()
+			if not bx then return end
+			const s = trim(bx.Text)
+			if s == "" then return end
+			const a = parse(s)
+			if not a then return end
+			pcall(function() cmd.run(a) end)
 		end
-	end
 
-	if gui and gui.Parent and fr and bx then
-		show(not gui.Enabled)
-		return
-	end
-
-	const o1 = Color3.fromRGB(0, 0, 0)
-	const o2 = Color3.fromRGB(18, 18, 18)
-	const o3 = Color3.fromRGB(28, 28, 28)
-	const tx = Color3.fromRGB(245, 245, 245)
-	const tx2 = Color3.fromRGB(210, 210, 210)
-	const st1 = Color3.fromRGB(255, 255, 255)
-	const st2 = Color3.fromRGB(60, 60, 60)
-
-	gui = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(gui)
-
-	fr = InstanceNew("Frame", gui)
-	fr.Position = NAmanage._cb2p or getDefaultCmdBar2Position()
-	fr.Size = UDim2.new(0, initialWidth, 0, initialHeight)
-	fr.BackgroundColor3 = o2
-	fr.BorderSizePixel = 0
-	fr.Visible = true
-	fr.ClipsDescendants = false
-
-	const cr = InstanceNew("UICorner", fr)
-	cr.CornerRadius = UDim.new(0, 6)
-
-	const st = InstanceNew("UIStroke", fr)
-	st.Thickness = 1
-	st.Color = st2
-	st.Transparency = 0.2
-
-	const top = InstanceNew("Frame", fr)
-	top.Position = UDim2.new(0, 0, 0, 0)
-	top.Size = UDim2.new(1, 0, 0, 26)
-	top.BackgroundColor3 = o1
-	top.BorderSizePixel = 0
-
-	const tcr = InstanceNew("UICorner", top)
-	tcr.CornerRadius = UDim.new(0, 6)
-
-	const tfix = InstanceNew("Frame", top)
-	tfix.Position = UDim2.new(0, 0, 1, -6)
-	tfix.Size = UDim2.new(1, 0, 0, 6)
-	tfix.BackgroundColor3 = o1
-	tfix.BorderSizePixel = 0
-
-	const ttl = InstanceNew("TextLabel", top)
-	ttl.BackgroundTransparency = 1
-	ttl.Position = UDim2.new(0, 10, 0, 0)
-	ttl.Size = UDim2.new(1, -120, 1, 0)
-	ttl.Font = Enum.Font.SourceSansBold
-	ttl.TextSize = 16
-	ttl.TextXAlignment = Enum.TextXAlignment.Left
-	ttl.TextColor3 = tx
-	ttl.Text = "CMDBAR2"
-
-	const mini = InstanceNew("TextButton", top)
-	mini.BackgroundTransparency = 1
-	mini.Position = UDim2.new(1, -68, 0, 0)
-	mini.Size = UDim2.new(0, 28, 1, 0)
-	mini.Font = Enum.Font.SourceSansBold
-	mini.TextSize = 18
-	mini.TextColor3 = tx2
-	mini.Text = "-"
-	mini.AutoButtonColor = false
-
-	const cls = InstanceNew("TextButton", top)
-	cls.BackgroundTransparency = 1
-	cls.Position = UDim2.new(1, -36, 0, 0)
-	cls.Size = UDim2.new(0, 36, 1, 0)
-	cls.Font = Enum.Font.SourceSansBold
-	cls.TextSize = 18
-	cls.TextColor3 = tx2
-	cls.Text = "X"
-	cls.AutoButtonColor = false
-
-	const body = InstanceNew("Frame", fr)
-	body.Position = UDim2.new(0, 8, 0, 34)
-	body.Size = UDim2.new(1, -16, 0, NAmanage.CmdBar2ComputeBodyHeight(initialHeight))
-	body.BackgroundTransparency = 1
-	body.BorderSizePixel = 0
-
-	const ibg = InstanceNew("Frame", body)
-	ibg.Position = UDim2.new(0, 0, 0, 0)
-	ibg.Size = UDim2.new(1, -98, 1, 0)
-	ibg.BackgroundColor3 = o3
-	ibg.BorderSizePixel = 0
-
-	const icr = InstanceNew("UICorner", ibg)
-	icr.CornerRadius = UDim.new(0, 6)
-
-	const ist = InstanceNew("UIStroke", ibg)
-	ist.Thickness = 1
-	ist.Color = st1
-	ist.Transparency = 0.85
-
-	bx = InstanceNew("TextBox", ibg)
-	bx.BackgroundTransparency = 1
-	bx.Position = UDim2.new(0, 10, 0, 0)
-	bx.Size = UDim2.new(1, -20, 1, 0)
-	bx.ClearTextOnFocus = false
-	bx.Font = Enum.Font.Code
-	bx.TextSize = 15
-	bx.TextColor3 = tx
-	bx.TextXAlignment = Enum.TextXAlignment.Left
-	bx.PlaceholderText = ":cmd args"
-	bx.PlaceholderColor3 = Color3.fromRGB(140, 140, 140)
-	bx.Text = ""
-
-	const exe = InstanceNew("TextButton", body)
-	exe.Position = UDim2.new(1, -90, 0, 0)
-	exe.Size = UDim2.new(0, 90, 1, 0)
-	exe.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
-	exe.BorderSizePixel = 0
-	exe.Font = Enum.Font.SourceSansBold
-	exe.TextSize = 16
-	exe.TextColor3 = Color3.fromRGB(0, 0, 0)
-	exe.Text = "EXECUTE"
-	exe.AutoButtonColor = false
-
-	const ecr = InstanceNew("UICorner", exe)
-	ecr.CornerRadius = UDim.new(0, 6)
-
-	const est = InstanceNew("UIStroke", exe)
-	est.Thickness = 1
-	est.Color = st1
-	est.Transparency = 0.7
-
-	NAgui.draggerV2(fr, top)
-
-	local min = false
-	NAmanage._cb2Min = false
-	NAmanage._cb2 = gui
-	NAmanage._cb2f = fr
-	NAmanage._cb2bx = bx
-	NAmanage._cb2Body = body
-	NAmanage.CmdBar2ApplySize({ persist = false })
-
-	const function setMin(v)
-		min = v and true or false
-		NAmanage._cb2Min = min
-		if min then
-			body.Visible = false
-			tw(fr, 0.14, {Size = UDim2.new(NAmanage._cb2sz.X.Scale, NAmanage._cb2sz.X.Offset, 0, 28)})
-		else
-			body.Visible = true
-			tw(fr, 0.14, {Size = NAmanage._cb2sz})
+		const function getDefaultCmdBar2Position()
+			const width = NAmanage.CmdBar2ClampValue(NAStuff.CmdBar2Width, NAStuff.CmdBar2.minWidth, NAStuff.CmdBar2.maxWidth, NAStuff.CmdBar2.defaultWidth)
+			return UDim2.new(0.5, -math.floor(width / 2), 0, 70)
 		end
-	end
 
-	MouseButtonFix(exe, function()
-		run()
-	end)
+		const function show(v)
+			if not gui or not fr then return end
+			gui.Enabled = v and true or false
+			if v then
+				fr.Visible = true
+				fr.BackgroundTransparency = 1
+				const p = NAmanage._cb2p or getDefaultCmdBar2Position()
+				fr.Position = p
+				tw(fr, 0.14, {BackgroundTransparency = 0})
+			else
+				NAmanage._cb2p = fr.Position
+				const tr = tw(fr, 0.12, {BackgroundTransparency = 1})
+				tr.Completed:Connect(function()
+					if fr then fr.Visible = false end
+				end)
+			end
+		end
 
-	MouseButtonFix(cls, function()
-		show(false)
-	end)
+		if gui and gui.Parent and fr and bx then
+			show(not gui.Enabled)
+			return
+		end
 
-	MouseButtonFix(mini, function()
-		setMin(not min)
-	end)
+		const o1 = Color3.fromRGB(0, 0, 0)
+		const o2 = Color3.fromRGB(18, 18, 18)
+		const o3 = Color3.fromRGB(28, 28, 28)
+		const tx = Color3.fromRGB(245, 245, 245)
+		const tx2 = Color3.fromRGB(210, 210, 210)
+		const st1 = Color3.fromRGB(255, 255, 255)
+		const st2 = Color3.fromRGB(60, 60, 60)
 
-	exe.MouseEnter:Connect(function()
-		tw(exe, 0.08, {BackgroundColor3 = Color3.fromRGB(255, 255, 255)})
-	end)
-	exe.MouseLeave:Connect(function()
-		tw(exe, 0.10, {BackgroundColor3 = Color3.fromRGB(235, 235, 235)})
-	end)
+		gui = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(gui)
 
-	cls.MouseEnter:Connect(function()
-		tw(cls, 0.08, {TextColor3 = Color3.fromRGB(255, 255, 255)})
-	end)
-	cls.MouseLeave:Connect(function()
-		tw(cls, 0.10, {TextColor3 = tx2})
-	end)
+		fr = InstanceNew("Frame", gui)
+		fr.Position = NAmanage._cb2p or getDefaultCmdBar2Position()
+		fr.Size = UDim2.new(0, initialWidth, 0, initialHeight)
+		fr.BackgroundColor3 = o2
+		fr.BorderSizePixel = 0
+		fr.Visible = true
+		fr.ClipsDescendants = false
 
-	mini.MouseEnter:Connect(function()
-		tw(mini, 0.08, {TextColor3 = Color3.fromRGB(255, 255, 255)})
-	end)
-	mini.MouseLeave:Connect(function()
-		tw(mini, 0.10, {TextColor3 = tx2})
-	end)
+		const cr = InstanceNew("UICorner", fr)
+		cr.CornerRadius = UDim.new(0, 6)
 
-	show(true)
-end)
+		const st = InstanceNew("UIStroke", fr)
+		st.Thickness = 1
+		st.Color = st2
+		st.Transparency = 0.2
 
-cmd.add({"url"}, {"url <link>", "Run the script using URL"}, function(...)
-	const args = {...}
-	const link = Concat(args, " ")
+		const top = InstanceNew("Frame", fr)
+		top.Position = UDim2.new(0, 0, 0, 0)
+		top.Size = UDim2.new(1, 0, 0, 26)
+		top.BackgroundColor3 = o1
+		top.BorderSizePixel = 0
 
-	if not link or link == "" then
-		return DoNotif("no link provided", 2)
-	end
+		const tcr = InstanceNew("UICorner", top)
+		tcr.CornerRadius = UDim.new(0, 6)
 
-	local okRun, errRun = NAmanage.RunURL(link, "@NAUrlCommand")
-	if not okRun then
-		warn(errRun)
-	end
-end, true)
+		const tfix = InstanceNew("Frame", top)
+		tfix.Position = UDim2.new(0, 0, 1, -6)
+		tfix.Size = UDim2.new(1, 0, 0, 6)
+		tfix.BackgroundColor3 = o1
+		tfix.BorderSizePixel = 0
 
-cmd.add({"loadstring", "ls", "lstring", "loads", "execute"}, {"loadstring <code> (ls, lstring, loads, execute)", "Run code using loadstring"}, function(...)
-	const args = {...}
-	const code = Concat(args, " ")
+		const ttl = InstanceNew("TextLabel", top)
+		ttl.BackgroundTransparency = 1
+		ttl.Position = UDim2.new(0, 10, 0, 0)
+		ttl.Size = UDim2.new(1, -120, 1, 0)
+		ttl.Font = Enum.Font.SourceSansBold
+		ttl.TextSize = 16
+		ttl.TextXAlignment = Enum.TextXAlignment.Left
+		ttl.TextColor3 = tx
+		ttl.Text = "CMDBAR2"
 
-	if not code or code == "" then
-		return DoNotif("no code provided", 2)
-	end
+		const mini = InstanceNew("TextButton", top)
+		mini.BackgroundTransparency = 1
+		mini.Position = UDim2.new(1, -68, 0, 0)
+		mini.Size = UDim2.new(0, 28, 1, 0)
+		mini.Font = Enum.Font.SourceSansBold
+		mini.TextSize = 18
+		mini.TextColor3 = tx2
+		mini.Text = "-"
+		mini.AutoButtonColor = false
 
-	local runSource = NAmanage._loopDispatchDepth and NAmanage._loopDispatchDepth > 0 and NAmanage.RunLoopSource or NAmanage.RunSource
-	local okRun, errRun = runSource(code, "@NALoadstringCommand")
-	if not okRun then
-		warn(errRun)
-	end
-end, true)
+		const cls = InstanceNew("TextButton", top)
+		cls.BackgroundTransparency = 1
+		cls.Position = UDim2.new(1, -36, 0, 0)
+		cls.Size = UDim2.new(0, 36, 1, 0)
+		cls.Font = Enum.Font.SourceSansBold
+		cls.TextSize = 18
+		cls.TextColor3 = tx2
+		cls.Text = "X"
+		cls.AutoButtonColor = false
+
+		const body = InstanceNew("Frame", fr)
+		body.Position = UDim2.new(0, 8, 0, 34)
+		body.Size = UDim2.new(1, -16, 0, NAmanage.CmdBar2ComputeBodyHeight(initialHeight))
+		body.BackgroundTransparency = 1
+		body.BorderSizePixel = 0
+
+		const ibg = InstanceNew("Frame", body)
+		ibg.Position = UDim2.new(0, 0, 0, 0)
+		ibg.Size = UDim2.new(1, -98, 1, 0)
+		ibg.BackgroundColor3 = o3
+		ibg.BorderSizePixel = 0
+
+		const icr = InstanceNew("UICorner", ibg)
+		icr.CornerRadius = UDim.new(0, 6)
+
+		const ist = InstanceNew("UIStroke", ibg)
+		ist.Thickness = 1
+		ist.Color = st1
+		ist.Transparency = 0.85
+
+		bx = InstanceNew("TextBox", ibg)
+		bx.BackgroundTransparency = 1
+		bx.Position = UDim2.new(0, 10, 0, 0)
+		bx.Size = UDim2.new(1, -20, 1, 0)
+		bx.ClearTextOnFocus = false
+		bx.Font = Enum.Font.Code
+		bx.TextSize = 15
+		bx.TextColor3 = tx
+		bx.TextXAlignment = Enum.TextXAlignment.Left
+		bx.PlaceholderText = ":cmd args"
+		bx.PlaceholderColor3 = Color3.fromRGB(140, 140, 140)
+		bx.Text = ""
+
+		const exe = InstanceNew("TextButton", body)
+		exe.Position = UDim2.new(1, -90, 0, 0)
+		exe.Size = UDim2.new(0, 90, 1, 0)
+		exe.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
+		exe.BorderSizePixel = 0
+		exe.Font = Enum.Font.SourceSansBold
+		exe.TextSize = 16
+		exe.TextColor3 = Color3.fromRGB(0, 0, 0)
+		exe.Text = "EXECUTE"
+		exe.AutoButtonColor = false
+
+		const ecr = InstanceNew("UICorner", exe)
+		ecr.CornerRadius = UDim.new(0, 6)
+
+		const est = InstanceNew("UIStroke", exe)
+		est.Thickness = 1
+		est.Color = st1
+		est.Transparency = 0.7
+
+		NAgui.draggerV2(fr, top)
+
+		local min = false
+		NAmanage._cb2Min = false
+		NAmanage._cb2 = gui
+		NAmanage._cb2f = fr
+		NAmanage._cb2bx = bx
+		NAmanage._cb2Body = body
+		NAmanage.CmdBar2ApplySize({ persist = false })
+
+		const function setMin(v)
+			min = v and true or false
+			NAmanage._cb2Min = min
+			if min then
+				body.Visible = false
+				tw(fr, 0.14, {Size = UDim2.new(NAmanage._cb2sz.X.Scale, NAmanage._cb2sz.X.Offset, 0, 28)})
+			else
+				body.Visible = true
+				tw(fr, 0.14, {Size = NAmanage._cb2sz})
+			end
+		end
+
+		MouseButtonFix(exe, function()
+			run()
+		end)
+
+		MouseButtonFix(cls, function()
+			show(false)
+		end)
+
+		MouseButtonFix(mini, function()
+			setMin(not min)
+		end)
+
+		exe.MouseEnter:Connect(function()
+			tw(exe, 0.08, {BackgroundColor3 = Color3.fromRGB(255, 255, 255)})
+		end)
+		exe.MouseLeave:Connect(function()
+			tw(exe, 0.10, {BackgroundColor3 = Color3.fromRGB(235, 235, 235)})
+		end)
+
+		cls.MouseEnter:Connect(function()
+			tw(cls, 0.08, {TextColor3 = Color3.fromRGB(255, 255, 255)})
+		end)
+		cls.MouseLeave:Connect(function()
+			tw(cls, 0.10, {TextColor3 = tx2})
+		end)
+
+		mini.MouseEnter:Connect(function()
+			tw(mini, 0.08, {TextColor3 = Color3.fromRGB(255, 255, 255)})
+		end)
+		mini.MouseLeave:Connect(function()
+			tw(mini, 0.10, {TextColor3 = tx2})
+		end)
+
+		show(true)
+	end,
+})
+
+cmd.register({
+	name = "url",
+	description = "Run the script using URL",
+	usage = "url <link>",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const link = Concat(args, " ")
+
+		if not link or link == "" then
+			return DoNotif("no link provided", 2)
+		end
+
+		local okRun, errRun = NAmanage.RunURL(link, "@NAUrlCommand")
+		if not okRun then
+			warn(errRun)
+		end
+	end,
+})
+
+cmd.register({
+	name = "loadstring",
+	aliases = { "ls", "lstring", "loads", "execute" },
+	description = "Run code using loadstring",
+	usage = "loadstring <code> (ls, lstring, loads, execute)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const code = Concat(args, " ")
+
+		if not code or code == "" then
+			return DoNotif("no code provided", 2)
+		end
+
+		local runSource = NAmanage._loopDispatchDepth and NAmanage._loopDispatchDepth > 0 and NAmanage.RunLoopSource or NAmanage.RunSource
+		local okRun, errRun = runSource(code, "@NALoadstringCommand")
+		if not okRun then
+			warn(errRun)
+		end
+	end,
+})
 
 
 NAmanage.GetNoCooldownState = function()
@@ -1939,63 +1958,88 @@ NAmanage.InstallNoCooldownHooks = function()
 	return durationCount > 0 and (not state.enabled or clockCount > 0), count, state
 end
 
-cmd.add({"nocooldown", "ncd"}, {"nocooldown <number> (ncd)", "Override game-script cooldown timing with the chosen number of seconds; defaults to 0 when omitted"}, function(value)
-	const state = NAmanage.GetNoCooldownState()
-	const rawValue = value == nil and "" or tostring(value)
-	const seconds = rawValue:match("%S") and tonumber(rawValue) or 0
+cmd.register({
+	name = "nocooldown",
+	aliases = { "ncd" },
+	description = "Override game-script cooldown timing with the chosen number of seconds; defaults to 0 when omitted",
+	usage = "nocooldown <number> (ncd)",
+	callback = function(value)
+		const state = NAmanage.GetNoCooldownState()
+		const rawValue = value == nil and "" or tostring(value)
+		const seconds = rawValue:match("%S") and tonumber(rawValue) or 0
 
-	if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
-		return DoNotif("Usage: nocooldown <number>", 3, "No Cooldown")
-	end
+		if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
+			return DoNotif("Usage: nocooldown <number>", 3, "No Cooldown")
+		end
 
-	state.seconds = seconds
-	state.enabled = true
-	state.generation = (tonumber(state.generation) or 0) + 1
+		state.seconds = seconds
+		state.enabled = true
+		state.generation = (tonumber(state.generation) or 0) + 1
 
-	local okInstall, count, detail = NAmanage.InstallNoCooldownHooks()
-	if not okInstall then
+		local okInstall, count, detail = NAmanage.InstallNoCooldownHooks()
+		if not okInstall then
+			state.enabled = false
+			return DoNotif("No Cooldown failed: "..tostring(detail), 4, "No Cooldown")
+		end
+
+		DoNotif("Game-script cooldown timing set to "..tostring(seconds).."s ("..tostring(count).."/6 hooks active).", 3, "No Cooldown")
+	end,
+})
+
+cmd.register({
+	name = "unnocooldown",
+	aliases = { "unncd" },
+	description = "Disable the game-script cooldown timing override",
+	usage = "unnocooldown (unncd)",
+	callback = function()
+		const state = NAmanage.GetNoCooldownState()
 		state.enabled = false
-		return DoNotif("No Cooldown failed: "..tostring(detail), 4, "No Cooldown")
-	end
+		state.generation = (tonumber(state.generation) or 0) + 1
+		DoNotif("Cooldown override disabled.", 2, "No Cooldown")
+	end,
+})
 
-	DoNotif("Game-script cooldown timing set to "..tostring(seconds).."s ("..tostring(count).."/6 hooks active).", 3, "No Cooldown")
-end)
+cmd.register({
+	name = "waitcap",
+	aliases = { "maxwait" },
+	description = "Caps game-script wait/delay durations without shortening waits already below the cap",
+	usage = "waitcap <seconds> (maxwait)",
+	requiresArguments = true,
+	callback = function(value)
+		const seconds = tonumber(value)
+		if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
+			return DoNotif("Usage: waitcap <seconds>", 3, "Wait Cap")
+		end
 
-cmd.add({"unnocooldown", "unncd"}, {"unnocooldown (unncd)", "Disable the game-script cooldown timing override"}, function()
-	const state = NAmanage.GetNoCooldownState()
-	state.enabled = false
-	state.generation = (tonumber(state.generation) or 0) + 1
-	DoNotif("Cooldown override disabled.", 2, "No Cooldown")
-end)
+		const state = NAmanage.GetNoCooldownState()
+		state.waitCapSeconds = seconds
+		state.waitCapEnabled = true
 
-cmd.add({"waitcap", "maxwait"}, {"waitcap <seconds> (maxwait)", "Caps game-script wait/delay durations without shortening waits already below the cap"}, function(value)
-	const seconds = tonumber(value)
-	if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
-		return DoNotif("Usage: waitcap <seconds>", 3, "Wait Cap")
-	end
+		local okInstall, count, detail = NAmanage.InstallNoCooldownHooks()
+		if not okInstall then
+			state.waitCapEnabled = false
+			return DoNotif("Wait Cap failed: "..tostring(detail), 4, "Wait Cap")
+		end
 
-	const state = NAmanage.GetNoCooldownState()
-	state.waitCapSeconds = seconds
-	state.waitCapEnabled = true
+		local durationCount = 0
+		for _, key in {"wait", "task.wait", "delay", "task.delay"} do
+			if type(state.hooks[key]) == "function" then durationCount += 1 end
+		end
+		DoNotif("Game-script waits/delays capped at "..tostring(seconds).."s ("..tostring(durationCount).."/4 wait hooks active).", 3, "Wait Cap")
+	end,
+})
 
-	local okInstall, count, detail = NAmanage.InstallNoCooldownHooks()
-	if not okInstall then
+cmd.register({
+	name = "unwaitcap",
+	aliases = { "unmaxwait" },
+	description = "Disables the game-script wait/delay cap",
+	usage = "unwaitcap (unmaxwait)",
+	callback = function()
+		const state = NAmanage.GetNoCooldownState()
 		state.waitCapEnabled = false
-		return DoNotif("Wait Cap failed: "..tostring(detail), 4, "Wait Cap")
-	end
-
-	local durationCount = 0
-	for _, key in {"wait", "task.wait", "delay", "task.delay"} do
-		if type(state.hooks[key]) == "function" then durationCount += 1 end
-	end
-	DoNotif("Game-script waits/delays capped at "..tostring(seconds).."s ("..tostring(durationCount).."/4 wait hooks active).", 3, "Wait Cap")
-end, true)
-
-cmd.add({"unwaitcap", "unmaxwait"}, {"unwaitcap (unmaxwait)", "Disables the game-script wait/delay cap"}, function()
-	const state = NAmanage.GetNoCooldownState()
-	state.waitCapEnabled = false
-	DoNotif("Wait/delay cap disabled.", 2, "Wait Cap")
-end)
+		DoNotif("Wait/delay cap disabled.", 2, "Wait Cap")
+	end,
+})
 
 NAmanage.GetNoTweenState = function()
 	const host = _na_boot.hostEnv
@@ -2132,28 +2176,40 @@ NAmanage.InstallNoTweenHook = function()
 	return true
 end
 
-cmd.add({"notween", "instanttween"}, {"notween [seconds] (instanttween)", "Forces all TweenService-created tweens, including NA/executor UI tweens, to the chosen duration; defaults to 0"}, function(value)
-	const rawValue = value == nil and "" or tostring(value)
-	const seconds = rawValue:match("%S") and tonumber(rawValue) or 0
-	if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
-		return DoNotif("Usage: notween [seconds]", 3, "No Tween")
-	end
-	const state = NAmanage.GetNoTweenState()
-	state.seconds = seconds
-	state.enabled = true
-	local ok, err = NAmanage.InstallNoTweenHook()
-	if not ok then
-		state.enabled = false
-		return DoNotif("No Tween failed: "..tostring(err), 4, "No Tween")
-	end
-	DoNotif(seconds <= 0 and "All TweenService-created tweens are now instant." or ("All TweenService-created tweens forced to "..tostring(seconds).."s."), 3, "No Tween")
-end)
+cmd.register({
+	name = "notween",
+	aliases = { "instanttween" },
+	description = "Forces all TweenService-created tweens, including NA/executor UI tweens, to the chosen duration; defaults to 0",
+	usage = "notween [seconds] (instanttween)",
+	callback = function(value)
+		const rawValue = value == nil and "" or tostring(value)
+		const seconds = rawValue:match("%S") and tonumber(rawValue) or 0
+		if seconds == nil or seconds < 0 or seconds ~= seconds or seconds == math.huge then
+			return DoNotif("Usage: notween [seconds]", 3, "No Tween")
+		end
+		const state = NAmanage.GetNoTweenState()
+		state.seconds = seconds
+		state.enabled = true
+		local ok, err = NAmanage.InstallNoTweenHook()
+		if not ok then
+			state.enabled = false
+			return DoNotif("No Tween failed: "..tostring(err), 4, "No Tween")
+		end
+		DoNotif(seconds <= 0 and "All TweenService-created tweens are now instant." or ("All TweenService-created tweens forced to "..tostring(seconds).."s."), 3, "No Tween")
+	end,
+})
 
-cmd.add({"unnotween", "uninstanttween"}, {"unnotween (uninstanttween)", "Stops overriding game-created tween durations"}, function()
-	const state = NAmanage.GetNoTweenState()
-	state.enabled = false
-	DoNotif("Tween override disabled.", 2, "No Tween")
-end)
+cmd.register({
+	name = "unnotween",
+	aliases = { "uninstanttween" },
+	description = "Stops overriding game-created tween durations",
+	usage = "unnotween (uninstanttween)",
+	callback = function()
+		const state = NAmanage.GetNoTweenState()
+		state.enabled = false
+		DoNotif("Tween override disabled.", 2, "No Tween")
+	end,
+})
 
 NAmanage.GCSearch = function(query, resultLimit)
 	query = tostring(query or "")
@@ -2313,26 +2369,33 @@ NAmanage.GCSearch = function(query, resultLimit)
 	return true, scanned, results
 end
 
-cmd.add({"gcsearch", "gcs"}, {"gcsearch <text> (gcs)", "Searches getgc tables, function metadata, constants, and upvalues for text"}, function(...)
-	const args = {...}
-	const query = Concat(args, " ")
-	if query == "" then
-		return DoNotif("Usage: gcsearch <text>", 3, "GC Search")
-	end
+cmd.register({
+	name = "gcsearch",
+	aliases = { "gcs" },
+	description = "Searches getgc tables, function metadata, constants, and upvalues for text",
+	usage = "gcsearch <text> (gcs)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const query = Concat(args, " ")
+		if query == "" then
+			return DoNotif("Usage: gcsearch <text>", 3, "GC Search")
+		end
 
-	SpawnCall(function()
-		local ok, detail, results = NAmanage.GCSearch(query, 30)
-		if not ok then
-			return DoNotif("GC Search failed: "..tostring(detail), 4, "GC Search")
-		end
-		print(("[NA GC Search] query=%q scanned=%d matches=%d"):format(query, tonumber(detail) or 0, #results))
-		for index, result in ipairs(results) do
-			print(("[NA GC Search #%d] %s | %s | %s"):format(index, tostring(result.kind), tostring(result.where), tostring(result.value)))
-		end
-		local stats = NAStuff.GCSearchStats or {}
-		DoNotif(("GC Search found %d match%s in %dms%s. Results printed to console and saved in NAStuff.GCSearchResults."):format(#results, #results == 1 and "" or "es", tonumber(stats.elapsedMs) or 0, stats.truncated and " (scan budget reached)" or ""), 4, "GC Search")
-	end)
-end, true)
+		SpawnCall(function()
+			local ok, detail, results = NAmanage.GCSearch(query, 30)
+			if not ok then
+				return DoNotif("GC Search failed: "..tostring(detail), 4, "GC Search")
+			end
+			print(("[NA GC Search] query=%q scanned=%d matches=%d"):format(query, tonumber(detail) or 0, #results))
+			for index, result in ipairs(results) do
+				print(("[NA GC Search #%d] %s | %s | %s"):format(index, tostring(result.kind), tostring(result.where), tostring(result.value)))
+			end
+			local stats = NAStuff.GCSearchStats or {}
+			DoNotif(("GC Search found %d match%s in %dms%s. Results printed to console and saved in NAStuff.GCSearchResults."):format(#results, #results == 1 and "" or "es", tonumber(stats.elapsedMs) or 0, stats.truncated and " (scan budget reached)" or ""), 4, "GC Search")
+		end)
+	end,
+})
 
 NAmanage.GetAutoPatchToolState = function()
 	const host = _na_boot.hostEnv
@@ -2773,39 +2836,45 @@ NAmanage.AutoPatchToolEnableAll = function(state)
 	end
 end
 
-cmd.add({"autopatchtool", "apt"}, {"autopatchtool [tool|all] (apt)", "Aggressively patches common cooldown, reload, recoil, spread, ammo, fire-rate, range, and damage settings for a tool"}, function(...)
-	const query = Concat({...}, " ")
-	local state = NAmanage.GetAutoPatchToolState()
-	if state.enabled or #state.records > 0 then
-		NAmanage.AutoPatchToolRestore()
-		state = NAmanage.GetAutoPatchToolState()
-	end
-	state.enabled = true
-	state.guardConnections = setmetatable({}, { __mode = "k" })
-
-	const allMode = Lower(query) == "all"
-	local tools = NAmanage.AutoPatchToolFind(query)
-	if #tools == 0 and not allMode then
-		state.enabled = false
-		return DoNotif(query == "" and "Equip a tool first, or use autopatchtool all / autopatchtool <name>." or ("No tool matched '"..query.."'."), 4, "Auto Patch Tool")
-	end
-
-	if allMode then
-		NAmanage.AutoPatchToolEnableAll(state)
-		tools = NAmanage.AutoPatchToolFind("all")
-	end
-
-	SpawnCall(function()
-		local totals = { values=0; attributes=0; tables=0; modules=0; gcTables=0; }
-		for _, tool in ipairs(tools) do
-			local stats = NAmanage.AutoPatchToolApply(tool)
-			if stats then
-				for key, value in next, stats do totals[key] = (totals[key] or 0) + (tonumber(value) or 0) end
-			end
+cmd.register({
+	name = "autopatchtool",
+	aliases = { "apt" },
+	description = "Aggressively patches common cooldown, reload, recoil, spread, ammo, fire-rate, range, and damage settings for a tool",
+	usage = "autopatchtool [tool|all] (apt)",
+	callback = function(...)
+		const query = Concat({...}, " ")
+		local state = NAmanage.GetAutoPatchToolState()
+		if state.enabled or #state.records > 0 then
+			NAmanage.AutoPatchToolRestore()
+			state = NAmanage.GetAutoPatchToolState()
 		end
-		DoNotif(("Patched %d tool%s | values %d | attributes %d | table fields %d | modules %d | runtime tables %d"):format(#tools, #tools == 1 and "" or "s", totals.values, totals.attributes, totals.tables, totals.modules, totals.gcTables), 5, "Auto Patch Tool")
-	end)
-end)
+		state.enabled = true
+		state.guardConnections = setmetatable({}, { __mode = "k" })
+
+		const allMode = Lower(query) == "all"
+		local tools = NAmanage.AutoPatchToolFind(query)
+		if #tools == 0 and not allMode then
+			state.enabled = false
+			return DoNotif(query == "" and "Equip a tool first, or use autopatchtool all / autopatchtool <name>." or ("No tool matched '"..query.."'."), 4, "Auto Patch Tool")
+		end
+
+		if allMode then
+			NAmanage.AutoPatchToolEnableAll(state)
+			tools = NAmanage.AutoPatchToolFind("all")
+		end
+
+		SpawnCall(function()
+			local totals = { values=0; attributes=0; tables=0; modules=0; gcTables=0; }
+			for _, tool in ipairs(tools) do
+				local stats = NAmanage.AutoPatchToolApply(tool)
+				if stats then
+					for key, value in next, stats do totals[key] = (totals[key] or 0) + (tonumber(value) or 0) end
+				end
+			end
+			DoNotif(("Patched %d tool%s | values %d | attributes %d | table fields %d | modules %d | runtime tables %d"):format(#tools, #tools == 1 and "" or "s", totals.values, totals.attributes, totals.tables, totals.modules, totals.gcTables), 5, "Auto Patch Tool")
+		end)
+	end,
+})
 
 NAmanage.GetPatchToolState = function()
 	const host = _na_boot.hostEnv
@@ -3122,90 +3191,114 @@ NAmanage.PatchToolEnableAll = function(state)
 	end
 end
 
-cmd.add({"patchtool", "pt"}, {"patchtool [tool|all] [category] (pt)", "Lightweight tool patcher for cooldown, reload, recoil, spread, ammo, fire-rate, range, or damage without runtime/GC scanning"}, function(...)
-	local args = {...}
-	local category = "all"
-	local query = ""
+cmd.register({
+	name = "patchtool",
+	aliases = { "pt" },
+	description = "Lightweight tool patcher for cooldown, reload, recoil, spread, ammo, fire-rate, range, or damage without runtime/GC scanning",
+	usage = "patchtool [tool|all] [category] (pt)",
+	callback = function(...)
+		local args = {...}
+		local category = "all"
+		local query = ""
 
-	if #args == 1 and Lower(tostring(args[1])) == "all" then
-		query = "all"
-	elseif #args > 0 then
-		local lastCategory = NAmanage.PatchToolNormalizeCategory(args[#args])
-		if lastCategory then
-			category = lastCategory
-			local queryParts = {}
-			for index = 1, #args - 1 do
-				queryParts[#queryParts + 1] = tostring(args[index])
+		if #args == 1 and Lower(tostring(args[1])) == "all" then
+			query = "all"
+		elseif #args > 0 then
+			local lastCategory = NAmanage.PatchToolNormalizeCategory(args[#args])
+			if lastCategory then
+				category = lastCategory
+				local queryParts = {}
+				for index = 1, #args - 1 do
+					queryParts[#queryParts + 1] = tostring(args[index])
+				end
+				query = Concat(queryParts, " ")
+			else
+				query = Concat(args, " ")
 			end
-			query = Concat(queryParts, " ")
-		else
-			query = Concat(args, " ")
 		end
-	end
 
-	local state = NAmanage.GetPatchToolState()
-	if state.enabled or #state.records > 0 then
-		NAmanage.PatchToolRestore()
-		state = NAmanage.GetPatchToolState()
-	end
-	state.enabled = true
-	state.category = category
-	state.guardConnections = setmetatable({}, { __mode = "k" })
+		local state = NAmanage.GetPatchToolState()
+		if state.enabled or #state.records > 0 then
+			NAmanage.PatchToolRestore()
+			state = NAmanage.GetPatchToolState()
+		end
+		state.enabled = true
+		state.category = category
+		state.guardConnections = setmetatable({}, { __mode = "k" })
 
-	const allMode = Lower(query) == "all"
-	local tools = NAmanage.AutoPatchToolFind(query)
-	if #tools == 0 and not allMode then
-		state.enabled = false
-		return DoNotif(query == "" and "Equip a tool first, or use patchtool all / patchtool <name> [category]." or ("No tool matched '"..query.."'."),
-			4, "Patch Tool")
-	end
+		const allMode = Lower(query) == "all"
+		local tools = NAmanage.AutoPatchToolFind(query)
+		if #tools == 0 and not allMode then
+			state.enabled = false
+			return DoNotif(query == "" and "Equip a tool first, or use patchtool all / patchtool <name> [category]." or ("No tool matched '"..query.."'."),
+				4, "Patch Tool")
+		end
 
-	if allMode then
-		NAmanage.PatchToolEnableAll(state)
-		tools = NAmanage.AutoPatchToolFind("all")
-	end
+		if allMode then
+			NAmanage.PatchToolEnableAll(state)
+			tools = NAmanage.AutoPatchToolFind("all")
+		end
 
-	SpawnCall(function()
-		local totals = { values=0; attributes=0; tables=0; modules=0; }
-		for _, tool in ipairs(tools) do
-			local stats = NAmanage.PatchToolApply(tool)
-			if stats then
-				for key, value in next, stats do
-					totals[key] = (totals[key] or 0) + (tonumber(value) or 0)
+		SpawnCall(function()
+			local totals = { values=0; attributes=0; tables=0; modules=0; }
+			for _, tool in ipairs(tools) do
+				local stats = NAmanage.PatchToolApply(tool)
+				if stats then
+					for key, value in next, stats do
+						totals[key] = (totals[key] or 0) + (tonumber(value) or 0)
+					end
 				end
 			end
-		end
-		DoNotif(("Patched %d tool%s [%s] | values %d | attributes %d | table fields %d | modules %d"):format(
-			#tools,
-			#tools == 1 and "" or "s",
-			category,
-			totals.values,
-			totals.attributes,
-			totals.tables,
-			totals.modules
-		), 5, "Patch Tool")
-	end)
-end)
+			DoNotif(("Patched %d tool%s [%s] | values %d | attributes %d | table fields %d | modules %d"):format(
+				#tools,
+				#tools == 1 and "" or "s",
+				category,
+				totals.values,
+				totals.attributes,
+				totals.tables,
+				totals.modules
+			), 5, "Patch Tool")
+		end)
+	end,
+})
 
-cmd.add({"unpatchtool", "unpt"}, {"unpatchtool (unpt)", "Restores values changed by Patch Tool and disables its guards"}, function()
-	const restored = NAmanage.PatchToolRestore()
-	DoNotif("Patch Tool disabled. Restored "..tostring(restored).." recorded value(s).", 4, "Patch Tool")
-end)
+cmd.register({
+	name = "unpatchtool",
+	aliases = { "unpt" },
+	description = "Restores values changed by Patch Tool and disables its guards",
+	usage = "unpatchtool (unpt)",
+	callback = function()
+		const restored = NAmanage.PatchToolRestore()
+		DoNotif("Patch Tool disabled. Restored "..tostring(restored).." recorded value(s).", 4, "Patch Tool")
+	end,
+})
 
-cmd.add({"unautopatchtool", "unapt"}, {"unautopatchtool (unapt)", "Restores values changed by Auto Patch Tool and disables its guards"}, function()
-	const restored = NAmanage.AutoPatchToolRestore()
-	DoNotif("Auto Patch Tool disabled. Restored "..tostring(restored).." recorded value(s).", 4, "Auto Patch Tool")
-end)
+cmd.register({
+	name = "unautopatchtool",
+	aliases = { "unapt" },
+	description = "Restores values changed by Auto Patch Tool and disables its guards",
+	usage = "unautopatchtool (unapt)",
+	callback = function()
+		const restored = NAmanage.AutoPatchToolRestore()
+		DoNotif("Auto Patch Tool disabled. Restored "..tostring(restored).." recorded value(s).", 4, "Auto Patch Tool")
+	end,
+})
 
 NAStuff.TailSwayURL = "https://ltseverydayyou.gitlab.io/uuuuuuu/TailSway.luau"
 
-cmd.add({"tailsway", "tailwag", "tailwagging", "tailswaying"}, {"tailsway (tailwag, tailwagging, tailswaying)", "Load the TailSway physics/wagging script"}, function()
-	local okRun, errRun = NAmanage.RunURL(NAStuff.TailSwayURL, true, "@TailSway.luau")
-	if not okRun then
-		return DoNotif("Failed to queue TailSway: "..tostring(errRun), 4, "Tail Sway")
-	end
-	DoNotif("TailSway queued.", 2, "Tail Sway")
-end)
+cmd.register({
+	name = "tailsway",
+	aliases = { "tailwag", "tailwagging", "tailswaying" },
+	description = "Load the TailSway physics/wagging script",
+	usage = "tailsway (tailwag, tailwagging, tailswaying)",
+	callback = function()
+		local okRun, errRun = NAmanage.RunURL(NAStuff.TailSwayURL, true, "@TailSway.luau")
+		if not okRun then
+			return DoNotif("Failed to queue TailSway: "..tostring(errRun), 4, "Tail Sway")
+		end
+		DoNotif("TailSway queued.", 2, "Tail Sway")
+	end,
+})
 
 NAStuff.SecureScriptsLoggerUrl = "https://sirmemegithub.com/RealSlimShady2000/SecureScriptsLogger/raw/branch/main/logger.lua"
 
@@ -3288,18 +3381,24 @@ NAmanage.LoadSecureScriptsLogger = function(mode)
 	return true, mode
 end
 
-cmd.add({"scriptlogger", "sslogger", "securescriptslogger", "securelogger"}, {"scriptlogger [gui/console/both] (sslogger, securescriptslogger, securelogger)", "Load SecureScripts Logger before running a suspicious script"}, function(mode)
-	local ok, result = NAmanage.LoadSecureScriptsLogger(mode)
-	if not ok then
-		return DoNotif(result, 4, "SecureScripts Logger")
-	end
+cmd.register({
+	name = "scriptlogger",
+	aliases = { "sslogger", "securescriptslogger", "securelogger" },
+	description = "Load SecureScripts Logger before running a suspicious script",
+	usage = "scriptlogger [gui/console/both] (sslogger, securescriptslogger, securelogger)",
+	callback = function(mode)
+		local ok, result = NAmanage.LoadSecureScriptsLogger(mode)
+		if not ok then
+			return DoNotif(result, 4, "SecureScripts Logger")
+		end
 
-	local message = "SecureScripts Logger is active in "..result.." mode. Its hooks remain active until you rejoin."
-	if result ~= "console" then
-		message ..= " Press RightShift to toggle its GUI."
-	end
-	DoNotif(message, 6, "SecureScripts Logger")
-end)
+		local message = "SecureScripts Logger is active in "..result.." mode. Its hooks remain active until you rejoin."
+		if result ~= "console" then
+			message ..= " Press RightShift to toggle its GUI."
+		end
+		DoNotif(message, 6, "SecureScripts Logger")
+	end,
+})
 
 NAStuff.TASCreatorUrl = "https://ltseverydayyou.gitlab.io/uuuuuuu/TAS.luau"
 
@@ -3327,72 +3426,86 @@ NAmanage.RunTASCreator = function(fileName, opts)
 	return NAmanage.RunSource(source, "@TAS.luau")
 end
 
-cmd.add({"tas", "tascreator", "toolassistedspeedrun", "toolassistantspeedrun"}, {"tas [file] [smooth] [fps] [path] [velocity] [nocamera]", "Launch TAS Recorder Redux; optionally auto-load and play a saved run"}, function(...)
-	const rawArgs = {...}
-	local fileParts = {}
-	local opts = {
-		camera = true;
-		fps = 24;
-		path = false;
-		smoothing = false;
-		velocity = false;
-	}
+cmd.register({
+	name = "tas",
+	aliases = { "tascreator", "toolassistedspeedrun", "toolassistantspeedrun" },
+	description = "Launch TAS Recorder Redux; optionally auto-load and play a saved run",
+	usage = "tas [file] [smooth] [fps] [path] [velocity] [nocamera]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawArgs = {...}
+		local fileParts = {}
+		local opts = {
+			camera = true;
+			fps = 24;
+			path = false;
+			smoothing = false;
+			velocity = false;
+		}
 
-	for _, rawArg in rawArgs do
-		const arg = tostring(rawArg or "")
-		const token = Lower(arg)
-		const fpsToken = token:match("^fps=(%d+)$")
-			or token:match("^targetfps=(%d+)$")
-			or token:match("^smoothfps=(%d+)$")
+		for _, rawArg in rawArgs do
+			const arg = tostring(rawArg or "")
+			const token = Lower(arg)
+			const fpsToken = token:match("^fps=(%d+)$")
+				or token:match("^targetfps=(%d+)$")
+				or token:match("^smoothfps=(%d+)$")
 
-		if token == "smooth" or token == "smoothing" or token == "cinematic" or token == "extreme" then
-			opts.smoothing = true
-		elseif fpsToken then
-			opts.smoothing = true
-			opts.fps = math.clamp(math.floor(tonumber(fpsToken) or opts.fps), 1, 240)
-		elseif tonumber(token) and opts.smoothing == true then
-			opts.fps = math.clamp(math.floor(tonumber(token) or opts.fps), 1, 240)
-		elseif token == "path" or token == "paths" or token == "taspath" then
-			opts.path = true
-		elseif token == "velocity" or token == "vel" or token == "traj" or token == "trajectory" then
-			opts.velocity = true
-		elseif token == "nocamera" or token == "cameraoff" or token == "no-camera" then
-			opts.camera = false
-		elseif token == "camera" or token == "cam" then
-			opts.camera = true
-		elseif arg ~= "" then
-			fileParts[#fileParts + 1] = arg
+			if token == "smooth" or token == "smoothing" or token == "cinematic" or token == "extreme" then
+				opts.smoothing = true
+			elseif fpsToken then
+				opts.smoothing = true
+				opts.fps = math.clamp(math.floor(tonumber(fpsToken) or opts.fps), 1, 240)
+			elseif tonumber(token) and opts.smoothing == true then
+				opts.fps = math.clamp(math.floor(tonumber(token) or opts.fps), 1, 240)
+			elseif token == "path" or token == "paths" or token == "taspath" then
+				opts.path = true
+			elseif token == "velocity" or token == "vel" or token == "traj" or token == "trajectory" then
+				opts.velocity = true
+			elseif token == "nocamera" or token == "cameraoff" or token == "no-camera" then
+				opts.camera = false
+			elseif token == "camera" or token == "cam" then
+				opts.camera = true
+			elseif arg ~= "" then
+				fileParts[#fileParts + 1] = arg
+			end
 		end
-	end
 
-	const fileName = Concat(fileParts, " "):gsub("^%s+", ""):gsub("%s+$", "")
-	local okRun, errRun = NAmanage.RunTASCreator(fileName, opts)
-	if okRun then
-		if fileName ~= "" then
-			DoNotif("Launching TAS playback: "..fileName, 3)
+		const fileName = Concat(fileParts, " "):gsub("^%s+", ""):gsub("%s+$", "")
+		local okRun, errRun = NAmanage.RunTASCreator(fileName, opts)
+		if okRun then
+			if fileName ~= "" then
+				DoNotif("Launching TAS playback: "..fileName, 3)
+			else
+				DoNotif("Launching TAS", 3)
+			end
 		else
-			DoNotif("Launching TAS", 3)
+			DoNotif(tostring(errRun or "TAS failed to launch"), 3)
+			warn(errRun)
 		end
-	else
-		DoNotif(tostring(errRun or "TAS failed to launch"), 3)
-		warn(errRun)
-	end
-end, true)
+	end,
+})
 
 
-cmd.add({"scriptload", "sload", "loadscript", "runsavedscript"}, {"scriptload <name> (sload, loadscript)", "Run a saved script from the NA executor saved scripts folder"}, function(...)
-	const args = {...}
-	local name = Concat(args, " ")
-	name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	if name == "" then
-		return DoNotif("usage: scriptload <name>", 3)
-	end
-	local ok, err = NAmanage.RunExecutorSavedScript(name)
-	if not ok then
-		DoNotif(tostring(err), 3)
-		warn(err)
-	end
-end, true)
+cmd.register({
+	name = "scriptload",
+	aliases = { "sload", "loadscript", "runsavedscript" },
+	description = "Run a saved script from the NA executor saved scripts folder",
+	usage = "scriptload <name> (sload, loadscript)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local name = Concat(args, " ")
+		name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if name == "" then
+			return DoNotif("usage: scriptload <name>", 3)
+		end
+		local ok, err = NAmanage.RunExecutorSavedScript(name)
+		if not ok then
+			DoNotif(tostring(err), 3)
+			warn(err)
+		end
+	end,
+})
 
 NA_SHADER_EFFECT_NAMES = {
 	"NAShaderBloom",
@@ -3416,195 +3529,207 @@ NAmanage.NAremoveShaderEffects=function(lighting)
 	end
 end
 
-cmd.add({"shaders", "shader", "rtx", "hd"}, {"shaders (shader, rtx, hd)", "Enable a shader preset for Lighting"}, function()
-	const lighting = Services.Lighting
-	const RawLighting = __lt.gs("Lighting")
-	if not lighting then
-		DoNotif("Lighting service unavailable", 3)
-		return
-	end
+cmd.register({
+	name = "shaders",
+	aliases = { "shader", "rtx", "hd" },
+	description = "Enable a shader preset for Lighting",
+	usage = "shaders (shader, rtx, hd)",
+	callback = function()
+		const lighting = Services.Lighting
+		const RawLighting = __lt.gs("Lighting")
+		if not lighting then
+			DoNotif("Lighting service unavailable", 3)
+			return
+		end
 
-	const st = NAmanage._ensureL()
-	st.shader = st.shader or {enabled=false, baseline={}, target={}}
-	const shader = st.shader
+		const st = NAmanage._ensureL()
+		st.shader = st.shader or {enabled=false, baseline={}, target={}}
+		const shader = st.shader
 
-	st.cancelFor("shader")
+		st.cancelFor("shader")
 
-	const shaderTarget = {
-		Brightness = 2.14;
-		ColorShift_Bottom = Color3.fromRGB(11, 0, 20);
-		ColorShift_Top = Color3.fromRGB(240, 127, 14);
-		OutdoorAmbient = Color3.fromRGB(34, 0, 49);
-		ClockTime = 6.7;
-		FogColor = Color3.fromRGB(94, 76, 106);
-		FogEnd = 1000;
-		FogStart = 0;
-		ExposureCompensation = 0.24;
-		ShadowSoftness = 0;
-		Ambient = Color3.fromRGB(59, 33, 27);
-	}
+		const shaderTarget = {
+			Brightness = 2.14;
+			ColorShift_Bottom = Color3.fromRGB(11, 0, 20);
+			ColorShift_Top = Color3.fromRGB(240, 127, 14);
+			OutdoorAmbient = Color3.fromRGB(34, 0, 49);
+			ClockTime = 6.7;
+			FogColor = Color3.fromRGB(94, 76, 106);
+			FogEnd = 1000;
+			FogStart = 0;
+			ExposureCompensation = 0.24;
+			ShadowSoftness = 0;
+			Ambient = Color3.fromRGB(59, 33, 27);
+		}
 
-	shader.target = shader.target or {}
-	for prop, val in shaderTarget do
-		shader.target[prop] = val
-	end
-	shader.baseline = shader.baseline or {}
+		shader.target = shader.target or {}
+		for prop, val in shaderTarget do
+			shader.target[prop] = val
+		end
+		shader.baseline = shader.baseline or {}
 
-	const shaderEffects = {
-		{className="BloomEffect", name="NAShaderBloom", props={Intensity=0.1, Threshold=0, Size=100}},
-		{className="Sky", name="NAShaderTropic", props={
-			SkyboxUp="http://www.roblox.com/asset/?id=169210149",
-			SkyboxLf="http://www.roblox.com/asset/?id=169210133",
-			SkyboxBk="http://www.roblox.com/asset/?id=169210090",
-			SkyboxFt="http://www.roblox.com/asset/?id=169210121",
-			SkyboxDn="http://www.roblox.com/asset/?id=169210108",
-			SkyboxRt="http://www.roblox.com/asset/?id=169210143",
-			StarCount=100,
-		}},
-		{className="Sky", name="NAShaderSky", props={
-			SkyboxUp="http://www.roblox.com/asset/?id=196263782",
-			SkyboxLf="http://www.roblox.com/asset/?id=196263721",
-			SkyboxBk="http://www.roblox.com/asset/?id=196263721",
-			SkyboxFt="http://www.roblox.com/asset/?id=196263721",
-			SkyboxDn="http://www.roblox.com/asset/?id=196263643",
-			SkyboxRt="http://www.roblox.com/asset/?id=196263721",
-			CelestialBodiesShown=false,
-		}},
-		{className="BlurEffect", name="NAShaderBlur", props={Size=2}},
-		{className="BlurEffect", name="NAShaderEfecto", props={Size=2, Enabled=false}},
-		{className="ColorCorrectionEffect", name="NAShaderInari", props={Saturation=0.05, TintColor=Color3.fromRGB(255, 224, 219)}},
-		{className="ColorCorrectionEffect", name="NAShaderNormal", props={Enabled=false, Saturation=-0.2, TintColor=Color3.fromRGB(255, 232, 215)}},
-		{className="SunRaysEffect", name="NAShaderSunRays", props={Intensity=0.05}},
-		{className="Sky", name="NAShaderSunset", props={
-			SkyboxUp="rbxassetid://323493360",
-			SkyboxLf="rbxassetid://323494252",
-			SkyboxBk="rbxassetid://323494035",
-			SkyboxFt="rbxassetid://323494130",
-			SkyboxDn="rbxassetid://323494368",
-			SkyboxRt="rbxassetid://323494067",
-			SunAngularSize=14,
-		}},
-		{className="ColorCorrectionEffect", name="NAShaderTakayama", props={Enabled=false, Saturation=-0.3, Contrast=0.1, TintColor=Color3.fromRGB(235, 214, 204)}},
-	}
+		const shaderEffects = {
+			{className="BloomEffect", name="NAShaderBloom", props={Intensity=0.1, Threshold=0, Size=100}},
+			{className="Sky", name="NAShaderTropic", props={
+				SkyboxUp="http://www.roblox.com/asset/?id=169210149",
+				SkyboxLf="http://www.roblox.com/asset/?id=169210133",
+				SkyboxBk="http://www.roblox.com/asset/?id=169210090",
+				SkyboxFt="http://www.roblox.com/asset/?id=169210121",
+				SkyboxDn="http://www.roblox.com/asset/?id=169210108",
+				SkyboxRt="http://www.roblox.com/asset/?id=169210143",
+				StarCount=100,
+			}},
+			{className="Sky", name="NAShaderSky", props={
+				SkyboxUp="http://www.roblox.com/asset/?id=196263782",
+				SkyboxLf="http://www.roblox.com/asset/?id=196263721",
+				SkyboxBk="http://www.roblox.com/asset/?id=196263721",
+				SkyboxFt="http://www.roblox.com/asset/?id=196263721",
+				SkyboxDn="http://www.roblox.com/asset/?id=196263643",
+				SkyboxRt="http://www.roblox.com/asset/?id=196263721",
+				CelestialBodiesShown=false,
+			}},
+			{className="BlurEffect", name="NAShaderBlur", props={Size=2}},
+			{className="BlurEffect", name="NAShaderEfecto", props={Size=2, Enabled=false}},
+			{className="ColorCorrectionEffect", name="NAShaderInari", props={Saturation=0.05, TintColor=Color3.fromRGB(255, 224, 219)}},
+			{className="ColorCorrectionEffect", name="NAShaderNormal", props={Enabled=false, Saturation=-0.2, TintColor=Color3.fromRGB(255, 232, 215)}},
+			{className="SunRaysEffect", name="NAShaderSunRays", props={Intensity=0.05}},
+			{className="Sky", name="NAShaderSunset", props={
+				SkyboxUp="rbxassetid://323493360",
+				SkyboxLf="rbxassetid://323494252",
+				SkyboxBk="rbxassetid://323494035",
+				SkyboxFt="rbxassetid://323494130",
+				SkyboxDn="rbxassetid://323494368",
+				SkyboxRt="rbxassetid://323494067",
+				SunAngularSize=14,
+			}},
+			{className="ColorCorrectionEffect", name="NAShaderTakayama", props={Enabled=false, Saturation=-0.3, Contrast=0.1, TintColor=Color3.fromRGB(235, 214, 204)}},
+		}
 
-	const function ensureEffects()
-		for _, def in shaderEffects do
-			local inst = lighting:FindFirstChild(def.name)
-			if not inst or not inst:IsA(def.className) then
-				if inst then pcall(function() inst:Destroy() end) end
-				inst = InstanceNew(def.className)
-				inst.Name = def.name
-				inst.Parent = lighting
-			elseif inst.Parent ~= RawLighting then
-				pcall(function() inst.Parent = lighting end)
-			end
-			for prop, val in def.props do
-				if st.safeGet(inst, prop) ~= val then st.safeSet(inst, prop, val) end
+		const function ensureEffects()
+			for _, def in shaderEffects do
+				local inst = lighting:FindFirstChild(def.name)
+				if not inst or not inst:IsA(def.className) then
+					if inst then pcall(function() inst:Destroy() end) end
+					inst = InstanceNew(def.className)
+					inst.Name = def.name
+					inst.Parent = lighting
+				elseif inst.Parent ~= RawLighting then
+					pcall(function() inst.Parent = lighting end)
+				end
+				for prop, val in def.props do
+					if st.safeGet(inst, prop) ~= val then st.safeSet(inst, prop, val) end
+				end
 			end
 		end
-	end
 
-	const function captureBaseline()
-		for prop, _ in shader.target do
-			if shader.baseline[prop] == nil then
-				shader.baseline[prop] = st.safeGet(lighting, prop)
+		const function captureBaseline()
+			for prop, _ in shader.target do
+				if shader.baseline[prop] == nil then
+					shader.baseline[prop] = st.safeGet(lighting, prop)
+				end
+			end
+			NAmanage._shaderSettingsBackup = shader.baseline
+		end
+
+		if not shader.apply then
+			shader.apply = function()
+				for prop, val in shader.target do
+					if st.safeGet(lighting, prop) ~= val then st.safeSet(lighting, prop, val) end
+				end
 			end
 		end
-		NAmanage._shaderSettingsBackup = shader.baseline
-	end
 
-	if not shader.apply then
-		shader.apply = function()
-			for prop, val in shader.target do
-				if st.safeGet(lighting, prop) ~= val then st.safeSet(lighting, prop, val) end
+		if not shader.restore then
+			shader.restore = function()
+				for prop, val in shader.baseline or {} do
+					if val ~= nil then st.safeSet(lighting, prop, val) end
+				end
+				NAmanage._shaderSettingsBackup = nil
 			end
 		end
-	end
 
-	if not shader.restore then
-		shader.restore = function()
-			for prop, val in shader.baseline or {} do
-				if val ~= nil then st.safeSet(lighting, prop, val) end
-			end
-			NAmanage._shaderSettingsBackup = nil
-		end
-	end
-
-	if not shader.init then
-		shader.init = true
-		for prop, _ in shader.target do
-			const connName = "shader_prop_"..Lower(prop)
-			st.hook(connName, function() return lighting:GetPropertyChangedSignal(prop):Connect(function()
-					if st.shader and st.shader.enabled then
-						if st.safeGet(lighting, prop) ~= st.shader.target[prop] then
-							st.safeSet(lighting, prop, st.shader.target[prop])
+		if not shader.init then
+			shader.init = true
+			for prop, _ in shader.target do
+				const connName = "shader_prop_"..Lower(prop)
+				st.hook(connName, function() return lighting:GetPropertyChangedSignal(prop):Connect(function()
+						if st.shader and st.shader.enabled then
+							if st.safeGet(lighting, prop) ~= st.shader.target[prop] then
+								st.safeSet(lighting, prop, st.shader.target[prop])
+							end
+						else
+							if st.shader and st.shader.baseline then
+								st.shader.baseline[prop] = st.safeGet(lighting, prop)
+								NAmanage._shaderSettingsBackup = st.shader.baseline
+							end
 						end
-					else
-						if st.shader and st.shader.baseline then
-							st.shader.baseline[prop] = st.safeGet(lighting, prop)
-							NAmanage._shaderSettingsBackup = st.shader.baseline
+					end) end)
+			end
+
+			local elapsed = 0
+			st.hook("shader_effects_loop", function() return Services.RunService.Heartbeat:Connect(function(dt)
+					if not (st.shader and st.shader.enabled) then return end
+					elapsed += dt
+					if elapsed < 0.1 then return end
+					elapsed = 0
+					ensureEffects()
+					shader.apply()
+				end) end)
+
+			st.hook("shader_effects_removed", function() return NAmanage.descRem(lighting, function(inst)
+					if not (st.shader and st.shader.enabled) or not inst then return end
+					for _, name in NA_SHADER_EFFECT_NAMES do
+						if inst.Name == name then
+							Delay(0, ensureEffects)
+							break
 						end
 					end
 				end) end)
 		end
 
-		local elapsed = 0
-		st.hook("shader_effects_loop", function() return Services.RunService.Heartbeat:Connect(function(dt)
-				if not (st.shader and st.shader.enabled) then return end
-				elapsed += dt
-				if elapsed < 0.1 then return end
-				elapsed = 0
-				ensureEffects()
-				shader.apply()
-			end) end)
+		captureBaseline()
+		shader.enabled = true
+		ensureEffects()
+		shader.apply()
 
-		st.hook("shader_effects_removed", function() return NAmanage.descRem(lighting, function(inst)
-				if not (st.shader and st.shader.enabled) or not inst then return end
-				for _, name in NA_SHADER_EFFECT_NAMES do
-					if inst.Name == name then
-						Delay(0, ensureEffects)
-						break
-					end
-				end
-			end) end)
-	end
+		DoNotif("Shader preset applied.", 3)
+	end,
+})
 
-	captureBaseline()
-	shader.enabled = true
-	ensureEffects()
-	shader.apply()
-
-	DoNotif("Shader preset applied.", 3)
-end)
-
-cmd.add({"unshaders", "shadersoff", "rtxoff"}, {"unshaders (shadersoff, rtxoff)", "Disable the shader preset and restore Lighting"}, function()
-	const lighting = Services.Lighting
-	if not lighting then
-		DoNotif("Lighting service unavailable", 3)
-		return
-	end
-
-	const st = NAmanage._ensureL()
-	if st.shader then
-		st.shader.enabled = false
-	end
-
-	if st.shader and st.shader.restore then
-		st.shader.restore()
-	else
-		const backup = NAmanage._shaderSettingsBackup
-		if backup then
-			for prop, value in backup do
-				st.safeSet(lighting, prop, value)
-			end
+cmd.register({
+	name = "unshaders",
+	aliases = { "shadersoff", "rtxoff" },
+	description = "Disable the shader preset and restore Lighting",
+	usage = "unshaders (shadersoff, rtxoff)",
+	callback = function()
+		const lighting = Services.Lighting
+		if not lighting then
+			DoNotif("Lighting service unavailable", 3)
+			return
 		end
-		NAmanage._shaderSettingsBackup = nil
-	end
 
-	NAmanage.NAremoveShaderEffects(lighting)
+		const st = NAmanage._ensureL()
+		if st.shader then
+			st.shader.enabled = false
+		end
 
-	DoNotif("Shader preset removed.", 3)
-end)
+		if st.shader and st.shader.restore then
+			st.shader.restore()
+		else
+			const backup = NAmanage._shaderSettingsBackup
+			if backup then
+				for prop, value in backup do
+					st.safeSet(lighting, prop, value)
+				end
+			end
+			NAmanage._shaderSettingsBackup = nil
+		end
+
+		NAmanage.NAremoveShaderEffects(lighting)
+
+		DoNotif("Shader preset removed.", 3)
+	end,
+})
 
 NAmanage.NAibtoolsVectorString=function(vec)
 	return Format("Vector3.new(%s,%s,%s)", tostring(vec.X), tostring(vec.Y), tostring(vec.Z))
@@ -3776,338 +3901,353 @@ NAmanage.NAibtoolsCleanup=function(state)
 	state.refreshModeButtons = nil
 end
 
-cmd.add({"ibtools"}, {"ibtools", "Load the iBuild Tools helper tool"}, function()
-	if not LocalPlayer then
-		DoNotif("Local player not ready.", 3)
-		return
-	end
-
-	local backpack = getBp()
-	if not backpack then
-		backpack = LocalPlayer:FindFirstChild("Backpack") or LocalPlayer:WaitForChild("Backpack", 3)
-	end
-	if not backpack then
-		DoNotif("Backpack not available.", 3)
-		return
-	end
-
-	local state = NAmanage._ibtools
-	if state and state.tool and state.tool.Parent then
-		DoNotif("iBTools is already loaded.", 3)
-		return
-	end
-
-	const tool = InstanceNew("Tool", backpack)
-	tool.Name = "iBTools"
-	tool.RequiresHandle = false
-
-	state = {
-		tool = tool,
-		history = {},
-		saveHistory = {},
-		connections = {},
-		toolConnections = {},
-		currentPart = nil,
-		currentMode = "delete",
-	}
-	NAmanage._ibtools = state
-
-	const function modeLabel()
-		const mode = state.currentMode
-		if not mode then
-			return "none"
-		end
-		return mode
-	end
-
-	const function updateStatus(part)
-		if not state.statusLabel then
+cmd.register({
+	name = "ibtools",
+	description = "Load the iBuild Tools helper tool",
+	callback = function()
+		if not LocalPlayer then
+			DoNotif("Local player not ready.", 3)
 			return
 		end
-		local targetText = "none"
-		if part then
-			if not part.Parent then
-				targetText = part.Name.." (stored)"
-			else
-				local ok, fullName = pcall(part.GetFullName, part)
-				targetText = ok and fullName or part.Name
+
+		local backpack = getBp()
+		if not backpack then
+			backpack = LocalPlayer:FindFirstChild("Backpack") or LocalPlayer:WaitForChild("Backpack", 3)
+		end
+		if not backpack then
+			DoNotif("Backpack not available.", 3)
+			return
+		end
+
+		local state = NAmanage._ibtools
+		if state and state.tool and state.tool.Parent then
+			DoNotif("iBTools is already loaded.", 3)
+			return
+		end
+
+		const tool = InstanceNew("Tool", backpack)
+		tool.Name = "iBTools"
+		tool.RequiresHandle = false
+
+		state = {
+			tool = tool,
+			history = {},
+			saveHistory = {},
+			connections = {},
+			toolConnections = {},
+			currentPart = nil,
+			currentMode = "delete",
+		}
+		NAmanage._ibtools = state
+
+		const function modeLabel()
+			const mode = state.currentMode
+			if not mode then
+				return "none"
 			end
+			return mode
 		end
-		state.statusLabel.Text = Format("Mode: %s | Target: %s", modeLabel():upper(), targetText)
-	end
 
-	const function setTarget(part)
-		if part and not part:IsA("BasePart") then
-			part = nil
-		end
-		state.currentPart = part
-		if state.highlight then
-			state.highlight.Adornee = part
-		end
-		updateStatus(part)
-	end
-
-	const function onEquipped(mouse)
-		NAmanage.NAibtoolsCleanup(state)
-
-		const highlight = InstanceNew("SelectionBox")
-		highlight.Name = "iBToolsSelection"
-		highlight.LineThickness = 0.04
-		highlight.Color3 = Color3.fromRGB(0, 170, 255)
-		highlight.Adornee = nil
-		highlight.Parent = Services.Workspace.CurrentCamera or Services.Workspace
-		state.highlight = highlight
-
-		const function undoLast()
-			const record = table.remove(state.history)
-			if not record then
-				DoNotif("Nothing to undo.", 2)
+		const function updateStatus(part)
+			if not state.statusLabel then
 				return
 			end
-			const part = record.part
+			local targetText = "none"
 			if part then
-				part.Parent = record.parent
-				if record.cframe then
-					pcall(function()
-						part.CFrame = record.cframe
-					end)
+				if not part.Parent then
+					targetText = part.Name.." (stored)"
+				else
+					local ok, fullName = pcall(part.GetFullName, part)
+					targetText = ok and fullName or part.Name
 				end
-				setTarget(part)
-				const saved = record.data
-				if saved then
-					for i = #state.saveHistory, 1, -1 do
-						if state.saveHistory[i] == saved then
-							table.remove(state.saveHistory, i)
-							break
+			end
+			state.statusLabel.Text = Format("Mode: %s | Target: %s", modeLabel():upper(), targetText)
+		end
+
+		const function setTarget(part)
+			if part and not part:IsA("BasePart") then
+				part = nil
+			end
+			state.currentPart = part
+			if state.highlight then
+				state.highlight.Adornee = part
+			end
+			updateStatus(part)
+		end
+
+		const function onEquipped(mouse)
+			NAmanage.NAibtoolsCleanup(state)
+
+			const highlight = InstanceNew("SelectionBox")
+			highlight.Name = "iBToolsSelection"
+			highlight.LineThickness = 0.04
+			highlight.Color3 = Color3.fromRGB(0, 170, 255)
+			highlight.Adornee = nil
+			highlight.Parent = Services.Workspace.CurrentCamera or Services.Workspace
+			state.highlight = highlight
+
+			const function undoLast()
+				const record = table.remove(state.history)
+				if not record then
+					DoNotif("Nothing to undo.", 2)
+					return
+				end
+				const part = record.part
+				if part then
+					part.Parent = record.parent
+					if record.cframe then
+						pcall(function()
+							part.CFrame = record.cframe
+						end)
+					end
+					setTarget(part)
+					const saved = record.data
+					if saved then
+						for i = #state.saveHistory, 1, -1 do
+							if state.saveHistory[i] == saved then
+								table.remove(state.saveHistory, i)
+								break
+							end
 						end
 					end
+					DoNotif("Restored '"..part.Name.."'", 2)
 				end
-				DoNotif("Restored '"..part.Name.."'", 2)
 			end
-		end
 
-		const function copyScript()
-			if #state.saveHistory == 0 then
-				DoNotif("No deleted parts to export.", 3)
-				return
+			const function copyScript()
+				if #state.saveHistory == 0 then
+					DoNotif("No deleted parts to export.", 3)
+					return
+				end
+				const lines = { NAmanage.ResolverCode, 'local Workspace = SR.cs("Workspace", cloneref or SR.cr)' }
+				for _, data in state.saveHistory do
+					const pos = data.position
+					const vec = NAmanage.NAibtoolsVectorString(pos)
+					lines[#lines + 1] = Format(
+						"for _,v in Workspace:FindPartsInRegion3(Region3.new(%s, %s), nil, math.huge) do if v.Name == %q then v:Destroy() end end",
+						vec,
+						vec,
+						data.name
+					)
+				end
+				const scriptText = Concat(lines, "\n")
+				if setclipboard then
+					setclipboard(scriptText)
+					DoNotif("Copied delete script to clipboard.", 3)
+				else
+					DoWindow("Copy this script:\n\n"..scriptText)
+				end
 			end
-			const lines = { NAmanage.ResolverCode, 'local Workspace = SR.cs("Workspace", cloneref or SR.cr)' }
-			for _, data in state.saveHistory do
-				const pos = data.position
-				const vec = NAmanage.NAibtoolsVectorString(pos)
-				lines[#lines + 1] = Format(
-					"for _,v in Workspace:FindPartsInRegion3(Region3.new(%s, %s), nil, math.huge) do if v.Name == %q then v:Destroy() end end",
-					vec,
-					vec,
-					data.name
-				)
-			end
-			const scriptText = Concat(lines, "\n")
-			if setclipboard then
-				setclipboard(scriptText)
-				DoNotif("Copied delete script to clipboard.", 3)
-			else
-				DoWindow("Copy this script:\n\n"..scriptText)
-			end
-		end
 
-		const function applyDelete(part)
-			if not part or not part.Parent then
-				DoNotif("Selected part is no longer available.", 3)
-				setTarget(nil)
-				return
-			end
-			const record = {
-				part = part,
-				parent = part.Parent,
-				cframe = part.CFrame,
-			}
-			const data = {
-				name = part.Name,
-				position = part.Position,
-			}
-			record.data = data
-			Insert(state.history, record)
-			Insert(state.saveHistory, data)
-			part.Parent = nil
-			setTarget(nil)
-			DoNotif("Deleted '"..part.Name.."'", 2)
-		end
-
-		const function applyAnchor(part)
-			if not part or not part.Parent then
-				DoNotif("Selected part is no longer available.", 3)
-				setTarget(nil)
-				return
-			end
-			part.Anchored = not part.Anchored
-			updateStatus(part)
-			DoNotif(Format("%s anchored %s", part.Name, part.Anchored and "enabled" or "disabled"), 2)
-		end
-
-		const function applyCollide(part)
-			if not part or not part.Parent then
-				DoNotif("Selected part is no longer available.", 3)
-				setTarget(nil)
-				return
-			end
-			part.CanCollide = not part.CanCollide
-			updateStatus(part)
-			DoNotif(Format("%s CanCollide %s", part.Name, part.CanCollide and "enabled" or "disabled"), 2)
-		end
-
-		const modeHandlers = {
-			delete = applyDelete,
-			anchor = applyAnchor,
-			collide = applyCollide,
-		}
-
-		const function setMode(mode)
-			if not modeHandlers[mode] then
-				return
-			end
-			state.currentMode = mode
-			if state.refreshModeButtons then
-				state.refreshModeButtons()
-			end
-			updateStatus(state.currentPart)
-		end
-
-		const function applyMode(part)
-			if not part or not part:IsA("BasePart") then
-				DoNotif("Aim at a part first.", 3)
-				return
-			end
-			setTarget(part)
-			const handler = modeHandlers[state.currentMode or ""]
-			if not handler then
-				DoNotif("Select a mode first.", 3)
-				return
-			end
-			handler(part)
-		end
-
-		const uiActions = {
-			setMode = setMode,
-			getMode = function()
-				return state.currentMode
-			end,
-			undo = undoLast,
-			copy = copyScript,
-		}
-
-		state.gui = NAmanage.NAibtoolsCreateUI(state, uiActions)
-		if not modeHandlers[state.currentMode or ""] then
-			state.currentMode = "delete"
-		end
-		setMode(state.currentMode)
-		updateStatus(state.currentPart)
-
-		const function refreshTarget()
-			const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
-			if not (target and target:IsA("BasePart")) then
-				if state.currentPart ~= nil then
+			const function applyDelete(part)
+				if not part or not part.Parent then
+					DoNotif("Selected part is no longer available.", 3)
 					setTarget(nil)
+					return
 				end
-				return
+				const record = {
+					part = part,
+					parent = part.Parent,
+					cframe = part.CFrame,
+				}
+				const data = {
+					name = part.Name,
+					position = part.Position,
+				}
+				record.data = data
+				Insert(state.history, record)
+				Insert(state.saveHistory, data)
+				part.Parent = nil
+				setTarget(nil)
+				DoNotif("Deleted '"..part.Name.."'", 2)
 			end
-			if target ~= state.currentPart then
-				setTarget(target)
+
+			const function applyAnchor(part)
+				if not part or not part.Parent then
+					DoNotif("Selected part is no longer available.", 3)
+					setTarget(nil)
+					return
+				end
+				part.Anchored = not part.Anchored
+				updateStatus(part)
+				DoNotif(Format("%s anchored %s", part.Name, part.Anchored and "enabled" or "disabled"), 2)
 			end
+
+			const function applyCollide(part)
+				if not part or not part.Parent then
+					DoNotif("Selected part is no longer available.", 3)
+					setTarget(nil)
+					return
+				end
+				part.CanCollide = not part.CanCollide
+				updateStatus(part)
+				DoNotif(Format("%s CanCollide %s", part.Name, part.CanCollide and "enabled" or "disabled"), 2)
+			end
+
+			const modeHandlers = {
+				delete = applyDelete,
+				anchor = applyAnchor,
+				collide = applyCollide,
+			}
+
+			const function setMode(mode)
+				if not modeHandlers[mode] then
+					return
+				end
+				state.currentMode = mode
+				if state.refreshModeButtons then
+					state.refreshModeButtons()
+				end
+				updateStatus(state.currentPart)
+			end
+
+			const function applyMode(part)
+				if not part or not part:IsA("BasePart") then
+					DoNotif("Aim at a part first.", 3)
+					return
+				end
+				setTarget(part)
+				const handler = modeHandlers[state.currentMode or ""]
+				if not handler then
+					DoNotif("Select a mode first.", 3)
+					return
+				end
+				handler(part)
+			end
+
+			const uiActions = {
+				setMode = setMode,
+				getMode = function()
+					return state.currentMode
+				end,
+				undo = undoLast,
+				copy = copyScript,
+			}
+
+			state.gui = NAmanage.NAibtoolsCreateUI(state, uiActions)
+			if not modeHandlers[state.currentMode or ""] then
+				state.currentMode = "delete"
+			end
+			setMode(state.currentMode)
+			updateStatus(state.currentPart)
+
+			const function refreshTarget()
+				const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
+				if not (target and target:IsA("BasePart")) then
+					if state.currentPart ~= nil then
+						setTarget(nil)
+					end
+					return
+				end
+				if target ~= state.currentPart then
+					setTarget(target)
+				end
+			end
+
+			refreshTarget()
+
+			Insert(state.connections, NAmanage.mouseMoveSub(mouse, {
+				fn = refreshTarget,
+				minInterval = 0.03,
+				minDelta = 1,
+			}))
+			Insert(state.connections, mouse.Button1Down:Connect(function()
+				const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
+				if target and target:IsA("BasePart") then
+					applyMode(target)
+				end
+			end))
 		end
 
-		refreshTarget()
-
-		Insert(state.connections, NAmanage.mouseMoveSub(mouse, {
-			fn = refreshTarget,
-			minInterval = 0.03,
-			minDelta = 1,
-		}))
-		Insert(state.connections, mouse.Button1Down:Connect(function()
-			const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
-			if target and target:IsA("BasePart") then
-				applyMode(target)
+		Insert(state.toolConnections, tool.Equipped:Connect(onEquipped))
+		Insert(state.toolConnections, tool.Unequipped:Connect(function()
+			NAmanage.NAibtoolsCleanup(state)
+		end))
+		Insert(state.toolConnections, tool.AncestryChanged:Connect(function(_, parent)
+			if not parent then
+				NAmanage.NAibtoolsCleanup(state)
+				if NAmanage._ibtools == state then
+					NAmanage._ibtools = nil
+				end
 			end
 		end))
-	end
 
-	Insert(state.toolConnections, tool.Equipped:Connect(onEquipped))
-	Insert(state.toolConnections, tool.Unequipped:Connect(function()
+		DoNotif("iBTools loaded. Equip the tool to use it.", 3)
+	end,
+})
+
+cmd.register({
+	name = "unibtools",
+	description = "Remove the iBuild Tools helper tool",
+	callback = function()
+		const state = NAmanage._ibtools
+		if not state then
+			DoNotif("iBTools is not active.", 3)
+			return
+		end
+		if state.tool then
+			pcall(function()
+				state.tool:Destroy()
+			end)
+		end
 		NAmanage.NAibtoolsCleanup(state)
-	end))
-	Insert(state.toolConnections, tool.AncestryChanged:Connect(function(_, parent)
-		if not parent then
-			NAmanage.NAibtoolsCleanup(state)
-			if NAmanage._ibtools == state then
-				NAmanage._ibtools = nil
+		if state.toolConnections then
+			for _, conn in state.toolConnections do
+				if conn and conn.Disconnect then
+					conn:Disconnect()
+				end
 			end
+			state.toolConnections = nil
 		end
-	end))
+		NAmanage._ibtools = nil
+		DoNotif("iBTools removed.", 3)
+	end,
+})
 
-	DoNotif("iBTools loaded. Equip the tool to use it.", 3)
-end)
-
-cmd.add({"unibtools"}, {"unibtools", "Remove the iBuild Tools helper tool"}, function()
-	const state = NAmanage._ibtools
-	if not state then
-		DoNotif("iBTools is not active.", 3)
-		return
-	end
-	if state.tool then
-		pcall(function()
-			state.tool:Destroy()
-		end)
-	end
-	NAmanage.NAibtoolsCleanup(state)
-	if state.toolConnections then
-		for _, conn in state.toolConnections do
-			if conn and conn.Disconnect then
-				conn:Disconnect()
+cmd.register({
+	name = "setfflag",
+	aliases = { "setff" },
+	description = "Set a fast flag (use 'save' to store it)",
+	usage = "setfflag <flag> <value> [save] (setff)",
+	requiresArguments = true,
+	callback = function(flag, value, maybeSave)
+		const title = "Set Fast Flag"
+		const flags = NAmanage.NAFFlags
+		if not (flags and flags.apply and flags.setCustomFlag) then
+			DoNotif("FastFlag settings are still loading.", 3, title)
+			return
+		end
+		if not flag or flag == "" then
+			DoNotif("Usage: setfflag <flag> <value> [save]", 3, title)
+			return
+		end
+		if value == nil then
+			DoNotif("Please provide a fast flag value", 3, title)
+			return
+		end
+		const parsedValue = flags.parseCustomValue(value)
+		local ok, err = flags.apply(flag, parsedValue, { allowDisabled = true, silent = true })
+		if ok then
+			local saveRequested = false
+			if type(maybeSave) == "string" then
+				const lowerSave = Lower(maybeSave)
+				saveRequested = lowerSave == "save" or lowerSave == "persist" or lowerSave == "keep"
 			end
-		end
-		state.toolConnections = nil
-	end
-	NAmanage._ibtools = nil
-	DoNotif("iBTools removed.", 3)
-end)
-
-cmd.add({"setfflag", "setff"}, {"setfflag <flag> <value> [save] (setff)", "Set a fast flag (use 'save' to store it)"}, function(flag, value, maybeSave)
-	const title = "Set Fast Flag"
-	const flags = NAmanage.NAFFlags
-	if not (flags and flags.apply and flags.setCustomFlag) then
-		DoNotif("FastFlag settings are still loading.", 3, title)
-		return
-	end
-	if not flag or flag == "" then
-		DoNotif("Usage: setfflag <flag> <value> [save]", 3, title)
-		return
-	end
-	if value == nil then
-		DoNotif("Please provide a fast flag value", 3, title)
-		return
-	end
-	const parsedValue = flags.parseCustomValue(value)
-	local ok, err = flags.apply(flag, parsedValue, { allowDisabled = true, silent = true })
-	if ok then
-		local saveRequested = false
-		if type(maybeSave) == "string" then
-			const lowerSave = Lower(maybeSave)
-			saveRequested = lowerSave == "save" or lowerSave == "persist" or lowerSave == "keep"
-		end
-		local suffix = ""
-		if saveRequested then
-			local savedOk, saveErr = flags.setCustomFlag(flag, parsedValue)
-			if not savedOk then
-				DoNotif(Format("Applied %s but could not save: %s", tostring(flag), tostring(saveErr or "unknown error")), 4, title)
-			else
-				suffix = " (saved)"
+			local suffix = ""
+			if saveRequested then
+				local savedOk, saveErr = flags.setCustomFlag(flag, parsedValue)
+				if not savedOk then
+					DoNotif(Format("Applied %s but could not save: %s", tostring(flag), tostring(saveErr or "unknown error")), 4, title)
+				else
+					suffix = " (saved)"
+				end
 			end
+			DoNotif(Format("Set %s to %s%s", tostring(flag), tostring(parsedValue), suffix), 3, title)
+		else
+			DoNotif(Format("Failed to set %s: %s", tostring(flag), tostring(err or "unknown error")), 4, title)
 		end
-		DoNotif(Format("Set %s to %s%s", tostring(flag), tostring(parsedValue), suffix), 3, title)
-	else
-		DoNotif(Format("Failed to set %s: %s", tostring(flag), tostring(err or "unknown error")), 4, title)
-	end
-end, true)
+	end,
+})
 
 NAgui.refAliasesCmds=function()
 	if type(NAmanage.invalidateCommandBuild) == "function" then
@@ -4129,348 +4269,381 @@ NAgui.refAliasesCmds=function()
 	end
 end
 
-cmd.add({"addalias"}, {"addalias <command> <alias>", "Adds a persistent alias for an existing command"}, function(original, alias)
-	if not original or not alias then
-		DoNotif("Usage: addalias <command> <alias>", 2)
-		return
-	end
+cmd.register({
+	name = "addalias",
+	description = "Adds a persistent alias for an existing command",
+	usage = "addalias <command> <alias>",
+	requiresArguments = true,
+	callback = function(original, alias)
+		if not original or not alias then
+			DoNotif("Usage: addalias <command> <alias>", 2)
+			return
+		end
 
-	original, alias = original:lower(), alias:lower()
-	const resolvedOriginal = NAmanage.resolveCommandName and NAmanage.resolveCommandName(original) or nil
-	if resolvedOriginal then
-		original = resolvedOriginal
-	end
+		original, alias = original:lower(), alias:lower()
+		const resolvedOriginal = NAmanage.resolveCommandName and NAmanage.resolveCommandName(original) or nil
+		if resolvedOriginal then
+			original = resolvedOriginal
+		end
 
-	if not cmds.Commands[original] then
-		DoNotif("Command '"..original.."' does not exist", 2)
-		return
-	end
+		if not cmds.Commands[original] then
+			DoNotif("Command '"..original.."' does not exist", 2)
+			return
+		end
 
-	if cmds.Commands[alias] or cmds.Aliases[alias] then
-		DoNotif("The name '"..alias.."' is already used by another command or alias", 2)
-		return
-	end
+		if cmds.Commands[alias] or cmds.Aliases[alias] then
+			DoNotif("The name '"..alias.."' is already used by another command or alias", 2)
+			return
+		end
 
-	const command = cmds.Commands[original]
-	cmds.Aliases[alias] = command
-	cmds.NASAVEDALIASES[alias] = original
+		const command = cmds.Commands[original]
+		cmds.Aliases[alias] = command
+		cmds.NASAVEDALIASES[alias] = original
 
-	if FileSupport then
-		const aliasMap = NAmanage.readAliasFile()
-		aliasMap[alias] = original
-		writefile(NAfiles.NAALIASPATH, Services.HttpService:JSONEncode(aliasMap))
-	end
+		if FileSupport then
+			const aliasMap = NAmanage.readAliasFile()
+			aliasMap[alias] = original
+			writefile(NAfiles.NAALIASPATH, Services.HttpService:JSONEncode(aliasMap))
+		end
 
-	DoNotif("Alias '"..alias.."' has been added for command '"..original.."'", 2)
-	if not FileSupport then
-		DebugNotif("Alias stored for this session only (no file support detected).")
-	end
-	NAgui.refAliasesCmds()
-end, true)
+		DoNotif("Alias '"..alias.."' has been added for command '"..original.."'", 2)
+		if not FileSupport then
+			DebugNotif("Alias stored for this session only (no file support detected).")
+		end
+		NAgui.refAliasesCmds()
+	end,
+})
 
-cmd.add({"removealias"}, {"removealias", "Select and remove a saved alias"}, function()
-	const combined = {}
+cmd.register({
+	name = "removealias",
+	description = "Select and remove a saved alias",
+	callback = function()
+		const combined = {}
 
-	if FileSupport then
-		for alias, original in NAmanage.readAliasFile() do
+		if FileSupport then
+			for alias, original in NAmanage.readAliasFile() do
+				if type(alias) == "string" and type(original) == "string" then
+					combined[alias:lower()] = original:lower()
+				end
+			end
+		end
+
+		for alias, original in cmds.NASAVEDALIASES do
 			if type(alias) == "string" and type(original) == "string" then
 				combined[alias:lower()] = original:lower()
 			end
 		end
-	end
 
-	for alias, original in cmds.NASAVEDALIASES do
-		if type(alias) == "string" and type(original) == "string" then
-			combined[alias:lower()] = original:lower()
-		end
-	end
-
-	if next(combined) == nil then
-		DoNotif("No saved aliases to remove", 2)
-		return
-	end
-
-	const buttons = {}
-	for alias, original in combined do
-		Insert(buttons, {
-			Text = 'Alias: '..alias.." | Command: "..original,
-			Callback = function()
-				cmds.Aliases[alias] = nil
-				cmds.NASAVEDALIASES[alias] = nil
-				combined[alias] = nil
-				if FileSupport then
-					writefile(NAfiles.NAALIASPATH, Services.HttpService:JSONEncode(combined))
-				end
-				DoNotif(("Removed alias '%s'"):format(alias), 2)
-				NAgui.refAliasesCmds()
-			end
-		})
-	end
-
-	Window({
-		Title = "Remove Alias",
-		Description = "Select an alias to remove:",
-		Buttons = buttons
-	})
-end)
-
-cmd.add({"clearaliases"}, {"clearaliases", "Removes all aliases created using addalias."}, function()
-	if next(cmds.NASAVEDALIASES) == nil then
-		DoNotif("No saved aliases to clear", 2)
-		return
-	end
-
-	for alias in cmds.NASAVEDALIASES do
-		cmds.Aliases[alias] = nil
-	end
-
-	cmds.NASAVEDALIASES = {}
-
-	if FileSupport then
-		writefile(NAfiles.NAALIASPATH, "{}")
-	else
-		DebugNotif("Aliases cleared for this session (no file support).")
-	end
-
-	DoNotif("All aliases have been removed", 2)
-	NAgui.refAliasesCmds()
-end)
-
-cmd.add({"addbutton", "ab"}, {"addbutton <command> <label> [<command2>] (ab)", "Add a mobile button"}, function(arg1, arg2, arg3)
-	if not arg1 or not arg2 then
-		DoNotif("Usage: ;addbutton <command> <label> [<command2>]", 2)
-		return
-	end
-
-	const id = NAUserButtonNextId()
-	NAUserButtons[id] = {
-		Cmd1 = arg1,
-		Label = arg2,
-		Cmd2 = arg3
-	}
-
-	NAmanage.UserButtonsSave("add button")
-
-	NAmanage.RenderUserButtons()
-
-	DoNotif("Added button with id "..id, 2)
-end,true)
-
-cmd.add({"removebutton", "rb"}, {"removebutton (rb)", "Remove a user button"}, function()
-	if not next(NAUserButtons) then
-		DoNotif("No user buttons to remove", 2)
-		return
-	end
-
-	const function saveAndRender()
-		NAmanage.UserButtonsSave("remove button")
-		if type(NAmanage.RenderUserButtons) == "function" then
-			NAmanage.RenderUserButtons()
-		end
-	end
-
-	const function getLabel(data, fallback)
-		local label = data and data.Label
-		if type(label) ~= "string" or label == "" then
-			label = fallback
-		end
-		return label
-	end
-
-	const function getCmdDisplay(cmd1, cmd2)
-		local cmdDisplay = cmd1 or "?"
-		if cmd2 then
-			cmdDisplay = cmdDisplay.." / "..cmd2
-		end
-		return cmdDisplay
-	end
-
-	const function removeEntry(id, label)
-		NAUserButtons[id] = nil
-		originalIO.clearUserButtonState(id)
-		saveAndRender()
-		DoNotif("Removed user button: ["..id.."] "..label, 2)
-	end
-
-	const function removeGroup(id, label)
-		NAUserButtons[id] = nil
-		originalIO.clearUserButtonState(id)
-		saveAndRender()
-		DoNotif("Removed group: ["..id.."] "..label, 2)
-	end
-
-	const function openGroupChildRemove(groupId)
-		const group = NAUserButtons[groupId]
-		if not (type(group) == "table" and group.Type == "group") then
-			DoNotif("Group not found", 2)
+		if next(combined) == nil then
+			DoNotif("No saved aliases to remove", 2)
 			return
 		end
 
-		const children = (type(group.Children) == "table") and group.Children or {}
-		if #children == 0 then
-			DoNotif("Group has no children", 2)
-			return
-		end
-
-		const groupLabel = getLabel(group, "Group "..groupId)
-		const options = {}
-
-		for childIndex, child in children do
-			const childLabel = getLabel(child, "Action "..childIndex)
-			const cmdDisplay = getCmdDisplay(child.Cmd1, child.Cmd2)
-			const index = childIndex
-			Insert(options, {
-				Text = "["..index.."] "..childLabel.." ("..cmdDisplay..")",
+		const buttons = {}
+		for alias, original in combined do
+			Insert(buttons, {
+				Text = 'Alias: '..alias.." | Command: "..original,
 				Callback = function()
-					const groupNow = NAUserButtons[groupId]
-					if not (type(groupNow) == "table" and groupNow.Type == "group") then
-						DoNotif("Group not found", 2)
-						return
+					cmds.Aliases[alias] = nil
+					cmds.NASAVEDALIASES[alias] = nil
+					combined[alias] = nil
+					if FileSupport then
+						writefile(NAfiles.NAALIASPATH, Services.HttpService:JSONEncode(combined))
 					end
-					const childrenNow = (type(groupNow.Children) == "table") and groupNow.Children or {}
-					if index < 1 or index > #childrenNow then
-						DoNotif("Child not found", 2)
-						return
-					end
-					const removed = table.remove(childrenNow, index)
-					if #childrenNow == 0 then
-						NAUserButtons[groupId] = nil
-						originalIO.clearUserButtonState(groupId)
-						saveAndRender()
-						DoNotif("Removed group: ["..groupId.."] "..groupLabel, 2)
-						return
-					end
-					groupNow.Children = childrenNow
-					originalIO.clearUserButtonChildState(groupId, index)
-					saveAndRender()
-					const removedLabel = (removed and removed.Label) or childLabel
-					DoNotif("Removed child: "..tostring(removedLabel), 2)
+					DoNotif(("Removed alias '%s'"):format(alias), 2)
+					NAgui.refAliasesCmds()
 				end
 			})
 		end
 
 		Window({
-			Title = "Remove Group Child",
-			Description = "Select a child to remove from ["..groupId.."] "..groupLabel..":",
-			Buttons = options
+			Title = "Remove Alias",
+			Description = "Select an alias to remove:",
+			Buttons = buttons
 		})
-	end
+	end,
+})
 
-	const function openGroupMenu(groupId)
-		const group = NAUserButtons[groupId]
-		if not (type(group) == "table" and group.Type == "group") then
+cmd.register({
+	name = "clearaliases",
+	description = "Removes all aliases created using addalias.",
+	callback = function()
+		if next(cmds.NASAVEDALIASES) == nil then
+			DoNotif("No saved aliases to clear", 2)
 			return
 		end
 
-		const groupLabel = getLabel(group, "Group "..groupId)
-		const children = (type(group.Children) == "table") and group.Children or {}
-		const count = #children
-		const options = {}
-
-		Insert(options, {
-			Text = "Remove Group (delete all children)",
-			Callback = function()
-				removeGroup(groupId, groupLabel)
-			end
-		})
-
-		if count > 0 then
-			Insert(options, {
-				Text = "Remove Child",
-				Callback = function()
-					openGroupChildRemove(groupId)
-				end
-			})
-
-			Insert(options, {
-				Text = "Ungroup (keep children)",
-				Callback = function()
-					local ok, msg = NAmanage.UserButtons_Ungroup(groupId)
-					if ok then
-						if type(NAmanage.RenderUserButtons) == "function" then
-							NAmanage.RenderUserButtons()
-						end
-						DoNotif(msg or "Ungrouped", 2)
-					else
-						DoNotif(msg or "Failed to ungroup", 3)
-					end
-				end
-			})
+		for alias in cmds.NASAVEDALIASES do
+			cmds.Aliases[alias] = nil
 		end
 
-		Window({
-			Title = "Manage Group",
-			Description = Format("Group [%d] %s (%d child%s)", groupId, groupLabel, count, count == 1 and "" or "ren"),
-			Buttons = options
-		})
-	end
+		cmds.NASAVEDALIASES = {}
 
-	const ids = {}
-	for id, data in NAUserButtons do
-		if type(id) == "number" and type(data) == "table" then
-			Insert(ids, id)
-		end
-	end
-	table.sort(ids)
-
-	const options = {}
-	for _, id in ids do
-		const data = NAUserButtons[id]
-		if data.Type == "group" then
-			const label = getLabel(data, "Group "..id)
-			const count = (type(data.Children) == "table") and #data.Children or 0
-			const mode = (data.GroupMode == "side") and "side" or "dropdown"
-			Insert(options, {
-				Text = Format("[%d] %s (group: %d, %s)", id, label, count, mode),
-				Callback = function()
-					openGroupMenu(id)
-				end
-			})
+		if FileSupport then
+			writefile(NAfiles.NAALIASPATH, "{}")
 		else
-			const label = getLabel(data, "Button "..id)
-			const cmdDisplay = getCmdDisplay(data.Cmd1, data.Cmd2)
-			Insert(options, {
-				Text = Format("[%d] %s (%s)", id, label, cmdDisplay),
-				Callback = function()
-					removeEntry(id, label)
-				end
+			DebugNotif("Aliases cleared for this session (no file support).")
+		end
+
+		DoNotif("All aliases have been removed", 2)
+		NAgui.refAliasesCmds()
+	end,
+})
+
+cmd.register({
+	name = "addbutton",
+	aliases = { "ab" },
+	description = "Add a mobile button",
+	usage = "addbutton <command> <label> [<command2>] (ab)",
+	requiresArguments = true,
+	callback = function(arg1, arg2, arg3)
+		if not arg1 or not arg2 then
+			DoNotif("Usage: ;addbutton <command> <label> [<command2>]", 2)
+			return
+		end
+
+		const id = NAUserButtonNextId()
+		NAUserButtons[id] = {
+			Cmd1 = arg1,
+			Label = arg2,
+			Cmd2 = arg3
+		}
+
+		NAmanage.UserButtonsSave("add button")
+
+		NAmanage.RenderUserButtons()
+
+		DoNotif("Added button with id "..id, 2)
+	end,
+})
+
+cmd.register({
+	name = "removebutton",
+	aliases = { "rb" },
+	description = "Remove a user button",
+	usage = "removebutton (rb)",
+	callback = function()
+		if not next(NAUserButtons) then
+			DoNotif("No user buttons to remove", 2)
+			return
+		end
+
+		const function saveAndRender()
+			NAmanage.UserButtonsSave("remove button")
+			if type(NAmanage.RenderUserButtons) == "function" then
+				NAmanage.RenderUserButtons()
+			end
+		end
+
+		const function getLabel(data, fallback)
+			local label = data and data.Label
+			if type(label) ~= "string" or label == "" then
+				label = fallback
+			end
+			return label
+		end
+
+		const function getCmdDisplay(cmd1, cmd2)
+			local cmdDisplay = cmd1 or "?"
+			if cmd2 then
+				cmdDisplay = cmdDisplay.." / "..cmd2
+			end
+			return cmdDisplay
+		end
+
+		const function removeEntry(id, label)
+			NAUserButtons[id] = nil
+			originalIO.clearUserButtonState(id)
+			saveAndRender()
+			DoNotif("Removed user button: ["..id.."] "..label, 2)
+		end
+
+		const function removeGroup(id, label)
+			NAUserButtons[id] = nil
+			originalIO.clearUserButtonState(id)
+			saveAndRender()
+			DoNotif("Removed group: ["..id.."] "..label, 2)
+		end
+
+		const function openGroupChildRemove(groupId)
+			const group = NAUserButtons[groupId]
+			if not (type(group) == "table" and group.Type == "group") then
+				DoNotif("Group not found", 2)
+				return
+			end
+
+			const children = (type(group.Children) == "table") and group.Children or {}
+			if #children == 0 then
+				DoNotif("Group has no children", 2)
+				return
+			end
+
+			const groupLabel = getLabel(group, "Group "..groupId)
+			const options = {}
+
+			for childIndex, child in children do
+				const childLabel = getLabel(child, "Action "..childIndex)
+				const cmdDisplay = getCmdDisplay(child.Cmd1, child.Cmd2)
+				const index = childIndex
+				Insert(options, {
+					Text = "["..index.."] "..childLabel.." ("..cmdDisplay..")",
+					Callback = function()
+						const groupNow = NAUserButtons[groupId]
+						if not (type(groupNow) == "table" and groupNow.Type == "group") then
+							DoNotif("Group not found", 2)
+							return
+						end
+						const childrenNow = (type(groupNow.Children) == "table") and groupNow.Children or {}
+						if index < 1 or index > #childrenNow then
+							DoNotif("Child not found", 2)
+							return
+						end
+						const removed = table.remove(childrenNow, index)
+						if #childrenNow == 0 then
+							NAUserButtons[groupId] = nil
+							originalIO.clearUserButtonState(groupId)
+							saveAndRender()
+							DoNotif("Removed group: ["..groupId.."] "..groupLabel, 2)
+							return
+						end
+						groupNow.Children = childrenNow
+						originalIO.clearUserButtonChildState(groupId, index)
+						saveAndRender()
+						const removedLabel = (removed and removed.Label) or childLabel
+						DoNotif("Removed child: "..tostring(removedLabel), 2)
+					end
+				})
+			end
+
+			Window({
+				Title = "Remove Group Child",
+				Description = "Select a child to remove from ["..groupId.."] "..groupLabel..":",
+				Buttons = options
 			})
 		end
-	end
 
-	Window({
-		Title = "Remove User Button",
-		Description = "Select a button or group to manage:",
-		Buttons = options
-	})
-end)
+		const function openGroupMenu(groupId)
+			const group = NAUserButtons[groupId]
+			if not (type(group) == "table" and group.Type == "group") then
+				return
+			end
 
-cmd.add({"clearbuttons", "clearbtns", "cb"}, {"clearbuttons (clearbtns, cb)", "Clear all user buttons"}, function()
-	if not next(NAUserButtons) then
-		DoNotif("No user buttons to clear", 2)
-		return
-	end
+			const groupLabel = getLabel(group, "Group "..groupId)
+			const children = (type(group.Children) == "table") and group.Children or {}
+			const count = #children
+			const options = {}
 
-	Window({
-		Title = "Clear All Buttons",
-		Description = "Are you sure you want to clear all user buttons?",
-		Buttons = {
-			{
-				Text = "Yes",
+			Insert(options, {
+				Text = "Remove Group (delete all children)",
 				Callback = function()
-					table.clear(NAUserButtons)
-					table.clear(UserButtonToggleState)
-
-					NAmanage.UserButtonsSave("clear buttons")
-
-					NAmanage.RenderUserButtons()
-
-					DoNotif("Cleared all user buttons", 2)
+					removeGroup(groupId, groupLabel)
 				end
+			})
+
+			if count > 0 then
+				Insert(options, {
+					Text = "Remove Child",
+					Callback = function()
+						openGroupChildRemove(groupId)
+					end
+				})
+
+				Insert(options, {
+					Text = "Ungroup (keep children)",
+					Callback = function()
+						local ok, msg = NAmanage.UserButtons_Ungroup(groupId)
+						if ok then
+							if type(NAmanage.RenderUserButtons) == "function" then
+								NAmanage.RenderUserButtons()
+							end
+							DoNotif(msg or "Ungrouped", 2)
+						else
+							DoNotif(msg or "Failed to ungroup", 3)
+						end
+					end
+				})
+			end
+
+			Window({
+				Title = "Manage Group",
+				Description = Format("Group [%d] %s (%d child%s)", groupId, groupLabel, count, count == 1 and "" or "ren"),
+				Buttons = options
+			})
+		end
+
+		const ids = {}
+		for id, data in NAUserButtons do
+			if type(id) == "number" and type(data) == "table" then
+				Insert(ids, id)
+			end
+		end
+		table.sort(ids)
+
+		const options = {}
+		for _, id in ids do
+			const data = NAUserButtons[id]
+			if data.Type == "group" then
+				const label = getLabel(data, "Group "..id)
+				const count = (type(data.Children) == "table") and #data.Children or 0
+				const mode = (data.GroupMode == "side") and "side" or "dropdown"
+				Insert(options, {
+					Text = Format("[%d] %s (group: %d, %s)", id, label, count, mode),
+					Callback = function()
+						openGroupMenu(id)
+					end
+				})
+			else
+				const label = getLabel(data, "Button "..id)
+				const cmdDisplay = getCmdDisplay(data.Cmd1, data.Cmd2)
+				Insert(options, {
+					Text = Format("[%d] %s (%s)", id, label, cmdDisplay),
+					Callback = function()
+						removeEntry(id, label)
+					end
+				})
+			end
+		end
+
+		Window({
+			Title = "Remove User Button",
+			Description = "Select a button or group to manage:",
+			Buttons = options
+		})
+	end,
+})
+
+cmd.register({
+	name = "clearbuttons",
+	aliases = { "clearbtns", "cb" },
+	description = "Clear all user buttons",
+	usage = "clearbuttons (clearbtns, cb)",
+	callback = function()
+		if not next(NAUserButtons) then
+			DoNotif("No user buttons to clear", 2)
+			return
+		end
+
+		Window({
+			Title = "Clear All Buttons",
+			Description = "Are you sure you want to clear all user buttons?",
+			Buttons = {
+				{
+					Text = "Yes",
+					Callback = function()
+						table.clear(NAUserButtons)
+						table.clear(UserButtonToggleState)
+
+						NAmanage.UserButtonsSave("clear buttons")
+
+						NAmanage.RenderUserButtons()
+
+						DoNotif("Cleared all user buttons", 2)
+					end
+				}
 			}
-		}
-	})
-end)
+		})
+	end,
+})
 
 NAmanage.EnsureAEX = function()
 	NAEXECDATA = NAEXECDATA or { commands = {}, args = {} }
@@ -4610,592 +4783,711 @@ NAmanage.ClrAEX = function()
 	return true, clearedCount
 end
 
-cmd.add({"addautoexec", "aaexec", "addae", "addauto", "aexecadd"}, {"addautoexec <command> [arguments] (aaexec, addae, addauto, aexecadd)", "Add a command to autoexecute"}, function(arg1, ...)
-	local ok, message = NAmanage.AddAEX(arg1, ...)
-	if not ok then
-		DoNotif(message, 2)
-		return
-	end
+cmd.register({
+	name = "addautoexec",
+	aliases = { "aaexec", "addae", "addauto", "aexecadd" },
+	description = "Add a command to autoexecute",
+	usage = "addautoexec <command> [arguments] (aaexec, addae, addauto, aexecadd)",
+	requiresArguments = true,
+	callback = function(arg1, ...)
+		local ok, message = NAmanage.AddAEX(arg1, ...)
+		if not ok then
+			DoNotif(message, 2)
+			return
+		end
 
-	DoNotif("Added to AutoExec: "..message, 2)
-end, true)
+		DoNotif("Added to AutoExec: "..message, 2)
+	end,
+})
 
-cmd.add({"removeautoexec", "raexec", "removeae", "removeauto", "aexecremove"}, {"removeautoexec (raexec, removeae, removeauto, aexecremove)", "Remove a command from autoexecute"}, function()
-	const entries = NAmanage.GetAExec()
-	if #entries == 0 then
-		DoNotif("No AutoExec commands to remove", 2)
-		return
-	end
+cmd.register({
+	name = "removeautoexec",
+	aliases = { "raexec", "removeae", "removeauto", "aexecremove" },
+	description = "Remove a command from autoexecute",
+	usage = "removeautoexec (raexec, removeae, removeauto, aexecremove)",
+	callback = function()
+		const entries = NAmanage.GetAExec()
+		if #entries == 0 then
+			DoNotif("No AutoExec commands to remove", 2)
+			return
+		end
 
-	const options = {}
-	for i = 1, #entries do
-		const entry = entries[i]
-		Insert(options, {
-			Text = entry.display,
-			Callback = function()
-				local ok, message = NAmanage.DelAEX(entry.command, entry.args)
-				if not ok then
-					DoNotif(message, 2)
-					return
-				end
-				DoNotif("Removed AutoExec command: "..message, 2)
-			end
-		})
-	end
-
-	Window({
-		Title = "Remove AutoExec Command",
-		Description = "Select which AutoExec to remove:",
-		Buttons = options
-	})
-end)
-
-cmd.add({"clearautoexec", "caexec", "clearauto", "autoexecclear", "aexecclear", "aeclear"}, {"clearautoexec (caexec, clearauto, autoexecclear, aexecclear, aeclear)", "Clear all AutoExec commands"}, function()
-	const entries = NAmanage.GetAExec()
-	if #entries == 0 then
-		DoNotif("No AutoExec commands to clear", 2)
-		return
-	end
-
-	Window({
-		Title = "Clear AutoExec Commands",
-		Description = "Are you sure you want to clear all AutoExec commands?",
-		Buttons = {
-			{
-				Text = "Yes",
+		const options = {}
+		for i = 1, #entries do
+			const entry = entries[i]
+			Insert(options, {
+				Text = entry.display,
 				Callback = function()
-					local ok, message = NAmanage.ClrAEX()
+					local ok, message = NAmanage.DelAEX(entry.command, entry.args)
 					if not ok then
 						DoNotif(message, 2)
 						return
 					end
-					DoNotif("Cleared all AutoExec commands", 2)
+					DoNotif("Removed AutoExec command: "..message, 2)
 				end
+			})
+		end
+
+		Window({
+			Title = "Remove AutoExec Command",
+			Description = "Select which AutoExec to remove:",
+			Buttons = options
+		})
+	end,
+})
+
+cmd.register({
+	name = "clearautoexec",
+	aliases = { "caexec", "clearauto", "autoexecclear", "aexecclear", "aeclear" },
+	description = "Clear all AutoExec commands",
+	usage = "clearautoexec (caexec, clearauto, autoexecclear, aexecclear, aeclear)",
+	callback = function()
+		const entries = NAmanage.GetAExec()
+		if #entries == 0 then
+			DoNotif("No AutoExec commands to clear", 2)
+			return
+		end
+
+		Window({
+			Title = "Clear AutoExec Commands",
+			Description = "Are you sure you want to clear all AutoExec commands?",
+			Buttons = {
+				{
+					Text = "Yes",
+					Callback = function()
+						local ok, message = NAmanage.ClrAEX()
+						if not ok then
+							DoNotif(message, 2)
+							return
+						end
+						DoNotif("Cleared all AutoExec commands", 2)
+					end
+				}
 			}
-		}
-	})
-end)
+		})
+	end,
+})
 
-cmd.add({"executor","exec"},{"executor (exec)","Toggle the integrated executor UI"},function()
-	NAmanage.Executor_Toggle()
-end)
+cmd.register({
+	name = "executor",
+	aliases = { "exec" },
+	description = "Toggle the integrated executor UI",
+	usage = "executor (exec)",
+	callback = function()
+		NAmanage.Executor_Toggle()
+	end,
+})
 
-cmd.add({"lastcommand","lastcmd"},{"lastcommand (lastcmd)","Re-run your previously executed command"},function()
-	local last=NAStuff._lastCommand
-	local first = last and last[1]
-	local lowerFirst = (type(first) == "string") and Lower(first) or nil
-	if not lowerFirst or lowerFirst == "lastcommand" or lowerFirst == "lastcmd" then
-		last = NAStuff._prevCommand
-		first = last and last[1]
-		lowerFirst = (type(first) == "string") and Lower(first) or nil
-	end
-	if type(last) ~= "table" or not lowerFirst or #last==0 then
-		DoNotif("No previous command recorded",2)
-		return
-	end
-	const replay=NAmanage.cloneArgsArray(last)
-	if #replay == 0 then
-		DoNotif("No previous command recorded",2)
-		return
-	end
-	SpawnCall(function()
-		cmd.run(replay)
-	end)
-end)
+cmd.register({
+	name = "lastcommand",
+	aliases = { "lastcmd" },
+	description = "Re-run your previously executed command",
+	usage = "lastcommand (lastcmd)",
+	callback = function()
+		local last=NAStuff._lastCommand
+		local first = last and last[1]
+		local lowerFirst = (type(first) == "string") and Lower(first) or nil
+		if not lowerFirst or lowerFirst == "lastcommand" or lowerFirst == "lastcmd" then
+			last = NAStuff._prevCommand
+			first = last and last[1]
+			lowerFirst = (type(first) == "string") and Lower(first) or nil
+		end
+		if type(last) ~= "table" or not lowerFirst or #last==0 then
+			DoNotif("No previous command recorded",2)
+			return
+		end
+		const replay=NAmanage.cloneArgsArray(last)
+		if #replay == 0 then
+			DoNotif("No previous command recorded",2)
+			return
+		end
+		SpawnCall(function()
+			cmd.run(replay)
+		end)
+	end,
+})
 
-cmd.add({"ifundone","ifnotdone","ifnew"},{"ifundone <command> [arguments]","Runs a command only if that exact command has not been done this session"},function(...)
-	const targetArgs = {...}
-	const targetName = targetArgs[1]
-	if type(targetName) ~= "string" or targetName == "" then
-		DoNotif("Usage: ifundone <command> [arguments]", 3)
-		return
-	end
+cmd.register({
+	name = "ifundone",
+	aliases = { "ifnotdone", "ifnew" },
+	description = "Runs a command only if that exact command has not been done this session",
+	usage = "ifundone <command> [arguments]",
+	requiresArguments = true,
+	callback = function(...)
+		const targetArgs = {...}
+		const targetName = targetArgs[1]
+		if type(targetName) ~= "string" or targetName == "" then
+			DoNotif("Usage: ifundone <command> [arguments]", 3)
+			return
+		end
 
-	const lowerTarget = Lower(targetName)
-	if lowerTarget == "ifundone" or lowerTarget == "ifnotdone" or lowerTarget == "ifnew" then
-		DoNotif("ifundone cannot target itself.", 3)
-		return
-	end
+		const lowerTarget = Lower(targetName)
+		if lowerTarget == "ifundone" or lowerTarget == "ifnotdone" or lowerTarget == "ifnew" then
+			DoNotif("ifundone cannot target itself.", 3)
+			return
+		end
 
-	if not (cmds.Commands[lowerTarget] or cmds.Aliases[lowerTarget]) then
-		DoNotif("Command '"..targetName.."' does not exist.", 3)
-		return
-	end
+		if not (cmds.Commands[lowerTarget] or cmds.Aliases[lowerTarget]) then
+			DoNotif("Command '"..targetName.."' does not exist.", 3)
+			return
+		end
 
-	if NAmanage.commandWasDone(targetArgs) then
-		DebugNotif("Skipped already-done command: "..Concat(targetArgs, " "), 2)
-		return
-	end
+		if NAmanage.commandWasDone(targetArgs) then
+			DebugNotif("Skipped already-done command: "..Concat(targetArgs, " "), 2)
+			return
+		end
 
-	cmd.run(targetArgs)
-end,true)
+		cmd.run(targetArgs)
+	end,
+})
 
-cmd.add({"commandloop", "cmdloop"}, {"commandloop <command> {arguments} (cmdloop)", "Run a command on loop"}, function(...)
-	const args = {...}
-	const commandName = args[1]
-	table.remove(args, 1)
+cmd.register({
+	name = "commandloop",
+	aliases = { "cmdloop" },
+	description = "Run a command on loop",
+	usage = "commandloop <command> {arguments} (cmdloop)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const commandName = args[1]
+		table.remove(args, 1)
 
-	if not commandName then
-		DoNotif("Command name is required.",3)
-		return
-	end
+		if not commandName then
+			DoNotif("Command name is required.",3)
+			return
+		end
 
-	cmd.loop(commandName, args)
-end,true)
+		cmd.loop(commandName, args)
+	end,
+})
 
-cmd.add({"stoploop", "uncmdloop", "sloop", "stopl"}, {"stoploop", "Stop a running loop"}, function()
-	cmd.stopLoop()
-end)
+cmd.register({
+	name = "stoploop",
+	aliases = { "uncmdloop", "sloop", "stopl" },
+	description = "Stop a running loop",
+	callback = function()
+		cmd.stopLoop()
+	end,
+})
 
-cmd.add({"scripthub","hub"},{"scripthub (hub)","Open the built-in Script Hub using ScriptBlox, RobloxScripts, RoScripts, RScripts, and HaxHell"},function()
-	if NAmanage.ScriptHub_Toggle then
-		NAmanage.ScriptHub_Toggle()
-	else
-		DoNotif("Script Hub UI unavailable.", 3, "Script Hub")
-	end
-end)
+cmd.register({
+	name = "scripthub",
+	aliases = { "hub" },
+	description = "Open the built-in Script Hub using ScriptBlox, RobloxScripts, RoScripts, RScripts, and HaxHell",
+	usage = "scripthub (hub)",
+	callback = function()
+		if NAmanage.ScriptHub_Toggle then
+			NAmanage.ScriptHub_Toggle()
+		else
+			DoNotif("Script Hub UI unavailable.", 3, "Script Hub")
+		end
+	end,
+})
 
-cmd.add({"gamescripts", "supportedscripts", "gamesupport"}, {"gamescripts [refresh/on/off] (supportedscripts, gamesupport)", "Show scripts listed for the current game"}, function(mode)
-	mode = Lower(tostring(mode or ""))
-	if mode == "on" or mode == "enable" then
-		NAmanage.jlCfg.SupportedGameNotif = true
-		NAmanage.jlSave()
-		DoNotif("Supported game alerts enabled.", 3, "Supported Game Scripts")
-		return NAmanage.NotifySupportedGameScripts({ force = true })
-	elseif mode == "off" or mode == "disable" then
-		NAmanage.jlCfg.SupportedGameNotif = false
-		NAmanage.jlSave()
-		DoNotif("Supported game alerts disabled.", 3, "Supported Game Scripts")
-		return
-	end
-	NAmanage.ShowSupportedGameScripts({ refresh = mode == "refresh" })
-end)
+cmd.register({
+	name = "gamescripts",
+	aliases = { "supportedscripts", "gamesupport" },
+	description = "Show scripts listed for the current game",
+	usage = "gamescripts [refresh/on/off] (supportedscripts, gamesupport)",
+	callback = function(mode)
+		mode = Lower(tostring(mode or ""))
+		if mode == "on" or mode == "enable" then
+			NAmanage.jlCfg.SupportedGameNotif = true
+			NAmanage.jlSave()
+			DoNotif("Supported game alerts enabled.", 3, "Supported Game Scripts")
+			return NAmanage.NotifySupportedGameScripts({ force = true })
+		elseif mode == "off" or mode == "disable" then
+			NAmanage.jlCfg.SupportedGameNotif = false
+			NAmanage.jlSave()
+			DoNotif("Supported game alerts disabled.", 3, "Supported Game Scripts")
+			return
+		end
+		NAmanage.ShowSupportedGameScripts({ refresh = mode == "refresh" })
+	end,
+})
 
 scaleFrame = nil
-cmd.add({"uiscale", "uscale", "guiscale", "gscale"}, {"uiscale (uscale)", "Adjust the scale of the "..adminName.." UI"}, function()
-	NAlib.disconnect("uiscale_ui")
-	if scaleFrame then
-		pcall(function()
-			scaleFrame:Destroy()
-		end)
-		scaleFrame = nil
-	end
-
-	const gui = InstanceNew("ScreenGui")
-	const frame = InstanceNew("Frame")
-	const frameCorner = InstanceNew("UICorner")
-	frameCorner.CornerRadius = UDim.new(0, 6)
-	const frameStroke = InstanceNew("UIStroke")
-	const sizeConstraint = InstanceNew("UISizeConstraint")
-	const dragHandle = InstanceNew("Frame")
-	const title = InstanceNew("TextLabel")
-	const closeButton = InstanceNew("TextButton")
-	const closeCorner = InstanceNew("UICorner")
-	closeCorner.CornerRadius = UDim.new(0, 6)
-	const valueLabel = InstanceNew("TextLabel")
-	const slider = InstanceNew("TextButton")
-	const sliderCorner = InstanceNew("UICorner")
-	sliderCorner.CornerRadius = UDim.new(0, 6)
-	const progress = InstanceNew("Frame")
-	const progressCorner = InstanceNew("UICorner")
-	progressCorner.CornerRadius = UDim.new(0, 6)
-	const knob = InstanceNew("TextButton")
-	const knobCorner = InstanceNew("UICorner")
-	knobCorner.CornerRadius = UDim.new(0, 6)
-	const knobStroke = InstanceNew("UIStroke")
-	const minLabel = InstanceNew("TextLabel")
-	const maxLabel = InstanceNew("TextLabel")
-	const decreaseButton = InstanceNew("TextButton")
-	const decreaseCorner = InstanceNew("UICorner")
-	decreaseCorner.CornerRadius = UDim.new(0, 6)
-	const resetButton = InstanceNew("TextButton")
-	const resetCorner = InstanceNew("UICorner")
-	resetCorner.CornerRadius = UDim.new(0, 6)
-	const increaseButton = InstanceNew("TextButton")
-	const increaseCorner = InstanceNew("UICorner")
-	increaseCorner.CornerRadius = UDim.new(0, 6)
-
-	const minSize, maxSize = NA_UI_SCALE_MIN, NA_UI_SCALE_MAX
-	const increment = 0.05
-	const range = maxSize - minSize
-	local dragging = false
-	local activeDragInput = nil
-	local activeDragType = nil
-	local cleaning = false
-
-	scaleFrame = gui
-	NAgui.NaProtectUI(gui)
-
-	frame.Parent = gui
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	frame.Size = UDim2.new(0.88, 0, 0, 170)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-	frame.BackgroundTransparency = 0.03
-	frame.BorderSizePixel = 0
-	frame.ClipsDescendants = false
-	frame.Active = true
-
-	frameCorner.CornerRadius = UDim.new(0, 6)
-	frameCorner.Parent = frame
-
-	frameStroke.Parent = frame
-	frameStroke.Color = Color3.fromRGB(85, 85, 85)
-	frameStroke.Thickness = 1
-	frameStroke.Transparency = 0.15
-
-	sizeConstraint.Parent = frame
-	sizeConstraint.MinSize = Vector2.new(280, 170)
-	sizeConstraint.MaxSize = Vector2.new(440, 170)
-
-	dragHandle.Parent = frame
-	dragHandle.Size = UDim2.new(1, -54, 0, 42)
-	dragHandle.Position = UDim2.new(0, 0, 0, 0)
-	dragHandle.BackgroundTransparency = 1
-	dragHandle.Active = true
-
-	title.Parent = dragHandle
-	title.Size = UDim2.new(1, -16, 1, 0)
-	title.Position = UDim2.new(0, 16, 0, 0)
-	title.BackgroundTransparency = 1
-	title.Text = "UI Scale"
-	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.Font = Enum.Font.GothamSemibold
-	title.TextSize = 16
-	title.TextXAlignment = Enum.TextXAlignment.Left
-
-	closeButton.Parent = frame
-	closeButton.AnchorPoint = Vector2.new(1, 0)
-	closeButton.Position = UDim2.new(1, -10, 0, 10)
-	closeButton.Size = UDim2.new(0, 32, 0, 32)
-	closeButton.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
-	NAmanage.SetIcon(closeButton, "x")
-	closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	closeButton.Font = Enum.Font.GothamBold
-	closeButton.TextSize = 20
-	closeButton.BorderSizePixel = 0
-	closeButton.AutoButtonColor = false
-	closeButton.ZIndex = 8
-
-	closeCorner.CornerRadius = UDim.new(0, 6)
-	closeCorner.Parent = closeButton
-
-	valueLabel.Parent = frame
-	valueLabel.AnchorPoint = Vector2.new(0.5, 0)
-	valueLabel.Position = UDim2.new(0.5, 0, 0, 43)
-	valueLabel.Size = UDim2.new(1, -40, 0, 25)
-	valueLabel.BackgroundTransparency = 1
-	valueLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-	valueLabel.Font = Enum.Font.GothamMedium
-	valueLabel.TextSize = 18
-	valueLabel.TextXAlignment = Enum.TextXAlignment.Center
-
-	slider.Parent = frame
-	slider.AnchorPoint = Vector2.new(0.5, 0.5)
-	slider.Position = UDim2.new(0.5, 0, 0, 84)
-	slider.Size = UDim2.new(1, -64, 0, 12)
-	slider.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
-	slider.Text = ""
-	slider.BorderSizePixel = 0
-	slider.AutoButtonColor = false
-	slider.Active = true
-	slider.ClipsDescendants = false
-	slider.ZIndex = 3
-
-	sliderCorner.CornerRadius = UDim.new(0, 6)
-	sliderCorner.Parent = slider
-
-	progress.Parent = slider
-	progress.AnchorPoint = Vector2.new(0, 0.5)
-	progress.Position = UDim2.new(0, 0, 0.5, 0)
-	progress.Size = UDim2.new(0, 0, 1, 0)
-	progress.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	progress.BorderSizePixel = 0
-	progress.ZIndex = 4
-
-	progressCorner.CornerRadius = UDim.new(0, 6)
-	progressCorner.Parent = progress
-
-	knob.Parent = slider
-	knob.AnchorPoint = Vector2.new(0.5, 0.5)
-	knob.Position = UDim2.new(0, 0, 0.5, 0)
-	knob.Size = UDim2.new(0, 24, 0, 24)
-	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	knob.Text = ""
-	knob.BorderSizePixel = 0
-	knob.AutoButtonColor = false
-	knob.Active = true
-	knob.ZIndex = 6
-
-	knobCorner.CornerRadius = UDim.new(0, 6)
-	knobCorner.Parent = knob
-
-	knobStroke.Parent = knob
-	knobStroke.Color = Color3.fromRGB(20, 20, 20)
-	knobStroke.Thickness = 2
-	knobStroke.Transparency = 0
-
-	minLabel.Parent = frame
-	minLabel.Position = UDim2.new(0, 32, 0, 96)
-	minLabel.Size = UDim2.new(0, 70, 0, 18)
-	minLabel.BackgroundTransparency = 1
-	minLabel.Text = Format("%.2f", minSize)
-	minLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
-	minLabel.Font = Enum.Font.Gotham
-	minLabel.TextSize = 12
-	minLabel.TextXAlignment = Enum.TextXAlignment.Left
-
-	maxLabel.Parent = frame
-	maxLabel.AnchorPoint = Vector2.new(1, 0)
-	maxLabel.Position = UDim2.new(1, -32, 0, 96)
-	maxLabel.Size = UDim2.new(0, 70, 0, 18)
-	maxLabel.BackgroundTransparency = 1
-	maxLabel.Text = Format("%.2f", maxSize)
-	maxLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
-	maxLabel.Font = Enum.Font.Gotham
-	maxLabel.TextSize = 12
-	maxLabel.TextXAlignment = Enum.TextXAlignment.Right
-
-	const function styleControl(button, corner, text, width)
-		button.Parent = frame
-		button.AnchorPoint = Vector2.new(0.5, 0)
-		button.Size = UDim2.new(0, width, 0, 32)
-		button.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
-		button.Text = text
-		button.TextColor3 = Color3.fromRGB(255, 255, 255)
-		button.Font = Enum.Font.GothamSemibold
-		button.TextSize = 14
-		button.BorderSizePixel = 0
-		button.AutoButtonColor = false
-		button.ZIndex = 5
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = button
-	end
-
-	styleControl(decreaseButton, decreaseCorner, "−", 48)
-	decreaseButton.Position = UDim2.new(0.5, -92, 0, 126)
-	decreaseButton.TextSize = 20
-
-	styleControl(resetButton, resetCorner, "Reset", 112)
-	resetButton.Position = UDim2.new(0.5, 0, 0, 126)
-
-	styleControl(increaseButton, increaseCorner, "+", 48)
-	increaseButton.Position = UDim2.new(0.5, 92, 0, 126)
-	increaseButton.TextSize = 20
-
-	const function quantize(value)
-		const clamped = math.clamp(tonumber(value) or NAUIScale, minSize, maxSize)
-		const steps = math.floor(((clamped - minSize) / increment) + 0.5)
-		return math.clamp(minSize + steps * increment, minSize, maxSize)
-	end
-
-	const function update(scale)
-		const clamped = NAmanage.ApplyUIScale(quantize(scale), { save = false, syncUI = false })
-		const percent = range > 0 and math.clamp((clamped - minSize) / range, 0, 1) or 0
-		progress.Size = UDim2.new(percent, 0, 1, 0)
-		knob.Position = UDim2.new(percent, 0, 0.5, 0)
-		valueLabel.Text = "Scale: "..Format("%.2f", clamped).."×"
-		return clamped
-	end
-
-	const function commit(scale)
-		const clamped = update(scale)
-		NAmanage.ApplyUIScale(clamped, { save = true, syncUI = true })
-		return clamped
-	end
-
-	const function updateFromPointerX(pointerX)
-		const width = slider.AbsoluteSize.X
-		if width <= 0 then
-			return
-		end
-		const percent = math.clamp((pointerX - slider.AbsolutePosition.X) / width, 0, 1)
-		update(minSize + range * percent)
-	end
-
-	const function beginDrag(input)
-		const inputType = input.UserInputType
-		if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		dragging = true
-		activeDragInput = input
-		activeDragType = inputType
-		updateFromPointerX(input.Position.X)
-	end
-
-	const function endDrag()
-		if not dragging then
-			return
-		end
-		dragging = false
-		activeDragInput = nil
-		activeDragType = nil
-		NAmanage.ApplyUIScale(NAUIScale, { save = true, syncUI = true })
-	end
-
-	const function cleanup(destroyGui)
-		if cleaning then
-			return
-		end
-		cleaning = true
-		dragging = false
-		activeDragInput = nil
-		activeDragType = nil
+cmd.register({
+	name = "uiscale",
+	aliases = { "uscale", "guiscale", "gscale" },
+	description = "Adjust the scale of the "..adminName.." UI",
+	usage = "uiscale (uscale)",
+	callback = function()
 		NAlib.disconnect("uiscale_ui")
-		if scaleFrame == gui then
+		if scaleFrame then
+			pcall(function()
+				scaleFrame:Destroy()
+			end)
 			scaleFrame = nil
 		end
-		if destroyGui and gui then
-			pcall(function()
-				gui:Destroy()
-			end)
-		end
-	end
 
-	update(NAUIScale)
+		const gui = InstanceNew("ScreenGui")
+		const frame = InstanceNew("Frame")
+		const frameCorner = InstanceNew("UICorner")
+		frameCorner.CornerRadius = UDim.new(0, 6)
+		const frameStroke = InstanceNew("UIStroke")
+		const sizeConstraint = InstanceNew("UISizeConstraint")
+		const dragHandle = InstanceNew("Frame")
+		const title = InstanceNew("TextLabel")
+		const closeButton = InstanceNew("TextButton")
+		const closeCorner = InstanceNew("UICorner")
+		closeCorner.CornerRadius = UDim.new(0, 6)
+		const valueLabel = InstanceNew("TextLabel")
+		const slider = InstanceNew("TextButton")
+		const sliderCorner = InstanceNew("UICorner")
+		sliderCorner.CornerRadius = UDim.new(0, 6)
+		const progress = InstanceNew("Frame")
+		const progressCorner = InstanceNew("UICorner")
+		progressCorner.CornerRadius = UDim.new(0, 6)
+		const knob = InstanceNew("TextButton")
+		const knobCorner = InstanceNew("UICorner")
+		knobCorner.CornerRadius = UDim.new(0, 6)
+		const knobStroke = InstanceNew("UIStroke")
+		const minLabel = InstanceNew("TextLabel")
+		const maxLabel = InstanceNew("TextLabel")
+		const decreaseButton = InstanceNew("TextButton")
+		const decreaseCorner = InstanceNew("UICorner")
+		decreaseCorner.CornerRadius = UDim.new(0, 6)
+		const resetButton = InstanceNew("TextButton")
+		const resetCorner = InstanceNew("UICorner")
+		resetCorner.CornerRadius = UDim.new(0, 6)
+		const increaseButton = InstanceNew("TextButton")
+		const increaseCorner = InstanceNew("UICorner")
+		increaseCorner.CornerRadius = UDim.new(0, 6)
 
-	NAlib.connect("uiscale_ui", slider.InputBegan:Connect(beginDrag))
-	NAlib.connect("uiscale_ui", knob.InputBegan:Connect(beginDrag))
-	NAlib.connect("uiscale_ui", Services.UserInputService.InputChanged:Connect(function(input)
-		if not dragging then
-			return
+		const minSize, maxSize = NA_UI_SCALE_MIN, NA_UI_SCALE_MAX
+		const increment = 0.05
+		const range = maxSize - minSize
+		local dragging = false
+		local activeDragInput = nil
+		local activeDragType = nil
+		local cleaning = false
+
+		scaleFrame = gui
+		NAgui.NaProtectUI(gui)
+
+		frame.Parent = gui
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+		frame.Size = UDim2.new(0.88, 0, 0, 170)
+		frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		frame.BackgroundTransparency = 0.03
+		frame.BorderSizePixel = 0
+		frame.ClipsDescendants = false
+		frame.Active = true
+
+		frameCorner.CornerRadius = UDim.new(0, 6)
+		frameCorner.Parent = frame
+
+		frameStroke.Parent = frame
+		frameStroke.Color = Color3.fromRGB(85, 85, 85)
+		frameStroke.Thickness = 1
+		frameStroke.Transparency = 0.15
+
+		sizeConstraint.Parent = frame
+		sizeConstraint.MinSize = Vector2.new(280, 170)
+		sizeConstraint.MaxSize = Vector2.new(440, 170)
+
+		dragHandle.Parent = frame
+		dragHandle.Size = UDim2.new(1, -54, 0, 42)
+		dragHandle.Position = UDim2.new(0, 0, 0, 0)
+		dragHandle.BackgroundTransparency = 1
+		dragHandle.Active = true
+
+		title.Parent = dragHandle
+		title.Size = UDim2.new(1, -16, 1, 0)
+		title.Position = UDim2.new(0, 16, 0, 0)
+		title.BackgroundTransparency = 1
+		title.Text = "UI Scale"
+		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+		title.Font = Enum.Font.GothamSemibold
+		title.TextSize = 16
+		title.TextXAlignment = Enum.TextXAlignment.Left
+
+		closeButton.Parent = frame
+		closeButton.AnchorPoint = Vector2.new(1, 0)
+		closeButton.Position = UDim2.new(1, -10, 0, 10)
+		closeButton.Size = UDim2.new(0, 32, 0, 32)
+		closeButton.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
+		NAmanage.SetIcon(closeButton, "x")
+		closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+		closeButton.Font = Enum.Font.GothamBold
+		closeButton.TextSize = 20
+		closeButton.BorderSizePixel = 0
+		closeButton.AutoButtonColor = false
+		closeButton.ZIndex = 8
+
+		closeCorner.CornerRadius = UDim.new(0, 6)
+		closeCorner.Parent = closeButton
+
+		valueLabel.Parent = frame
+		valueLabel.AnchorPoint = Vector2.new(0.5, 0)
+		valueLabel.Position = UDim2.new(0.5, 0, 0, 43)
+		valueLabel.Size = UDim2.new(1, -40, 0, 25)
+		valueLabel.BackgroundTransparency = 1
+		valueLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		valueLabel.Font = Enum.Font.GothamMedium
+		valueLabel.TextSize = 18
+		valueLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+		slider.Parent = frame
+		slider.AnchorPoint = Vector2.new(0.5, 0.5)
+		slider.Position = UDim2.new(0.5, 0, 0, 84)
+		slider.Size = UDim2.new(1, -64, 0, 12)
+		slider.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+		slider.Text = ""
+		slider.BorderSizePixel = 0
+		slider.AutoButtonColor = false
+		slider.Active = true
+		slider.ClipsDescendants = false
+		slider.ZIndex = 3
+
+		sliderCorner.CornerRadius = UDim.new(0, 6)
+		sliderCorner.Parent = slider
+
+		progress.Parent = slider
+		progress.AnchorPoint = Vector2.new(0, 0.5)
+		progress.Position = UDim2.new(0, 0, 0.5, 0)
+		progress.Size = UDim2.new(0, 0, 1, 0)
+		progress.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		progress.BorderSizePixel = 0
+		progress.ZIndex = 4
+
+		progressCorner.CornerRadius = UDim.new(0, 6)
+		progressCorner.Parent = progress
+
+		knob.Parent = slider
+		knob.AnchorPoint = Vector2.new(0.5, 0.5)
+		knob.Position = UDim2.new(0, 0, 0.5, 0)
+		knob.Size = UDim2.new(0, 24, 0, 24)
+		knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		knob.Text = ""
+		knob.BorderSizePixel = 0
+		knob.AutoButtonColor = false
+		knob.Active = true
+		knob.ZIndex = 6
+
+		knobCorner.CornerRadius = UDim.new(0, 6)
+		knobCorner.Parent = knob
+
+		knobStroke.Parent = knob
+		knobStroke.Color = Color3.fromRGB(20, 20, 20)
+		knobStroke.Thickness = 2
+		knobStroke.Transparency = 0
+
+		minLabel.Parent = frame
+		minLabel.Position = UDim2.new(0, 32, 0, 96)
+		minLabel.Size = UDim2.new(0, 70, 0, 18)
+		minLabel.BackgroundTransparency = 1
+		minLabel.Text = Format("%.2f", minSize)
+		minLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
+		minLabel.Font = Enum.Font.Gotham
+		minLabel.TextSize = 12
+		minLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+		maxLabel.Parent = frame
+		maxLabel.AnchorPoint = Vector2.new(1, 0)
+		maxLabel.Position = UDim2.new(1, -32, 0, 96)
+		maxLabel.Size = UDim2.new(0, 70, 0, 18)
+		maxLabel.BackgroundTransparency = 1
+		maxLabel.Text = Format("%.2f", maxSize)
+		maxLabel.TextColor3 = Color3.fromRGB(160, 160, 160)
+		maxLabel.Font = Enum.Font.Gotham
+		maxLabel.TextSize = 12
+		maxLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+		const function styleControl(button, corner, text, width)
+			button.Parent = frame
+			button.AnchorPoint = Vector2.new(0.5, 0)
+			button.Size = UDim2.new(0, width, 0, 32)
+			button.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
+			button.Text = text
+			button.TextColor3 = Color3.fromRGB(255, 255, 255)
+			button.Font = Enum.Font.GothamSemibold
+			button.TextSize = 14
+			button.BorderSizePixel = 0
+			button.AutoButtonColor = false
+			button.ZIndex = 5
+			corner.CornerRadius = UDim.new(0, 6)
+			corner.Parent = button
 		end
-		if activeDragType == Enum.UserInputType.Touch then
-			if input == activeDragInput then
-				updateFromPointerX(input.Position.X)
+
+		styleControl(decreaseButton, decreaseCorner, "−", 48)
+		decreaseButton.Position = UDim2.new(0.5, -92, 0, 126)
+		decreaseButton.TextSize = 20
+
+		styleControl(resetButton, resetCorner, "Reset", 112)
+		resetButton.Position = UDim2.new(0.5, 0, 0, 126)
+
+		styleControl(increaseButton, increaseCorner, "+", 48)
+		increaseButton.Position = UDim2.new(0.5, 92, 0, 126)
+		increaseButton.TextSize = 20
+
+		const function quantize(value)
+			const clamped = math.clamp(tonumber(value) or NAUIScale, minSize, maxSize)
+			const steps = math.floor(((clamped - minSize) / increment) + 0.5)
+			return math.clamp(minSize + steps * increment, minSize, maxSize)
+		end
+
+		const function update(scale)
+			const clamped = NAmanage.ApplyUIScale(quantize(scale), { save = false, syncUI = false })
+			const percent = range > 0 and math.clamp((clamped - minSize) / range, 0, 1) or 0
+			progress.Size = UDim2.new(percent, 0, 1, 0)
+			knob.Position = UDim2.new(percent, 0, 0.5, 0)
+			valueLabel.Text = "Scale: "..Format("%.2f", clamped).."×"
+			return clamped
+		end
+
+		const function commit(scale)
+			const clamped = update(scale)
+			NAmanage.ApplyUIScale(clamped, { save = true, syncUI = true })
+			return clamped
+		end
+
+		const function updateFromPointerX(pointerX)
+			const width = slider.AbsoluteSize.X
+			if width <= 0 then
+				return
 			end
-		elseif activeDragType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement then
+			const percent = math.clamp((pointerX - slider.AbsolutePosition.X) / width, 0, 1)
+			update(minSize + range * percent)
+		end
+
+		const function beginDrag(input)
+			const inputType = input.UserInputType
+			if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			dragging = true
+			activeDragInput = input
+			activeDragType = inputType
 			updateFromPointerX(input.Position.X)
 		end
-	end))
-	NAlib.connect("uiscale_ui", Services.UserInputService.InputEnded:Connect(function(input)
-		if not dragging then
-			return
+
+		const function endDrag()
+			if not dragging then
+				return
+			end
+			dragging = false
+			activeDragInput = nil
+			activeDragType = nil
+			NAmanage.ApplyUIScale(NAUIScale, { save = true, syncUI = true })
 		end
-		if activeDragType == Enum.UserInputType.Touch then
-			if input == activeDragInput then
+
+		const function cleanup(destroyGui)
+			if cleaning then
+				return
+			end
+			cleaning = true
+			dragging = false
+			activeDragInput = nil
+			activeDragType = nil
+			NAlib.disconnect("uiscale_ui")
+			if scaleFrame == gui then
+				scaleFrame = nil
+			end
+			if destroyGui and gui then
+				pcall(function()
+					gui:Destroy()
+				end)
+			end
+		end
+
+		update(NAUIScale)
+
+		NAlib.connect("uiscale_ui", slider.InputBegan:Connect(beginDrag))
+		NAlib.connect("uiscale_ui", knob.InputBegan:Connect(beginDrag))
+		NAlib.connect("uiscale_ui", Services.UserInputService.InputChanged:Connect(function(input)
+			if not dragging then
+				return
+			end
+			if activeDragType == Enum.UserInputType.Touch then
+				if input == activeDragInput then
+					updateFromPointerX(input.Position.X)
+				end
+			elseif activeDragType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement then
+				updateFromPointerX(input.Position.X)
+			end
+		end))
+		NAlib.connect("uiscale_ui", Services.UserInputService.InputEnded:Connect(function(input)
+			if not dragging then
+				return
+			end
+			if activeDragType == Enum.UserInputType.Touch then
+				if input == activeDragInput then
+					endDrag()
+				end
+			elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 				endDrag()
 			end
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-			endDrag()
-		end
-	end))
-	NAlib.connect("uiscale_ui", gui.AncestryChanged:Connect(function(_, parent)
-		if not parent then
-			cleanup(false)
-		end
-	end))
-	NAlib.connect("uiscale_ui", MouseButtonFix(decreaseButton, function()
-		commit(NAUIScale - increment)
-	end))
-	NAlib.connect("uiscale_ui", MouseButtonFix(resetButton, function()
-		commit(1)
-	end))
-	NAlib.connect("uiscale_ui", MouseButtonFix(increaseButton, function()
-		commit(NAUIScale + increment)
-	end))
-	NAlib.connect("uiscale_ui", MouseButtonFix(closeButton, function()
-		commit(NAUIScale)
-		cleanup(true)
-	end))
+		end))
+		NAlib.connect("uiscale_ui", gui.AncestryChanged:Connect(function(_, parent)
+			if not parent then
+				cleanup(false)
+			end
+		end))
+		NAlib.connect("uiscale_ui", MouseButtonFix(decreaseButton, function()
+			commit(NAUIScale - increment)
+		end))
+		NAlib.connect("uiscale_ui", MouseButtonFix(resetButton, function()
+			commit(1)
+		end))
+		NAlib.connect("uiscale_ui", MouseButtonFix(increaseButton, function()
+			commit(NAUIScale + increment)
+		end))
+		NAlib.connect("uiscale_ui", MouseButtonFix(closeButton, function()
+			commit(NAUIScale)
+			cleanup(true)
+		end))
 
-	NAgui.draggerV2(frame, dragHandle)
-end)
+		NAgui.draggerV2(frame, dragHandle)
+	end,
+})
 
-cmd.add({"prefix"}, {"prefix <symbol>", "Changes the admin prefix"}, function(...)
-	const newPrefix = (...)
-	if not newPrefix or newPrefix == "" then
-		DoNotif("Please enter a valid prefix")
-	elseif utf8.len(newPrefix) > 1 then
-		DoNotif("Prefix must be a single character (e.g. ; . !)")
-	elseif newPrefix:match("[%w]") then
-		DoNotif("Prefix cannot contain letters or numbers")
-	elseif newPrefix:match("[%[%]%(%)%*%^%$%%{}<>]") then
-		DoNotif("That symbol is not allowed as a prefix")
-	elseif newPrefix:match("&amp;") or newPrefix:match("&lt;") or newPrefix:match("&gt;") or newPrefix:match("&quot;") or newPrefix:match("&#x27;") or newPrefix:match("&#x60;") then
-		DoNotif("Encoded/HTML characters are not allowed as a prefix")
-	else
-		opt.prefix = newPrefix
-		DoNotif("Prefix set to: "..newPrefix)
-		if NAmanage.SyncPrefixUI then
-			NAmanage.SyncPrefixUI()
+cmd.register({
+	name = "prefix",
+	description = "Changes the admin prefix",
+	usage = "prefix <symbol>",
+	requiresArguments = true,
+	callback = function(...)
+		const newPrefix = (...)
+		if not newPrefix or newPrefix == "" then
+			DoNotif("Please enter a valid prefix")
+		elseif utf8.len(newPrefix) > 1 then
+			DoNotif("Prefix must be a single character (e.g. ; . !)")
+		elseif newPrefix:match("[%w]") then
+			DoNotif("Prefix cannot contain letters or numbers")
+		elseif newPrefix:match("[%[%]%(%)%*%^%$%%{}<>]") then
+			DoNotif("That symbol is not allowed as a prefix")
+		elseif newPrefix:match("&amp;") or newPrefix:match("&lt;") or newPrefix:match("&gt;") or newPrefix:match("&quot;") or newPrefix:match("&#x27;") or newPrefix:match("&#x60;") then
+			DoNotif("Encoded/HTML characters are not allowed as a prefix")
+		else
+			opt.prefix = newPrefix
+			DoNotif("Prefix set to: "..newPrefix)
+			if NAmanage.SyncPrefixUI then
+				NAmanage.SyncPrefixUI()
+			end
 		end
-	end
-end, true)
+	end,
+})
 
-cmd.add({"saveprefix"}, {"saveprefix <symbol>", "Saves the prefix to a file and applies it"}, function(...)
-	const newPrefix = (...)
-	if not newPrefix or newPrefix == "" then
-		DoNotif("Please enter a valid prefix")
-	elseif utf8.len(newPrefix) > 1 then
-		DoNotif("Prefix must be a single character (e.g. ; . !)")
-	elseif newPrefix:match("[%w]") then
-		DoNotif("Prefix cannot contain letters or numbers")
-	elseif newPrefix:match("[%[%]%(%)%*%^%$%%{}<>]") then
-		DoNotif("That symbol is not allowed as a prefix")
-	elseif newPrefix:match("&amp;") or newPrefix:match("&lt;") or newPrefix:match("&gt;") or newPrefix:match("&quot;") or newPrefix:match("&#x27;") or newPrefix:match("&#x60;") then
-		DoNotif("Encoded/HTML characters are not allowed as a prefix")
-	else
-		NAmanage.NASettingsSet("prefix", newPrefix)
-		opt.prefix = newPrefix
-		DoNotif("Prefix saved to: "..newPrefix)
-		if not FileSupport then
-			DebugNotif("Prefix will reset when Roblox closes (no file support detected).")
+cmd.register({
+	name = "saveprefix",
+	description = "Saves the prefix to a file and applies it",
+	usage = "saveprefix <symbol>",
+	requiresArguments = true,
+	callback = function(...)
+		const newPrefix = (...)
+		if not newPrefix or newPrefix == "" then
+			DoNotif("Please enter a valid prefix")
+		elseif utf8.len(newPrefix) > 1 then
+			DoNotif("Prefix must be a single character (e.g. ; . !)")
+		elseif newPrefix:match("[%w]") then
+			DoNotif("Prefix cannot contain letters or numbers")
+		elseif newPrefix:match("[%[%]%(%)%*%^%$%%{}<>]") then
+			DoNotif("That symbol is not allowed as a prefix")
+		elseif newPrefix:match("&amp;") or newPrefix:match("&lt;") or newPrefix:match("&gt;") or newPrefix:match("&quot;") or newPrefix:match("&#x27;") or newPrefix:match("&#x60;") then
+			DoNotif("Encoded/HTML characters are not allowed as a prefix")
+		else
+			NAmanage.NASettingsSet("prefix", newPrefix)
+			opt.prefix = newPrefix
+			DoNotif("Prefix saved to: "..newPrefix)
+			if not FileSupport then
+				DebugNotif("Prefix will reset when Roblox closes (no file support detected).")
+			end
+			if NAmanage.SyncPrefixUI then
+				NAmanage.SyncPrefixUI()
+			end
 		end
-		if NAmanage.SyncPrefixUI then
-			NAmanage.SyncPrefixUI()
-		end
-	end
-end, true)
+	end,
+})
 
 --[ UTILITY ]--
 
-cmd.add({"chatlogs","clogs"},{"chatlogs (clogs)","Open the chat logs"},function()
-	NAgui.chatlogs()
-end)
-cmd.add({"music","musicplayer","songplayer"},{"music (musicplayer)","Open the NA music player"},function()
-	if NAmanage and NAmanage.MusicWindow_Open then
-		NAmanage.MusicWindow_Open()
-	else
-		DoNotif("Music player UI unavailable.", 3, "Music")
-	end
-end)
+cmd.register({
+	name = "chatlogs",
+	aliases = { "clogs" },
+	description = "Open the chat logs",
+	usage = "chatlogs (clogs)",
+	callback = function()
+		NAgui.chatlogs()
+	end,
+})
+cmd.register({
+	name = "music",
+	aliases = { "musicplayer", "songplayer" },
+	description = "Open the NA music player",
+	usage = "music (musicplayer)",
+	callback = function()
+		if NAmanage and NAmanage.MusicWindow_Open then
+			NAmanage.MusicWindow_Open()
+		else
+			DoNotif("Music player UI unavailable.", 3, "Music")
+		end
+	end,
+})
 
 
-cmd.add({"gotocampos","tocampos","tcp"},{"gotocampos (tocampos,tcp)","Teleports you to your camera position works with free cam but freezes you"},function()
-	const player=Services.Players.LocalPlayer
-	function teleportPlayer()
-		const character=player.Character or player.CharacterAdded:wait(1)
+cmd.register({
+	name = "gotocampos",
+	aliases = { "tocampos", "tcp" },
+	description = "Teleports you to your camera position works with free cam but freezes you",
+	usage = "gotocampos (tocampos,tcp)",
+	callback = function()
+		const player=Services.Players.LocalPlayer
+		function teleportPlayer()
+			const character=player.Character or player.CharacterAdded:wait(1)
+			const camera=Services.Workspace.CurrentCamera
+			const cameraPosition=camera.CFrame.Position
+			NAmanage.UG_pivotModel(character, CFrame.new(cameraPosition))
+		end
 		const camera=Services.Workspace.CurrentCamera
-		const cameraPosition=camera.CFrame.Position
-		NAmanage.UG_pivotModel(character, CFrame.new(cameraPosition))
-	end
-	const camera=Services.Workspace.CurrentCamera
-	repeat Wait() until camera.CFrame~=CFrame.new()
+		repeat Wait() until camera.CFrame~=CFrame.new()
 
-	teleportPlayer()
-end)
+		teleportPlayer()
+	end,
+})
 
-cmd.add({"teleportgui","tpui","universeviewer","uviewer"},{"teleportgui","Open the universe subplace and public-server viewer"},function()
-	if NAmanage.SubplaceViewer_Toggle then
-		NAmanage.SubplaceViewer_Toggle()
-	else
-		DoNotif("Subplace Viewer UI unavailable.", 3, "Subplace Viewer")
-	end
-end)
+cmd.register({
+	name = "teleportgui",
+	aliases = { "tpui", "universeviewer", "uviewer" },
+	description = "Open the universe subplace and public-server viewer",
+	callback = function()
+		if NAmanage.SubplaceViewer_Toggle then
+			NAmanage.SubplaceViewer_Toggle()
+		else
+			DoNotif("Subplace Viewer UI unavailable.", 3, "Subplace Viewer")
+		end
+	end,
+})
 
-cmd.add({"imagescanner","imgscanner","imgscan","imgs","images"},{"imagescanner","Gives an UI that grabs all images on the game"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ImageScanner.lua");
-end)
+cmd.register({
+	name = "imagescanner",
+	aliases = { "imgscanner", "imgscan", "imgs", "images" },
+	description = "Gives an UI that grabs all images on the game",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ImageScanner.lua");
+	end,
+})
 
-cmd.add({"audiologger","alogger","audiol","alog","al"},{"audiologger","Gives an UI that grabs all audios on the game"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AudioLogger.luau");
-end)
+cmd.register({
+	name = "audiologger",
+	aliases = { "alogger", "audiol", "alog", "al" },
+	description = "Gives an UI that grabs all audios on the game",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AudioLogger.luau");
+	end,
+})
 
-cmd.add({"serverremotespy","srs","sremotespy"},{"serverremotespy (srs,sremotespy)","Gives an UI that logs all the remotes being called from the server (thanks SolSpy lol)"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Server%20Spy.lua")
-end)
+cmd.register({
+	name = "serverremotespy",
+	aliases = { "srs", "sremotespy" },
+	description = "Gives an UI that logs all the remotes being called from the server (thanks SolSpy lol)",
+	usage = "serverremotespy (srs,sremotespy)",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Server%20Spy.lua")
+	end,
+})
 
 NAmanage.RunSmokeRepo = NAmanage.RunSmokeRepo or function(fileName)
 	const clean = tostring(fileName or "")
@@ -5231,97 +5523,132 @@ NAmanage.RunSmokeRepo = NAmanage.RunSmokeRepo or function(fileName)
 	end
 end
 
-cmd.add({"cig", "givecig", "cigarette"}, {"cig (givecig,cigarette)", "Gives a cigarette pack (client R6)"}, function()
-	NAmanage.RunSmokeRepo("Cigs.lua")
-end)
+cmd.register({
+	name = "cig",
+	aliases = { "givecig", "cigarette" },
+	description = "Gives a cigarette pack (client R6)",
+	usage = "cig (givecig,cigarette)",
+	callback = function()
+		NAmanage.RunSmokeRepo("Cigs.lua")
+	end,
+})
 
-cmd.add({"cigar", "givecigar"}, {"cigar (givecigar)", "Gives a cigar (client R6)"}, function()
-	NAmanage.RunSmokeRepo("cigar.lua")
-end)
+cmd.register({
+	name = "cigar",
+	aliases = { "givecigar" },
+	description = "Gives a cigar (client R6)",
+	usage = "cigar (givecigar)",
+	callback = function()
+		NAmanage.RunSmokeRepo("cigar.lua")
+	end,
+})
 
-cmd.add({"pipe", "givepipe"}, {"pipe (givepipe)", "Gives a smoking pipe (client R6)"}, function()
-	NAmanage.RunSmokeRepo("Pipe.lua")
-end)
+cmd.register({
+	name = "pipe",
+	aliases = { "givepipe" },
+	description = "Gives a smoking pipe (client R6)",
+	usage = "pipe (givepipe)",
+	callback = function()
+		NAmanage.RunSmokeRepo("Pipe.lua")
+	end,
+})
 
-cmd.add({"discord", "invite", "support", "help"}, {"discord", "Copy an invite link"}, function()
-	const inviteLink = NAmanage._sourceGlyph(NAStuff.inviteLink)
-	if setclipboard then
-		Window({
-			Title = "Discord",
-			Description = inviteLink,
-			Buttons = {
-				{Text = "Copy Link", Callback = function() setclipboard(inviteLink) end},
-				{Text = "Close", Callback = function() end}
-			}
-		})
-	else
-		Window({
-			Title = "Discord",
-			Description = "Your exploit does not support setclipboard.\nPlease manually type the invite link: "..inviteLink,
-			Buttons = {
-				{Text = "Close", Callback = function() end}
-			}
-		})
-	end
-	--DoNotif("not available yet", 2)
-end)
+cmd.register({
+	name = "discord",
+	aliases = { "invite", "support", "help" },
+	description = "Copy an invite link",
+	callback = function()
+		const inviteLink = NAmanage._sourceGlyph(NAStuff.inviteLink)
+		if setclipboard then
+			Window({
+				Title = "Discord",
+				Description = inviteLink,
+				Buttons = {
+					{Text = "Copy Link", Callback = function() setclipboard(inviteLink) end},
+					{Text = "Close", Callback = function() end}
+				}
+			})
+		else
+			Window({
+				Title = "Discord",
+				Description = "Your exploit does not support setclipboard.\nPlease manually type the invite link: "..inviteLink,
+				Buttons = {
+					{Text = "Close", Callback = function() end}
+				}
+			})
+		end
+		--DoNotif("not available yet", 2)
+	end,
+})
 
 clickflingUI = nil
 clickflingEnabled = true
 
-cmd.add({"clickfling","mousefling"},{"clickfling (mousefling)","Fling a player by clicking them"},function()
-	clickflingEnabled = true
-	if clickflingUI then clickflingUI:Destroy() end
-	NAlib.disconnect("clickfling_mouse")
+cmd.register({
+	name = "clickfling",
+	aliases = { "mousefling" },
+	description = "Fling a player by clicking them",
+	usage = "clickfling (mousefling)",
+	callback = function()
+		clickflingEnabled = true
+		if clickflingUI then clickflingUI:Destroy() end
+		NAlib.disconnect("clickfling_mouse")
 
-	const Mouse = NAmanage.GetMouse(player)
-	clickflingUI = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(clickflingUI)
+		const Mouse = NAmanage.GetMouse(player)
+		clickflingUI = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(clickflingUI)
 
-	const toggleButton = InstanceNew("TextButton")
-	toggleButton.Size = UDim2.new(0,120,0,40)
-	toggleButton.Text = "ClickFling: ON"
-	toggleButton.Position = UDim2.new(0.5,-60,0,10)
-	toggleButton.TextScaled = 16
-	toggleButton.TextColor3 = Color3.new(1,1,1)
-	toggleButton.Font = Enum.Font.GothamBold
-	toggleButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
-	toggleButton.BackgroundTransparency = 0.2
-	toggleButton.Parent = clickflingUI
+		const toggleButton = InstanceNew("TextButton")
+		toggleButton.Size = UDim2.new(0,120,0,40)
+		toggleButton.Text = "ClickFling: ON"
+		toggleButton.Position = UDim2.new(0.5,-60,0,10)
+		toggleButton.TextScaled = 16
+		toggleButton.TextColor3 = Color3.new(1,1,1)
+		toggleButton.Font = Enum.Font.GothamBold
+		toggleButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
+		toggleButton.BackgroundTransparency = 0.2
+		toggleButton.Parent = clickflingUI
 
-	const uiCorner = InstanceNew("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, 6)
-	uiCorner.Parent = toggleButton
+		const uiCorner = InstanceNew("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 6)
+		uiCorner.Parent = toggleButton
 
-	NAgui.draggerV2(toggleButton)
+		NAgui.draggerV2(toggleButton)
 
-	MouseButtonFix(toggleButton,function()
-		clickflingEnabled = not clickflingEnabled
-		if clickflingEnabled then
-			toggleButton.Text = "ClickFling: ON"
-		else
-			toggleButton.Text = "ClickFling: OFF"
-		end
-	end)
+		MouseButtonFix(toggleButton,function()
+			clickflingEnabled = not clickflingEnabled
+			if clickflingEnabled then
+				toggleButton.Text = "ClickFling: ON"
+			else
+				toggleButton.Text = "ClickFling: OFF"
+			end
+		end)
 
-	const conn = Mouse.Button1Down:Connect(function()
-		if not clickflingEnabled then return end
-		const Target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
-		const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(Target)
-		const targetPlayer = targetCharacter and Services.Players:GetPlayerFromCharacter(targetCharacter)
-		if targetPlayer and targetPlayer ~= Services.Players.LocalPlayer and targetPlayer.UserId ~= 1414978355 then
-			cmd.run({"fling", targetPlayer.Name})
-		end
-	end)
+		const conn = Mouse.Button1Down:Connect(function()
+			if not clickflingEnabled then return end
+			const Target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
+			const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(Target)
+			const targetPlayer = targetCharacter and Services.Players:GetPlayerFromCharacter(targetCharacter)
+			if targetPlayer and targetPlayer ~= Services.Players.LocalPlayer and targetPlayer.UserId ~= 1414978355 then
+				cmd.run({"fling", targetPlayer.Name})
+			end
+		end)
 
-	NAlib.connect("clickfling_mouse",conn)
-end)
+		NAlib.connect("clickfling_mouse",conn)
+	end,
+})
 
-cmd.add({"unclickfling","unmousefling"},{"unclickfling (unmousefling)","disables clickfling"},function()
-	clickflingEnabled = false
-	if clickflingUI then clickflingUI:Destroy() end
-	NAlib.disconnect("clickfling_mouse")
-end)
+cmd.register({
+	name = "unclickfling",
+	aliases = { "unmousefling" },
+	description = "disables clickfling",
+	usage = "unclickfling (unmousefling)",
+	callback = function()
+		clickflingEnabled = false
+		if clickflingUI then clickflingUI:Destroy() end
+		NAlib.disconnect("clickfling_mouse")
+	end,
+})
 
 NAStuff.NAundergroundState = NAStuff.NAundergroundState or {}
 NAStuff.NA_UNDERGROUND_BIND_NAME = NAStuff.NA_UNDERGROUND_BIND_NAME

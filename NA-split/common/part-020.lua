@@ -4777,20 +4777,30 @@ opt.NAAUTOSCALER = NAUIMANAGER.AUTOSCALER
 		NAStuff.NASCREENGUI=newGui
 	end]]
 
-cmd.add({"rename"}, {"rename <text>", "Renames the admin UI placeholder to the given name"}, function(...)
-	const newName = Concat({...}, " ")
-	adminName = newName
-	if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
-		NAUIMANAGER.cmdInput.PlaceholderText = newName
-	end
-end, true)
+cmd.register({
+	name = "rename",
+	description = "Renames the admin UI placeholder to the given name",
+	usage = "rename <text>",
+	requiresArguments = true,
+	callback = function(...)
+		const newName = Concat({...}, " ")
+		adminName = newName
+		if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
+			NAUIMANAGER.cmdInput.PlaceholderText = newName
+		end
+	end,
+})
 
-cmd.add({"unname"}, {"unname", "Resets the admin UI placeholder name to default"}, function()
-	adminName = _na_env.NATestingVer and "NA Testing" or "Nameless Admin"
-	if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
-		NAUIMANAGER.cmdInput.PlaceholderText = isAprilFools() and '🤡 '..adminName..curVer..' 🤡' or NAmanage.getSeasonEmoji()..' '..adminName..curVer..' '..NAmanage.getSeasonEmoji()
-	end
-end)
+cmd.register({
+	name = "unname",
+	description = "Resets the admin UI placeholder name to default",
+	callback = function()
+		adminName = _na_env.NATestingVer and "NA Testing" or "Nameless Admin"
+		if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
+			NAUIMANAGER.cmdInput.PlaceholderText = isAprilFools() and '🤡 '..adminName..curVer..' 🤡' or NAmanage.getSeasonEmoji()..' '..adminName..curVer..' '..NAmanage.getSeasonEmoji()
+		end
+	end,
+})
 
 NAStuff._selectedCommandAddons = NAStuff._selectedCommandAddons or {}
 NAStuff._selectedCommandAddons.specificTools = NAStuff._selectedCommandAddons.specificTools or {}
@@ -5169,247 +5179,339 @@ NAmanage.FreezeUnanchored = NAmanage.FreezeUnanchored or function()
 	return count
 end
 
-cmd.add({"autorespawn", "autore", "arespawn"}, {"autorespawn (autore,arespawn)", "Teleports you back to your death position after respawn"}, function()
-	NAlib.disconnect("auto_respawn")
-	const st = NAStuff._selectedCommandAddons
-	st.autoRespawn = true
-	const function bind(char)
-		if not st.autoRespawn or not char then return end
-		const hum = getHum(char, 5)
-		const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 5)
-		if not hum or not root then return end
-		NAlib.connect("auto_respawn", hum.Died:Connect(function()
-			const ch = getChar()
-			const r = ch and getRoot(ch)
-			st.autoRespawnCFrame = r and r.CFrame or root.CFrame
-		end))
-	end
-	const lp = Services.Players and Services.Players.LocalPlayer
-	if lp then
-		bind(lp.Character)
-		NAlib.connect("auto_respawn", lp.CharacterAdded:Connect(function(char)
-			const cf = st.autoRespawnCFrame
-			bind(char)
-			if cf then
-				const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 8)
-				if root then
-					for _ = 1, 8 do
-						root.CFrame = cf
-						Wait(0.08)
+cmd.register({
+	name = "autorespawn",
+	aliases = { "autore", "arespawn" },
+	description = "Teleports you back to your death position after respawn",
+	usage = "autorespawn (autore,arespawn)",
+	callback = function()
+		NAlib.disconnect("auto_respawn")
+		const st = NAStuff._selectedCommandAddons
+		st.autoRespawn = true
+		const function bind(char)
+			if not st.autoRespawn or not char then return end
+			const hum = getHum(char, 5)
+			const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 5)
+			if not hum or not root then return end
+			NAlib.connect("auto_respawn", hum.Died:Connect(function()
+				const ch = getChar()
+				const r = ch and getRoot(ch)
+				st.autoRespawnCFrame = r and r.CFrame or root.CFrame
+			end))
+		end
+		const lp = Services.Players and Services.Players.LocalPlayer
+		if lp then
+			bind(lp.Character)
+			NAlib.connect("auto_respawn", lp.CharacterAdded:Connect(function(char)
+				const cf = st.autoRespawnCFrame
+				bind(char)
+				if cf then
+					const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 8)
+					if root then
+						for _ = 1, 8 do
+							root.CFrame = cf
+							Wait(0.08)
+						end
 					end
+				end
+			end))
+		end
+		DebugNotif("AutoRespawn enabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "unautorespawn",
+	aliases = { "unautore", "unarespawn" },
+	description = "Stops AutoRespawn",
+	usage = "unautorespawn (unautore,unarespawn)",
+	callback = function()
+		NAStuff._selectedCommandAddons.autoRespawn = false
+		NAStuff._selectedCommandAddons.autoRespawnCFrame = nil
+		NAlib.disconnect("auto_respawn")
+		DebugNotif("AutoRespawn disabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "guidelete",
+	aliases = { "gdel", "guidel" },
+	description = "Deletes GUI under mouse with Backspace/Delete, or under tap on mobile",
+	usage = "guidelete (gdel,guidel)",
+	callback = function()
+		NAlib.disconnect("gui_delete")
+		NAlib.connect("gui_delete", Services.UserInputService.InputBegan:Connect(function(input, gp)
+			if gp or not input then return end
+			if input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Delete then
+				local pos
+				pcall(function()
+					pos = Services.UserInputService:GetMouseLocation()
+				end)
+				if not pos then
+					const mouse = Services.Players.LocalPlayer and Services.Players.LocalPlayer:GetMouse()
+					pos = mouse and Vector2.new(mouse.X, mouse.Y) or nil
+				end
+				if pos then
+					const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
+					DebugNotif(count > 0 and "Deleted GUI under cursor" or "No GUI under cursor", 2)
 				end
 			end
 		end))
-	end
-	DebugNotif("AutoRespawn enabled", 2)
-end)
-
-cmd.add({"unautorespawn", "unautore", "unarespawn"}, {"unautorespawn (unautore,unarespawn)", "Stops AutoRespawn"}, function()
-	NAStuff._selectedCommandAddons.autoRespawn = false
-	NAStuff._selectedCommandAddons.autoRespawnCFrame = nil
-	NAlib.disconnect("auto_respawn")
-	DebugNotif("AutoRespawn disabled", 2)
-end)
-
-cmd.add({"guidelete", "gdel", "guidel"}, {"guidelete (gdel,guidel)", "Deletes GUI under mouse with Backspace/Delete, or under tap on mobile"}, function()
-	NAlib.disconnect("gui_delete")
-	NAlib.connect("gui_delete", Services.UserInputService.InputBegan:Connect(function(input, gp)
-		if gp or not input then return end
-		if input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Delete then
-			local pos
-			pcall(function()
-				pos = Services.UserInputService:GetMouseLocation()
-			end)
-			if not pos then
-				const mouse = Services.Players.LocalPlayer and Services.Players.LocalPlayer:GetMouse()
-				pos = mouse and Vector2.new(mouse.X, mouse.Y) or nil
-			end
-			if pos then
+		NAlib.connect("gui_delete", Services.UserInputService.TouchTap:Connect(function(positions, gp)
+			if gp then return end
+			const pos = type(positions) == "table" and positions[1] or positions
+			if typeof(pos) == "Vector2" then
 				const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
-				DebugNotif(count > 0 and "Deleted GUI under cursor" or "No GUI under cursor", 2)
+				DebugNotif(count > 0 and "Deleted GUI under tap" or "No GUI under tap", 2)
 			end
+		end))
+		DebugNotif("GUI delete enabled. PC: Backspace/Delete. Mobile: tap GUI.", 3)
+	end,
+})
+
+cmd.register({
+	name = "unguidelete",
+	aliases = { "noguidelete", "ungdel", "unguidel" },
+	description = "Disables GUI delete",
+	usage = "unguidelete (noguidelete,ungdel,unguidel)",
+	callback = function()
+		NAlib.disconnect("gui_delete")
+		DebugNotif("GUI delete disabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "deleteselectedtool",
+	aliases = { "dst", "dstool", "delstool" },
+	description = "Deletes currently equipped tools",
+	usage = "deleteselectedtool (dst,dstool,delstool)",
+	callback = function()
+		const count = NAmanage.RemoveHeldTools()
+		DebugNotif(count > 0 and ("Deleted "..count.." selected tool(s)") or "No selected tool found", 2)
+	end,
+})
+
+cmd.register({
+	name = "removespecifictool",
+	aliases = { "rstool", "rsptool", "rmsptool" },
+	description = "Automatically removes a specific tool from backpack/character",
+	usage = "removespecifictool <name> (rstool,rsptool,rmsptool)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " ")
+		local ok, msg = NAmanage.StartSpecificToolRemoval(name)
+		DebugNotif(ok and ("Removing tool: "..msg) or msg, ok and 2 or 3)
+	end,
+})
+
+cmd.register({
+	name = "unremovespecifictool",
+	aliases = { "unrstool", "unrsptool", "unrmsptool" },
+	description = "Stops removing a specific tool",
+	usage = "unremovespecifictool <name> (unrstool,unrsptool,unrmsptool)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " ")
+		local ok, msg = NAmanage.StopSpecificToolRemoval(name)
+		DebugNotif(ok and ("Stopped removing tool: "..msg) or msg, ok and 2 or 3)
+	end,
+})
+
+cmd.register({
+	name = "clearremovespecifictool",
+	aliases = { "clrrstool", "clearrstool", "crstool" },
+	description = "Stops all specific tool removal loops",
+	usage = "clearremovespecifictool (clrrstool,clearrstool,crstool)",
+	callback = function()
+		const count = NAmanage.ClearSpecificToolRemoval()
+		DebugNotif("Cleared "..count.." specific tool removal loop(s)", 2)
+	end,
+})
+
+cmd.register({
+	name = "propertychanged",
+	aliases = { "changed", "pchanged", "propchanged" },
+	description = "Runs a command when an instance property changes",
+	usage = "propertychanged <path> <property> <command> [args]",
+	requiresArguments = true,
+	callback = function(path, prop, name, ...)
+		if not path or not prop or not name then
+			DebugNotif("Usage: propertychanged <path> <property> <command> [args]", 3)
+			return
 		end
-	end))
-	NAlib.connect("gui_delete", Services.UserInputService.TouchTap:Connect(function(positions, gp)
-		if gp then return end
-		const pos = type(positions) == "table" and positions[1] or positions
-		if typeof(pos) == "Vector2" then
-			const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
-			DebugNotif(count > 0 and "Deleted GUI under tap" or "No GUI under tap", 2)
+		const obj = NAmanage.ResolveInstPath(path)
+		if typeof(obj) ~= "Instance" then
+			DebugNotif("Object not found: "..tostring(path), 3)
+			return
 		end
-	end))
-	DebugNotif("GUI delete enabled. PC: Backspace/Delete. Mobile: tap GUI.", 3)
-end)
-
-cmd.add({"unguidelete", "noguidelete", "ungdel", "unguidel"}, {"unguidelete (noguidelete,ungdel,unguidel)", "Disables GUI delete"}, function()
-	NAlib.disconnect("gui_delete")
-	DebugNotif("GUI delete disabled", 2)
-end)
-
-cmd.add({"deleteselectedtool", "dst", "dstool", "delstool"}, {"deleteselectedtool (dst,dstool,delstool)", "Deletes currently equipped tools"}, function()
-	const count = NAmanage.RemoveHeldTools()
-	DebugNotif(count > 0 and ("Deleted "..count.." selected tool(s)") or "No selected tool found", 2)
-end)
-
-cmd.add({"removespecifictool", "rstool", "rsptool", "rmsptool"}, {"removespecifictool <name> (rstool,rsptool,rmsptool)", "Automatically removes a specific tool from backpack/character"}, function(...)
-	const name = Concat({...}, " ")
-	local ok, msg = NAmanage.StartSpecificToolRemoval(name)
-	DebugNotif(ok and ("Removing tool: "..msg) or msg, ok and 2 or 3)
-end, true)
-
-cmd.add({"unremovespecifictool", "unrstool", "unrsptool", "unrmsptool"}, {"unremovespecifictool <name> (unrstool,unrsptool,unrmsptool)", "Stops removing a specific tool"}, function(...)
-	const name = Concat({...}, " ")
-	local ok, msg = NAmanage.StopSpecificToolRemoval(name)
-	DebugNotif(ok and ("Stopped removing tool: "..msg) or msg, ok and 2 or 3)
-end, true)
-
-cmd.add({"clearremovespecifictool", "clrrstool", "clearrstool", "crstool"}, {"clearremovespecifictool (clrrstool,clearrstool,crstool)", "Stops all specific tool removal loops"}, function()
-	const count = NAmanage.ClearSpecificToolRemoval()
-	DebugNotif("Cleared "..count.." specific tool removal loop(s)", 2)
-end)
-
-cmd.add({"propertychanged", "changed", "pchanged", "propchanged"}, {"propertychanged <path> <property> <command> [args]", "Runs a command when an instance property changes"}, function(path, prop, name, ...)
-	if not path or not prop or not name then
-		DebugNotif("Usage: propertychanged <path> <property> <command> [args]", 3)
-		return
-	end
-	const obj = NAmanage.ResolveInstPath(path)
-	if typeof(obj) ~= "Instance" then
-		DebugNotif("Object not found: "..tostring(path), 3)
-		return
-	end
-	const args = {...}
-	local okProp, signal = pcall(function()
-		return obj:GetPropertyChangedSignal(tostring(prop))
-	end)
-	if not okProp or not signal then
-		DebugNotif("Invalid property: "..tostring(prop), 3)
-		return
-	end
-	const st = NAStuff._selectedCommandAddons
-	const key = tostring(obj:GetFullName()).."."..tostring(prop).." -> "..tostring(name).." "..Concat(args, " ")
-	if st.propChanged[key] and st.propChanged[key].conn then
-		NAmanage.tryDisconnect(st.propChanged[key].conn)
-	end
-	const conn = signal:Connect(function()
-		const runArgs = { name }
-		for i = 1, #args do
-			runArgs[#runArgs + 1] = args[i]
+		const args = {...}
+		local okProp, signal = pcall(function()
+			return obj:GetPropertyChangedSignal(tostring(prop))
+		end)
+		if not okProp or not signal then
+			DebugNotif("Invalid property: "..tostring(prop), 3)
+			return
 		end
-		cmd.run(runArgs)
-	end)
-	st.propChanged[key] = { conn = conn, obj = obj, prop = tostring(prop), name = tostring(name), args = args }
-	DebugNotif("Listening for "..obj:GetFullName().."."..tostring(prop), 3)
-end, true)
-
-cmd.add({"unpropertychanged", "unchanged", "unpchanged", "unpropchanged"}, {"unpropertychanged [path] [property]", "Stops propertychanged listeners"}, function(path, prop)
-	const st = NAStuff._selectedCommandAddons
-	local count = 0
-	const obj = path and NAmanage.ResolveInstPath(path) or nil
-	for key, rec in st.propChanged do
-		local remove = false
-		if not path then
-			remove = true
-		elseif obj and rec and rec.obj == obj and (not prop or tostring(rec.prop) == tostring(prop)) then
-			remove = true
+		const st = NAStuff._selectedCommandAddons
+		const key = tostring(obj:GetFullName()).."."..tostring(prop).." -> "..tostring(name).." "..Concat(args, " ")
+		if st.propChanged[key] and st.propChanged[key].conn then
+			NAmanage.tryDisconnect(st.propChanged[key].conn)
 		end
-		if remove then
-			NAmanage.tryDisconnect(rec.conn)
-			st.propChanged[key] = nil
-			count += 1
-		end
-	end
-	DebugNotif("Stopped "..count.." propertychanged listener(s)", 2)
-end, true)
+		const conn = signal:Connect(function()
+			const runArgs = { name }
+			for i = 1, #args do
+				runArgs[#runArgs + 1] = args[i]
+			end
+			cmd.run(runArgs)
+		end)
+		st.propChanged[key] = { conn = conn, obj = obj, prop = tostring(prop), name = tostring(name), args = args }
+		DebugNotif("Listening for "..obj:GetFullName().."."..tostring(prop), 3)
+	end,
+})
 
-cmd.add({"loop"}, {"loop [delay] <command> [args]", "Directly starts a command loop without opening the loop popup"}, function(...)
-	const args = {...}
-	local idx = 1
-	local delay = tonumber(args[idx])
-	if delay then
-		idx += 1
-	else
-		delay = 0.05
-	end
-	const name = args[idx]
-	if not name then
-		DebugNotif("Usage: loop [delay] <command> [args]", 3)
-		return
-	end
-	const cmdArgs = {}
-	for i = idx + 1, #args do
-		cmdArgs[#cmdArgs + 1] = args[i]
-	end
-	delay = math.clamp(tonumber(delay) or 0.05, 0, 60)
-	local ok, result, loopData = NAmanage.StartLoop(tostring(name), cmdArgs, delay, NAStuff.LoopMethod)
-	DebugNotif(ok and ("Loop started: "..loopData.commandName.." every "..loopData.interval.."s") or result, ok and 3 or 3)
-end, true)
-
-cmd.add({"unloop"}, {"unloop", "Stops all active command loops"}, function()
-	local count = 0
-	for _, entry in NAmanage.GetLoops() do
-		if entry and entry.key then
-			const ok = NAmanage.StopLoop(entry.key)
-			if ok then
+cmd.register({
+	name = "unpropertychanged",
+	aliases = { "unchanged", "unpchanged", "unpropchanged" },
+	description = "Stops propertychanged listeners",
+	usage = "unpropertychanged [path] [property]",
+	requiresArguments = true,
+	callback = function(path, prop)
+		const st = NAStuff._selectedCommandAddons
+		local count = 0
+		const obj = path and NAmanage.ResolveInstPath(path) or nil
+		for key, rec in st.propChanged do
+			local remove = false
+			if not path then
+				remove = true
+			elseif obj and rec and rec.obj == obj and (not prop or tostring(rec.prop) == tostring(prop)) then
+				remove = true
+			end
+			if remove then
+				NAmanage.tryDisconnect(rec.conn)
+				st.propChanged[key] = nil
 				count += 1
 			end
 		end
-	end
-	DebugNotif("Stopped "..count.." loop(s)", 2)
-end)
+		DebugNotif("Stopped "..count.." propertychanged listener(s)", 2)
+	end,
+})
 
-cmd.add({"repeat"}, {"repeat [amount] [delay] <command> [args]", "Runs a command a repeated amount of times"}, function(...)
-	const args = {...}
-	local amount = tonumber(args[1])
-	local idx = 1
-	if amount then
-		idx = 2
-	else
-		amount = 1
-	end
-	local delay = tonumber(args[idx])
-	if delay then
-		idx += 1
-	else
-		delay = 0
-	end
-	const name = args[idx]
-	if not name then
-		DebugNotif("Usage: repeat [amount] [delay] <command> [args]", 3)
-		return
-	end
-	const cmdArgs = {}
-	for i = idx + 1, #args do
-		cmdArgs[#cmdArgs + 1] = args[i]
-	end
-	amount = math.clamp(math.floor(amount), 1, 1000)
-	delay = math.clamp(delay, 0, 60)
-	SpawnCall(function()
-		for _ = 1, amount do
-			const runArgs = { tostring(name) }
-			for i = 1, #cmdArgs do
-				runArgs[#runArgs + 1] = cmdArgs[i]
-			end
-			cmd.run(runArgs)
-			if delay > 0 then
-				Wait(delay)
-			else
-				Wait()
+cmd.register({
+	name = "loop",
+	description = "Directly starts a command loop without opening the loop popup",
+	usage = "loop [delay] <command> [args]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local idx = 1
+		local delay = tonumber(args[idx])
+		if delay then
+			idx += 1
+		else
+			delay = 0.05
+		end
+		const name = args[idx]
+		if not name then
+			DebugNotif("Usage: loop [delay] <command> [args]", 3)
+			return
+		end
+		const cmdArgs = {}
+		for i = idx + 1, #args do
+			cmdArgs[#cmdArgs + 1] = args[i]
+		end
+		delay = math.clamp(tonumber(delay) or 0.05, 0, 60)
+		local ok, result, loopData = NAmanage.StartLoop(tostring(name), cmdArgs, delay, NAStuff.LoopMethod)
+		DebugNotif(ok and ("Loop started: "..loopData.commandName.." every "..loopData.interval.."s") or result, ok and 3 or 3)
+	end,
+})
+
+cmd.register({
+	name = "unloop",
+	description = "Stops all active command loops",
+	callback = function()
+		local count = 0
+		for _, entry in NAmanage.GetLoops() do
+			if entry and entry.key then
+				const ok = NAmanage.StopLoop(entry.key)
+				if ok then
+					count += 1
+				end
 			end
 		end
-		DebugNotif("Repeated "..tostring(name).." "..amount.." time(s)", 2)
-	end)
-end, true)
+		DebugNotif("Stopped "..count.." loop(s)", 2)
+	end,
+})
 
-cmd.add({"freezeunanchored", "freezeua", "fua"}, {"freezeunanchored (freezeua,fua)", "Freezes unanchored non-character parts"}, function()
-	const count = NAmanage.FreezeUnanchored()
-	DebugNotif("Froze "..count.." unanchored part(s)", 2)
-end)
+cmd.register({
+	name = "repeat",
+	description = "Runs a command a repeated amount of times",
+	usage = "repeat [amount] [delay] <command> [args]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local amount = tonumber(args[1])
+		local idx = 1
+		if amount then
+			idx = 2
+		else
+			amount = 1
+		end
+		local delay = tonumber(args[idx])
+		if delay then
+			idx += 1
+		else
+			delay = 0
+		end
+		const name = args[idx]
+		if not name then
+			DebugNotif("Usage: repeat [amount] [delay] <command> [args]", 3)
+			return
+		end
+		const cmdArgs = {}
+		for i = idx + 1, #args do
+			cmdArgs[#cmdArgs + 1] = args[i]
+		end
+		amount = math.clamp(math.floor(amount), 1, 1000)
+		delay = math.clamp(delay, 0, 60)
+		SpawnCall(function()
+			for _ = 1, amount do
+				const runArgs = { tostring(name) }
+				for i = 1, #cmdArgs do
+					runArgs[#runArgs + 1] = cmdArgs[i]
+				end
+				cmd.run(runArgs)
+				if delay > 0 then
+					Wait(delay)
+				else
+					Wait()
+				end
+			end
+			DebugNotif("Repeated "..tostring(name).." "..amount.." time(s)", 2)
+		end)
+	end,
+})
 
-cmd.add({"thawunanchored", "thawua", "unfreezeunanchored", "unfreezeua", "tua"}, {"thawunanchored (thawua,unfreezeua,tua)", "Thaws parts frozen by freezeunanchored"}, function()
-	const count = NAmanage.ThawUnanchored()
-	DebugNotif("Thawed "..count.." frozen part(s)", 2)
-end)
+cmd.register({
+	name = "freezeunanchored",
+	aliases = { "freezeua", "fua" },
+	description = "Freezes unanchored non-character parts",
+	usage = "freezeunanchored (freezeua,fua)",
+	callback = function()
+		const count = NAmanage.FreezeUnanchored()
+		DebugNotif("Froze "..count.." unanchored part(s)", 2)
+	end,
+})
+
+cmd.register({
+	name = "thawunanchored",
+	aliases = { "thawua", "unfreezeunanchored", "unfreezeua", "tua" },
+	description = "Thaws parts frozen by freezeunanchored",
+	usage = "thawunanchored (thawua,unfreezeua,tua)",
+	callback = function()
+		const count = NAmanage.ThawUnanchored()
+		DebugNotif("Thawed "..count.." frozen part(s)", 2)
+	end,
+})
 
 NAStuff.LastInputConns = NAStuff.LastInputConns or {}
 NAStuff.PreferredInputConns = NAStuff.PreferredInputConns or {}

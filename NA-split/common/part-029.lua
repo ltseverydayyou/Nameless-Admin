@@ -350,228 +350,308 @@ NAmanage.Spoof_transformFromNumbers = function(values)
 	return Vector3.new(x, y, z), CFrame.Angles(pitch, yaw, roll)
 end
 
-cmd.add({"spooftransform","stf"},{"spooftransform [x y z pitch yaw roll]","Spoofs replicated character position/rotation while restoring the local render transform"},function(...)
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	const values = NAmanage.Spoof_parseNumbers(...)
-	if #values < 3 then
-		DoNotif("Usage: spooftransform x y z [pitch yaw roll]", 3)
-		return
-	end
-	const root = getRoot(getChar())
-	if not root then
-		DoNotif("Character root unavailable", 2)
-		return
-	end
-	const state = NAStuff.NASpoofState
-	local offset, rotation = NAmanage.Spoof_transformFromNumbers(values)
-	state.CharacterTransform.Offset = offset
-	state.CharacterTransform.Rotation = rotation
-	state.CharacterTransform.LocalCFrame = root.CFrame
-	state.CharacterTransform.SpoofedCFrame = nil
-	state.CharacterTransform.Enabled = true
-	DoNotif("Character transform spoof enabled", 2)
-end,true)
+cmd.register({
+	name = "spooftransform",
+	aliases = { "stf" },
+	description = "Spoofs replicated character position/rotation while restoring the local render transform",
+	usage = "spooftransform [x y z pitch yaw roll]",
+	requiresArguments = true,
+	callback = function(...)
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		const values = NAmanage.Spoof_parseNumbers(...)
+		if #values < 3 then
+			DoNotif("Usage: spooftransform x y z [pitch yaw roll]", 3)
+			return
+		end
+		const root = getRoot(getChar())
+		if not root then
+			DoNotif("Character root unavailable", 2)
+			return
+		end
+		const state = NAStuff.NASpoofState
+		local offset, rotation = NAmanage.Spoof_transformFromNumbers(values)
+		state.CharacterTransform.Offset = offset
+		state.CharacterTransform.Rotation = rotation
+		state.CharacterTransform.LocalCFrame = root.CFrame
+		state.CharacterTransform.SpoofedCFrame = nil
+		state.CharacterTransform.Enabled = true
+		DoNotif("Character transform spoof enabled", 2)
+	end,
+})
 
-cmd.add({"unspooftransform","unstf"},{"unspooftransform","Disables character transform spoofing"},function()
-	const state = NAStuff.NASpoofState
-	const root = getRoot(getChar())
-	if root and typeof(state.CharacterTransform.LocalCFrame) == "CFrame" then
-		root.CFrame = state.CharacterTransform.LocalCFrame
-	end
-	state.CharacterTransform.Enabled = false
-	state.CharacterTransform.SpoofedCFrame = nil
-	DoNotif("Character transform spoof disabled", 2)
-end)
+cmd.register({
+	name = "unspooftransform",
+	aliases = { "unstf" },
+	description = "Disables character transform spoofing",
+	callback = function()
+		const state = NAStuff.NASpoofState
+		const root = getRoot(getChar())
+		if root and typeof(state.CharacterTransform.LocalCFrame) == "CFrame" then
+			root.CFrame = state.CharacterTransform.LocalCFrame
+		end
+		state.CharacterTransform.Enabled = false
+		state.CharacterTransform.SpoofedCFrame = nil
+		DoNotif("Character transform spoof disabled", 2)
+	end,
+})
 
-cmd.add({"spoofwalk","swalk"},{"spoofwalk [realSpeed maskedSpeed]","Uses one WalkSpeed for local simulation while exposing another around replication"},function(...)
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	const values = NAmanage.Spoof_parseNumbers(...)
-	const real = values[1]
-	if not real then
-		DoNotif("Usage: spoofwalk realSpeed [maskedSpeed]", 3)
-		return
-	end
-	const hum = getHum(getChar())
-	if not hum then
-		DoNotif("Humanoid unavailable", 2)
-		return
-	end
-	const state = NAStuff.NASpoofState
-	NAmanage.Spoof_rememberHumanoidOriginal(state, hum, "WalkSpeed")
-	const bucket = state.HumanoidOriginal[hum]
-	const mask = values[2] == nil and ((bucket and bucket.WalkSpeed) or hum.WalkSpeed) or values[2]
-	state.HumanoidMasks.WalkSpeed = {Real = real; Mask = mask;}
-	DoNotif(("WalkSpeed spoof: simulation %.3f / masked %.3f"):format(real, mask), 3)
-end,true)
+cmd.register({
+	name = "spoofwalk",
+	aliases = { "swalk" },
+	description = "Uses one WalkSpeed for local simulation while exposing another around replication",
+	usage = "spoofwalk [realSpeed maskedSpeed]",
+	requiresArguments = true,
+	callback = function(...)
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		const values = NAmanage.Spoof_parseNumbers(...)
+		const real = values[1]
+		if not real then
+			DoNotif("Usage: spoofwalk realSpeed [maskedSpeed]", 3)
+			return
+		end
+		const hum = getHum(getChar())
+		if not hum then
+			DoNotif("Humanoid unavailable", 2)
+			return
+		end
+		const state = NAStuff.NASpoofState
+		NAmanage.Spoof_rememberHumanoidOriginal(state, hum, "WalkSpeed")
+		const bucket = state.HumanoidOriginal[hum]
+		const mask = values[2] == nil and ((bucket and bucket.WalkSpeed) or hum.WalkSpeed) or values[2]
+		state.HumanoidMasks.WalkSpeed = {Real = real; Mask = mask;}
+		DoNotif(("WalkSpeed spoof: simulation %.3f / masked %.3f"):format(real, mask), 3)
+	end,
+})
 
-cmd.add({"unspoofwalk","unswalk"},{"unspoofwalk","Disables WalkSpeed masking and restores the original value"},function()
-	NAmanage.Spoof_restoreHumanoidProperty(NAStuff.NASpoofState, "WalkSpeed")
-	DoNotif("WalkSpeed spoof disabled", 2)
-end)
+cmd.register({
+	name = "unspoofwalk",
+	aliases = { "unswalk" },
+	description = "Disables WalkSpeed masking and restores the original value",
+	callback = function()
+		NAmanage.Spoof_restoreHumanoidProperty(NAStuff.NASpoofState, "WalkSpeed")
+		DoNotif("WalkSpeed spoof disabled", 2)
+	end,
+})
 
-cmd.add({"spoofvelocity","svel"},{"spoofvelocity [linX linY linZ angX angY angZ]","Preserves local simulation velocity while exposing masked linear/angular assembly velocity"},function(...)
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	const root = getRoot(getChar())
-	if not root then
-		DoNotif("Character root unavailable", 2)
-		return
-	end
-	const values = NAmanage.Spoof_parseNumbers(...)
-	const state = NAStuff.NASpoofState
-	state.Velocity.Linear = root.AssemblyLinearVelocity
-	state.Velocity.Angular = root.AssemblyAngularVelocity
-	state.Velocity.MaskLinear = Vector3.new(values[1] or 0, values[2] or 0, values[3] or 0)
-	state.Velocity.MaskAngular = Vector3.new(values[4] or 0, values[5] or 0, values[6] or 0)
-	state.Velocity.Enabled = true
-	DoNotif("Velocity spoof enabled", 2)
-end)
+cmd.register({
+	name = "spoofvelocity",
+	aliases = { "svel" },
+	description = "Preserves local simulation velocity while exposing masked linear/angular assembly velocity",
+	usage = "spoofvelocity [linX linY linZ angX angY angZ]",
+	callback = function(...)
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		const root = getRoot(getChar())
+		if not root then
+			DoNotif("Character root unavailable", 2)
+			return
+		end
+		const values = NAmanage.Spoof_parseNumbers(...)
+		const state = NAStuff.NASpoofState
+		state.Velocity.Linear = root.AssemblyLinearVelocity
+		state.Velocity.Angular = root.AssemblyAngularVelocity
+		state.Velocity.MaskLinear = Vector3.new(values[1] or 0, values[2] or 0, values[3] or 0)
+		state.Velocity.MaskAngular = Vector3.new(values[4] or 0, values[5] or 0, values[6] or 0)
+		state.Velocity.Enabled = true
+		DoNotif("Velocity spoof enabled", 2)
+	end,
+})
 
-cmd.add({"unspoofvelocity","unsvel"},{"unspoofvelocity","Disables linear/angular velocity spoofing"},function()
-	const state = NAStuff.NASpoofState
-	NAmanage.Spoof_restoreVelocity(state)
-	state.Velocity.Enabled = false
-	DoNotif("Velocity spoof disabled", 2)
-end)
+cmd.register({
+	name = "unspoofvelocity",
+	aliases = { "unsvel" },
+	description = "Disables linear/angular velocity spoofing",
+	callback = function()
+		const state = NAStuff.NASpoofState
+		NAmanage.Spoof_restoreVelocity(state)
+		state.Velocity.Enabled = false
+		DoNotif("Velocity spoof disabled", 2)
+	end,
+})
 
-cmd.add({"spoofpart","spart","spoofvehicle"},{"spoofpart [x y z pitch yaw roll]","Spoofs the unanchored assembly under your cursor while restoring it locally"},function(...)
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	const values = NAmanage.Spoof_parseNumbers(...)
-	if #values < 3 then
-		DoNotif("Usage: spoofpart x y z [pitch yaw roll]", 3)
-		return
-	end
-	const mouse = NAmanage.GetMouse(player)
-	const target = mouse and mouse.Target
-	if not target or not target:IsA("BasePart") then
-		DoNotif("Point at an unanchored part or vehicle first", 3)
-		return
-	end
-	const char = getChar()
-	if char and target:IsDescendantOf(char) then
-		DoNotif("Target must not be your character", 2)
-		return
-	end
-	const assemblyRoot = target.AssemblyRootPart or target
-	if assemblyRoot.Anchored then
-		DoNotif("Target assembly is anchored", 2)
-		return
-	end
-	const state = NAStuff.NASpoofState
-	local offset, rotation = NAmanage.Spoof_transformFromNumbers(values)
-	state.PartTransform.Root = assemblyRoot
-	state.PartTransform.Offset = offset
-	state.PartTransform.Rotation = rotation
-	state.PartTransform.LocalCFrame = assemblyRoot.CFrame
-	state.PartTransform.SpoofedCFrame = nil
-	state.PartTransform.Enabled = true
-	DoNotif("Part/vehicle transform spoof enabled", 2)
-end,true)
+cmd.register({
+	name = "spoofpart",
+	aliases = { "spart", "spoofvehicle" },
+	description = "Spoofs the unanchored assembly under your cursor while restoring it locally",
+	usage = "spoofpart [x y z pitch yaw roll]",
+	requiresArguments = true,
+	callback = function(...)
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		const values = NAmanage.Spoof_parseNumbers(...)
+		if #values < 3 then
+			DoNotif("Usage: spoofpart x y z [pitch yaw roll]", 3)
+			return
+		end
+		const mouse = NAmanage.GetMouse(player)
+		const target = mouse and mouse.Target
+		if not target or not target:IsA("BasePart") then
+			DoNotif("Point at an unanchored part or vehicle first", 3)
+			return
+		end
+		const char = getChar()
+		if char and target:IsDescendantOf(char) then
+			DoNotif("Target must not be your character", 2)
+			return
+		end
+		const assemblyRoot = target.AssemblyRootPart or target
+		if assemblyRoot.Anchored then
+			DoNotif("Target assembly is anchored", 2)
+			return
+		end
+		const state = NAStuff.NASpoofState
+		local offset, rotation = NAmanage.Spoof_transformFromNumbers(values)
+		state.PartTransform.Root = assemblyRoot
+		state.PartTransform.Offset = offset
+		state.PartTransform.Rotation = rotation
+		state.PartTransform.LocalCFrame = assemblyRoot.CFrame
+		state.PartTransform.SpoofedCFrame = nil
+		state.PartTransform.Enabled = true
+		DoNotif("Part/vehicle transform spoof enabled", 2)
+	end,
+})
 
-cmd.add({"unspoofpart","unspart","unspoofvehicle"},{"unspoofpart","Disables the current part/vehicle transform spoof"},function()
-	const state = NAStuff.NASpoofState
-	const partState = state.PartTransform
-	if partState.Root and partState.Root.Parent and typeof(partState.LocalCFrame) == "CFrame" then
-		partState.Root.CFrame = partState.LocalCFrame
-	end
-	partState.Enabled = false
-	partState.Root = nil
-	partState.LocalCFrame = nil
-	partState.SpoofedCFrame = nil
-	DoNotif("Part/vehicle spoof disabled", 2)
-end)
+cmd.register({
+	name = "unspoofpart",
+	aliases = { "unspart", "unspoofvehicle" },
+	description = "Disables the current part/vehicle transform spoof",
+	callback = function()
+		const state = NAStuff.NASpoofState
+		const partState = state.PartTransform
+		if partState.Root and partState.Root.Parent and typeof(partState.LocalCFrame) == "CFrame" then
+			partState.Root.CFrame = partState.LocalCFrame
+		end
+		partState.Enabled = false
+		partState.Root = nil
+		partState.LocalCFrame = nil
+		partState.SpoofedCFrame = nil
+		DoNotif("Part/vehicle spoof disabled", 2)
+	end,
+})
 
-cmd.add({"posesplit","spose"},{"posesplit","Freezes the locally rendered Motor6D pose while animation tracks continue"},function()
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	const state = NAStuff.NASpoofState
-	NAmanage.Spoof_capturePose(state)
-	state.Pose.Enabled = true
-	DoNotif("Local pose split enabled", 2)
-end)
+cmd.register({
+	name = "posesplit",
+	aliases = { "spose" },
+	description = "Freezes the locally rendered Motor6D pose while animation tracks continue",
+	callback = function()
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		const state = NAStuff.NASpoofState
+		NAmanage.Spoof_capturePose(state)
+		state.Pose.Enabled = true
+		DoNotif("Local pose split enabled", 2)
+	end,
+})
 
-cmd.add({"unposesplit","unspose"},{"unposesplit","Disables the local pose split"},function()
-	const state = NAStuff.NASpoofState
-	state.Pose.Enabled = false
-	table.clear(state.Pose.Motors)
-	DoNotif("Local pose split disabled", 2)
-end)
+cmd.register({
+	name = "unposesplit",
+	aliases = { "unspose" },
+	description = "Disables the local pose split",
+	callback = function()
+		const state = NAStuff.NASpoofState
+		state.Pose.Enabled = false
+		table.clear(state.Pose.Motors)
+		DoNotif("Local pose split disabled", 2)
+	end,
+})
 
-cmd.add({"humspoof","shum"},{"humspoof [property realValue maskValue]","Masks selected Humanoid physics properties between simulation and replication"},function(property, realValue, maskValue)
-	if not NAmanage.Spoof_start() then
-		DoNotif("Unable to start spoof scheduler", 2)
-		return
-	end
-	property = tostring(property or "")
-	if not NAStuff.NASpoofHumanoidAllowed[property] then
-		DoNotif("Unsupported Humanoid property", 3)
-		return
-	end
-	const real = NAmanage.Spoof_parseHumanoidValue(property, realValue)
-	const mask = NAmanage.Spoof_parseHumanoidValue(property, maskValue)
-	if real == nil or mask == nil then
-		DoNotif("Invalid values for "..property, 3)
-		return
-	end
-	const hum = getHum(getChar())
-	if not hum then
-		DoNotif("Humanoid unavailable", 2)
-		return
-	end
-	const state = NAStuff.NASpoofState
-	NAmanage.Spoof_rememberHumanoidOriginal(state, hum, property)
-	state.HumanoidMasks[property] = {Real = real; Mask = mask;}
-	DoNotif(property.." masking enabled", 2)
-end,true)
+cmd.register({
+	name = "humspoof",
+	aliases = { "shum" },
+	description = "Masks selected Humanoid physics properties between simulation and replication",
+	usage = "humspoof [property realValue maskValue]",
+	requiresArguments = true,
+	callback = function(property, realValue, maskValue)
+		if not NAmanage.Spoof_start() then
+			DoNotif("Unable to start spoof scheduler", 2)
+			return
+		end
+		property = tostring(property or "")
+		if not NAStuff.NASpoofHumanoidAllowed[property] then
+			DoNotif("Unsupported Humanoid property", 3)
+			return
+		end
+		const real = NAmanage.Spoof_parseHumanoidValue(property, realValue)
+		const mask = NAmanage.Spoof_parseHumanoidValue(property, maskValue)
+		if real == nil or mask == nil then
+			DoNotif("Invalid values for "..property, 3)
+			return
+		end
+		const hum = getHum(getChar())
+		if not hum then
+			DoNotif("Humanoid unavailable", 2)
+			return
+		end
+		const state = NAStuff.NASpoofState
+		NAmanage.Spoof_rememberHumanoidOriginal(state, hum, property)
+		state.HumanoidMasks[property] = {Real = real; Mask = mask;}
+		DoNotif(property.." masking enabled", 2)
+	end,
+})
 
-cmd.add({"unhumspoof","unshum"},{"unhumspoof [property|all]","Disables one Humanoid property mask or all masks"},function(property)
-	property = tostring(property or "all")
-	const state = NAStuff.NASpoofState
-	if property == "" or Lower(property) == "all" then
-		NAmanage.Spoof_restoreAllHumanoid(state)
-		DoNotif("All Humanoid masks disabled", 2)
-		return
-	end
-	if not NAStuff.NASpoofHumanoidAllowed[property] then
-		DoNotif("Unsupported Humanoid property", 3)
-		return
-	end
-	NAmanage.Spoof_restoreHumanoidProperty(state, property)
-	DoNotif(property.." masking disabled", 2)
-end)
+cmd.register({
+	name = "unhumspoof",
+	aliases = { "unshum" },
+	description = "Disables one Humanoid property mask or all masks",
+	usage = "unhumspoof [property|all]",
+	callback = function(property)
+		property = tostring(property or "all")
+		const state = NAStuff.NASpoofState
+		if property == "" or Lower(property) == "all" then
+			NAmanage.Spoof_restoreAllHumanoid(state)
+			DoNotif("All Humanoid masks disabled", 2)
+			return
+		end
+		if not NAStuff.NASpoofHumanoidAllowed[property] then
+			DoNotif("Unsupported Humanoid property", 3)
+			return
+		end
+		NAmanage.Spoof_restoreHumanoidProperty(state, property)
+		DoNotif(property.." masking disabled", 2)
+	end,
+})
 
-cmd.add({"spoofstatus","sstatus"},{"spoofstatus","Shows currently enabled spoof features"},function()
-	const state = NAStuff.NASpoofState
-	const hum = {}
-	for property in state.HumanoidMasks do
-		Insert(hum, property)
-	end
-	table.sort(hum)
-	DoNotif(("transform=%s | velocity=%s | part=%s | pose=%s | hum=%s"):format(
-		tostring(state.CharacterTransform.Enabled),
-		tostring(state.Velocity.Enabled),
-		tostring(state.PartTransform.Enabled),
-		tostring(state.Pose.Enabled),
-		#hum > 0 and Concat(hum, ",") or "none"
-	), 6)
-end)
+cmd.register({
+	name = "spoofstatus",
+	aliases = { "sstatus" },
+	description = "Shows currently enabled spoof features",
+	callback = function()
+		const state = NAStuff.NASpoofState
+		const hum = {}
+		for property in state.HumanoidMasks do
+			Insert(hum, property)
+		end
+		table.sort(hum)
+		DoNotif(("transform=%s | velocity=%s | part=%s | pose=%s | hum=%s"):format(
+			tostring(state.CharacterTransform.Enabled),
+			tostring(state.Velocity.Enabled),
+			tostring(state.PartTransform.Enabled),
+			tostring(state.Pose.Enabled),
+			#hum > 0 and Concat(hum, ",") or "none"
+		), 6)
+	end,
+})
 
-cmd.add({"unloadspoofs","unspoofall"},{"unloadspoofs","Stops every spoof feature and restores saved state"},function()
-	NAmanage.Spoof_stop("Spoof state restored")
-end)
+cmd.register({
+	name = "unloadspoofs",
+	aliases = { "unspoofall" },
+	description = "Stops every spoof feature and restores saved state",
+	callback = function()
+		NAmanage.Spoof_stop("Spoof state restored")
+	end,
+})
 
 do
 	local __NAChatHost = (type(getgenv) == "function" and getgenv()) or _G or {}
@@ -852,10 +932,15 @@ NAgui.nachat = function()
 	end
 end
 
-if cmd and type(cmd.add) == "function" then
-	cmd.add({"nachat", "nachatui", "nachatbox"}, {"nachat", "Open the Nameless Admin chat UI"}, function()
-		NAgui.nachat()
-	end)
+if cmd and type(cmd.register) == "function" then
+	cmd.register({
+		name = "nachat",
+		aliases = { "nachatui", "nachatbox" },
+		description = "Open the Nameless Admin chat UI",
+		callback = function()
+			NAgui.nachat()
+		end,
+	})
 end
 originalIO.runNACHAT=function()
 	local Players = (Services and Services.Players) or (SafeGetService and SafeGetService("Players"))
@@ -7245,142 +7330,181 @@ originalIO.runNACHAT=function()
 			return anonymous
 		end
 
-		cmd.add({"nadisguise","nachatdisguise"}, {"nadisguise <roblox username|off> (nachatdisguise)", "Disguise your NA Chat appearance as another Roblox user"}, function(username)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected() and svc.SetAdminDisguise) then
-				return
-			end
-			username = tostring(username or "")
-			if username == "" then
-				return
-			end
-			svc.SetAdminDisguise(username)
-		end, true)
+		cmd.register({
+			name = "nadisguise",
+			aliases = { "nachatdisguise" },
+			description = "Disguise your NA Chat appearance as another Roblox user",
+			usage = "nadisguise <roblox username|off> (nachatdisguise)",
+			requiresArguments = true,
+			callback = function(username)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected() and svc.SetAdminDisguise) then
+					return
+				end
+				username = tostring(username or "")
+				if username == "" then
+					return
+				end
+				svc.SetAdminDisguise(username)
+			end,
+		})
 
-		cmd.add({"nacmd","naremote"}, {"nacmd <target> <command> (naremote)", "Send a command to NA Chat user(s)"}, function(targetSpec, ...)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected()) then
-				return
-			end
+		cmd.register({
+			name = "nacmd",
+			aliases = { "naremote" },
+			description = "Send a command to NA Chat user(s)",
+			usage = "nacmd <target> <command> (naremote)",
+			requiresArguments = true,
+			callback = function(targetSpec, ...)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected()) then
+					return
+				end
 
-			local args = { ... }
-			if #args == 0 then
-				return
-			end
+				local args = { ... }
+				if #args == 0 then
+					return
+				end
 
-			local target = findTargets(targetSpec)
-			if not target then
-				return
-			end
+				local target = findTargets(targetSpec)
+				if not target then
+					return
+				end
 
-			if svc.SendRemoteCommand then
-				svc.SendRemoteCommand(target, args)
-			end
-		end, true)
+				if svc.SendRemoteCommand then
+					svc.SendRemoteCommand(target, args)
+				end
+			end,
+		})
 
-		cmd.add({"naannouncement","naannc","announcement"}, {"naannouncement [--anon] <message> (naannc, announcement)", "Send an announcement to all NA Chat users"}, function(...)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendAnnouncement) then
-				return
-			end
+		cmd.register({
+			name = "naannouncement",
+			aliases = { "naannc", "announcement" },
+			description = "Send an announcement to all NA Chat users",
+			usage = "naannouncement [--anon] <message> (naannc, announcement)",
+			requiresArguments = true,
+			callback = function(...)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendAnnouncement) then
+					return
+				end
 
-			local parts = { ... }
-			local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
-			if #parts == 0 then
-				return
-			end
+				local parts = { ... }
+				local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
+				if #parts == 0 then
+					return
+				end
 
-			local msg = Concat(parts, " ")
-			svc.SendAnnouncement(msg, anonymous)
-		end, true)
+				local msg = Concat(parts, " ")
+				svc.SendAnnouncement(msg, anonymous)
+			end,
+		})
 
-		cmd.add({"nanotify"}, {"nanotify <target> [duration] [--anon] <message>", "Send a notification to NA Chat user(s)"}, function(targetSpec, ...)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify) then
-				return
-			end
+		cmd.register({
+			name = "nanotify",
+			description = "Send a notification to NA Chat user(s)",
+			usage = "nanotify <target> [duration] [--anon] <message>",
+			requiresArguments = true,
+			callback = function(targetSpec, ...)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify) then
+					return
+				end
 
-			local parts = { ... }
-			local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
-			if #parts == 0 then
-				return
-			end
+				local parts = { ... }
+				local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
+				if #parts == 0 then
+					return
+				end
 
-			local target = findTargets(targetSpec)
-			if not target then
-				return
-			end
+				local target = findTargets(targetSpec)
+				if not target then
+					return
+				end
 
-			local duration = 5
-			local msgStart = 1
-			local maybeDur = tonumber(parts[1])
-			if maybeDur and #parts >= 2 then
-				duration = maybeDur
-				msgStart = 2
-			end
+				local duration = 5
+				local msgStart = 1
+				local maybeDur = tonumber(parts[1])
+				if maybeDur and #parts >= 2 then
+					duration = maybeDur
+					msgStart = 2
+				end
 
-			local msgParts = {}
-			for i = msgStart, #parts do
-				msgParts[#msgParts + 1] = tostring(parts[i])
-			end
+				local msgParts = {}
+				for i = msgStart, #parts do
+					msgParts[#msgParts + 1] = tostring(parts[i])
+				end
 
-			local msg = Concat(msgParts, " ")
-			if msg == "" then
-				return
-			end
+				local msg = Concat(msgParts, " ")
+				if msg == "" then
+					return
+				end
 
-			svc.SendNotify(target, msg, duration, anonymous)
-		end, true)
+				svc.SendNotify(target, msg, duration, anonymous)
+			end,
+		})
 
-		cmd.add({"nanotify2"}, {"nanotify2 <target> [--anon] <message>", "Send a window to NA Chat user(s)"}, function(targetSpec, ...)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify2) then
-				return
-			end
+		cmd.register({
+			name = "nanotify2",
+			description = "Send a window to NA Chat user(s)",
+			usage = "nanotify2 <target> [--anon] <message>",
+			requiresArguments = true,
+			callback = function(targetSpec, ...)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify2) then
+					return
+				end
 
-			local parts = { ... }
-			local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
-			if #parts == 0 then
-				return
-			end
+				local parts = { ... }
+				local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
+				if #parts == 0 then
+					return
+				end
 
-			local target = findTargets(targetSpec)
-			if not target then
-				return
-			end
+				local target = findTargets(targetSpec)
+				if not target then
+					return
+				end
 
-			local msg = Concat(parts, " ")
-			if msg == "" then
-				return
-			end
+				local msg = Concat(parts, " ")
+				if msg == "" then
+					return
+				end
 
-			svc.SendNotify2(target, msg, anonymous)
-		end, true)
+				svc.SendNotify2(target, msg, anonymous)
+			end,
+		})
 
-		cmd.add({"nanotify3"}, {"nanotify3 <target> [--anon] <message>", "Send a popup to NA Chat user(s)"}, function(targetSpec, ...)
-			local svc = NAChat.service
-			if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify3) then
-				return
-			end
+		cmd.register({
+			name = "nanotify3",
+			description = "Send a popup to NA Chat user(s)",
+			usage = "nanotify3 <target> [--anon] <message>",
+			requiresArguments = true,
+			callback = function(targetSpec, ...)
+				local svc = NAChat.service
+				if not (svc and svc.IsConnected and svc.IsConnected() and svc.SendNotify3) then
+					return
+				end
 
-			local parts = { ... }
-			local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
-			if #parts == 0 then
-				return
-			end
+				local parts = { ... }
+				local anonymous = NAmanage.NAChatTakeAnonymousFlag(parts)
+				if #parts == 0 then
+					return
+				end
 
-			local target = findTargets(targetSpec)
-			if not target then
-				return
-			end
+				local target = findTargets(targetSpec)
+				if not target then
+					return
+				end
 
-			local msg = Concat(parts, " ")
-			if msg == "" then
-				return
-			end
+				local msg = Concat(parts, " ")
+				if msg == "" then
+					return
+				end
 
-			svc.SendNotify3(target, msg, anonymous)
-		end, true)
+				svc.SendNotify3(target, msg, anonymous)
+			end,
+		})
 		end
 
 		switchTab("chat")

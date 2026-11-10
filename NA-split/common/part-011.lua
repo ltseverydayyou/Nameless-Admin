@@ -319,36 +319,60 @@ NAmanage.RewindStop = function(showNotif)
 	end
 end
 
-cmd.add({"rewind"}, {"rewind [seconds]", "Enable rewind with hold-R on PC or a draggable mobile button"}, function(secondsArg)
-	NAmanage.RewindStart(secondsArg)
-end)
+cmd.register({
+	name = "rewind",
+	description = "Enable rewind with hold-R on PC or a draggable mobile button",
+	usage = "rewind [seconds]",
+	callback = function(secondsArg)
+		NAmanage.RewindStart(secondsArg)
+	end,
+})
 
-cmd.add({"unrewind", "stoprewind"}, {"unrewind (stoprewind)", "Disable rewind and clear its saved frames"}, function()
-	NAmanage.RewindStop(true)
-end)
+cmd.register({
+	name = "unrewind",
+	aliases = { "stoprewind" },
+	description = "Disable rewind and clear its saved frames",
+	usage = "unrewind (stoprewind)",
+	callback = function()
+		NAmanage.RewindStop(true)
+	end,
+})
 
-cmd.add({"rewindspeed"}, {"rewindspeed <frames>", "Set rewind frames skipped per heartbeat"}, function(speedArg)
-	const speed = tonumber(speedArg)
-	if not speed then
-		DoNotif("Usage: rewindspeed <1-60>", 3, "Rewind")
-		return
-	end
-	const state = NAmanage.RewindState()
-	state.Speed = math.max(1, math.min(60, math.floor(speed)))
-	DebugNotif(("Rewind speed set to %dx."):format(state.Speed), 3, "Rewind")
-end, true)
+cmd.register({
+	name = "rewindspeed",
+	description = "Set rewind frames skipped per heartbeat",
+	usage = "rewindspeed <frames>",
+	requiresArguments = true,
+	callback = function(speedArg)
+		const speed = tonumber(speedArg)
+		if not speed then
+			DoNotif("Usage: rewindspeed <1-60>", 3, "Rewind")
+			return
+		end
+		const state = NAmanage.RewindState()
+		state.Speed = math.max(1, math.min(60, math.floor(speed)))
+		DebugNotif(("Rewind speed set to %dx."):format(state.Speed), 3, "Rewind")
+	end,
+})
 
-cmd.add({"rewindtime", "rewindseconds"}, {"rewindtime <seconds>", "Set how many seconds rewind stores"}, function(secondsArg)
-	const seconds = tonumber(secondsArg)
-	if not seconds then
-		DoNotif("Usage: rewindtime <1-600>", 3, "Rewind")
-		return
-	end
-	const state = NAmanage.RewindState()
-	state.Seconds = math.max(1, math.min(600, math.floor(seconds)))
-	NAmanage.RewindClearHistory()
-	DebugNotif(("Rewind capture set to %d seconds."):format(state.Seconds), 3, "Rewind")
-end, true)
+cmd.register({
+	name = "rewindtime",
+	aliases = { "rewindseconds" },
+	description = "Set how many seconds rewind stores",
+	usage = "rewindtime <seconds>",
+	requiresArguments = true,
+	callback = function(secondsArg)
+		const seconds = tonumber(secondsArg)
+		if not seconds then
+			DoNotif("Usage: rewindtime <1-600>", 3, "Rewind")
+			return
+		end
+		const state = NAmanage.RewindState()
+		state.Seconds = math.max(1, math.min(600, math.floor(seconds)))
+		NAmanage.RewindClearHistory()
+		DebugNotif(("Rewind capture set to %d seconds."):format(state.Seconds), 3, "Rewind")
+	end,
+})
 
 NAStuff.WFCP = NAStuff.WFCP or {
 	MouseUnlocked = false;
@@ -863,49 +887,84 @@ NAmanage.WFCPFrontViewReset = function()
 	DebugNotif("Camera reset.", 3, "WFCP")
 end
 
-cmd.add({"freemouse", "togglefreemouse", "wfcpfreemouse"}, {"freemouse", "Toggle cursor unlock while world model first person is active"}, function()
-	const state = NAmanage.WFCPState()
-	state.MouseUnlocked = not state.MouseUnlocked
-	if state.MouseUnlocked then
-		NAmanage.WFCPSetMouseBehavior(Enum.MouseBehavior.Default)
-	end
-	DebugNotif("WFCP free mouse "..(state.MouseUnlocked and "enabled." or "disabled."), 3, "WFCP")
-end)
-
-cmd.add({"hideacc", "accessories"}, {"hideacc (accessories)", "Hide or restore local accessory parts"}, function()
-	const state = NAmanage.WFCPState()
-	NAmanage.WFCPSetAccessoriesHidden(not state.AccessoriesHidden, true)
-end)
-
-cmd.add({"backview", "rearview", "rear", "f5"}, {"backview (rearview, rear, f5)", "Flip the camera behind you and invert movement controls"}, function()
-	const state = NAmanage.WFCPState()
-	if state.RearViewActive then
-		NAmanage.WFCPStopRearView(true, true)
-	else
-		NAmanage.WFCPStartRearView()
-	end
-end)
-
-cmd.add({"worldmodelfp", "wfcpfp", "realfirstperson", "fpmodel"}, {"worldmodelfp (wfcpfp, realfirstperson, fpmodel)", "WFCP world-model first person camera"}, function()
-	const state = NAmanage.WFCPState()
-	if state.WMActive then
-		NAmanage.WFCPStopWorldModelFP(true)
-	else
-		NAmanage.WFCPStartWorldModelFP()
-	end
-end)
-
-cmd.add({"frontview", "resetcam"}, {"frontview (resetcam)", "Reset WFCP camera state and return to a normal front view"}, function()
-	NAmanage.WFCPFrontViewReset()
-end)
-
-cmd.add({"deletevelocity", "dv", "removevelocity", "removeforces"}, {"deletevelocity (dv, removevelocity, removeforces)", "removes any velocity/force instanceson your character"}, function()
-	for _, className in { "BodyVelocity", "BodyGyro", "RocketPropulsion", "BodyThrust", "BodyAngularVelocity", "AngularVelocity", "BodyForce", "VectorForce", "LineForce" } do
-		for _, vel in NAmanage.QueryDescendants(LocalPlayer.Character, className) do
-			vel:Destroy()
+cmd.register({
+	name = "freemouse",
+	aliases = { "togglefreemouse", "wfcpfreemouse" },
+	description = "Toggle cursor unlock while world model first person is active",
+	callback = function()
+		const state = NAmanage.WFCPState()
+		state.MouseUnlocked = not state.MouseUnlocked
+		if state.MouseUnlocked then
+			NAmanage.WFCPSetMouseBehavior(Enum.MouseBehavior.Default)
 		end
-	end
-end)
+		DebugNotif("WFCP free mouse "..(state.MouseUnlocked and "enabled." or "disabled."), 3, "WFCP")
+	end,
+})
+
+cmd.register({
+	name = "hideacc",
+	aliases = { "accessories" },
+	description = "Hide or restore local accessory parts",
+	usage = "hideacc (accessories)",
+	callback = function()
+		const state = NAmanage.WFCPState()
+		NAmanage.WFCPSetAccessoriesHidden(not state.AccessoriesHidden, true)
+	end,
+})
+
+cmd.register({
+	name = "backview",
+	aliases = { "rearview", "rear", "f5" },
+	description = "Flip the camera behind you and invert movement controls",
+	usage = "backview (rearview, rear, f5)",
+	callback = function()
+		const state = NAmanage.WFCPState()
+		if state.RearViewActive then
+			NAmanage.WFCPStopRearView(true, true)
+		else
+			NAmanage.WFCPStartRearView()
+		end
+	end,
+})
+
+cmd.register({
+	name = "worldmodelfp",
+	aliases = { "wfcpfp", "realfirstperson", "fpmodel" },
+	description = "WFCP world-model first person camera",
+	usage = "worldmodelfp (wfcpfp, realfirstperson, fpmodel)",
+	callback = function()
+		const state = NAmanage.WFCPState()
+		if state.WMActive then
+			NAmanage.WFCPStopWorldModelFP(true)
+		else
+			NAmanage.WFCPStartWorldModelFP()
+		end
+	end,
+})
+
+cmd.register({
+	name = "frontview",
+	aliases = { "resetcam" },
+	description = "Reset WFCP camera state and return to a normal front view",
+	usage = "frontview (resetcam)",
+	callback = function()
+		NAmanage.WFCPFrontViewReset()
+	end,
+})
+
+cmd.register({
+	name = "deletevelocity",
+	aliases = { "dv", "removevelocity", "removeforces" },
+	description = "removes any velocity/force instanceson your character",
+	usage = "deletevelocity (dv, removevelocity, removeforces)",
+	callback = function()
+		for _, className in { "BodyVelocity", "BodyGyro", "RocketPropulsion", "BodyThrust", "BodyAngularVelocity", "AngularVelocity", "BodyForce", "VectorForce", "LineForce" } do
+			for _, vel in NAmanage.QueryDescendants(LocalPlayer.Character, className) do
+				vel:Destroy()
+			end
+		end
+	end,
+})
 
 --Mobile Commands for the screen
 if IsOnMobile then
@@ -979,23 +1038,49 @@ if IsOnMobile then
 		end
 	end
 
-	cmd.add({"screenorientation","screenorient","scrorientation","scrorient","screenrotation","scrrotation","scrrot","so"},{"screenorientation [type]","Manage ScreenOrientation"},originalIO.screenOrientationCommand)
+	cmd.register({
+		name = "screenorientation",
+		aliases = { "screenorient", "scrorientation", "scrorient", "screenrotation", "scrrotation", "scrrot", "so" },
+		description = "Manage ScreenOrientation",
+		usage = "screenorientation [type]",
+		callback = originalIO.screenOrientationCommand,
+	})
 
-	cmd.add({"sensorrotationscreen","sensorscreen","senscreen"},{"sensorrotationscreen","Changes ScreenOrientation to Sensor"},function()
-		originalIO.screenOrientationCommand("Sensor")
-	end)
+	cmd.register({
+		name = "sensorrotationscreen",
+		aliases = { "sensorscreen", "senscreen" },
+		description = "Changes ScreenOrientation to Sensor",
+		callback = function()
+			originalIO.screenOrientationCommand("Sensor")
+		end,
+	})
 
-	cmd.add({"landscaperotationscreen","landscapescreen","landscreen"},{"landscaperotationscreen","Changes ScreenOrientation to Landscape Sensor"},function()
-		originalIO.screenOrientationCommand("LandscapeSensor")
-	end)
+	cmd.register({
+		name = "landscaperotationscreen",
+		aliases = { "landscapescreen", "landscreen" },
+		description = "Changes ScreenOrientation to Landscape Sensor",
+		callback = function()
+			originalIO.screenOrientationCommand("LandscapeSensor")
+		end,
+	})
 
-	cmd.add({"portraitrotationscreen","portraitscreen","portscreen"},{"portraitrotationscreen","Changes ScreenOrientation to Portrait"},function()
-		originalIO.screenOrientationCommand("Portrait")
-	end)
+	cmd.register({
+		name = "portraitrotationscreen",
+		aliases = { "portraitscreen", "portscreen" },
+		description = "Changes ScreenOrientation to Portrait",
+		callback = function()
+			originalIO.screenOrientationCommand("Portrait")
+		end,
+	})
 
-	cmd.add({"defaultrotationscreen","defaultrotaionscreen","defaultscreen","defscreen"},{"defaultrotationscreen","Changes ScreenOrientation to Default"},function()
-		originalIO.screenOrientationCommand("Default")
-	end)
+	cmd.register({
+		name = "defaultrotationscreen",
+		aliases = { "defaultrotaionscreen", "defaultscreen", "defscreen" },
+		description = "Changes ScreenOrientation to Default",
+		callback = function()
+			originalIO.screenOrientationCommand("Default")
+		end,
+	})
 end
 
 NAmanage.NACommandCount=function()
@@ -1036,37 +1121,55 @@ NAmanage.NACommandCount=function()
 	return total, core, naPluginCount, iyPluginCount, pluginTotal
 end
 
-cmd.add({"commandcount","cc"},{"commandcount (cc)","Counts how many commands NA has"},function()
-	local total, core, naPlugins, iyPlugins, pluginTotal = NAmanage.NACommandCount()
-	local msg = adminName.." currently has "..core.." core command"..((core == 1) and "" or "s")
-	if pluginTotal > 0 then
-		const pluginParts = {}
-		if naPlugins > 0 then
-			Insert(pluginParts, naPlugins.." from .na plugins")
+cmd.register({
+	name = "commandcount",
+	aliases = { "cc" },
+	description = "Counts how many commands NA has",
+	usage = "commandcount (cc)",
+	callback = function()
+		local total, core, naPlugins, iyPlugins, pluginTotal = NAmanage.NACommandCount()
+		local msg = adminName.." currently has "..core.." core command"..((core == 1) and "" or "s")
+		if pluginTotal > 0 then
+			const pluginParts = {}
+			if naPlugins > 0 then
+				Insert(pluginParts, naPlugins.." from .na plugins")
+			end
+			if iyPlugins > 0 then
+				Insert(pluginParts, iyPlugins.." from .iy plugins")
+			end
+			msg = msg.." + "..pluginTotal.." plugin command"..((pluginTotal == 1) and "" or "s")
+			if #pluginParts > 0 then
+				msg = msg.." ("..Concat(pluginParts, ", ")..")"
+			end
+			msg = msg.." = "..total.." total"
 		end
-		if iyPlugins > 0 then
-			Insert(pluginParts, iyPlugins.." from .iy plugins")
-		end
-		msg = msg.." + "..pluginTotal.." plugin command"..((pluginTotal == 1) and "" or "s")
-		if #pluginParts > 0 then
-			msg = msg.." ("..Concat(pluginParts, ", ")..")"
-		end
-		msg = msg.." = "..total.." total"
-	end
-	DoNotif(msg)
-end)
+		DoNotif(msg)
+	end,
+})
 
-cmd.add({"flyfling","ff"}, {"flyfling (ff)", "makes you fly and fling"}, function()
-	cmd.run({"unwalkfling"})
-	cmd.run({"unvfly", ''})
-	cmd.run({"walkfling"})
-	cmd.run({"vfly"})
-end)
+cmd.register({
+	name = "flyfling",
+	aliases = { "ff" },
+	description = "makes you fly and fling",
+	usage = "flyfling (ff)",
+	callback = function()
+		cmd.run({"unwalkfling"})
+		cmd.run({"unvfly", ''})
+		cmd.run({"walkfling"})
+		cmd.run({"vfly"})
+	end,
+})
 
-cmd.add({"unflyfling","unff"}, {"unflyfling (unff)", "stops fly and fling"}, function()
-	cmd.run({"unwalkfling"})
-	cmd.run({"unvfly", ''})
-end)
+cmd.register({
+	name = "unflyfling",
+	aliases = { "unff" },
+	description = "stops fly and fling",
+	usage = "unflyfling (unff)",
+	callback = function()
+		cmd.run({"unwalkfling"})
+		cmd.run({"unvfly", ''})
+	end,
+})
 
 hiddenfling = false
 hiddenflingspeed = hiddenflingspeed or 10000
@@ -1108,39 +1211,51 @@ NAmanage.WalkFlingBurst = function(root, speed)
 	end
 end
 
-cmd.add({"walkfling","wfling","wf"},{"walkfling (wfling,wf) <speed>","probably the best fling lol"},function(speed)
-	hiddenflingspeed = NAmanage.ParseFlingSpeed(speed)
-	if hiddenfling then
-		DebugNotif("Walkfling speed: "..tostring(hiddenflingspeed),2)
-		return
-	end
+cmd.register({
+	name = "walkfling",
+	aliases = { "wfling", "wf" },
+	description = "probably the best fling lol",
+	usage = "walkfling (wfling,wf) <speed>",
+	callback = function(speed)
+		hiddenflingspeed = NAmanage.ParseFlingSpeed(speed)
+		if hiddenfling then
+			DebugNotif("Walkfling speed: "..tostring(hiddenflingspeed),2)
+			return
+		end
 
-	DebugNotif("Walkfling enabled",2)
-	hiddenfling = true
+		DebugNotif("Walkfling enabled",2)
+		hiddenfling = true
 
-	NAlib.disconnect("walkflinger")
-	NAlib.connect("walkflinger",Services.RunService.Heartbeat:Connect(function()
+		NAlib.disconnect("walkflinger")
+		NAlib.connect("walkflinger",Services.RunService.Heartbeat:Connect(function()
+			if not hiddenfling then return end
+
+			const lp = Services.Players.LocalPlayer
+			if not lp then return end
+
+			const m = getChar()
+			const r = m and getRoot(m)
+			if r then
+				NAmanage.WalkFlingBurst(r, hiddenflingspeed)
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unwalkfling",
+	aliases = { "unwfling", "unwf" },
+	description = "stop the walkfling command",
+	usage = "unwalkfling (unwfling,unwf)",
+	callback = function()
 		if not hiddenfling then return end
 
-		const lp = Services.Players.LocalPlayer
-		if not lp then return end
+		DebugNotif("Walkfling disabled",2)
+		hiddenfling = false
 
-		const m = getChar()
-		const r = m and getRoot(m)
-		if r then
-			NAmanage.WalkFlingBurst(r, hiddenflingspeed)
-		end
-	end))
-end)
-
-cmd.add({"unwalkfling","unwfling","unwf"},{"unwalkfling (unwfling,unwf)","stop the walkfling command"},function()
-	if not hiddenfling then return end
-
-	DebugNotif("Walkfling disabled",2)
-	hiddenfling = false
-
-	NAlib.disconnect("walkflinger")
-end)
+		NAlib.disconnect("walkflinger")
+	end,
+})
 
 touchfling = false
 NAStuff.TouchFling = NAStuff.TouchFling or {
@@ -1327,43 +1442,55 @@ NAmanage.TouchFlingBurst = function(root)
 	st.busy = false
 end
 
-cmd.add({"touchfling","tfling","tf"},{"touchfling (tfling,tf) <speed>","walkfling only when touching a player or NPC"},function(speed)
-	NAStuff.TouchFling.speed = NAmanage.ParseFlingSpeed(speed)
-	if touchfling then
-		DebugNotif("Touchfling speed: "..tostring(NAStuff.TouchFling.speed),2)
-		return
-	end
-	if hiddenfling then
-		cmd.run({"unwalkfling"})
-	end
-
-	DebugNotif("Touchfling enabled",2)
-	touchfling = true
-
-	NAlib.disconnect("touchflinger")
-	NAlib.connect("touchflinger",Services.RunService.Heartbeat:Connect(function()
-		if not touchfling then return end
-		const ch = getChar()
-		const h = getPlrHum(Services.Players.LocalPlayer) or (ch and getHum(ch))
-		const r = ch and ((h and h.RootPart) or getRoot(ch))
-		if r and h and NAmanage.TouchFlingDetect(ch, r, h) then
-			NAmanage.TouchFlingBurst(r)
+cmd.register({
+	name = "touchfling",
+	aliases = { "tfling", "tf" },
+	description = "walkfling only when touching a player or NPC",
+	usage = "touchfling (tfling,tf) <speed>",
+	callback = function(speed)
+		NAStuff.TouchFling.speed = NAmanage.ParseFlingSpeed(speed)
+		if touchfling then
+			DebugNotif("Touchfling speed: "..tostring(NAStuff.TouchFling.speed),2)
+			return
 		end
-	end))
-end)
+		if hiddenfling then
+			cmd.run({"unwalkfling"})
+		end
 
-cmd.add({"untouchfling","untfling","untf"},{"untouchfling (untfling,untf)","stop the touchfling command"},function()
-	if not touchfling then return end
+		DebugNotif("Touchfling enabled",2)
+		touchfling = true
 
-	DebugNotif("Touchfling disabled",2)
-	touchfling = false
-	if NAStuff.TouchFling then
-		NAStuff.TouchFling.busy = false
-		NAStuff.TouchFling.last = nil
-	end
+		NAlib.disconnect("touchflinger")
+		NAlib.connect("touchflinger",Services.RunService.Heartbeat:Connect(function()
+			if not touchfling then return end
+			const ch = getChar()
+			const h = getPlrHum(Services.Players.LocalPlayer) or (ch and getHum(ch))
+			const r = ch and ((h and h.RootPart) or getRoot(ch))
+			if r and h and NAmanage.TouchFlingDetect(ch, r, h) then
+				NAmanage.TouchFlingBurst(r)
+			end
+		end))
+	end,
+})
 
-	NAlib.disconnect("touchflinger")
-end)
+cmd.register({
+	name = "untouchfling",
+	aliases = { "untfling", "untf" },
+	description = "stop the touchfling command",
+	usage = "untouchfling (untfling,untf)",
+	callback = function()
+		if not touchfling then return end
+
+		DebugNotif("Touchfling disabled",2)
+		touchfling = false
+		if NAStuff.TouchFling then
+			NAStuff.TouchFling.busy = false
+			NAStuff.TouchFling.last = nil
+		end
+
+		NAlib.disconnect("touchflinger")
+	end,
+})
 
 NAmanage.IsStartupTeleportUnsafe = NAmanage.IsStartupTeleportUnsafe or function()
 	const st = NAgui and NAgui.SettingsBuildState
@@ -1379,15 +1506,20 @@ NAmanage.IsStartupTeleportUnsafe = NAmanage.IsStartupTeleportUnsafe or function(
 	return false
 end
 
-cmd.add({"rjre","rejoinrefresh"},{"rjre (rejoinrefresh)","Rejoins and teleports you to your previous position"},function()
-	if not DONE then
-		DONE = true
+cmd.register({
+	name = "rjre",
+	aliases = { "rejoinrefresh" },
+	description = "Rejoins and teleports you to your previous position",
+	usage = "rjre (rejoinrefresh)",
+	callback = function()
+		if not DONE then
+			DONE = true
 
-		const ch = getChar()
-		const hrp = ch and getRoot(ch) or getRoot(LocalPlayer)
-		const keepCF = hrp and (NAmanage.UG_clientCFrame(hrp) or hrp.CFrame) or nil
-		if keepCF then
-			const tpScript = Format([[
+			const ch = getChar()
+			const hrp = ch and getRoot(ch) or getRoot(LocalPlayer)
+			const keepCF = hrp and (NAmanage.UG_clientCFrame(hrp) or hrp.CFrame) or nil
+			if keepCF then
+				const tpScript = Format([[
 local s,err = pcall(function()
 	local Wait = task.wait
 	local function naPrivateRoot()
@@ -1481,353 +1613,307 @@ local s,err = pcall(function()
 end)
 ]], tostring(keepCF.Position), tostring(keepCF))
 
-			opt.queueteleport(tpScript)
+				opt.queueteleport(tpScript)
+			end
+
+			NAStuff.RjreWaitingForTeleport = true
+			cmd.run({"rj"})
 		end
+	end,
+})
 
-		NAStuff.RjreWaitingForTeleport = true
-		cmd.run({"rj"})
-	end
-end)
-
-cmd.add({"cancelteleport","canceltp"},{"cancelteleport","Cancel an in-progress teleport and dismiss the teleport UI"},function()
-	local ok,err=pcall(function()
-		__lt.cm("TeleportService", "TeleportCancel")
-	end)
-	local uiOk = true
-	if type(NAmanage.TeleportGui_Cancel) == "function" then
-		uiOk = pcall(NAmanage.TeleportGui_Cancel)
-	end
-	if ok and uiOk then
-		DoNotif("Cancelled pending teleports and cleared the teleport UI.",2)
-	elseif uiOk then
-		DoNotif("Cleared teleport UI; cancel failed: "..tostring(err),3)
-	else
-		DoNotif("Failed to clear teleport UI.",3)
-	end
-end)
-
-cmd.add({"cancelteleportloop","canceltploop","loopcancelteleport","loopcanceltp"},{"cancelteleportloop [interval]","Repeatedly cancels in-progress teleport"},function(interval)
-	local tickRate = tonumber(interval)
-	if not tickRate then
-		tickRate = 0
-	end
-	tickRate = math.clamp(tickRate, 0, 2)
-
-	NAlib.disconnect("cancelteleport_loop")
-	local elapsed = tickRate
-	NAlib.connect("cancelteleport_loop", Services.RunService.Heartbeat:Connect(function(dt)
-		elapsed += (tonumber(dt) or 0)
-		if elapsed < tickRate then
-			return
-		end
-		elapsed = 0
-		pcall(function()
+cmd.register({
+	name = "cancelteleport",
+	aliases = { "canceltp" },
+	description = "Cancel an in-progress teleport and dismiss the teleport UI",
+	callback = function()
+		local ok,err=pcall(function()
 			__lt.cm("TeleportService", "TeleportCancel")
 		end)
-		if type(NAmanage.TeleportGui_Cancel) == "function" and ((NAmanage.SubplaceViewer and NAmanage.SubplaceViewer.teleportGui) or NAStuff.teleportTransition) then
-			pcall(NAmanage.TeleportGui_Cancel)
+		local uiOk = true
+		if type(NAmanage.TeleportGui_Cancel) == "function" then
+			uiOk = pcall(NAmanage.TeleportGui_Cancel)
 		end
-	end))
-
-	DoNotif("CancelTeleport loop enabled ("..tostring(tickRate).."s interval).",2)
-end,true)
-
-cmd.add({"uncancelteleportloop","uncanceltploop","unloopcancelteleport","unloopcanceltp"},{"uncancelteleportloop","Disable cancelteleport loop"},function()
-	if NAlib.isConnected("cancelteleport_loop") then
-		NAlib.disconnect("cancelteleport_loop")
-		DoNotif("CancelTeleport loop disabled.",2)
-	else
-		DoNotif("CancelTeleport loop is already disabled.",2)
-	end
-end)
-
-cmd.add({"rejoin","rj"},{"rejoin (rj)","Rejoin the game"},function()
-	const plrs=Services.Players
-	const tp=Services.TeleportService
-	const lp=plrs and plrs.LocalPlayer
-	const nowTick = tick()
-	if not (plrs and tp and lp) then
-		if NAStuff.RjreWaitingForTeleport == true then
-			NAStuff.RjreWaitingForTeleport = false
-			DONE = false
-		end
-		DoNotif("Teleport service is unavailable.")
-		return
-	end
-	if NAStuff.teleportTransition == true then
-		const startedAt = tonumber(NAStuff.teleportTransitionSince) or 0
-		if startedAt > 0 and (nowTick - startedAt) > 20 then
-			NAStuff.teleportTransition = false
-			NAStuff.teleportTransitionSince = nil
+		if ok and uiOk then
+			DoNotif("Cancelled pending teleports and cleared the teleport UI.",2)
+		elseif uiOk then
+			DoNotif("Cleared teleport UI; cancel failed: "..tostring(err),3)
 		else
+			DoNotif("Failed to clear teleport UI.",3)
+		end
+	end,
+})
+
+cmd.register({
+	name = "cancelteleportloop",
+	aliases = { "canceltploop", "loopcancelteleport", "loopcanceltp" },
+	description = "Repeatedly cancels in-progress teleport",
+	usage = "cancelteleportloop [interval]",
+	requiresArguments = true,
+	callback = function(interval)
+		local tickRate = tonumber(interval)
+		if not tickRate then
+			tickRate = 0
+		end
+		tickRate = math.clamp(tickRate, 0, 2)
+
+		NAlib.disconnect("cancelteleport_loop")
+		local elapsed = tickRate
+		NAlib.connect("cancelteleport_loop", Services.RunService.Heartbeat:Connect(function(dt)
+			elapsed += (tonumber(dt) or 0)
+			if elapsed < tickRate then
+				return
+			end
+			elapsed = 0
+			pcall(function()
+				__lt.cm("TeleportService", "TeleportCancel")
+			end)
+			if type(NAmanage.TeleportGui_Cancel) == "function" and ((NAmanage.SubplaceViewer and NAmanage.SubplaceViewer.teleportGui) or NAStuff.teleportTransition) then
+				pcall(NAmanage.TeleportGui_Cancel)
+			end
+		end))
+
+		DoNotif("CancelTeleport loop enabled ("..tostring(tickRate).."s interval).",2)
+	end,
+})
+
+cmd.register({
+	name = "uncancelteleportloop",
+	aliases = { "uncanceltploop", "unloopcancelteleport", "unloopcanceltp" },
+	description = "Disable cancelteleport loop",
+	callback = function()
+		if NAlib.isConnected("cancelteleport_loop") then
+			NAlib.disconnect("cancelteleport_loop")
+			DoNotif("CancelTeleport loop disabled.",2)
+		else
+			DoNotif("CancelTeleport loop is already disabled.",2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "rejoin",
+	aliases = { "rj" },
+	description = "Rejoin the game",
+	usage = "rejoin (rj)",
+	callback = function()
+		const plrs=Services.Players
+		const tp=Services.TeleportService
+		const lp=plrs and plrs.LocalPlayer
+		const nowTick = tick()
+		if not (plrs and tp and lp) then
 			if NAStuff.RjreWaitingForTeleport == true then
 				NAStuff.RjreWaitingForTeleport = false
 				DONE = false
 			end
-			DoNotif("Teleport already in progress.",2)
+			DoNotif("Teleport service is unavailable.")
 			return
 		end
-	end
-
-	const function resolveRejoinJobId()
-		const live = tostring((game and game.JobId) or "")
-		if live ~= "" then
-			return live
+		if NAStuff.teleportTransition == true then
+			const startedAt = tonumber(NAStuff.teleportTransitionSince) or 0
+			if startedAt > 0 and (nowTick - startedAt) > 20 then
+				NAStuff.teleportTransition = false
+				NAStuff.teleportTransitionSince = nil
+			else
+				if NAStuff.RjreWaitingForTeleport == true then
+					NAStuff.RjreWaitingForTeleport = false
+					DONE = false
+				end
+				DoNotif("Teleport already in progress.",2)
+				return
+			end
 		end
-		const cached = tostring(JobId or "")
-		if cached ~= "" then
-			return cached
+
+		const function resolveRejoinJobId()
+			const live = tostring((game and game.JobId) or "")
+			if live ~= "" then
+				return live
+			end
+			const cached = tostring(JobId or "")
+			if cached ~= "" then
+				return cached
+			end
+			return nil
 		end
-		return nil
-	end
 
-	const transitionToken = tostring(os.clock())..":"..tostring(math.random(1, 1e6))
-	local pauseToken
-	if NAmanage.PauseSettingsBuildForTeleport then
-		pauseToken = NAmanage.PauseSettingsBuildForTeleport("rejoin")
-	end
-	NAStuff.teleportTransition = true
-	NAStuff.teleportTransitionSince = nowTick
-	NAStuff.teleportTransitionToken = transitionToken
-	if NAStuff.RjreWaitingForTeleport == true then
-		NAStuff.RjreWaitingForTeleport = transitionToken
-	end
+		const transitionToken = tostring(os.clock())..":"..tostring(math.random(1, 1e6))
+		local pauseToken
+		if NAmanage.PauseSettingsBuildForTeleport then
+			pauseToken = NAmanage.PauseSettingsBuildForTeleport("rejoin")
+		end
+		NAStuff.teleportTransition = true
+		NAStuff.teleportTransitionSince = nowTick
+		NAStuff.teleportTransitionToken = transitionToken
+		if NAStuff.RjreWaitingForTeleport == true then
+			NAStuff.RjreWaitingForTeleport = transitionToken
+		end
 
-	if tp and tp.TeleportInitFailed then
-		NAlib.disconnect("rejoin_tperr")
-		NAlib.connect("rejoin_tperr",tp.TeleportInitFailed:Connect(function(player,result,errMsg)
-			const currentLp = Services.Players and Services.Players.LocalPlayer
-			if currentLp and player == currentLp and NAStuff.teleportTransitionToken == transitionToken then
+		if tp and tp.TeleportInitFailed then
+			NAlib.disconnect("rejoin_tperr")
+			NAlib.connect("rejoin_tperr",tp.TeleportInitFailed:Connect(function(player,result,errMsg)
+				const currentLp = Services.Players and Services.Players.LocalPlayer
+				if currentLp and player == currentLp and NAStuff.teleportTransitionToken == transitionToken then
+					if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
+					NAStuff.teleportTransition = false
+					NAStuff.teleportTransitionSince = nil
+					NAStuff.teleportTransitionToken = nil
+					if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
+						pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "failed")
+					end
+					if NAStuff.RjreWaitingForTeleport == transitionToken then
+						NAStuff.RjreWaitingForTeleport = false
+						DONE = false
+					end
+				end
+				DoNotif(("Teleport failed [%s]: %s"):format(tostring(result),tostring(errMsg)))
+			end))
+		end
+
+		const function markTeleportFailed(msg)
+			if NAStuff.teleportTransitionToken == transitionToken then
 				if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
 				NAStuff.teleportTransition = false
 				NAStuff.teleportTransitionSince = nil
 				NAStuff.teleportTransitionToken = nil
-				if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
-					pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "failed")
-				end
-				if NAStuff.RjreWaitingForTeleport == transitionToken then
-					NAStuff.RjreWaitingForTeleport = false
-					DONE = false
-				end
 			end
-			DoNotif(("Teleport failed [%s]: %s"):format(tostring(result),tostring(errMsg)))
-		end))
-	end
-
-	const function markTeleportFailed(msg)
-		if NAStuff.teleportTransitionToken == transitionToken then
-			if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
-			NAStuff.teleportTransition = false
-			NAStuff.teleportTransitionSince = nil
-			NAStuff.teleportTransitionToken = nil
-		end
-		if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
-			pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "failed")
-		end
-		if NAStuff.RjreWaitingForTeleport == transitionToken then
-			NAStuff.RjreWaitingForTeleport = false
-			DONE = false
-		end
-		if msg then
-			DoNotif(msg)
-		end
-	end
-
-	const function watchTeleportTimeout()
-		const watchToken = transitionToken
-		Spawn(function()
-			Wait(30)
-			if NAStuff.teleportTransitionToken == watchToken then
-				if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
-				NAStuff.teleportTransition = false
-				NAStuff.teleportTransitionSince = nil
-				NAStuff.teleportTransitionToken = nil
-				if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
-					pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "timeout")
-				end
-				if NAStuff.RjreWaitingForTeleport == watchToken then
-					NAStuff.RjreWaitingForTeleport = false
-					DONE = false
-				end
-				DoNotif("Teleport timed out. Resumed settings build.",4)
+			if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
+				pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "failed")
 			end
-		end)
-	end
-
-	if #__lt.cm("Players", "GetPlayers")<=1 then
-		local ok,err=NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
-			placeId = PlaceId;
-			placeName = game.Name;
-			action = "REJOINING";
-			detail = "Finding a fresh server";
-		})
-		if not ok then
-			markTeleportFailed("Teleport error: "..tostring(err))
-			return
-		end
-	else
-		const targetJobId = resolveRejoinJobId()
-		if targetJobId then
-			local ok,err=NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { PlaceId, targetJobId, lp }, {
-				placeId = PlaceId;
-				placeName = game.Name;
-				action = "REJOINING SERVER";
-				detail = "Returning to the current server";
-			})
-			if not ok then
-				DoNotif("TeleportToPlaceInstance error: "..tostring(err))
-				local ok2, err2 = NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
-					placeId = PlaceId;
-					placeName = game.Name;
-					action = "REJOINING";
-					detail = "Current server unavailable, finding another server";
-				})
-				if not ok2 then
-					markTeleportFailed("Teleport fallback error: "..tostring(err2))
-					return
-				end
+			if NAStuff.RjreWaitingForTeleport == transitionToken then
+				NAStuff.RjreWaitingForTeleport = false
+				DONE = false
 			end
-		else
-			local ok, err = NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
+			if msg then
+				DoNotif(msg)
+			end
+		end
+
+		const function watchTeleportTimeout()
+			const watchToken = transitionToken
+			Spawn(function()
+				Wait(30)
+				if NAStuff.teleportTransitionToken == watchToken then
+					if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
+					NAStuff.teleportTransition = false
+					NAStuff.teleportTransitionSince = nil
+					NAStuff.teleportTransitionToken = nil
+					if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
+						pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "timeout")
+					end
+					if NAStuff.RjreWaitingForTeleport == watchToken then
+						NAStuff.RjreWaitingForTeleport = false
+						DONE = false
+					end
+					DoNotif("Teleport timed out. Resumed settings build.",4)
+				end
+			end)
+		end
+
+		if #__lt.cm("Players", "GetPlayers")<=1 then
+			local ok,err=NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
 				placeId = PlaceId;
 				placeName = game.Name;
 				action = "REJOINING";
-				detail = "Finding a server";
+				detail = "Finding a fresh server";
 			})
 			if not ok then
 				markTeleportFailed("Teleport error: "..tostring(err))
 				return
 			end
-		end
-	end
-
-	watchTeleportTimeout()
-	DoNotif("Rejoining...")
-end)
-
-cmd.add({"teleporttoplace","toplace","ttp", "gametp"},{"teleporttoplace <id>","Teleports you using PlaceId"},function(...)
-	args={...}
-	pId=tonumber(args[1])
-	local ok, err = NAmanage.TeleportServiceCall("Teleport", { pId, Services.Players and Services.Players.LocalPlayer }, {
-		placeId = pId;
-		action = "TELEPORTING TO PLACE";
-		detail = "Place ID "..tostring(pId);
-	})
-	if not ok then
-		DoNotif("Teleport error: "..tostring(err))
-	end
-end,true)
-
---made by the_king.78
-cmd.add({"adonisbypass","bypassadonis","badonis","adonisb"},{"adonisbypass (bypassadonis,badonis,adonisb)","bypasses adonis admin detection"},function()
-	--[[local DebugFunc = getinfo or debug.getinfo
-	local IsDebug = false
-	local hooks = {}
-
-	local DetectedMeth, KillMeth
-
-	for index, value in getgc(true) do
-		if typeof(value) == "table" then
-			local detected = rawget(value, "Detected")
-			local kill = rawget(value, "Kill")
-
-			if typeof(detected) == "function" and not DetectedMeth then
-				DetectedMeth = detected
-
-				local hook
-				hook = hookfunction(DetectedMeth, function(methodName, methodFunc, methodInfo)
-					if methodName ~= "_" then
-						if IsDebug then
-							--DoNotif("Adonis Detected\nMethod: "..tostring(methodName).."\nInfo: "..tostring(methodFunc))
-						end
+		else
+			const targetJobId = resolveRejoinJobId()
+			if targetJobId then
+				local ok,err=NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { PlaceId, targetJobId, lp }, {
+					placeId = PlaceId;
+					placeName = game.Name;
+					action = "REJOINING SERVER";
+					detail = "Returning to the current server";
+				})
+				if not ok then
+					DoNotif("TeleportToPlaceInstance error: "..tostring(err))
+					local ok2, err2 = NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
+						placeId = PlaceId;
+						placeName = game.Name;
+						action = "REJOINING";
+						detail = "Current server unavailable, finding another server";
+					})
+					if not ok2 then
+						markTeleportFailed("Teleport fallback error: "..tostring(err2))
+						return
 					end
-
-					return true
-				end)
-
-				Insert(hooks, DetectedMeth)
-			end
-
-			if rawget(value, "Variables") and rawget(value, "Process") and typeof(kill) == "function" and not KillMeth then
-				KillMeth = kill
-				local hook
-				hook = hookfunction(KillMeth, function(killFunc)
-					if IsDebug then
-						--DoNotif("Adonis tried to detect: "..tostring(killFunc))
-					end
-				end)
-
-				Insert(hooks, KillMeth)
-			end
-		end
-	end
-
-	local hook
-	hook = hookfunction(getrenv().debug.info, newcclosure(function(...)
-		local functionName, functionDetails = ...
-
-		if DetectedMeth and functionName == DetectedMeth then
-			if IsDebug or not IsDebug then
-				--DoNotif("Adonis was bypassed by the_king.78")
-			end
-
-			return coroutine.yield(coroutine.running())
-		end
-
-		return hook(...)
-	end))]]
-	SpawnCall(function()
-		const getgc = getgc or debug.getgc
-		const hookfunction = hookfunction
-		const getrenv = getrenv
-		const debugInfo = (getrenv and getrenv().debug and getrenv().debug.info) or debug.info
-		const newcclosure = newcclosure or function(f) return f end
-
-		if not (getgc and hookfunction and getrenv and debugInfo) then
-			DoNotif("Required exploit functions not available. Skipping Adonis bypass.",3,"Adonis Bypasser")
-			return
-		end
-
-		const IsDebug = false
-		const hooks = {}
-		local DetectedMeth, KillMeth
-		local AdonisFound = false
-
-		for _, value in getgc(true) do
-			if typeof(value) == "table" then
-				const hasDetected = typeof(rawget(value, "Detected")) == "function"
-				const hasKill = typeof(rawget(value, "Kill")) == "function"
-				const hasVars = rawget(value, "Variables") ~= nil
-				const hasProcess = rawget(value, "Process") ~= nil
-
-				if hasDetected or (hasKill and hasVars and hasProcess) then
-					AdonisFound = true
-					break
+				end
+			else
+				local ok, err = NAmanage.TeleportServiceCall("Teleport", { PlaceId, lp }, {
+					placeId = PlaceId;
+					placeName = game.Name;
+					action = "REJOINING";
+					detail = "Finding a server";
+				})
+				if not ok then
+					markTeleportFailed("Teleport error: "..tostring(err))
+					return
 				end
 			end
 		end
 
-		if not AdonisFound then
-			DoNotif("Adonis not found. Bypass skipped.",3,"Adonis Bypasser")
-			return
-		end
+		watchTeleportTimeout()
+		DoNotif("Rejoining...")
+	end,
+})
 
-		for _, value in getgc(true) do
+cmd.register({
+	name = "teleporttoplace",
+	aliases = { "toplace", "ttp", "gametp" },
+	description = "Teleports you using PlaceId",
+	usage = "teleporttoplace <id>",
+	requiresArguments = true,
+	callback = function(...)
+		args={...}
+		pId=tonumber(args[1])
+		local ok, err = NAmanage.TeleportServiceCall("Teleport", { pId, Services.Players and Services.Players.LocalPlayer }, {
+			placeId = pId;
+			action = "TELEPORTING TO PLACE";
+			detail = "Place ID "..tostring(pId);
+		})
+		if not ok then
+			DoNotif("Teleport error: "..tostring(err))
+		end
+	end,
+})
+
+--made by the_king.78
+cmd.register({
+	name = "adonisbypass",
+	aliases = { "bypassadonis", "badonis", "adonisb" },
+	description = "bypasses adonis admin detection",
+	usage = "adonisbypass (bypassadonis,badonis,adonisb)",
+	callback = function()
+		--[[local DebugFunc = getinfo or debug.getinfo
+		local IsDebug = false
+		local hooks = {}
+
+		local DetectedMeth, KillMeth
+
+		for index, value in getgc(true) do
 			if typeof(value) == "table" then
-				const detected = rawget(value, "Detected")
-				const kill = rawget(value, "Kill")
+				local detected = rawget(value, "Detected")
+				local kill = rawget(value, "Kill")
 
 				if typeof(detected) == "function" and not DetectedMeth then
 					DetectedMeth = detected
+
 					local hook
-					hook = hookfunction(DetectedMeth, function(methodName, methodFunc)
-						if methodName ~= "_" and IsDebug then
-							DoNotif("Adonis Detected\nMethod: "..methodName.."\nInfo: "..methodFunc,3,"Adonis Bypasser")
+					hook = hookfunction(DetectedMeth, function(methodName, methodFunc, methodInfo)
+						if methodName ~= "_" then
+							if IsDebug then
+								--DoNotif("Adonis Detected\nMethod: "..tostring(methodName).."\nInfo: "..tostring(methodFunc))
+							end
 						end
+
 						return true
 					end)
+
 					Insert(hooks, DetectedMeth)
-					DoNotif("Hooked Adonis 'Detected' method.",3,"Adonis Bypasser")
 				end
 
 				if rawget(value, "Variables") and rawget(value, "Process") and typeof(kill) == "function" and not KillMeth then
@@ -1835,28 +1921,111 @@ cmd.add({"adonisbypass","bypassadonis","badonis","adonisb"},{"adonisbypass (bypa
 					local hook
 					hook = hookfunction(KillMeth, function(killFunc)
 						if IsDebug then
-							DoNotif("Adonis tried to kill function: "..killFunc,3,"Adonis Bypasser")
+							--DoNotif("Adonis tried to detect: "..tostring(killFunc))
 						end
 					end)
+
 					Insert(hooks, KillMeth)
-					DoNotif("Hooked Adonis 'Kill' method.",3,"Adonis Bypasser")
 				end
 			end
 		end
 
-		if DetectedMeth and debugInfo then
-			local hook
-			hook = hookfunction(debugInfo, newcclosure(function(...)
-				const functionName = ...
-				if functionName == DetectedMeth then
-					-- warn("Adonis detection intercepted. Bypassed by the_king.78.",3,"Adonis Bypasser")
-					return coroutine.yield(coroutine.running())
+		local hook
+		hook = hookfunction(getrenv().debug.info, newcclosure(function(...)
+			local functionName, functionDetails = ...
+
+			if DetectedMeth and functionName == DetectedMeth then
+				if IsDebug or not IsDebug then
+					--DoNotif("Adonis was bypassed by the_king.78")
 				end
-				return hook(...)
-			end))
-		end
-	end)
-end)
+
+				return coroutine.yield(coroutine.running())
+			end
+
+			return hook(...)
+		end))]]
+		SpawnCall(function()
+			const getgc = getgc or debug.getgc
+			const hookfunction = hookfunction
+			const getrenv = getrenv
+			const debugInfo = (getrenv and getrenv().debug and getrenv().debug.info) or debug.info
+			const newcclosure = newcclosure or function(f) return f end
+
+			if not (getgc and hookfunction and getrenv and debugInfo) then
+				DoNotif("Required exploit functions not available. Skipping Adonis bypass.",3,"Adonis Bypasser")
+				return
+			end
+
+			const IsDebug = false
+			const hooks = {}
+			local DetectedMeth, KillMeth
+			local AdonisFound = false
+
+			for _, value in getgc(true) do
+				if typeof(value) == "table" then
+					const hasDetected = typeof(rawget(value, "Detected")) == "function"
+					const hasKill = typeof(rawget(value, "Kill")) == "function"
+					const hasVars = rawget(value, "Variables") ~= nil
+					const hasProcess = rawget(value, "Process") ~= nil
+
+					if hasDetected or (hasKill and hasVars and hasProcess) then
+						AdonisFound = true
+						break
+					end
+				end
+			end
+
+			if not AdonisFound then
+				DoNotif("Adonis not found. Bypass skipped.",3,"Adonis Bypasser")
+				return
+			end
+
+			for _, value in getgc(true) do
+				if typeof(value) == "table" then
+					const detected = rawget(value, "Detected")
+					const kill = rawget(value, "Kill")
+
+					if typeof(detected) == "function" and not DetectedMeth then
+						DetectedMeth = detected
+						local hook
+						hook = hookfunction(DetectedMeth, function(methodName, methodFunc)
+							if methodName ~= "_" and IsDebug then
+								DoNotif("Adonis Detected\nMethod: "..methodName.."\nInfo: "..methodFunc,3,"Adonis Bypasser")
+							end
+							return true
+						end)
+						Insert(hooks, DetectedMeth)
+						DoNotif("Hooked Adonis 'Detected' method.",3,"Adonis Bypasser")
+					end
+
+					if rawget(value, "Variables") and rawget(value, "Process") and typeof(kill) == "function" and not KillMeth then
+						KillMeth = kill
+						local hook
+						hook = hookfunction(KillMeth, function(killFunc)
+							if IsDebug then
+								DoNotif("Adonis tried to kill function: "..killFunc,3,"Adonis Bypasser")
+							end
+						end)
+						Insert(hooks, KillMeth)
+						DoNotif("Hooked Adonis 'Kill' method.",3,"Adonis Bypasser")
+					end
+				end
+			end
+
+			if DetectedMeth and debugInfo then
+				local hook
+				hook = hookfunction(debugInfo, newcclosure(function(...)
+					const functionName = ...
+					if functionName == DetectedMeth then
+						-- warn("Adonis detection intercepted. Bypassed by the_king.78.",3,"Adonis Bypasser")
+						return coroutine.yield(coroutine.running())
+					end
+					return hook(...)
+				end))
+			end
+		end)
+	end,
+})
 
 --[ LOCALPLAYER ]--
 NAmanage.AntiNilCharState = NAmanage.AntiNilCharState or {
@@ -2048,136 +2217,204 @@ function respawn()
 	end
 end
 
-cmd.add({"antinil","anticharnil","antinilchar","charantinil","keepchar"},{"antinil (anticharnil, antinilchar, charantinil, keepchar)","Prevents your character from being parented to nil"},function()
-	NAmanage.AntiNilChar_SetEnabled(true)
-end)
+cmd.register({
+	name = "antinil",
+	aliases = { "anticharnil", "antinilchar", "charantinil", "keepchar" },
+	description = "Prevents your character from being parented to nil",
+	usage = "antinil (anticharnil, antinilchar, charantinil, keepchar)",
+	callback = function()
+		NAmanage.AntiNilChar_SetEnabled(true)
+	end,
+})
 
-cmd.add({"unantinil","unanticharnil","unantinilchar","allowcharnil","unkeepchar"},{"unantinil (unanticharnil, unantinilchar, allowcharnil, unkeepchar)","Stops preventing your character from being parented to nil"},function()
-	NAmanage.AntiNilChar_SetEnabled(false)
-end)
+cmd.register({
+	name = "unantinil",
+	aliases = { "unanticharnil", "unantinilchar", "allowcharnil", "unkeepchar" },
+	description = "Stops preventing your character from being parented to nil",
+	usage = "unantinil (unanticharnil, unantinilchar, allowcharnil, unkeepchar)",
+	callback = function()
+		NAmanage.AntiNilChar_SetEnabled(false)
+	end,
+})
 
-cmd.add({"nilchar","nilcharacter","charnil","nchar"},{"nilchar (nilcharacter, charnil, nchar)","Parents your character to nil"},function()
-	NAmanage.NilChar_SetEnabled(true)
-end)
+cmd.register({
+	name = "nilchar",
+	aliases = { "nilcharacter", "charnil", "nchar" },
+	description = "Parents your character to nil",
+	usage = "nilchar (nilcharacter, charnil, nchar)",
+	callback = function()
+		NAmanage.NilChar_SetEnabled(true)
+	end,
+})
 
-cmd.add({"unnilchar","unnilcharacter","uncharnil","nonilchar","restorechar","bringchar"},{"unnilchar (unnilcharacter, uncharnil, nonilchar, restorechar, bringchar)","Restores your nil-parented character"},function()
-	NAmanage.NilChar_SetEnabled(false)
-end)
+cmd.register({
+	name = "unnilchar",
+	aliases = { "unnilcharacter", "uncharnil", "nonilchar", "restorechar", "bringchar" },
+	description = "Restores your nil-parented character",
+	usage = "unnilchar (unnilcharacter, uncharnil, nonilchar, restorechar, bringchar)",
+	callback = function()
+		NAmanage.NilChar_SetEnabled(false)
+	end,
+})
 
-cmd.add({"accountage","accage"},{"accountage <player> (accage)","Tells the account age of a player in the server"},function(...)
-	Username=(...)
+cmd.register({
+	name = "accountage",
+	aliases = { "accage" },
+	description = "Tells the account age of a player in the server",
+	usage = "accountage <player> (accage)",
+	requiresArguments = true,
+	callback = function(...)
+		Username=(...)
 
-	target=getPlr(Username)
-	for _, plr in next, target do
-		teller=plr.AccountAge
-		accountage="The account age of "..nameChecker(plr).." is "..teller
+		target=getPlr(Username)
+		for _, plr in next, target do
+			teller=plr.AccountAge
+			accountage="The account age of "..nameChecker(plr).." is "..teller
 
-		Wait();
+			Wait();
 
-		DoNotif(accountage)
-	end
-end,true)
+			DoNotif(accountage)
+		end
+	end,
+})
 
-cmd.add({"hitboxes"},{"hitboxes","shows all the hitboxes"},function()
-	NAmanage.EngineSettings.setAndSave("RenderSettings", "ShowBoundingBoxes", true, "Render Bounding Boxes")
-end)
+cmd.register({
+	name = "hitboxes",
+	description = "shows all the hitboxes",
+	callback = function()
+		NAmanage.EngineSettings.setAndSave("RenderSettings", "ShowBoundingBoxes", true, "Render Bounding Boxes")
+	end,
+})
 
-cmd.add({"unhitboxes"},{"unhitboxes","removes the hitboxes outline"},function()
-	NAmanage.EngineSettings.setAndSave("RenderSettings", "ShowBoundingBoxes", false, "Render Bounding Boxes")
-end)
+cmd.register({
+	name = "unhitboxes",
+	description = "removes the hitboxes outline",
+	callback = function()
+		NAmanage.EngineSettings.setAndSave("RenderSettings", "ShowBoundingBoxes", false, "Render Bounding Boxes")
+	end,
+})
 
-cmd.add({"vfly","vehiclefly"},{"vehiclefly (vfly)","be able to fly vehicles"},function(...)
-	const arg=(...) or nil
-	flyVariables.vFlySpeed=tonumber(arg) or flyVariables.vFlySpeed or 1
-	NAmanage.connectVFlyKey()
-	NAmanage.activateFlightModeFromCommand("vfly")
-	if not IsOnMobile then
-		Wait()
-		DebugNotif("Vehicle fly enabled. Press '"..string.upper(flyVariables.vToggleKey).."' to vfly/unvfly.")
-	end
-end,true)
+cmd.register({
+	name = "vfly",
+	aliases = { "vehiclefly" },
+	description = "be able to fly vehicles",
+	usage = "vehiclefly (vfly)",
+	requiresArguments = true,
+	callback = function(...)
+		const arg=(...) or nil
+		flyVariables.vFlySpeed=tonumber(arg) or flyVariables.vFlySpeed or 1
+		NAmanage.connectVFlyKey()
+		NAmanage.activateFlightModeFromCommand("vfly")
+		if not IsOnMobile then
+			Wait()
+			DebugNotif("Vehicle fly enabled. Press '"..string.upper(flyVariables.vToggleKey).."' to vfly/unvfly.")
+		end
+	end,
+})
 
-cmd.add({"unvfly","unvehiclefly"},{"unvfly","disable vehicle fly"},function()
-	NAmanage.deactivateMode("vfly")
-end)
+cmd.register({
+	name = "unvfly",
+	aliases = { "unvehiclefly" },
+	description = "disable vehicle fly",
+	callback = function()
+		NAmanage.deactivateMode("vfly")
+	end,
+})
 
-cmd.add({"equiptools","equipall"},{"equiptools","Equip all of your tools"},function()
-	const backpack=getBp()
-	if backpack then
-		for _,tool in backpack:GetChildren() do
-			if tool:IsA("Tool") then
-				tool.Parent=character
+cmd.register({
+	name = "equiptools",
+	aliases = { "equipall" },
+	description = "Equip all of your tools",
+	callback = function()
+		const backpack=getBp()
+		if backpack then
+			for _,tool in backpack:GetChildren() do
+				if tool:IsA("Tool") then
+					tool.Parent=character
+				end
 			end
 		end
-	end
-end)
+	end,
+})
 
-cmd.add({"usetools","uset"},{"usetools (uset)","Equips all tools, uses them, and unequips them"},function()
-	const backpack = getBp()
-	const character = Services.Players.LocalPlayer.Character
-	const equippedTools = {}
+cmd.register({
+	name = "usetools",
+	aliases = { "uset" },
+	description = "Equips all tools, uses them, and unequips them",
+	usage = "usetools (uset)",
+	callback = function()
+		const backpack = getBp()
+		const character = Services.Players.LocalPlayer.Character
+		const equippedTools = {}
 
-	if not backpack or not character then
-		DebugNotif("Could not find backpack or character.")
-		return
-	end
-
-	for _, tool in character:GetChildren() do
-		if tool:IsA("Tool") then
-			Insert(equippedTools, tool)
+		if not backpack or not character then
+			DebugNotif("Could not find backpack or character.")
+			return
 		end
-	end
 
-	for _, tool in backpack:GetChildren() do
-		if tool:IsA("Tool") and not Discover(equippedTools, tool) then
+		for _, tool in character:GetChildren() do
+			if tool:IsA("Tool") then
+				Insert(equippedTools, tool)
+			end
+		end
+
+		for _, tool in backpack:GetChildren() do
+			if tool:IsA("Tool") and not Discover(equippedTools, tool) then
+				tool.Parent = character
+			end
+		end
+
+		for _, tool in character:GetChildren() do
+			if tool:IsA("Tool") then
+				NACaller(function()
+					tool:Activate()
+				end)
+			end
+		end
+
+		Wait(1);
+
+		for _, tool in character:GetChildren() do
+			if tool:IsA("Tool") and not Discover(equippedTools, tool) then
+				tool.Parent = backpack
+			end
+		end
+
+		for _, tool in equippedTools do
 			tool.Parent = character
 		end
-	end
+	end,
+})
 
-	for _, tool in character:GetChildren() do
-		if tool:IsA("Tool") then
-			NACaller(function()
-				tool:Activate()
-			end)
+cmd.register({
+	name = "settweenspeed",
+	aliases = { "tweenspeed" },
+	description = "Set how long tween teleport commands take",
+	usage = "tweenspeed [seconds]",
+	callback = function(seconds)
+		if not seconds or seconds == "" then
+			const current = tonumber(NAStuff.tweenSpeed) or 1
+			DoNotif(("Current tween speed: %.2f seconds."):format(current))
+			return
 		end
-	end
-
-	Wait(1);
-
-	for _, tool in character:GetChildren() do
-		if tool:IsA("Tool") and not Discover(equippedTools, tool) then
-			tool.Parent = backpack
+		local value = tonumber(seconds)
+		if not value then
+			DoNotif("Please provide a numeric tween speed (seconds).")
+			return
 		end
-	end
-
-	for _, tool in equippedTools do
-		tool.Parent = character
-	end
-end)
-
-cmd.add({"settweenspeed","tweenspeed"},{"tweenspeed [seconds]","Set how long tween teleport commands take"},function(seconds)
-	if not seconds or seconds == "" then
-		const current = tonumber(NAStuff.tweenSpeed) or 1
-		DoNotif(("Current tween speed: %.2f seconds."):format(current))
-		return
-	end
-	local value = tonumber(seconds)
-	if not value then
-		DoNotif("Please provide a numeric tween speed (seconds).")
-		return
-	end
-	if value <= 0 then
-		DoNotif("Tween speed must be greater than zero.")
-		return
-	end
-	value = math.max(0.05, value)
-	NAStuff.tweenSpeed = value
-	NAmanage.NASettingsSet("tweenSpeed", value)
-	DoNotif(("Tween speed set to %.2f seconds."):format(value))
-	if not FileSupport then
-		DebugNotif("Tween speed will reset when Pedoblox closes (no file support detected)")
-	end
-end)
+		if value <= 0 then
+			DoNotif("Tween speed must be greater than zero.")
+			return
+		end
+		value = math.max(0.05, value)
+		NAStuff.tweenSpeed = value
+		NAmanage.NASettingsSet("tweenSpeed", value)
+		DoNotif(("Tween speed set to %.2f seconds."):format(value))
+		if not FileSupport then
+			DebugNotif("Tween speed will reset when Pedoblox closes (no file support detected)")
+		end
+	end,
+})
 
 NAmanage.verticalSelfTeleport=function(amount, direction)
 	local studs = tonumber(amount)
@@ -2200,62 +2437,81 @@ NAmanage.verticalSelfTeleport=function(amount, direction)
 	NAmanage.UG_pivotModel(character, baseCF + Vector3.new(0, studs * direction, 0))
 end
 
-cmd.add({"tpup","up"},{"tpup <studs>","Teleports you up by the given amount of studs"},function(amount)
-	NAmanage.verticalSelfTeleport(amount, 1)
-end)
+cmd.register({
+	name = "tpup",
+	aliases = { "up" },
+	description = "Teleports you up by the given amount of studs",
+	usage = "tpup <studs>",
+	callback = function(amount)
+		NAmanage.verticalSelfTeleport(amount, 1)
+	end,
+})
 
-cmd.add({"tpdown","down"},{"tpdown <studs>","Teleports you down by the given amount of studs"},function(amount)
-	NAmanage.verticalSelfTeleport(amount, -1)
-end)
+cmd.register({
+	name = "tpdown",
+	aliases = { "down" },
+	description = "Teleports you down by the given amount of studs",
+	usage = "tpdown <studs>",
+	callback = function(amount)
+		NAmanage.verticalSelfTeleport(amount, -1)
+	end,
+})
 
-cmd.add({"tweento","tweengoto","tgoto"},{"tweengoto <player|npc:filter>","Teleportation method that bypasses some anticheats"},function(name)
-	const char = getChar()
-	for _,plr in getPlr(name) do
-		const tchar = NAmanage.PlayerArgChar(plr)
-		const targetPivot = NAmanage.PlayerArgPivot(plr)
-		if not (char and char.Parent and tchar and tchar.Parent and targetPivot) then
-			continue
-		end
-		const root = getRoot(char)
-		const startPivot = (root and NAmanage.UG_clientCFrame(root)) or char:GetPivot()
-		const duration = math.max(0.01, tonumber(NAmanage.resolveTweenDuration()) or 1)
-		const startTick = os.clock()
-		NAmanage.SetAttr(char, "NATweenToActive", true)
-		NAmanage.SetAttr(char, "NATweenToStartCF", startPivot)
-		NAmanage.SetAttr(char, "NATweenToTargetCF", targetPivot)
-		local hbConn
-		hbConn = Services.RunService.Heartbeat:Connect(function()
-			if not (char and char.Parent) then
-				NAmanage.SetAttr(char, "NATweenToActive", false)
-				NAmanage.SetAttr(char, "NATweenToCurrentCF", nil)
-				if hbConn then
-					hbConn:Disconnect()
-					hbConn = nil
-				end
-				return
+cmd.register({
+	name = "tweento",
+	aliases = { "tweengoto", "tgoto" },
+	description = "Teleportation method that bypasses some anticheats",
+	usage = "tweengoto <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(name)
+		const char = getChar()
+		for _,plr in getPlr(name) do
+			const tchar = NAmanage.PlayerArgChar(plr)
+			const targetPivot = NAmanage.PlayerArgPivot(plr)
+			if not (char and char.Parent and tchar and tchar.Parent and targetPivot) then
+				continue
 			end
-			const alpha = math.clamp((os.clock() - startTick) / duration, 0, 1)
-			local eased = alpha
-			local okEase, easedValue = pcall(function()
-				return __lt.cm("TweenService", "GetValue", alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			const root = getRoot(char)
+			const startPivot = (root and NAmanage.UG_clientCFrame(root)) or char:GetPivot()
+			const duration = math.max(0.01, tonumber(NAmanage.resolveTweenDuration()) or 1)
+			const startTick = os.clock()
+			NAmanage.SetAttr(char, "NATweenToActive", true)
+			NAmanage.SetAttr(char, "NATweenToStartCF", startPivot)
+			NAmanage.SetAttr(char, "NATweenToTargetCF", targetPivot)
+			local hbConn
+			hbConn = Services.RunService.Heartbeat:Connect(function()
+				if not (char and char.Parent) then
+					NAmanage.SetAttr(char, "NATweenToActive", false)
+					NAmanage.SetAttr(char, "NATweenToCurrentCF", nil)
+					if hbConn then
+						hbConn:Disconnect()
+						hbConn = nil
+					end
+					return
+				end
+				const alpha = math.clamp((os.clock() - startTick) / duration, 0, 1)
+				local eased = alpha
+				local okEase, easedValue = pcall(function()
+					return __lt.cm("TweenService", "GetValue", alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+				end)
+				if okEase and type(easedValue) == "number" then
+					eased = easedValue
+				end
+				const currentCF = startPivot:Lerp(targetPivot, eased)
+				NAmanage.SetAttr(char, "NATweenToCurrentCF", currentCF)
+				NAmanage.UG_pivotModel(char, currentCF)
+				if alpha >= 1 then
+					NAmanage.SetAttr(char, "NATweenToCurrentCF", nil)
+					NAmanage.SetAttr(char, "NATweenToActive", false)
+					if hbConn then
+						hbConn:Disconnect()
+						hbConn = nil
+					end
+				end
 			end)
-			if okEase and type(easedValue) == "number" then
-				eased = easedValue
-			end
-			const currentCF = startPivot:Lerp(targetPivot, eased)
-			NAmanage.SetAttr(char, "NATweenToCurrentCF", currentCF)
-			NAmanage.UG_pivotModel(char, currentCF)
-			if alpha >= 1 then
-				NAmanage.SetAttr(char, "NATweenToCurrentCF", nil)
-				NAmanage.SetAttr(char, "NATweenToActive", false)
-				if hbConn then
-					hbConn:Disconnect()
-					hbConn = nil
-				end
-			end
-		end)
-	end
-end,true)
+		end
+	end,
+})
 
 
 NAStuff.reachOrigSize = NAStuff.reachOrigSize or "NAReachOriginalSize"
@@ -2269,125 +2525,144 @@ NAmanage.cacheReachOrig=function(part)
 	end
 end
 
-cmd.add({"reach", "swordreach"}, {"reach [number] [part] (swordreach)", "Extends sword reach in one direction"}, function(reachsize, ...)
-	reachsize = tonumber(reachsize) or 15
+cmd.register({
+	name = "reach",
+	aliases = { "swordreach" },
+	description = "Extends sword reach in one direction",
+	usage = "reach [number] [part] (swordreach)",
+	requiresArguments = true,
+	callback = function(reachsize, ...)
+		reachsize = tonumber(reachsize) or 15
 
-	const char = getChar()
-	const bp = getBp()
-	const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
-	if not Tool then return end
+		const char = getChar()
+		const bp = getBp()
+		const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
+		if not Tool then return end
 
-	const partSet = {}
-	for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
-		partSet[p.Name] = true
-	end
+		const partSet = {}
+		for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
+			partSet[p.Name] = true
+		end
 
-	const btns = {}
-	for partName in partSet do
-		Insert(btns, {
-			Text = partName,
-			Callback = function()
-				const toolPart = Tool:FindFirstChild(partName, true)
-				if not toolPart then return end
+		const btns = {}
+		for partName in partSet do
+			Insert(btns, {
+				Text = partName,
+				Callback = function()
+					const toolPart = Tool:FindFirstChild(partName, true)
+					if not toolPart then return end
 
-				NAmanage.cacheReachOrig(toolPart)
+					NAmanage.cacheReachOrig(toolPart)
 
-				if toolPart:FindFirstChild("FunTIMES") then
-					toolPart.FunTIMES:Destroy()
+					if toolPart:FindFirstChild("FunTIMES") then
+						toolPart.FunTIMES:Destroy()
+					end
+
+					const sb = InstanceNew("SelectionBox")
+					sb.Adornee = toolPart
+					sb.Name = "FunTIMES"
+					sb.LineThickness = 0.01
+					sb.Color3 = Color3.fromRGB(255, 0, 0)
+					sb.Transparency = 0.7
+					sb.Parent = toolPart
+
+					toolPart.Massless = true
+					toolPart.Size = Vector3.new(toolPart.Size.X, toolPart.Size.Y, reachsize)
 				end
+			})
+		end
 
-				const sb = InstanceNew("SelectionBox")
-				sb.Adornee = toolPart
-				sb.Name = "FunTIMES"
-				sb.LineThickness = 0.01
-				sb.Color3 = Color3.fromRGB(255, 0, 0)
-				sb.Transparency = 0.7
-				sb.Parent = toolPart
+		NAmanage.RunPicker({
+			Title = "Reach Menu",
+			Description = "Choose part to extend reach",
+			Buttons = btns
+		}, Concat({...}, " "))
+	end,
+})
 
-				toolPart.Massless = true
-				toolPart.Size = Vector3.new(toolPart.Size.X, toolPart.Size.Y, reachsize)
-			end
-		})
-	end
+cmd.register({
+	name = "boxreach",
+	description = "Creates a box-shaped hitbox around your tool",
+	usage = "boxreach [number] [part]",
+	requiresArguments = true,
+	callback = function(reachsize, ...)
+		reachsize = tonumber(reachsize) or 15
 
-	NAmanage.RunPicker({
-		Title = "Reach Menu",
-		Description = "Choose part to extend reach",
-		Buttons = btns
-	}, Concat({...}, " "))
-end, true)
+		const char = getChar()
+		const bp = getBp()
+		const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
+		if not Tool then return end
 
-cmd.add({"boxreach"}, {"boxreach [number] [part]", "Creates a box-shaped hitbox around your tool"}, function(reachsize, ...)
-	reachsize = tonumber(reachsize) or 15
+		const partSet = {}
+		for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
+			partSet[p.Name] = true
+		end
 
-	const char = getChar()
-	const bp = getBp()
-	const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
-	if not Tool then return end
+		const btns = {}
+		for partName in partSet do
+			Insert(btns, {
+				Text = partName,
+				Callback = function()
+					const toolPart = Tool:FindFirstChild(partName, true)
+					if not toolPart then return end
 
-	const partSet = {}
-	for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
-		partSet[p.Name] = true
-	end
+					NAmanage.cacheReachOrig(toolPart)
 
-	const btns = {}
-	for partName in partSet do
-		Insert(btns, {
-			Text = partName,
-			Callback = function()
-				const toolPart = Tool:FindFirstChild(partName, true)
-				if not toolPart then return end
+					if toolPart:FindFirstChild("FunTIMES") then
+						toolPart.FunTIMES:Destroy()
+					end
 
-				NAmanage.cacheReachOrig(toolPart)
+					const sb = InstanceNew("SelectionBox")
+					sb.Adornee = toolPart
+					sb.Name = "FunTIMES"
+					sb.LineThickness = 0.01
+					sb.Color3 = Color3.fromRGB(0, 0, 255)
+					sb.Transparency = 0.7
+					sb.Parent = toolPart
 
-				if toolPart:FindFirstChild("FunTIMES") then
-					toolPart.FunTIMES:Destroy()
+					toolPart.Massless = true
+					toolPart.Size = Vector3.new(reachsize, reachsize, reachsize)
 				end
+			})
+		end
 
-				const sb = InstanceNew("SelectionBox")
-				sb.Adornee = toolPart
-				sb.Name = "FunTIMES"
-				sb.LineThickness = 0.01
-				sb.Color3 = Color3.fromRGB(0, 0, 255)
-				sb.Transparency = 0.7
-				sb.Parent = toolPart
+		NAmanage.RunPicker({
+			Title = "Box Reach Menu",
+			Description = "Choose part to extend box reach",
+			Buttons = btns
+		}, Concat({...}, " "))
+	end,
+})
 
-				toolPart.Massless = true
-				toolPart.Size = Vector3.new(reachsize, reachsize, reachsize)
+cmd.register({
+	name = "resetreach",
+	aliases = { "normalreach", "unreach" },
+	description = "Resets tool to normal size",
+	usage = "resetreach (normalreach, unreach)",
+	callback = function()
+		const char = getChar()
+		const bp = getBp()
+		const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
+		if not Tool then return end
+
+		for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
+			const originalSize = NAmanage.GetAttr(p, NAStuff.reachOrigSize)
+			if typeof(originalSize) == "Vector3" then
+				p.Size = originalSize
+				NAmanage.SetAttr(p, NAStuff.reachOrigSize, nil)
+			else
+				const legacySize = p:FindFirstChild("OGSize3")
+				if legacySize and legacySize:IsA("Vector3Value") then
+					p.Size = legacySize.Value
+					legacySize:Destroy()
+				end
 			end
-		})
-	end
-
-	NAmanage.RunPicker({
-		Title = "Box Reach Menu",
-		Description = "Choose part to extend box reach",
-		Buttons = btns
-	}, Concat({...}, " "))
-end, true)
-
-cmd.add({"resetreach", "normalreach", "unreach"}, {"resetreach (normalreach, unreach)", "Resets tool to normal size"}, function()
-	const char = getChar()
-	const bp = getBp()
-	const Tool = char and char:FindFirstChildOfClass("Tool") or bp and bp:FindFirstChildOfClass("Tool")
-	if not Tool then return end
-
-	for _, p in NAmanage.QueryDescendants(Tool, "BasePart") do
-		const originalSize = NAmanage.GetAttr(p, NAStuff.reachOrigSize)
-		if typeof(originalSize) == "Vector3" then
-			p.Size = originalSize
-			NAmanage.SetAttr(p, NAStuff.reachOrigSize, nil)
-		else
-			const legacySize = p:FindFirstChild("OGSize3")
-			if legacySize and legacySize:IsA("Vector3Value") then
-				p.Size = legacySize.Value
-				legacySize:Destroy()
+			if p:FindFirstChild("FunTIMES") then
+				p.FunTIMES:Destroy()
 			end
 		end
-		if p:FindFirstChild("FunTIMES") then
-			p.FunTIMES:Destroy()
-		end
-	end
-end)
+	end,
+})
 
 NAmanage.GetWorldRoot = NAmanage.GetWorldRoot or function(inst)
 	if typeof(inst) ~= "Instance" then
@@ -2441,167 +2716,178 @@ end
 NAStuff.auraConn = NAStuff.auraConn or nil
 NAStuff.auraViz = NAStuff.auraViz or nil
 
-cmd.add({"aura"},{"aura [distance]","Continuously damages all nearby humanoid targets with equipped tool"},function(dist)
-	dist=tonumber(dist) or 20
-	if not firetouchinterest then return DoNotif("firetouchinterest unsupported",2) end
-	if NAStuff.auraConn then NAStuff.auraConn:Disconnect() NAStuff.auraConn=nil end
-	NAlib.disconnect("aura_loop")
-	if NAStuff.auraViz then NAStuff.auraViz:Destroy() NAStuff.auraViz=nil end
-	NAStuff.auraViz=NAmanage.MakeAuraVisualizer("NA_AuraRadius",Color3.fromRGB(255,0,0),dist)
+cmd.register({
+	name = "aura",
+	description = "Continuously damages all nearby humanoid targets with equipped tool",
+	usage = "aura [distance]",
+	requiresArguments = true,
+	callback = function(dist)
+		dist=tonumber(dist) or 20
+		if not firetouchinterest then return DoNotif("firetouchinterest unsupported",2) end
+		if NAStuff.auraConn then NAStuff.auraConn:Disconnect() NAStuff.auraConn=nil end
+		NAlib.disconnect("aura_loop")
+		if NAStuff.auraViz then NAStuff.auraViz:Destroy() NAStuff.auraViz=nil end
+		NAStuff.auraViz=NAmanage.MakeAuraVisualizer("NA_AuraRadius",Color3.fromRGB(255,0,0),dist)
 
-	const rawWorkspace=__lt.gs("Workspace")
-	const overlap=OverlapParams.new()
-	overlap.FilterType=Enum.RaycastFilterType.Exclude
-	overlap.MaxParts=0
-	pcall(function()
-		overlap.RespectCanCollide=false
-	end)
-
-	const state={
-		pending={},
-		acc=1,
-		interval=0.08,
-		lastQueryParts=0,
-		lastTargets=0,
-		lastTouches=0,
-	}
-	NAStuff.auraState=state
-
-	const function getDamagePart()
-		const character=getChar()
-		if not character then return end
-		const tool=character:FindFirstChildWhichIsA("Tool")
-		if not tool then return end
-		for _,desc in NAmanage.QueryDescendants(tool,"TouchTransmitter") do
-			const parent=desc.Parent
-			if parent and parent:IsA("BasePart") then
-				return parent
-			end
-		end
-		const handle=tool:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			return handle
-		end
-		return tool:FindFirstChildWhichIsA("BasePart")
-	end
-
-	const function releaseTouches()
-		for i=1,#state.pending do
-			const pair=state.pending[i]
-			const damagePart=pair[1]
-			const targetPart=pair[2]
-			const world=pair[3]
-			if NAmanage.GetWorldRoot(damagePart)==world and NAmanage.GetWorldRoot(targetPart)==world then
-				NAmanage.SafeFireTouchInterest(damagePart,targetPart,1)
-			end
-			state.pending[i]=nil
-		end
-	end
-
-	const function resolveHumanoidModel(part)
-		local current=part and part.Parent
-		while current and current~=rawWorkspace do
-			if current:IsA("Model") then
-				const humanoid=current:FindFirstChildOfClass("Humanoid")
-				if humanoid then
-					return current,humanoid
-				end
-			end
-			current=current.Parent
-		end
-		return nil,nil
-	end
-
-	NAStuff.auraConn=NAlib.reconnect("aura_loop",Services.RunService.Heartbeat:Connect(function(dt)
-		if NAStuff.auraState~=state then return end
-		releaseTouches()
-		state.acc += tonumber(dt) or 0
-
-		const character=getChar()
-		const root=getRoot(character)
-		if root and ((not NAStuff.auraViz) or (not NAStuff.auraViz.Parent) or NAStuff.auraViz.Adornee~=root) then
-			if NAStuff.auraViz then NAStuff.auraViz:Destroy() end
-			NAStuff.auraViz=NAmanage.MakeAuraVisualizer("NA_AuraRadius",Color3.fromRGB(255,0,0),dist)
-		end
-		if not root or not character or state.acc<state.interval then return end
-		state.acc=0
-
-		const damagePart=getDamagePart()
-		if not damagePart then
-			state.lastQueryParts=0
-			state.lastTargets=0
-			state.lastTouches=0
-			return
-		end
+		const rawWorkspace=__lt.gs("Workspace")
+		const overlap=OverlapParams.new()
+		overlap.FilterType=Enum.RaycastFilterType.Exclude
+		overlap.MaxParts=0
 		pcall(function()
-			if damagePart.CanTouch==false then damagePart.CanTouch=true end
+			overlap.RespectCanCollide=false
 		end)
 
-		overlap.FilterDescendantsInstances={character}
-		local ok,parts=pcall(function()
-			return Services.Workspace:GetPartBoundsInRadius(root.Position,dist,overlap)
-		end)
-		if not ok or type(parts)~="table" then
-			state.lastQueryParts=0
-			state.lastTargets=0
-			state.lastTouches=0
-			return
+		const state={
+			pending={},
+			acc=1,
+			interval=0.08,
+			lastQueryParts=0,
+			lastTargets=0,
+			lastTouches=0,
+		}
+		NAStuff.auraState=state
+
+		const function getDamagePart()
+			const character=getChar()
+			if not character then return end
+			const tool=character:FindFirstChildWhichIsA("Tool")
+			if not tool then return end
+			for _,desc in NAmanage.QueryDescendants(tool,"TouchTransmitter") do
+				const parent=desc.Parent
+				if parent and parent:IsA("BasePart") then
+					return parent
+				end
+			end
+			const handle=tool:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				return handle
+			end
+			return tool:FindFirstChildWhichIsA("BasePart")
 		end
 
-		const targets={}
-		local targetCount=0
-		for i=1,#parts do
-			const part=parts[i]
-			if part and part:IsA("BasePart") and part.Parent then
-				const model,humanoid=resolveHumanoidModel(part)
-				if model and model~=character and humanoid and humanoid.Health>0 and not targets[model] then
-					targets[model]=true
-					targetCount += 1
+		const function releaseTouches()
+			for i=1,#state.pending do
+				const pair=state.pending[i]
+				const damagePart=pair[1]
+				const targetPart=pair[2]
+				const world=pair[3]
+				if NAmanage.GetWorldRoot(damagePart)==world and NAmanage.GetWorldRoot(targetPart)==world then
+					NAmanage.SafeFireTouchInterest(damagePart,targetPart,1)
 				end
+				state.pending[i]=nil
 			end
 		end
 
-		const touchWorld=NAmanage.GetWorldRoot(damagePart)
-		local touchCount=0
-		if touchWorld then
-			for model in targets do
-				if model.Parent then
-					const humanoid=model:FindFirstChildOfClass("Humanoid")
-					if humanoid and humanoid.Health>0 then
-						for _,targetPart in model:GetChildren() do
-							if targetPart:IsA("BasePart") and NAmanage.GetWorldRoot(targetPart)==touchWorld then
-								if NAmanage.SafeFireTouchInterest(damagePart,targetPart,0) then
-									Insert(state.pending,{damagePart,targetPart,touchWorld})
-									touchCount += 1
+		const function resolveHumanoidModel(part)
+			local current=part and part.Parent
+			while current and current~=rawWorkspace do
+				if current:IsA("Model") then
+					const humanoid=current:FindFirstChildOfClass("Humanoid")
+					if humanoid then
+						return current,humanoid
+					end
+				end
+				current=current.Parent
+			end
+			return nil,nil
+		end
+
+		NAStuff.auraConn=NAlib.reconnect("aura_loop",Services.RunService.Heartbeat:Connect(function(dt)
+			if NAStuff.auraState~=state then return end
+			releaseTouches()
+			state.acc += tonumber(dt) or 0
+
+			const character=getChar()
+			const root=getRoot(character)
+			if root and ((not NAStuff.auraViz) or (not NAStuff.auraViz.Parent) or NAStuff.auraViz.Adornee~=root) then
+				if NAStuff.auraViz then NAStuff.auraViz:Destroy() end
+				NAStuff.auraViz=NAmanage.MakeAuraVisualizer("NA_AuraRadius",Color3.fromRGB(255,0,0),dist)
+			end
+			if not root or not character or state.acc<state.interval then return end
+			state.acc=0
+
+			const damagePart=getDamagePart()
+			if not damagePart then
+				state.lastQueryParts=0
+				state.lastTargets=0
+				state.lastTouches=0
+				return
+			end
+			pcall(function()
+				if damagePart.CanTouch==false then damagePart.CanTouch=true end
+			end)
+
+			overlap.FilterDescendantsInstances={character}
+			local ok,parts=pcall(function()
+				return Services.Workspace:GetPartBoundsInRadius(root.Position,dist,overlap)
+			end)
+			if not ok or type(parts)~="table" then
+				state.lastQueryParts=0
+				state.lastTargets=0
+				state.lastTouches=0
+				return
+			end
+
+			const targets={}
+			local targetCount=0
+			for i=1,#parts do
+				const part=parts[i]
+				if part and part:IsA("BasePart") and part.Parent then
+					const model,humanoid=resolveHumanoidModel(part)
+					if model and model~=character and humanoid and humanoid.Health>0 and not targets[model] then
+						targets[model]=true
+						targetCount += 1
+					end
+				end
+			end
+
+			const touchWorld=NAmanage.GetWorldRoot(damagePart)
+			local touchCount=0
+			if touchWorld then
+				for model in targets do
+					if model.Parent then
+						const humanoid=model:FindFirstChildOfClass("Humanoid")
+						if humanoid and humanoid.Health>0 then
+							for _,targetPart in model:GetChildren() do
+								if targetPart:IsA("BasePart") and NAmanage.GetWorldRoot(targetPart)==touchWorld then
+									if NAmanage.SafeFireTouchInterest(damagePart,targetPart,0) then
+										Insert(state.pending,{damagePart,targetPart,touchWorld})
+										touchCount += 1
+									end
 								end
 							end
 						end
 					end
 				end
 			end
-		end
-		state.lastQueryParts=#parts
-		state.lastTargets=targetCount
-		state.lastTouches=touchCount
-	end))
-	DebugNotif("Aura enabled at "..dist,1.2)
-end,true)
+			state.lastQueryParts=#parts
+			state.lastTargets=targetCount
+			state.lastTouches=touchCount
+		end))
+		DebugNotif("Aura enabled at "..dist,1.2)
+	end,
+})
 
-cmd.add({"unaura"},{"unaura","Stops aura loop and removes visualizer"},function()
-	const state=NAStuff.auraState
-	if state and type(state.pending)=="table" then
-		for _,pair in state.pending do
-			if NAmanage.GetWorldRoot(pair[1])==pair[3] and NAmanage.GetWorldRoot(pair[2])==pair[3] then
-				NAmanage.SafeFireTouchInterest(pair[1],pair[2],1)
+cmd.register({
+	name = "unaura",
+	description = "Stops aura loop and removes visualizer",
+	requiresArguments = true,
+	callback = function()
+		const state=NAStuff.auraState
+		if state and type(state.pending)=="table" then
+			for _,pair in state.pending do
+				if NAmanage.GetWorldRoot(pair[1])==pair[3] and NAmanage.GetWorldRoot(pair[2])==pair[3] then
+					NAmanage.SafeFireTouchInterest(pair[1],pair[2],1)
+				end
 			end
 		end
-	end
-	NAStuff.auraState=nil
-	if NAStuff.auraConn then NAStuff.auraConn:Disconnect() NAStuff.auraConn=nil end
-	NAlib.disconnect("aura_loop")
-	if NAStuff.auraViz then NAStuff.auraViz:Destroy() NAStuff.auraViz=nil end
-	DebugNotif("Aura disabled",1.2)
-end,true)
+		NAStuff.auraState=nil
+		if NAStuff.auraConn then NAStuff.auraConn:Disconnect() NAStuff.auraConn=nil end
+		NAlib.disconnect("aura_loop")
+		if NAStuff.auraViz then NAStuff.auraViz:Destroy() NAStuff.auraViz=nil end
+		DebugNotif("Aura disabled",1.2)
+	end,
+})
 
 NAStuff.npcauraConn = NAStuff.npcauraConn or nil
 NAStuff.npcauraViz = NAStuff.npcauraViz or nil
@@ -2628,682 +2914,745 @@ NAmanage.StopNPCAura = function()
 	end
 end
 
-cmd.add({"npcaura"},{"npcaura [distance]","Continuously damages nearby NPCs with equipped tool"},function(dist)
-	const RawWorkspace = __lt.gs("Workspace")
-	dist = tonumber(dist) or 20
-	if not firetouchinterest then return DoNotif("firetouchinterest unsupported",2) end
-	NAmanage.StopNPCAura()
-	NAStuff.npcauraViz = NAmanage.MakeAuraVisualizer("NA_NPCAuraRadius", Color3.fromRGB(255,85,0), dist)
+cmd.register({
+	name = "npcaura",
+	description = "Continuously damages nearby NPCs with equipped tool",
+	usage = "npcaura [distance]",
+	requiresArguments = true,
+	callback = function(dist)
+		const RawWorkspace = __lt.gs("Workspace")
+		dist = tonumber(dist) or 20
+		if not firetouchinterest then return DoNotif("firetouchinterest unsupported",2) end
+		NAmanage.StopNPCAura()
+		NAStuff.npcauraViz = NAmanage.MakeAuraVisualizer("NA_NPCAuraRadius", Color3.fromRGB(255,85,0), dist)
 
-	const state = {
-		targets = {},
-		pending = {},
-		cursor = 1,
-		scanAcc = 1,
-		hitAcc = 0,
-		scanInterval = 0.35,
-		hitInterval = 0.08,
-		maxTargetsPerHit = 3,
-	}
-	NAStuff.npcauraState = state
+		const state = {
+			targets = {},
+			pending = {},
+			cursor = 1,
+			scanAcc = 1,
+			hitAcc = 0,
+			scanInterval = 0.35,
+			hitInterval = 0.08,
+			maxTargetsPerHit = 3,
+		}
+		NAStuff.npcauraState = state
 
-	const overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Exclude
-	overlap.MaxParts = 384
+		const overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Exclude
+		overlap.MaxParts = 384
 
-	const function getDamagePart()
-		const character = getChar()
-		if not character then return end
-		const tool = character:FindFirstChildWhichIsA("Tool")
-		if not tool then return end
-		for _, transmitter in NAmanage.QueryDescendants(tool, "TouchTransmitter") do
-			const parent = transmitter.Parent
-			if parent and parent:IsA("BasePart") then
-				return parent
+		const function getDamagePart()
+			const character = getChar()
+			if not character then return end
+			const tool = character:FindFirstChildWhichIsA("Tool")
+			if not tool then return end
+			for _, transmitter in NAmanage.QueryDescendants(tool, "TouchTransmitter") do
+				const parent = transmitter.Parent
+				if parent and parent:IsA("BasePart") then
+					return parent
+				end
 			end
+			const handle = tool:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				return handle
+			end
+			return tool:FindFirstChildWhichIsA("BasePart")
 		end
-		const handle = tool:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			return handle
-		end
-		return tool:FindFirstChildWhichIsA("BasePart")
-	end
 
-	const function getTargetPart(model)
-		local part = getRoot(model)
-		if not part then
+		const function getTargetPart(model)
+			local part = getRoot(model)
+			if not part then
+				const humanoid = getPlrHum(model)
+				part = humanoid and humanoid.RootPart or nil
+			end
+			if not part then
+				part = model:FindFirstChildWhichIsA("BasePart", true)
+			end
+			return part
+		end
+
+		const function addTarget(out, seen, model, root)
+			if not (model and model:IsA("Model") and model.Parent and not seen[model]) then
+				return
+			end
+			seen[model] = true
+			if not CheckIfNPC(model) then
+				return
+			end
 			const humanoid = getPlrHum(model)
-			part = humanoid and humanoid.RootPart or nil
-		end
-		if not part then
-			part = model:FindFirstChildWhichIsA("BasePart", true)
-		end
-		return part
-	end
-
-	const function addTarget(out, seen, model, root)
-		if not (model and model:IsA("Model") and model.Parent and not seen[model]) then
-			return
-		end
-		seen[model] = true
-		if not CheckIfNPC(model) then
-			return
-		end
-		const humanoid = getPlrHum(model)
-		const part = getTargetPart(model)
-		if not (humanoid and humanoid.Health > 0 and part and part.Parent) then
-			return
-		end
-		if (part.Position - root.Position).Magnitude > dist then
-			return
-		end
-		Insert(out, model)
-	end
-
-	const function refreshTargets(root)
-		const out = {}
-		const seen = {}
-		overlap.FilterDescendantsInstances = { getChar() }
-		local ok, parts = pcall(function()
-			return Services.Workspace:GetPartBoundsInRadius(root.Position, dist, overlap)
-		end)
-		if ok and type(parts) == "table" then
-			for _, part in parts do
-				local current = part.Parent
-				while current and current ~= RawWorkspace do
-					if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") then
-						addTarget(out, seen, current, root)
-						break
-					end
-					current = current.Parent
-				end
+			const part = getTargetPart(model)
+			if not (humanoid and humanoid.Health > 0 and part and part.Parent) then
+				return
 			end
-		end
-		if #out == 0 then
-			for _, npc in getPlr("npc") do
-				addTarget(out, seen, npc, root)
+			if (part.Position - root.Position).Magnitude > dist then
+				return
 			end
+			Insert(out, model)
 		end
-		state.targets = out
-		if state.cursor > #out then
-			state.cursor = 1
-		end
-	end
 
-	const function releaseTouches()
-		for _, pair in state.pending do
-			if pair[1] and pair[1].Parent and pair[2] and pair[2].Parent then
-				pcall(firetouchinterest, pair[1], pair[2], 1)
-			end
-		end
-		table.clear(state.pending)
-	end
-
-	const function beginTouch(damagePart, targetPart)
-		if not (damagePart and damagePart.Parent and targetPart and targetPart.Parent) then
-			return false
-		end
-		local touchOk, canTouch = pcall(function()
-			return targetPart.CanTouch
-		end)
-		if touchOk and canTouch == false then return false end
-		pcall(function()
-			if damagePart.CanTouch == false then damagePart.CanTouch = true end
-		end)
-		const ok = pcall(firetouchinterest, damagePart, targetPart, 0)
-		if ok then
-			Insert(state.pending, { damagePart, targetPart })
-		end
-		return ok
-	end
-
-	NAStuff.npcauraConn = NAlib.reconnect("npcaura_loop", Services.RunService.Heartbeat:Connect(function(dt)
-		if NAStuff.npcauraState ~= state then return end
-		releaseTouches()
-		state.scanAcc += tonumber(dt) or 0
-		state.hitAcc += tonumber(dt) or 0
-
-		const root = getRoot(getChar())
-		if root and ((not NAStuff.npcauraViz) or (not NAStuff.npcauraViz.Parent) or NAStuff.npcauraViz.Adornee ~= root) then
-			if NAStuff.npcauraViz then NAStuff.npcauraViz:Destroy() end
-			NAStuff.npcauraViz = NAmanage.MakeAuraVisualizer("NA_NPCAuraRadius", Color3.fromRGB(255,85,0), dist)
-		end
-		if not root then return end
-
-		if state.scanAcc >= state.scanInterval then
-			state.scanAcc = 0
-			refreshTargets(root)
-		end
-		if state.hitAcc < state.hitInterval then return end
-		state.hitAcc = 0
-
-		const damagePart = getDamagePart()
-		if not damagePart or #state.targets == 0 then return end
-
-		local processed = 0
-		local checked = 0
-		while processed < state.maxTargetsPerHit and checked < #state.targets do
-			if state.cursor > #state.targets then state.cursor = 1 end
-			const npc = state.targets[state.cursor]
-			state.cursor += 1
-			checked += 1
-			if npc and npc.Parent then
-				const humanoid = getPlrHum(npc)
-				const targetPart = getTargetPart(npc)
-				if humanoid and humanoid.Health > 0 and targetPart and targetPart.Parent and (targetPart.Position - root.Position).Magnitude <= dist then
-					if beginTouch(damagePart, targetPart) then
-						processed += 1
+		const function refreshTargets(root)
+			const out = {}
+			const seen = {}
+			overlap.FilterDescendantsInstances = { getChar() }
+			local ok, parts = pcall(function()
+				return Services.Workspace:GetPartBoundsInRadius(root.Position, dist, overlap)
+			end)
+			if ok and type(parts) == "table" then
+				for _, part in parts do
+					local current = part.Parent
+					while current and current ~= RawWorkspace do
+						if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") then
+							addTarget(out, seen, current, root)
+							break
+						end
+						current = current.Parent
 					end
 				end
 			end
-		end
-	end))
-	DebugNotif("NPCAura enabled at "..dist,1.2)
-end,true)
-
-cmd.add({"unnpcaura"},{"unnpcaura","Stops NPC aura loop and removes visualizer"},function()
-	NAmanage.StopNPCAura()
-	DebugNotif("NPCAura disabled",1.2)
-end,true)
-
-cmd.add({"antivoid"},{"antivoid","Prevents you from falling into the void by launching you upwards"},function()
-	NAlib.disconnect("antivoid")
-
-	NAlib.connect("antivoid", Services.RunService.RenderStepped:Connect(function()
-		const character = getChar()
-		const root = character and getRoot(character)
-		if root and root.Position.Y <= OrgDestroyHeight + 25 then
-			root.Velocity = Vector3.new(root.Velocity.X, root.Velocity.Y + 250, root.Velocity.Z)
-		end
-	end))
-
-	DebugNotif("AntiVoid Enabled", 3)
-end)
-
-cmd.add({"unantivoid"},{"unantivoid","Disables antivoid"},function()
-	NAlib.disconnect("antivoid")
-	DebugNotif("AntiVoid Disabled", 3)
-end)
-
-cmd.add({"nofall","nofalldamage","antifall","nofalldmg"},{"nofall [limit] [slow]","Prevents fall damage by slowing falls and cancelling landing velocity (STILL IN BETA)"},function(limitArg, slowArg)
-	local lim = tonumber(limitArg) or 70
-	local slow = tonumber(slowArg) or 20
-
-	lim = math.clamp(lim, 10, 500)
-	slow = math.clamp(slow, 4, 80)
-
-	NAlib.disconnect("nofall")
-	NAlib.disconnect("nofall_char")
-
-	const rp = RaycastParams.new()
-	rp.FilterType = Enum.RaycastFilterType.Exclude
-	rp.IgnoreWater = true
-
-	const st = {
-		lim = lim,
-		slow = slow,
-		char = nil,
-		hum = nil,
-		root = nil,
-		last = 0,
-		pulse = 0,
-		hard = 0,
-		peak = 0,
-		dead = false,
-		ray = rp,
-	}
-
-	NAStuff._noFall = st
-
-	const plr = LocalPlayer or (Services.Players and Services.Players.LocalPlayer) or SafeGetService("Players").LocalPlayer
-
-	const function getv(root)
-		local ok, v = pcall(function()
-			return root.AssemblyLinearVelocity
-		end)
-
-		if ok and typeof(v) == "Vector3" then
-			return v
+			if #out == 0 then
+				for _, npc in getPlr("npc") do
+					addTarget(out, seen, npc, root)
+				end
+			end
+			state.targets = out
+			if state.cursor > #out then
+				state.cursor = 1
+			end
 		end
 
-		return root.Velocity
-	end
-
-	const function setv(root, v)
-		if not root or not root.Parent then return end
-
-		pcall(function()
-			root.AssemblyLinearVelocity = v
-		end)
-
-		pcall(function()
-			root.Velocity = v
-		end)
-	end
-
-	const function reset(char)
-		if NAStuff._noFall ~= st or st.dead then return end
-
-		st.char = char
-		st.hum = char and getHum(char)
-		st.root = char and getRoot(char)
-		st.last = 0
-		st.pulse = 0
-		st.hard = 0
-		st.peak = st.root and st.root.Position.Y or 0
-		st.ray.FilterDescendantsInstances = char and {char} or {}
-	end
-
-	const function refresh(char)
-		if NAStuff._noFall ~= st or st.dead then return end
-		if not char or st.char ~= char then return end
-
-		st.hum = getHum(char)
-		st.root = getRoot(char)
-
-		if st.root then
-			st.peak = st.root.Position.Y
+		const function releaseTouches()
+			for _, pair in state.pending do
+				if pair[1] and pair[1].Parent and pair[2] and pair[2].Parent then
+					pcall(firetouchinterest, pair[1], pair[2], 1)
+				end
+			end
+			table.clear(state.pending)
 		end
 
-		st.ray.FilterDescendantsInstances = {char}
-	end
-
-	const function refs()
-		const char = getChar()
-
-		if st.char ~= char then
-			reset(char)
+		const function beginTouch(damagePart, targetPart)
+			if not (damagePart and damagePart.Parent and targetPart and targetPart.Parent) then
+				return false
+			end
+			local touchOk, canTouch = pcall(function()
+				return targetPart.CanTouch
+			end)
+			if touchOk and canTouch == false then return false end
+			pcall(function()
+				if damagePart.CanTouch == false then damagePart.CanTouch = true end
+			end)
+			const ok = pcall(firetouchinterest, damagePart, targetPart, 0)
+			if ok then
+				Insert(state.pending, { damagePart, targetPart })
+			end
+			return ok
 		end
 
-		if st.char and (not st.hum or not st.hum.Parent) then
-			st.hum = getHum(st.char)
+		NAStuff.npcauraConn = NAlib.reconnect("npcaura_loop", Services.RunService.Heartbeat:Connect(function(dt)
+			if NAStuff.npcauraState ~= state then return end
+			releaseTouches()
+			state.scanAcc += tonumber(dt) or 0
+			state.hitAcc += tonumber(dt) or 0
+
+			const root = getRoot(getChar())
+			if root and ((not NAStuff.npcauraViz) or (not NAStuff.npcauraViz.Parent) or NAStuff.npcauraViz.Adornee ~= root) then
+				if NAStuff.npcauraViz then NAStuff.npcauraViz:Destroy() end
+				NAStuff.npcauraViz = NAmanage.MakeAuraVisualizer("NA_NPCAuraRadius", Color3.fromRGB(255,85,0), dist)
+			end
+			if not root then return end
+
+			if state.scanAcc >= state.scanInterval then
+				state.scanAcc = 0
+				refreshTargets(root)
+			end
+			if state.hitAcc < state.hitInterval then return end
+			state.hitAcc = 0
+
+			const damagePart = getDamagePart()
+			if not damagePart or #state.targets == 0 then return end
+
+			local processed = 0
+			local checked = 0
+			while processed < state.maxTargetsPerHit and checked < #state.targets do
+				if state.cursor > #state.targets then state.cursor = 1 end
+				const npc = state.targets[state.cursor]
+				state.cursor += 1
+				checked += 1
+				if npc and npc.Parent then
+					const humanoid = getPlrHum(npc)
+					const targetPart = getTargetPart(npc)
+					if humanoid and humanoid.Health > 0 and targetPart and targetPart.Parent and (targetPart.Position - root.Position).Magnitude <= dist then
+						if beginTouch(damagePart, targetPart) then
+							processed += 1
+						end
+					end
+				end
+			end
+		end))
+		DebugNotif("NPCAura enabled at "..dist,1.2)
+	end,
+})
+
+cmd.register({
+	name = "unnpcaura",
+	description = "Stops NPC aura loop and removes visualizer",
+	requiresArguments = true,
+	callback = function()
+		NAmanage.StopNPCAura()
+		DebugNotif("NPCAura disabled",1.2)
+	end,
+})
+
+cmd.register({
+	name = "antivoid",
+	description = "Prevents you from falling into the void by launching you upwards",
+	callback = function()
+		NAlib.disconnect("antivoid")
+
+		NAlib.connect("antivoid", Services.RunService.RenderStepped:Connect(function()
+			const character = getChar()
+			const root = character and getRoot(character)
+			if root and root.Position.Y <= OrgDestroyHeight + 25 then
+				root.Velocity = Vector3.new(root.Velocity.X, root.Velocity.Y + 250, root.Velocity.Z)
+			end
+		end))
+
+		DebugNotif("AntiVoid Enabled", 3)
+	end,
+})
+
+cmd.register({
+	name = "unantivoid",
+	description = "Disables antivoid",
+	callback = function()
+		NAlib.disconnect("antivoid")
+		DebugNotif("AntiVoid Disabled", 3)
+	end,
+})
+
+cmd.register({
+	name = "nofall",
+	aliases = { "nofalldamage", "antifall", "nofalldmg" },
+	description = "Prevents fall damage by slowing falls and cancelling landing velocity (STILL IN BETA)",
+	usage = "nofall [limit] [slow]",
+	requiresArguments = true,
+	callback = function(limitArg, slowArg)
+		local lim = tonumber(limitArg) or 70
+		local slow = tonumber(slowArg) or 20
+
+		lim = math.clamp(lim, 10, 500)
+		slow = math.clamp(slow, 4, 80)
+
+		NAlib.disconnect("nofall")
+		NAlib.disconnect("nofall_char")
+
+		const rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.IgnoreWater = true
+
+		const st = {
+			lim = lim,
+			slow = slow,
+			char = nil,
+			hum = nil,
+			root = nil,
+			last = 0,
+			pulse = 0,
+			hard = 0,
+			peak = 0,
+			dead = false,
+			ray = rp,
+		}
+
+		NAStuff._noFall = st
+
+		const plr = LocalPlayer or (Services.Players and Services.Players.LocalPlayer) or SafeGetService("Players").LocalPlayer
+
+		const function getv(root)
+			local ok, v = pcall(function()
+				return root.AssemblyLinearVelocity
+			end)
+
+			if ok and typeof(v) == "Vector3" then
+				return v
+			end
+
+			return root.Velocity
 		end
 
-		if st.char and (not st.root or not st.root.Parent) then
-			st.root = getRoot(st.char)
+		const function setv(root, v)
+			if not root or not root.Parent then return end
+
+			pcall(function()
+				root.AssemblyLinearVelocity = v
+			end)
+
+			pcall(function()
+				root.Velocity = v
+			end)
 		end
 
-		return st.char, st.hum, st.root
-	end
-
-	const function isair(hum)
-		const s = hum:GetState()
-
-		return hum.FloorMaterial == Enum.Material.Air
-			or s == Enum.HumanoidStateType.Freefall
-			or s == Enum.HumanoidStateType.FallingDown
-	end
-
-	const function ground(root, spd)
-		const len = math.clamp((spd * 0.1) + 10, 12, 70)
-		const hit = Services.Workspace:Raycast(root.Position, Vector3.new(0, -len, 0), st.ray)
-
-		if not hit or not hit.Instance then
-			return nil, math.huge
-		end
-
-		return hit, root.Position.Y - hit.Position.Y
-	end
-
-	const function pulse(hum)
-		if not hum or not hum.Parent or hum.Health <= 0 then return end
-
-		pcall(function()
-			hum:ChangeState(Enum.HumanoidStateType.Climbing)
-		end)
-
-		Defer(function()
+		const function reset(char)
 			if NAStuff._noFall ~= st or st.dead then return end
+
+			st.char = char
+			st.hum = char and getHum(char)
+			st.root = char and getRoot(char)
+			st.last = 0
+			st.pulse = 0
+			st.hard = 0
+			st.peak = st.root and st.root.Position.Y or 0
+			st.ray.FilterDescendantsInstances = char and {char} or {}
+		end
+
+		const function refresh(char)
+			if NAStuff._noFall ~= st or st.dead then return end
+			if not char or st.char ~= char then return end
+
+			st.hum = getHum(char)
+			st.root = getRoot(char)
+
+			if st.root then
+				st.peak = st.root.Position.Y
+			end
+
+			st.ray.FilterDescendantsInstances = {char}
+		end
+
+		const function refs()
+			const char = getChar()
+
+			if st.char ~= char then
+				reset(char)
+			end
+
+			if st.char and (not st.hum or not st.hum.Parent) then
+				st.hum = getHum(st.char)
+			end
+
+			if st.char and (not st.root or not st.root.Parent) then
+				st.root = getRoot(st.char)
+			end
+
+			return st.char, st.hum, st.root
+		end
+
+		const function isair(hum)
+			const s = hum:GetState()
+
+			return hum.FloorMaterial == Enum.Material.Air
+				or s == Enum.HumanoidStateType.Freefall
+				or s == Enum.HumanoidStateType.FallingDown
+		end
+
+		const function ground(root, spd)
+			const len = math.clamp((spd * 0.1) + 10, 12, 70)
+			const hit = Services.Workspace:Raycast(root.Position, Vector3.new(0, -len, 0), st.ray)
+
+			if not hit or not hit.Instance then
+				return nil, math.huge
+			end
+
+			return hit, root.Position.Y - hit.Position.Y
+		end
+
+		const function pulse(hum)
 			if not hum or not hum.Parent or hum.Health <= 0 then return end
 
 			pcall(function()
-				hum:ChangeState(Enum.HumanoidStateType.Freefall)
+				hum:ChangeState(Enum.HumanoidStateType.Climbing)
 			end)
-		end)
-	end
 
-	const function land(hum, root, v)
-		if not hum or not root then return end
-		if not hum.Parent or not root.Parent or hum.Health <= 0 then return end
+			Defer(function()
+				if NAStuff._noFall ~= st or st.dead then return end
+				if not hum or not hum.Parent or hum.Health <= 0 then return end
 
-		const nv = Vector3.new(v.X, -1, v.Z)
-
-		pcall(function()
-			hum:ChangeState(Enum.HumanoidStateType.Climbing)
-		end)
-
-		setv(root, nv)
-
-		Delay(0.04, function()
-			if NAStuff._noFall ~= st or st.dead then return end
-			if not hum or not root then return end
-			if not hum.Parent or not root.Parent or hum.Health <= 0 then return end
-
-			const cv = getv(root)
-
-			if hum.FloorMaterial == Enum.Material.Air and cv.Y < 2 then
 				pcall(function()
 					hum:ChangeState(Enum.HumanoidStateType.Freefall)
 				end)
-			else
-				pcall(function()
-					hum:ChangeState(Enum.HumanoidStateType.Running)
-				end)
-			end
-		end)
-	end
-
-	NAlib.connect("nofall_char", plr.CharacterAdded:Connect(function(char)
-		if NAStuff._noFall ~= st or st.dead then return end
-
-		reset(char)
-
-		Defer(function()
-			if NAStuff._noFall ~= st or st.dead then return end
-			refresh(char)
-		end)
-
-		Delay(0.25, function()
-			if NAStuff._noFall ~= st or st.dead then return end
-			refresh(char)
-		end)
-
-		Delay(1, function()
-			if NAStuff._noFall ~= st or st.dead then return end
-			refresh(char)
-		end)
-	end))
-
-	if plr.Character then
-		reset(plr.Character)
-	end
-
-	NAlib.connect("nofall", Services.RunService.Heartbeat:Connect(function(dt)
-		if NAStuff._noFall ~= st or st.dead then return end
-
-		local char, hum, root = refs()
-		if not char or not hum or not root then return end
-		if not char.Parent or not hum.Parent or not root.Parent then return end
-		if hum.Health <= 0 then return end
-
-		const v = getv(root)
-		const y = v.Y
-		const now = os.clock()
-		const pos = root.Position
-
-		if pos.Y > st.peak then
-			st.peak = pos.Y
+			end)
 		end
 
-		if not isair(hum) then
-			st.peak = pos.Y
-			st.hard = 0
+		const function land(hum, root, v)
+			if not hum or not root then return end
+			if not hum.Parent or not root.Parent or hum.Health <= 0 then return end
 
-			if y < -st.slow then
-				setv(root, Vector3.new(v.X, -2, v.Z))
+			const nv = Vector3.new(v.X, -1, v.Z)
+
+			pcall(function()
+				hum:ChangeState(Enum.HumanoidStateType.Climbing)
+			end)
+
+			setv(root, nv)
+
+			Delay(0.04, function()
+				if NAStuff._noFall ~= st or st.dead then return end
+				if not hum or not root then return end
+				if not hum.Parent or not root.Parent or hum.Health <= 0 then return end
+
+				const cv = getv(root)
+
+				if hum.FloorMaterial == Enum.Material.Air and cv.Y < 2 then
+					pcall(function()
+						hum:ChangeState(Enum.HumanoidStateType.Freefall)
+					end)
+				else
+					pcall(function()
+						hum:ChangeState(Enum.HumanoidStateType.Running)
+					end)
+				end
+			end)
+		end
+
+		NAlib.connect("nofall_char", plr.CharacterAdded:Connect(function(char)
+			if NAStuff._noFall ~= st or st.dead then return end
+
+			reset(char)
+
+			Defer(function()
+				if NAStuff._noFall ~= st or st.dead then return end
+				refresh(char)
+			end)
+
+			Delay(0.25, function()
+				if NAStuff._noFall ~= st or st.dead then return end
+				refresh(char)
+			end)
+
+			Delay(1, function()
+				if NAStuff._noFall ~= st or st.dead then return end
+				refresh(char)
+			end)
+		end))
+
+		if plr.Character then
+			reset(plr.Character)
+		end
+
+		NAlib.connect("nofall", Services.RunService.Heartbeat:Connect(function(dt)
+			if NAStuff._noFall ~= st or st.dead then return end
+
+			local char, hum, root = refs()
+			if not char or not hum or not root then return end
+			if not char.Parent or not hum.Parent or not root.Parent then return end
+			if hum.Health <= 0 then return end
+
+			const v = getv(root)
+			const y = v.Y
+			const now = os.clock()
+			const pos = root.Position
+
+			if pos.Y > st.peak then
+				st.peak = pos.Y
 			end
 
+			if not isair(hum) then
+				st.peak = pos.Y
+				st.hard = 0
+
+				if y < -st.slow then
+					setv(root, Vector3.new(v.X, -2, v.Z))
+				end
+
+				return
+			end
+
+			if y >= -2 then return end
+
+			const spd = -y
+			const drop = st.peak - pos.Y
+
+			if spd < st.lim and drop < 18 then return end
+
+			local hit, dst = ground(root, spd)
+			const near = hit and dst <= math.clamp((spd * 0.07) + 5, 6, 24)
+
+			if y < -st.slow then
+				local xz = Vector3.new(v.X, 0, v.Z)
+				const mx = math.max(30, st.slow * 2.5)
+
+				if xz.Magnitude > mx then
+					xz = xz.Unit * mx
+				end
+
+				setv(root, Vector3.new(xz.X, -st.slow, xz.Z))
+			end
+
+			if now - st.pulse >= 0.24 then
+				st.pulse = now
+				pulse(hum)
+			end
+
+			if near then
+				st.hard = now + 0.22
+			end
+
+			if near or now <= st.hard then
+				if now - st.last >= 0.025 then
+					st.last = now
+					land(hum, root, getv(root))
+				end
+			end
+		end))
+
+		DebugNotif("NoFall enabled | limit: "..tostring(lim).." | slow: "..tostring(slow), 2)
+	end,
+})
+
+cmd.register({
+	name = "unnofall",
+	aliases = { "unnofalldamage", "unantifall", "unnofalldmg" },
+	description = "Disables nofall",
+	callback = function()
+		const st = NAStuff._noFall
+
+		if st then
+			st.dead = true
+			st.char = nil
+			st.hum = nil
+			st.root = nil
+
+			if st.ray then
+				st.ray.FilterDescendantsInstances = {}
+			end
+		end
+
+		NAStuff._noFall = nil
+		NAlib.disconnect("nofall")
+		NAlib.disconnect("nofall_char")
+		DebugNotif("NoFall disabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "fakeout",
+	description = "tp to void and back",
+	callback = function()
+		const character = getChar()
+		const root = character and getRoot(character)
+		if not root then
+			DebugNotif("Fakeout failed: unable to find character root", 2)
+			return
+		end
+		const antivoidWasActive = (NAlib and NAlib.isConnected and NAlib.isConnected("antivoid")) or false
+		if antivoidWasActive then
+			NAlib.disconnect("antivoid")
+		end
+		const originalDestroyHeight = Services.Workspace.FallenPartsDestroyHeight
+		const originalCFrame = NAmanage.UG_clientCFrame(root) or root.CFrame
+		const dropHeight = OrgDestroyHeight or originalDestroyHeight or 0
+		Services.Workspace.FallenPartsDestroyHeight = 0/1/0
+		NAmanage.UG_setRootCFrame(root, CFrame.new(Vector3.new(0, dropHeight - 25, 0)))
+		Wait(1)
+		NAmanage.UG_setRootCFrame(root, originalCFrame)
+		Services.Workspace.FallenPartsDestroyHeight = originalDestroyHeight
+		if antivoidWasActive then
+			const antivoidCommand = cmds.Commands["antivoid"]
+			if antivoidCommand and antivoidCommand[1] then
+				antivoidCommand[1]()
+			end
+		end
+	end,
+})
+
+cmd.register({
+	name = "invisfling",
+	description = "Enables invisible fling (the invis part is patched, try using the god command before using this)",
+	callback = function()
+		const player = Services.Players.LocalPlayer
+		local character = getChar()
+		const humanoid = getHum()
+		if not (player and character and humanoid) then
+			DebugNotif("Invisfling failed: missing character", 2)
 			return
 		end
 
-		if y >= -2 then return end
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 
-		const spd = -y
-		const drop = st.peak - pos.Y
+		const proxyModel = InstanceNew("Model")
+		proxyModel.Name = NAmanage.GetSessionInstanceName("InvisFlingProxy")
+		proxyModel.Parent = character
 
-		if spd < st.lim and drop < 18 then return end
+		const torso = InstanceNew("Part")
+		torso.Name = "Torso"
+		torso.CanCollide = false
+		torso.Anchored = true
+		torso.Position = Vector3.new(0, 9999, 0)
+		torso.Parent = proxyModel
 
-		local hit, dst = ground(root, spd)
-		const near = hit and dst <= math.clamp((spd * 0.07) + 5, 6, 24)
+		const head = InstanceNew("Part")
+		head.Name = "Head"
+		head.CanCollide = false
+		head.Anchored = true
+		head.Parent = proxyModel
 
-		if y < -st.slow then
-			local xz = Vector3.new(v.X, 0, v.Z)
-			const mx = math.max(30, st.slow * 2.5)
+		const proxyHumanoid = InstanceNew("Humanoid")
+		proxyHumanoid.Name = "Humanoid"
+		proxyHumanoid.Parent = proxyModel
 
-			if xz.Magnitude > mx then
-				xz = xz.Unit * mx
+		player.Character = proxyModel
+		Wait(3)
+		player.Character = character
+		Wait(3)
+
+		character = getChar()
+		if not character then
+			DebugNotif("Invisfling aborted: character missing", 2)
+			return
+		end
+
+		local activeHumanoid = getHum()
+		if not activeHumanoid then
+			activeHumanoid = InstanceNew("Humanoid")
+			activeHumanoid.Name = "Humanoid"
+			activeHumanoid.Parent = character
+		end
+
+		const root = getRoot(character)
+		if not root then
+			DebugNotif("Invisfling failed: missing root", 2)
+			return
+		end
+
+		for _, child in character:GetChildren() do
+			if child ~= root and child.Name ~= "Humanoid" then
+				child:Destroy()
 			end
-
-			setv(root, Vector3.new(xz.X, -st.slow, xz.Z))
 		end
 
-		if now - st.pulse >= 0.24 then
-			st.pulse = now
-			pulse(hum)
-		end
+		root.Transparency = 0
+		root.Color = Color3.new(1, 1, 1)
 
-		if near then
-			st.hard = now + 0.22
-		end
-
-		if near or now <= st.hard then
-			if now - st.last >= 0.025 then
-				st.last = now
-				land(hum, root, getv(root))
+		local invisflingStepped
+		invisflingStepped = NAlib.reconnect("invisfling_nocollide", Services.RunService.PreSimulation:Connect(function()
+			const currentChar = getChar()
+			const currentRoot = currentChar and getRoot(currentChar)
+			if currentRoot then
+				currentRoot.CanCollide = false
+			else
+				invisflingStepped:Disconnect()
+				NAlib.disconnect("invisfling_nocollide")
 			end
-		end
-	end))
+		end))
 
-	DebugNotif("NoFall enabled | limit: "..tostring(lim).." | slow: "..tostring(slow), 2)
-end, true)
+		NAmanage.activateMode("fly")
+		Services.Workspace.CurrentCamera.CameraSubject = root
 
-cmd.add({"unnofall","unnofalldamage","unantifall","unnofalldmg"},{"unnofall","Disables nofall"},function()
-	const st = NAStuff._noFall
+		const thrust = InstanceNew("BodyThrust")
+		thrust.Parent = root
+		thrust.Force = Vector3.new(99999, 99999 * 10, 99999)
+		thrust.Location = root.Position
+	end,
+})
 
-	if st then
-		st.dead = true
-		st.char = nil
-		st.hum = nil
-		st.root = nil
-
-		if st.ray then
-			st.ray.FilterDescendantsInstances = {}
-		end
-	end
-
-	NAStuff._noFall = nil
-	NAlib.disconnect("nofall")
-	NAlib.disconnect("nofall_char")
-	DebugNotif("NoFall disabled", 2)
-end)
-
-cmd.add({"fakeout"}, {"fakeout", "tp to void and back"}, function()
-	const character = getChar()
-	const root = character and getRoot(character)
-	if not root then
-		DebugNotif("Fakeout failed: unable to find character root", 2)
-		return
-	end
-	const antivoidWasActive = (NAlib and NAlib.isConnected and NAlib.isConnected("antivoid")) or false
-	if antivoidWasActive then
-		NAlib.disconnect("antivoid")
-	end
-	const originalDestroyHeight = Services.Workspace.FallenPartsDestroyHeight
-	const originalCFrame = NAmanage.UG_clientCFrame(root) or root.CFrame
-	const dropHeight = OrgDestroyHeight or originalDestroyHeight or 0
-	Services.Workspace.FallenPartsDestroyHeight = 0/1/0
-	NAmanage.UG_setRootCFrame(root, CFrame.new(Vector3.new(0, dropHeight - 25, 0)))
-	Wait(1)
-	NAmanage.UG_setRootCFrame(root, originalCFrame)
-	Services.Workspace.FallenPartsDestroyHeight = originalDestroyHeight
-	if antivoidWasActive then
-		const antivoidCommand = cmds.Commands["antivoid"]
-		if antivoidCommand and antivoidCommand[1] then
-			antivoidCommand[1]()
-		end
-	end
-end)
-
-cmd.add({"invisfling"}, {"invisfling", "Enables invisible fling (the invis part is patched, try using the god command before using this)"}, function()
-	const player = Services.Players.LocalPlayer
-	local character = getChar()
-	const humanoid = getHum()
-	if not (player and character and humanoid) then
-		DebugNotif("Invisfling failed: missing character", 2)
-		return
-	end
-
-	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
-
-	const proxyModel = InstanceNew("Model")
-	proxyModel.Name = NAmanage.GetSessionInstanceName("InvisFlingProxy")
-	proxyModel.Parent = character
-
-	const torso = InstanceNew("Part")
-	torso.Name = "Torso"
-	torso.CanCollide = false
-	torso.Anchored = true
-	torso.Position = Vector3.new(0, 9999, 0)
-	torso.Parent = proxyModel
-
-	const head = InstanceNew("Part")
-	head.Name = "Head"
-	head.CanCollide = false
-	head.Anchored = true
-	head.Parent = proxyModel
-
-	const proxyHumanoid = InstanceNew("Humanoid")
-	proxyHumanoid.Name = "Humanoid"
-	proxyHumanoid.Parent = proxyModel
-
-	player.Character = proxyModel
-	Wait(3)
-	player.Character = character
-	Wait(3)
-
-	character = getChar()
-	if not character then
-		DebugNotif("Invisfling aborted: character missing", 2)
-		return
-	end
-
-	local activeHumanoid = getHum()
-	if not activeHumanoid then
-		activeHumanoid = InstanceNew("Humanoid")
-		activeHumanoid.Name = "Humanoid"
-		activeHumanoid.Parent = character
-	end
-
-	const root = getRoot(character)
-	if not root then
-		DebugNotif("Invisfling failed: missing root", 2)
-		return
-	end
-
-	for _, child in character:GetChildren() do
-		if child ~= root and child.Name ~= "Humanoid" then
-			child:Destroy()
-		end
-	end
-
-	root.Transparency = 0
-	root.Color = Color3.new(1, 1, 1)
-
-	local invisflingStepped
-	invisflingStepped = NAlib.reconnect("invisfling_nocollide", Services.RunService.PreSimulation:Connect(function()
-		const currentChar = getChar()
-		const currentRoot = currentChar and getRoot(currentChar)
-		if currentRoot then
-			currentRoot.CanCollide = false
-		else
-			invisflingStepped:Disconnect()
-			NAlib.disconnect("invisfling_nocollide")
-		end
-	end))
-
-	NAmanage.activateMode("fly")
-	Services.Workspace.CurrentCamera.CameraSubject = root
-
-	const thrust = InstanceNew("BodyThrust")
-	thrust.Parent = root
-	thrust.Force = Vector3.new(99999, 99999 * 10, 99999)
-	thrust.Location = root.Position
-end)
-
-cmd.add({"split"}, {"split", "Destroys waist joint"}, function()
-	if not IsR15() then
-		DoNotif("This command requires the R15 rig type.", 3, "split")
-		return
-	end
-
-	const character = getChar()
-	if not character then
-		DebugNotif("Split failed: no character", 2)
-		return
-	end
-
-	const upperTorso = getTorso(character)
-	const waist = upperTorso and upperTorso:FindFirstChild("Waist")
-	if waist then
-		waist:Destroy()
-		DebugNotif("Waist joint removed.", 2)
-	else
-		DebugNotif("Split failed: waist joint not found.", 2)
-	end
-end)
-originalFPDH = nil
-
-cmd.add({"antivoid2"}, {"antivoid2", "sets FallenPartsDestroyHeight to -inf"}, function()
-	if not originalFPDH then
-		originalFPDH = Services.Workspace.FallenPartsDestroyHeight
-	end
-
-	Services.Workspace.FallenPartsDestroyHeight = -9e9
-end)
-
-cmd.add({"unantivoid2"}, {"unantivoid2", "reverts FallenPartsDestroyHeight"}, function()
-	if originalFPDH ~= nil then
-		Services.Workspace.FallenPartsDestroyHeight = originalFPDH
-		DebugNotif("FallenPartsDestroyHeight reverted to original value | Antivoid2 Disabled",2)
-	else
-		DebugNotif("Original value was not stored. Cannot revert.",2)
-	end
-end)
-
-cmd.add({"antivelocity","antivelo","av","velcap"}, {"antivelocity [limit]", "Limits your character's velocity to the provided value"}, function(limitArg)
-	const limit = tonumber(limitArg)
-	if not limit then
-		DebugNotif("Please provide a number for antivelocity.", 3)
-		return
-	end
-	if limit <= 0 then
-		DebugNotif("Antivelocity requires a value greater than zero.", 3)
-		return
-	end
-
-	AntiVelocityLimit = limit
-	NAlib.disconnect("antivelocity_limit")
-
-	NAlib.connect("antivelocity_limit", Services.RunService.Heartbeat:Connect(function()
-		if not AntiVelocityLimit then
+cmd.register({
+	name = "split",
+	description = "Destroys waist joint",
+	callback = function()
+		if not IsR15() then
+			DoNotif("This command requires the R15 rig type.", 3, "split")
 			return
 		end
 
 		const character = getChar()
-		const root = character and getRoot(character)
-		if not root then
+		if not character then
+			DebugNotif("Split failed: no character", 2)
 			return
 		end
 
-		const velocity = root.AssemblyLinearVelocity
-		const speed = velocity.Magnitude
-		if speed > AntiVelocityLimit then
-			if speed > 0 then
-				root.AssemblyLinearVelocity = velocity.Unit * AntiVelocityLimit
-			else
-				root.AssemblyLinearVelocity = Vector3.zero
-			end
+		const upperTorso = getTorso(character)
+		const waist = upperTorso and upperTorso:FindFirstChild("Waist")
+		if waist then
+			waist:Destroy()
+			DebugNotif("Waist joint removed.", 2)
+		else
+			DebugNotif("Split failed: waist joint not found.", 2)
 		end
-	end))
+	end,
+})
+originalFPDH = nil
 
-	DebugNotif(("Velocity capped at %s studs/sec."):format(tostring(limit)), 3)
-end, true)
+cmd.register({
+	name = "antivoid2",
+	description = "sets FallenPartsDestroyHeight to -inf",
+	callback = function()
+		if not originalFPDH then
+			originalFPDH = Services.Workspace.FallenPartsDestroyHeight
+		end
 
-cmd.add({"unantivelocity","unantivelo","unav","unvelcap"}, {"unantivelocity", "Disables the antivelocity limiter"}, function()
-	AntiVelocityLimit = nil
-	NAlib.disconnect("antivelocity_limit")
-	DebugNotif("Antivelocity disabled.", 2)
-end)
+		Services.Workspace.FallenPartsDestroyHeight = -9e9
+	end,
+})
+
+cmd.register({
+	name = "unantivoid2",
+	description = "reverts FallenPartsDestroyHeight",
+	callback = function()
+		if originalFPDH ~= nil then
+			Services.Workspace.FallenPartsDestroyHeight = originalFPDH
+			DebugNotif("FallenPartsDestroyHeight reverted to original value | Antivoid2 Disabled",2)
+		else
+			DebugNotif("Original value was not stored. Cannot revert.",2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "antivelocity",
+	aliases = { "antivelo", "av", "velcap" },
+	description = "Limits your character's velocity to the provided value",
+	usage = "antivelocity [limit]",
+	requiresArguments = true,
+	callback = function(limitArg)
+		const limit = tonumber(limitArg)
+		if not limit then
+			DebugNotif("Please provide a number for antivelocity.", 3)
+			return
+		end
+		if limit <= 0 then
+			DebugNotif("Antivelocity requires a value greater than zero.", 3)
+			return
+		end
+
+		AntiVelocityLimit = limit
+		NAlib.disconnect("antivelocity_limit")
+
+		NAlib.connect("antivelocity_limit", Services.RunService.Heartbeat:Connect(function()
+			if not AntiVelocityLimit then
+				return
+			end
+
+			const character = getChar()
+			const root = character and getRoot(character)
+			if not root then
+				return
+			end
+
+			const velocity = root.AssemblyLinearVelocity
+			const speed = velocity.Magnitude
+			if speed > AntiVelocityLimit then
+				if speed > 0 then
+					root.AssemblyLinearVelocity = velocity.Unit * AntiVelocityLimit
+				else
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
+		end))
+
+		DebugNotif(("Velocity capped at %s studs/sec."):format(tostring(limit)), 3)
+	end,
+})
+
+cmd.register({
+	name = "unantivelocity",
+	aliases = { "unantivelo", "unav", "unvelcap" },
+	description = "Disables the antivelocity limiter",
+	callback = function()
+		AntiVelocityLimit = nil
+		NAlib.disconnect("antivelocity_limit")
+		DebugNotif("Antivelocity disabled.", 2)
+	end,
+})
 
 NAStuff.AVCls = NAStuff.AVCls or {
 	BodyAngularVelocity = true;
@@ -3371,47 +3720,59 @@ NAmanage.BindMover = function(char, state)
 	end, NAmanage.IsMover))
 end
 
-cmd.add({"antivelocityinstances","antivelocityobjects","antimovers","avinstances","avi"}, {"antivelocityinstances (antimovers)", "Continuously destroys force, torque, position, orientation, and velocity mover instances inside your character"}, function()
-	NAlib.disconnect("avm_add")
-	NAlib.disconnect("avm_desc")
+cmd.register({
+	name = "antivelocityinstances",
+	aliases = { "antivelocityobjects", "antimovers", "avinstances", "avi" },
+	description = "Continuously destroys force, torque, position, orientation, and velocity mover instances inside your character",
+	usage = "antivelocityinstances (antimovers)",
+	callback = function()
+		NAlib.disconnect("avm_add")
+		NAlib.disconnect("avm_desc")
 
-	const old = NAStuff._avState
-	if type(old) == "table" then
-		old.enabled = false
-		old.char = nil
-	end
-
-	const state = {
-		enabled = true;
-		char = nil;
-		removed = 0;
-	}
-	NAStuff._avState = state
-
-	NAmanage.BindMover(getChar(), state)
-	NAlib.connect("avm_add", Services.Players.LocalPlayer.CharacterAdded:Connect(function(char)
-		if state ~= NAStuff._avState or state.enabled ~= true then
-			return
+		const old = NAStuff._avState
+		if type(old) == "table" then
+			old.enabled = false
+			old.char = nil
 		end
-		NAmanage.BindMover(char, state)
-	end))
 
-	DebugNotif(("Anti velocity instances enabled. Removed %d existing mover(s). This will break fly and other character force systems."):format(state.removed), 4)
-end)
+		const state = {
+			enabled = true;
+			char = nil;
+			removed = 0;
+		}
+		NAStuff._avState = state
 
-cmd.add({"unantivelocityinstances","unantivelocityobjects","unantimovers","unavinstances","unavi"}, {"unantivelocityinstances (unantimovers)", "Stops removing force and velocity mover instances from your character"}, function()
-	NAlib.disconnect("avm_add")
-	NAlib.disconnect("avm_desc")
+		NAmanage.BindMover(getChar(), state)
+		NAlib.connect("avm_add", Services.Players.LocalPlayer.CharacterAdded:Connect(function(char)
+			if state ~= NAStuff._avState or state.enabled ~= true then
+				return
+			end
+			NAmanage.BindMover(char, state)
+		end))
 
-	const state = NAStuff._avState
-	if type(state) == "table" then
-		state.enabled = false
-		state.char = nil
-	end
-	NAStuff._avState = nil
+		DebugNotif(("Anti velocity instances enabled. Removed %d existing mover(s). This will break fly and other character force systems."):format(state.removed), 4)
+	end,
+})
 
-	DebugNotif("Anti velocity instances disabled. Previously destroyed movers cannot be restored.", 3)
-end)
+cmd.register({
+	name = "unantivelocityinstances",
+	aliases = { "unantivelocityobjects", "unantimovers", "unavinstances", "unavi" },
+	description = "Stops removing force and velocity mover instances from your character",
+	usage = "unantivelocityinstances (unantimovers)",
+	callback = function()
+		NAlib.disconnect("avm_add")
+		NAlib.disconnect("avm_desc")
+
+		const state = NAStuff._avState
+		if type(state) == "table" then
+			state.enabled = false
+			state.char = nil
+		end
+		NAStuff._avState = nil
+
+		DebugNotif("Anti velocity instances disabled. Previously destroyed movers cannot be restored.", 3)
+	end,
+})
 
 NAStuff.AntiKBForceProps = NAStuff.AntiKBForceProps or {
 	BodyVelocity = {
@@ -3705,59 +4066,71 @@ NAmanage.AntiKnockBack=function(char, state)
 	end))
 end
 
-cmd.add({"antiknockback","akb"}, {"antiknockback (akb)", "Disables knockback"}, function()
-	NAlib.disconnect("antiknockback_char_add")
-	NAlib.disconnect("antiknockback_char_desc")
-	NAlib.disconnect("antiknockback_char_rem")
-	NAlib.disconnect("antiknockback_hum_ps")
-	NAlib.disconnect("antiknockback_root_cf")
-	NAlib.disconnect("antiknockback_root_pos")
-	NAmanage.antiKBClearState(NAStuff._antiKnockbackState)
+cmd.register({
+	name = "antiknockback",
+	aliases = { "akb" },
+	description = "Disables knockback",
+	usage = "antiknockback (akb)",
+	callback = function()
+		NAlib.disconnect("antiknockback_char_add")
+		NAlib.disconnect("antiknockback_char_desc")
+		NAlib.disconnect("antiknockback_char_rem")
+		NAlib.disconnect("antiknockback_hum_ps")
+		NAlib.disconnect("antiknockback_root_cf")
+		NAlib.disconnect("antiknockback_root_pos")
+		NAmanage.antiKBClearState(NAStuff._antiKnockbackState)
 
-	const state = {
-		forces = {};
-		objConns = {};
-		deferQ = {};
-		char = nil;
-		root = nil;
-		rootSyncPend = nil;
-	}
-	NAStuff._antiKnockback = true
-	NAStuff._antiKnockbackState = state
+		const state = {
+			forces = {};
+			objConns = {};
+			deferQ = {};
+			char = nil;
+			root = nil;
+			rootSyncPend = nil;
+		}
+		NAStuff._antiKnockback = true
+		NAStuff._antiKnockbackState = state
 
-	NAmanage.AntiKnockBack(getChar(), state)
-	NAlib.connect("antiknockback_char_add", Services.Players.LocalPlayer.CharacterAdded:Connect(function(char)
-		if state ~= NAStuff._antiKnockbackState then
-			return
+		NAmanage.AntiKnockBack(getChar(), state)
+		NAlib.connect("antiknockback_char_add", Services.Players.LocalPlayer.CharacterAdded:Connect(function(char)
+			if state ~= NAStuff._antiKnockbackState then
+				return
+			end
+			NAmanage.AntiKnockBack(char, state)
+		end))
+
+		DebugNotif("AntiKnockback enabled. This may break fly.", 3)
+	end,
+})
+
+cmd.register({
+	name = "unantiknockback",
+	aliases = { "unakb" },
+	description = "Disables antiknockback",
+	usage = "unantiknockback (unakb)",
+	callback = function()
+		NAlib.disconnect("antiknockback_char_add")
+		NAlib.disconnect("antiknockback_char_desc")
+		NAlib.disconnect("antiknockback_char_rem")
+		NAlib.disconnect("antiknockback_hum_ps")
+		NAlib.disconnect("antiknockback_root_cf")
+		NAlib.disconnect("antiknockback_root_pos")
+
+		const state = NAStuff._antiKnockbackState
+		NAmanage.antiKBClearState(state)
+
+		NAStuff._antiKnockbackState = nil
+		NAStuff._antiKnockback = nil
+
+		const char = getChar()
+		const root = char and getRoot(char)
+		if root and NAlib.isProperty(root, "Anchored") ~= nil then
+			NAlib.setProperty(root, "Anchored", false)
 		end
-		NAmanage.AntiKnockBack(char, state)
-	end))
 
-	DebugNotif("AntiKnockback enabled. This may break fly.", 3)
-end)
-
-cmd.add({"unantiknockback","unakb"}, {"unantiknockback (unakb)", "Disables antiknockback"}, function()
-	NAlib.disconnect("antiknockback_char_add")
-	NAlib.disconnect("antiknockback_char_desc")
-	NAlib.disconnect("antiknockback_char_rem")
-	NAlib.disconnect("antiknockback_hum_ps")
-	NAlib.disconnect("antiknockback_root_cf")
-	NAlib.disconnect("antiknockback_root_pos")
-
-	const state = NAStuff._antiKnockbackState
-	NAmanage.antiKBClearState(state)
-
-	NAStuff._antiKnockbackState = nil
-	NAStuff._antiKnockback = nil
-
-	const char = getChar()
-	const root = char and getRoot(char)
-	if root and NAlib.isProperty(root, "Anchored") ~= nil then
-		NAlib.setProperty(root, "Anchored", false)
-	end
-
-	DebugNotif("AntiKnockback disabled.", 2)
-end)
+		DebugNotif("AntiKnockback disabled.", 2)
+	end,
+})
 
 comPart, comHL, comConn, comRadius = nil,nil,nil,nil
 
@@ -3783,58 +4156,65 @@ NAStuff.PredictionState = NAStuff.PredictionState or {
 	};
 }
 
-cmd.add({"showcom","centerofmass","com"},{"showcom [radiusStuds]","Create a glass sphere with a Highlight at your center of mass"},function(...)
-	comRadius = tonumber(({...})[1]) or 0.35
-	if comConn then comConn:Disconnect() comConn=nil end
-	NAlib.disconnect("com_track")
+cmd.register({
+	name = "showcom",
+	aliases = { "centerofmass", "com" },
+	description = "Create a glass sphere with a Highlight at your center of mass",
+	usage = "showcom [radiusStuds]",
+	requiresArguments = true,
+	callback = function(...)
+		comRadius = tonumber(({...})[1]) or 0.35
+		if comConn then comConn:Disconnect() comConn=nil end
+		NAlib.disconnect("com_track")
 
-	const function ensureParts()
-		if not comPart or not comPart.Parent then
-			if comPart then pcall(function() comPart:Destroy() end) end
-			comPart = InstanceNew("Part")
-			comPart.Shape = Enum.PartType.Ball
-			comPart.Anchored = true
-			comPart.CanCollide = false
-			comPart.CanQuery = false
-			comPart.CanTouch = false
-			comPart.Massless = true
-			comPart.CastShadow = false
-			comPart.Material = Enum.Material.Glass
-			comPart.Transparency = 0
-			const sz = comRadius*2
-			comPart.Size = Vector3.new(sz, sz, sz)
-			comPart.Parent = Services.Workspace
+		const function ensureParts()
+			if not comPart or not comPart.Parent then
+				if comPart then pcall(function() comPart:Destroy() end) end
+				comPart = InstanceNew("Part")
+				comPart.Shape = Enum.PartType.Ball
+				comPart.Anchored = true
+				comPart.CanCollide = false
+				comPart.CanQuery = false
+				comPart.CanTouch = false
+				comPart.Massless = true
+				comPart.CastShadow = false
+				comPart.Material = Enum.Material.Glass
+				comPart.Transparency = 0
+				const sz = comRadius*2
+				comPart.Size = Vector3.new(sz, sz, sz)
+				comPart.Parent = Services.Workspace
+			end
+			if not comHL or not comHL.Parent or comHL.Adornee ~= comPart then
+				if comHL then pcall(function() comHL:Destroy() end) end
+				comHL = InstanceNew("Highlight")
+				comHL.Adornee = comPart
+				comHL.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				comHL.FillTransparency = 0.25
+				comHL.OutlineTransparency = 0
+				comHL.FillColor = Color3.fromRGB(255, 255, 0)
+				comHL.OutlineColor = Color3.fromRGB(255, 255, 0)
+				comHL.Parent = comPart
+			end
 		end
-		if not comHL or not comHL.Parent or comHL.Adornee ~= comPart then
-			if comHL then pcall(function() comHL:Destroy() end) end
-			comHL = InstanceNew("Highlight")
-			comHL.Adornee = comPart
-			comHL.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			comHL.FillTransparency = 0.25
-			comHL.OutlineTransparency = 0
-			comHL.FillColor = Color3.fromRGB(255, 255, 0)
-			comHL.OutlineColor = Color3.fromRGB(255, 255, 0)
-			comHL.Parent = comPart
-		end
-	end
 
-	comConn = NAlib.reconnect("com_track", Services.RunService.Heartbeat:Connect(function()
-		ensureParts()
-		const char = getChar()
-		const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
-		if root and root:IsDescendantOf(Services.Workspace) and comPart and comPart.Parent then
-			const pos = root.AssemblyCenterOfMass or root.Position
-			comPart.Anchored = true
-			comPart.CanCollide = false
-			comPart.Material = Enum.Material.Glass
-			comPart.Transparency = 0
-			const sz = comRadius*2
-			if comPart.Size.X ~= sz then comPart.Size = Vector3.new(sz, sz, sz) end
-			comPart.CFrame = CFrame.new(pos)
-		end
-	end))
+		comConn = NAlib.reconnect("com_track", Services.RunService.Heartbeat:Connect(function()
+			ensureParts()
+			const char = getChar()
+			const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
+			if root and root:IsDescendantOf(Services.Workspace) and comPart and comPart.Parent then
+				const pos = root.AssemblyCenterOfMass or root.Position
+				comPart.Anchored = true
+				comPart.CanCollide = false
+				comPart.Material = Enum.Material.Glass
+				comPart.Transparency = 0
+				const sz = comRadius*2
+				if comPart.Size.X ~= sz then comPart.Size = Vector3.new(sz, sz, sz) end
+				comPart.CFrame = CFrame.new(pos)
+			end
+		end))
 
-end,true)
+	end,
+})
 
 NAmanage.PredictionEnsureState = function()
 	NAStuff.PredictionConfig = NAStuff.PredictionConfig or {
@@ -4074,102 +4454,117 @@ NAmanage.PredictionEnsureLoop = function()
 	end
 end
 
-cmd.add({"predict"},{"predict <player> [leadSeconds]","Visualize predicted player movement"},function(target, leadSeconds)
-	local state, cfg = NAmanage.PredictionEnsureState()
-	local resolvedTarget = target
-	local resolvedLead = tonumber(leadSeconds)
-	if resolvedLead == nil and type(target) == "string" and tonumber(target) and (leadSeconds == nil or leadSeconds == "") then
-		resolvedLead = tonumber(target)
-		resolvedTarget = nil
-	end
-
-	state.lead = math.clamp(resolvedLead or state.lead or cfg.defaultLead, 0, 3)
-
-	const targets = (not resolvedTarget or resolvedTarget == "") and getPlr("others") or getPlr(resolvedTarget)
-	if not targets or #targets == 0 then
-		DoNotif("Player not found.", 2, "Prediction")
-		return
-	end
-
-	local added = 0
-	for _, plr in targets do
-		if plr and plr ~= Services.Players.LocalPlayer then
-			const entry = NAmanage.PredictionEnsureEntry(plr.UserId, plr, state.lead)
-			if entry then
-				added += 1
-			end
+cmd.register({
+	name = "predict",
+	description = "Visualize predicted player movement",
+	usage = "predict <player> [leadSeconds]",
+	callback = function(target, leadSeconds)
+		local state, cfg = NAmanage.PredictionEnsureState()
+		local resolvedTarget = target
+		local resolvedLead = tonumber(leadSeconds)
+		if resolvedLead == nil and type(target) == "string" and tonumber(target) and (leadSeconds == nil or leadSeconds == "") then
+			resolvedLead = tonumber(target)
+			resolvedTarget = nil
 		end
-	end
 
-	if added == 0 then
-		DoNotif("No valid targets to predict.", 2, "Prediction")
-		return
-	end
+		state.lead = math.clamp(resolvedLead or state.lead or cfg.defaultLead, 0, 3)
 
-	NAmanage.PredictionEnsureLoop()
-	const visible = NAmanage.PredictionHeartbeatSafe() or 0
-	local tracked = state.stats.tracked or 0
-	if tracked <= 0 then
-		tracked = state.tracks and (function()
-			local count = 0
-			for _ in state.tracks do
-				count += 1
-			end
-			return count
-		end)() or 0
-	end
-	if visible <= 0 and tracked > 0 then
-		DoNotif(
-			Format(
-				"Movement visualizer active: %d target(s), %d visible predicted orb(s). (no char: %d, no root: %d)",
-				tracked,
-				visible,
-				state.stats.missingCharacter or 0,
-				state.stats.missingRoot or 0
-			),
-			3,
-			"Prediction"
-		)
-	else
-		DoNotif(Format("Movement visualizer active: %d target(s), %d visible predicted orb(s).", tracked, visible), 2, "Prediction")
-	end
-end)
-
-cmd.add({"unpredict"},{"unpredict <player>","Remove prediction orb"},function(target)
-	const state = NAmanage.PredictionEnsureState()
-	state.tracks = state.tracks or {}
-	local removed = 0
-
-	if target and target ~= "" then
-		const list = getPlr(target)
-		if not list or #list == 0 then
+		const targets = (not resolvedTarget or resolvedTarget == "") and getPlr("others") or getPlr(resolvedTarget)
+		if not targets or #targets == 0 then
 			DoNotif("Player not found.", 2, "Prediction")
 			return
 		end
-		for _, plr in list do
-			const userId = plr and plr.UserId
-			if userId and state.tracks[userId] then
-				removed += 1
+
+		local added = 0
+		for _, plr in targets do
+			if plr and plr ~= Services.Players.LocalPlayer then
+				const entry = NAmanage.PredictionEnsureEntry(plr.UserId, plr, state.lead)
+				if entry then
+					added += 1
+				end
 			end
-			NAmanage.PredictionDestroyEntry(userId)
 		end
-	else
-		for userId in state.tracks do
-			removed += 1
-			NAmanage.PredictionDestroyEntry(userId)
+
+		if added == 0 then
+			DoNotif("No valid targets to predict.", 2, "Prediction")
+			return
 		end
-	end
 
-	NAmanage.PredictionStopIfEmpty()
-	DoNotif(Format("Removed %d prediction orb(s).", removed), 2, "Prediction")
-end)
+		NAmanage.PredictionEnsureLoop()
+		const visible = NAmanage.PredictionHeartbeatSafe() or 0
+		local tracked = state.stats.tracked or 0
+		if tracked <= 0 then
+			tracked = state.tracks and (function()
+				local count = 0
+				for _ in state.tracks do
+					count += 1
+				end
+				return count
+			end)() or 0
+		end
+		if visible <= 0 and tracked > 0 then
+			DoNotif(
+				Format(
+					"Movement visualizer active: %d target(s), %d visible predicted orb(s). (no char: %d, no root: %d)",
+					tracked,
+					visible,
+					state.stats.missingCharacter or 0,
+					state.stats.missingRoot or 0
+				),
+				3,
+				"Prediction"
+			)
+		else
+			DoNotif(Format("Movement visualizer active: %d target(s), %d visible predicted orb(s).", tracked, visible), 2, "Prediction")
+		end
+	end,
+})
 
-cmd.add({"hidecom","unshowcom","uncom"},{"hidecom","Remove COM tracker"},function()
-	NAlib.disconnect("com_track")
-	if comConn then comConn:Disconnect() comConn=nil end
-	if comHL then pcall(function() comHL:Destroy() end) comHL=nil end
-	if comPart then pcall(function() comPart:Destroy() end) comPart=nil end
-end)
+cmd.register({
+	name = "unpredict",
+	description = "Remove prediction orb",
+	usage = "unpredict <player>",
+	callback = function(target)
+		const state = NAmanage.PredictionEnsureState()
+		state.tracks = state.tracks or {}
+		local removed = 0
+
+		if target and target ~= "" then
+			const list = getPlr(target)
+			if not list or #list == 0 then
+				DoNotif("Player not found.", 2, "Prediction")
+				return
+			end
+			for _, plr in list do
+				const userId = plr and plr.UserId
+				if userId and state.tracks[userId] then
+					removed += 1
+				end
+				NAmanage.PredictionDestroyEntry(userId)
+			end
+		else
+			for userId in state.tracks do
+				removed += 1
+				NAmanage.PredictionDestroyEntry(userId)
+			end
+		end
+
+		NAmanage.PredictionStopIfEmpty()
+		DoNotif(Format("Removed %d prediction orb(s).", removed), 2, "Prediction")
+	end,
+})
+
+cmd.register({
+	name = "hidecom",
+	aliases = { "unshowcom", "uncom" },
+	description = "Remove COM tracker",
+	callback = function()
+		NAlib.disconnect("com_track")
+		if comConn then comConn:Disconnect() comConn=nil end
+		if comHL then pcall(function() comHL:Destroy() end) comHL=nil end
+		if comPart then pcall(function() comPart:Destroy() end) comPart=nil end
+	end,
+})
 
 NAmanage.canDropTool=function(tool)
 	if not (tool and tool:IsA("Tool")) then
@@ -4420,111 +4815,142 @@ NAmanage.dropAllToolsSafe=function(done)
 
 	return 0, "No droppable tools found"
 end
-cmd.add({"droptool","dropatool","dtool"}, {"droptool", "Drop one of your tools"}, function()
-	local ok, info = NAmanage.dropOneTool()
-	if ok then
-		DebugNotif("Dropped: "..tostring(info), 4)
-	else
-		DebugNotif(tostring(info or "No droppable tool found"), 4)
-	end
-end)
-
-cmd.add({"droptools"}, {"dropalltools", "Drop all of your tools"}, function()
-	local dropped, err = NAmanage.dropAllToolsSafe()
-	if dropped and dropped > 0 then
-		DebugNotif("Dropped "..dropped.." tool(s)", 4)
-	else
-		DebugNotif(err or "No droppable tools found", 4)
-	end
-end)
-
-cmd.add({"loopdroptools","loopdrop","ldtools","ldtls"}, {"loopdroptools", "Loop drops your tools"}, function()
-	if loopdrop then
-		DebugNotif("Loop drop already running", 2)
-		return
-	end
-
-	loopdrop = true
-	DebugNotif("Started loop dropping tools", 2)
-	SpawnCall(function()
-		while loopdrop do
-			if not NAmanage.dropBusy then
-				NAmanage.dropBusy = true
-				local ok, count = pcall(function()
-					return NAmanage.dropAllToolsSafe(function()
-						NAmanage.dropBusy = false
-					end)
-				end)
-
-				if not ok or not count or count <= 0 then
-					NAmanage.dropBusy = false
-				end
-			end
-			Wait(0.2)
+cmd.register({
+	name = "droptool",
+	aliases = { "dropatool", "dtool" },
+	description = "Drop one of your tools",
+	callback = function()
+		local ok, info = NAmanage.dropOneTool()
+		if ok then
+			DebugNotif("Dropped: "..tostring(info), 4)
+		else
+			DebugNotif(tostring(info or "No droppable tool found"), 4)
 		end
-		NAmanage.dropBusy = false
-		DebugNotif("Stopped loop dropping tools", 2)
-	end)
-end)
+	end,
+})
 
-cmd.add({"unloopdroptools","unloopdrop","unldtools","unldtls"}, {"unloopdroptools", "Stops loop dropping tools"}, function()
-	if not loopdrop then
-		DebugNotif("Loop drop is not running", 2)
-		return
-	end
-	loopdrop = false
-end)
+cmd.register({
+	name = "droptools",
+	description = "Drop all of your tools",
+	usage = "dropalltools",
+	callback = function()
+		local dropped, err = NAmanage.dropAllToolsSafe()
+		if dropped and dropped > 0 then
+			DebugNotif("Dropped "..dropped.." tool(s)", 4)
+		else
+			DebugNotif(err or "No droppable tools found", 4)
+		end
+	end,
+})
 
-cmd.add({"notools"},{"notools","Remove your tools"},function()
-	for _,tool in NAmanage.QueryDescendants(getChar(), "Tool") do
-		tool:Destroy()
-	end
-	for _,tool in NAmanage.QueryDescendants(getBp(), "Tool") do
-		tool:Destroy()
-	end
-end)
+cmd.register({
+	name = "loopdroptools",
+	aliases = { "loopdrop", "ldtools", "ldtls" },
+	description = "Loop drops your tools",
+	callback = function()
+		if loopdrop then
+			DebugNotif("Loop drop already running", 2)
+			return
+		end
+
+		loopdrop = true
+		DebugNotif("Started loop dropping tools", 2)
+		SpawnCall(function()
+			while loopdrop do
+				if not NAmanage.dropBusy then
+					NAmanage.dropBusy = true
+					local ok, count = pcall(function()
+						return NAmanage.dropAllToolsSafe(function()
+							NAmanage.dropBusy = false
+						end)
+					end)
+
+					if not ok or not count or count <= 0 then
+						NAmanage.dropBusy = false
+					end
+				end
+				Wait(0.2)
+			end
+			NAmanage.dropBusy = false
+			DebugNotif("Stopped loop dropping tools", 2)
+		end)
+	end,
+})
+
+cmd.register({
+	name = "unloopdroptools",
+	aliases = { "unloopdrop", "unldtools", "unldtls" },
+	description = "Stops loop dropping tools",
+	callback = function()
+		if not loopdrop then
+			DebugNotif("Loop drop is not running", 2)
+			return
+		end
+		loopdrop = false
+	end,
+})
+
+cmd.register({
+	name = "notools",
+	description = "Remove your tools",
+	callback = function()
+		for _,tool in NAmanage.QueryDescendants(getChar(), "Tool") do
+			tool:Destroy()
+		end
+		for _,tool in NAmanage.QueryDescendants(getBp(), "Tool") do
+			tool:Destroy()
+		end
+	end,
+})
 
 -- leg resize sureeee
-cmd.addPatched({"breaklayeredclothing","blc"},{"breaklayeredclothing (blc)","Streches your layered clothing"},function()
-	Wait();
+cmd.register({
+	name = "breaklayeredclothing",
+	aliases = { "blc" },
+	description = "Streches your layered clothing",
+	usage = "breaklayeredclothing (blc)",
+	patched = true,
+	callback = function()
+		Wait();
 
-	DoNotif("Break layered clothing executed,if you havent already equip shirt,jacket,pants and shoes (Layered Clothing ones)")
-	local swimming=false
-	oldgrav=Services.Workspace.Gravity
-	Services.Workspace.Gravity=0
-	const char=getChar()
-	const swimDied=function()
-		Services.Workspace.Gravity=oldgrav
-		swimming=false
-	end
-	Humanoid=char:FindFirstChildWhichIsA("Humanoid")
-	gravReset=NAmanage.ConnectHumanoidDeath(Humanoid, swimDied)
-	enums=Enum.HumanoidStateType:GetEnumItems()
-	table.remove(enums,Discover(enums,Enum.HumanoidStateType.None))
-	for i,v in enums do
-		Humanoid:SetStateEnabled(v,false)
-	end
-	Humanoid:ChangeState(Enum.HumanoidStateType.Swimming)
-	swimbeat=NAlib.reconnect("breaklayeredclothing_swimbeat", Services.RunService.Heartbeat:Connect(function()
-		pcall(function()
-			getRoot(char).Velocity=((Humanoid.MoveDirection~=Vector3.new(0, 0, 0) or __lt.cm("UserInputService", "IsKeyDown", Enum.KeyCode.Space)) and getRoot(char).Velocity or Vector3.new(0, 0, 0))
-		end)
-	end))
-	swimming=true
-	Clip=false
-	Wait(0.1)
-	function NoclipLoop()
-		if Clip==false and char~=nil then
-			for _,child in char:QueryDescendants("BasePart") do
-				if child.CanCollide==true then
-					child.CanCollide=false
+		DoNotif("Break layered clothing executed,if you havent already equip shirt,jacket,pants and shoes (Layered Clothing ones)")
+		local swimming=false
+		oldgrav=Services.Workspace.Gravity
+		Services.Workspace.Gravity=0
+		const char=getChar()
+		const swimDied=function()
+			Services.Workspace.Gravity=oldgrav
+			swimming=false
+		end
+		Humanoid=char:FindFirstChildWhichIsA("Humanoid")
+		gravReset=NAmanage.ConnectHumanoidDeath(Humanoid, swimDied)
+		enums=Enum.HumanoidStateType:GetEnumItems()
+		table.remove(enums,Discover(enums,Enum.HumanoidStateType.None))
+		for i,v in enums do
+			Humanoid:SetStateEnabled(v,false)
+		end
+		Humanoid:ChangeState(Enum.HumanoidStateType.Swimming)
+		swimbeat=NAlib.reconnect("breaklayeredclothing_swimbeat", Services.RunService.Heartbeat:Connect(function()
+			pcall(function()
+				getRoot(char).Velocity=((Humanoid.MoveDirection~=Vector3.new(0, 0, 0) or __lt.cm("UserInputService", "IsKeyDown", Enum.KeyCode.Space)) and getRoot(char).Velocity or Vector3.new(0, 0, 0))
+			end)
+		end))
+		swimming=true
+		Clip=false
+		Wait(0.1)
+		function NoclipLoop()
+			if Clip==false and char~=nil then
+				for _,child in char:QueryDescendants("BasePart") do
+					if child.CanCollide==true then
+						child.CanCollide=false
+					end
 				end
 			end
 		end
-	end
-	Noclipping=NAlib.reconnect("breaklayeredclothing_noclip", Services.RunService.PreSimulation:Connect(NoclipLoop))
-	NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/leg%20resize')
-end)
+		Noclipping=NAlib.reconnect("breaklayeredclothing_noclip", Services.RunService.PreSimulation:Connect(NoclipLoop))
+		NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/leg%20resize')
+	end,
+})
 
 do
 	local active, restoring = false, false
@@ -4821,80 +5247,95 @@ do
 		stop()
 		start()
 	end
-	cmd.add({ "fpsbooster", "lowgraphics", "boostfps", "lowg", "antilag" }, { "fpsbooster", "Toggle low graphics using your FPSBooster settings" }, function()
-		_na_env.NA_FPS_ACTIVE = not _na_env.NA_FPS_ACTIVE
-		if _na_env.NA_FPS_ACTIVE then start() else stop() end
-		DebugNotif("FPSBooster: "..(_na_env.NA_FPS_ACTIVE and "ON" or "OFF"), 3)
-	end)
+	cmd.register({
+		name = "fpsbooster",
+		aliases = { "lowgraphics", "boostfps", "lowg", "antilag" },
+		description = "Toggle low graphics using your FPSBooster settings",
+		callback = function()
+			_na_env.NA_FPS_ACTIVE = not _na_env.NA_FPS_ACTIVE
+			if _na_env.NA_FPS_ACTIVE then start() else stop() end
+			DebugNotif("FPSBooster: "..(_na_env.NA_FPS_ACTIVE and "ON" or "OFF"), 3)
+		end,
+	})
 end
 
 
 NAStuff.annoyLoop = false
 
-cmd.add({"annoy"}, {"annoy <player|npc:filter>", "Annoys the given player or NPC"}, function(...)
-	if NAStuff.annoyLoop then
-		DoNotif("Already annoying someone. Use :unannoy first.", 3)
-		return
-	end
-
-	NAStuff.annoyLoop = false
-	Wait(0.2)
-	NAStuff.annoyLoop = true
-
-	const user = ...
-	const targets = getPlr(user)
-
-	if #targets == 0 then
-		DoNotif("No target found.", 3)
-		return
-	end
-
-	const target = targets[1]
-	const initialTargetChar = NAmanage.PlayerArgChar(target)
-	if not initialTargetChar or not getRoot(initialTargetChar) then
-		DoNotif("Target has no character or root part.", 3)
-		annoyLoop = false
-		return
-	end
-
-	local myChar = getChar()
-	local myRoot = myChar and getRoot(myChar)
-	const originalCFrame = myRoot and (NAmanage.UG_clientCFrame(myRoot) or myRoot.CFrame)
-
-	if not myRoot then
-		DoNotif("Your character has no root part.", 3)
-		annoyLoop = false
-		return
-	end
-
-	math.randomseed(tick())
-
-	repeat
-		Wait(0.05)
-
-		const targetChar = NAmanage.PlayerArgChar(target)
-		const targetRoot = targetChar and getRoot(targetChar)
-		myChar = getChar()
-		myRoot = myChar and getRoot(myChar)
-
-		if not targetRoot or not myRoot then
-			break
+cmd.register({
+	name = "annoy",
+	description = "Annoys the given player or NPC",
+	usage = "annoy <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(...)
+		if NAStuff.annoyLoop then
+			DoNotif("Already annoying someone. Use :unannoy first.", 3)
+			return
 		end
 
-		const offset = Vector3.new(math.random(-3,3), math.random(0,2), math.random(-3,3))
-		NAmanage.UG_setClientCFrame(myRoot, targetRoot.CFrame + offset)
+		NAStuff.annoyLoop = false
+		Wait(0.2)
+		NAStuff.annoyLoop = true
 
-		Services.RunService.RenderStepped:Wait()
-	until not NAStuff.annoyLoop
+		const user = ...
+		const targets = getPlr(user)
 
-	if myRoot and originalCFrame then
-		NAmanage.UG_setClientCFrame(myRoot, originalCFrame)
-	end
-end, true)
+		if #targets == 0 then
+			DoNotif("No target found.", 3)
+			return
+		end
 
-cmd.add({"unannoy"}, {"unannoy", "Stops the annoy command"}, function()
-	NAStuff.annoyLoop = false
-end)
+		const target = targets[1]
+		const initialTargetChar = NAmanage.PlayerArgChar(target)
+		if not initialTargetChar or not getRoot(initialTargetChar) then
+			DoNotif("Target has no character or root part.", 3)
+			annoyLoop = false
+			return
+		end
+
+		local myChar = getChar()
+		local myRoot = myChar and getRoot(myChar)
+		const originalCFrame = myRoot and (NAmanage.UG_clientCFrame(myRoot) or myRoot.CFrame)
+
+		if not myRoot then
+			DoNotif("Your character has no root part.", 3)
+			annoyLoop = false
+			return
+		end
+
+		math.randomseed(tick())
+
+		repeat
+			Wait(0.05)
+
+			const targetChar = NAmanage.PlayerArgChar(target)
+			const targetRoot = targetChar and getRoot(targetChar)
+			myChar = getChar()
+			myRoot = myChar and getRoot(myChar)
+
+			if not targetRoot or not myRoot then
+				break
+			end
+
+			const offset = Vector3.new(math.random(-3,3), math.random(0,2), math.random(-3,3))
+			NAmanage.UG_setClientCFrame(myRoot, targetRoot.CFrame + offset)
+
+			Services.RunService.RenderStepped:Wait()
+		until not NAStuff.annoyLoop
+
+		if myRoot and originalCFrame then
+			NAmanage.UG_setClientCFrame(myRoot, originalCFrame)
+		end
+	end,
+})
+
+cmd.register({
+	name = "unannoy",
+	description = "Stops the annoy command",
+	callback = function()
+		NAStuff.annoyLoop = false
+	end,
+})
 
 NAmanage.IsPlayerOrNPCPart = NAmanage.IsPlayerOrNPCPart or function(inst)
 	const RawWorkspace = __lt.gs("Workspace")
@@ -4940,88 +5381,109 @@ NAmanage.IsPlayerOrNPCPart = NAmanage.IsPlayerOrNPCPart or function(inst)
 	return true, "humanoid", model
 end
 
-cmd.add({"deleteinvisparts","deleteinvisibleparts","dip"},{"deleteinvisparts","Deletes invisible parts"},function()
-	local deleted = 0
-	local skippedPlayers = 0
-	local skippedNPCs = 0
-	local skippedHumanoids = 0
+cmd.register({
+	name = "deleteinvisparts",
+	aliases = { "deleteinvisibleparts", "dip" },
+	description = "Deletes invisible parts",
+	callback = function()
+		local deleted = 0
+		local skippedPlayers = 0
+		local skippedNPCs = 0
+		local skippedHumanoids = 0
 
-	for _, v in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		if v.Transparency == 1 and v.CanCollide then
-			local skip, kind = NAmanage.IsPlayerOrNPCPart(v)
-			if skip then
-				if kind == "player" then
-					skippedPlayers += 1
-				elseif kind == "npc" then
-					skippedNPCs += 1
+		for _, v in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
+			if v.Transparency == 1 and v.CanCollide then
+				local skip, kind = NAmanage.IsPlayerOrNPCPart(v)
+				if skip then
+					if kind == "player" then
+						skippedPlayers += 1
+					elseif kind == "npc" then
+						skippedNPCs += 1
+					else
+						skippedHumanoids += 1
+					end
 				else
-					skippedHumanoids += 1
+					v:Destroy()
+					deleted += 1
 				end
-			else
-				v:Destroy()
-				deleted += 1
 			end
 		end
-	end
 
-	DoNotif(
-		"Deleted "..tostring(deleted).." invisible part(s). Skipped "..
-		tostring(skippedPlayers).." player, "..
-		tostring(skippedNPCs).." NPC, "..
-		tostring(skippedHumanoids).." humanoid part(s).",
-		4
-	)
-end)
+		DoNotif(
+			"Deleted "..tostring(deleted).." invisible part(s). Skipped "..
+			tostring(skippedPlayers).." player, "..
+			tostring(skippedNPCs).." NPC, "..
+			tostring(skippedHumanoids).." humanoid part(s).",
+			4
+		)
+	end,
+})
 
 NAStuff.shownParts = {}
 
-cmd.add({"invisibleparts","invisparts"},{"invisibleparts","Shows invisible parts"},function()
-	for _, v in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		if v.Transparency == 1 then
-			local alreadyShown = false
-			for _, p in NAStuff.shownParts do
-				if p == v then
-					alreadyShown = true
-					break
+cmd.register({
+	name = "invisibleparts",
+	aliases = { "invisparts" },
+	description = "Shows invisible parts",
+	callback = function()
+		for _, v in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
+			if v.Transparency == 1 then
+				local alreadyShown = false
+				for _, p in NAStuff.shownParts do
+					if p == v then
+						alreadyShown = true
+						break
+					end
 				end
+				if not alreadyShown then
+					Insert(NAStuff.shownParts, v)
+				end
+				v.Transparency = 0
 			end
-			if not alreadyShown then
-				Insert(NAStuff.shownParts, v)
+		end
+	end,
+})
+
+cmd.register({
+	name = "uninvisibleparts",
+	aliases = { "uninvisparts" },
+	description = "Makes parts affected by invisparts return to normal",
+	callback = function()
+		for _, v in NAStuff.shownParts do
+			if v and v:IsA("BasePart") then
+				v.Transparency = 1
 			end
-			v.Transparency = 0
 		end
-	end
-end)
+		table.clear(NAStuff.shownParts)
+	end,
+})
 
-cmd.add({"uninvisibleparts","uninvisparts"},{"uninvisibleparts","Makes parts affected by invisparts return to normal"},function()
-	for _, v in NAStuff.shownParts do
-		if v and v:IsA("BasePart") then
-			v.Transparency = 1
+cmd.register({
+	name = "datalimit",
+	description = "Set outgoing bandwidth limit in KBps",
+	usage = "datalimit <kbps>",
+	requiresArguments = true,
+	callback = function(value)
+		const limit=tonumber(value)
+		if not limit then
+			DoNotif("Usage: datalimit <number>",2)
+			return
 		end
-	end
-	table.clear(NAStuff.shownParts)
-end)
-
-cmd.add({"datalimit"},{"datalimit <kbps>","Set outgoing bandwidth limit in KBps"},function(value)
-	const limit=tonumber(value)
-	if not limit then
-		DoNotif("Usage: datalimit <number>",2)
-		return
-	end
-	const networkClient=SafeGetService("NetworkClient")
-	if not networkClient then
-		DoNotif("NetworkClient unavailable",3)
-		return
-	end
-	local ok,err=pcall(function()
-		__lt.cm("NetworkClient", "SetOutgoingKBPSLimit", limit)
-	end)
-	if ok then
-		DoNotif("Outgoing limit set to "..tostring(limit).." kbps",2)
-	else
-		DoNotif("Failed to set limit: "..tostring(err),3)
-	end
-end,true)
+		const networkClient=SafeGetService("NetworkClient")
+		if not networkClient then
+			DoNotif("NetworkClient unavailable",3)
+			return
+		end
+		local ok,err=pcall(function()
+			__lt.cm("NetworkClient", "SetOutgoingKBPSLimit", limit)
+		end)
+		if ok then
+			DoNotif("Outgoing limit set to "..tostring(limit).." kbps",2)
+		else
+			DoNotif("Failed to set limit: "..tostring(err),3)
+		end
+	end,
+})
 
 NAmanage.RemoveAdsCandidate = NAmanage.RemoveAdsCandidate or function(obj)
 	if typeof(obj) ~= "Instance" then
@@ -5056,41 +5518,53 @@ NAmanage.RemoveAdsScan = NAmanage.RemoveAdsScan or function()
 	return count
 end
 
-cmd.add({"removeads","adblock"},{"removeads (adblock)","Removes billboard advertisements as they appear"},function()
-	if NAStuff._removeAdsLoop and NAStuff._removeAdsLoop.active then
-		DoNotif("Remove Ads already enabled",2)
-		return
-	end
-	const state={active=true}
-	NAStuff._removeAdsLoop=state
-	NAmanage.RemoveAdsScan()
-	NAlib.disconnect("removeads_added")
-	NAlib.connect("removeads_added", NAmanage.wsAdd(function(obj)
-		if not (NAStuff._removeAdsLoop and NAStuff._removeAdsLoop.active) then
-			NAlib.disconnect("removeads_added")
+cmd.register({
+	name = "removeads",
+	aliases = { "adblock" },
+	description = "Removes billboard advertisements as they appear",
+	usage = "removeads (adblock)",
+	callback = function()
+		if NAStuff._removeAdsLoop and NAStuff._removeAdsLoop.active then
+			DoNotif("Remove Ads already enabled",2)
 			return
 		end
-		if obj and obj:IsA("PackageLink") then
-			NAmanage.RemoveAdsCandidate(obj)
-		elseif obj and (obj.Name == "ADpart" or obj.Name == "AdGuiAdornee") then
-			NAmanage.RemoveAdsCandidate(obj.Parent)
-		end
-	end))
-	DoNotif("Remove Ads enabled",2)
-end)
+		const state={active=true}
+		NAStuff._removeAdsLoop=state
+		NAmanage.RemoveAdsScan()
+		NAlib.disconnect("removeads_added")
+		NAlib.connect("removeads_added", NAmanage.wsAdd(function(obj)
+			if not (NAStuff._removeAdsLoop and NAStuff._removeAdsLoop.active) then
+				NAlib.disconnect("removeads_added")
+				return
+			end
+			if obj and obj:IsA("PackageLink") then
+				NAmanage.RemoveAdsCandidate(obj)
+			elseif obj and (obj.Name == "ADpart" or obj.Name == "AdGuiAdornee") then
+				NAmanage.RemoveAdsCandidate(obj.Parent)
+			end
+		end))
+		DoNotif("Remove Ads enabled",2)
+	end,
+})
 
-cmd.add({"unremoveads","noadblock","disableads"},{"unremoveads (noadblock,disableads)","Stop removing billboard advertisements"},function()
-	const state=NAStuff._removeAdsLoop
-	if not state or not state.active then
-		DoNotif("Remove Ads is not active",2)
+cmd.register({
+	name = "unremoveads",
+	aliases = { "noadblock", "disableads" },
+	description = "Stop removing billboard advertisements",
+	usage = "unremoveads (noadblock,disableads)",
+	callback = function()
+		const state=NAStuff._removeAdsLoop
+		if not state or not state.active then
+			DoNotif("Remove Ads is not active",2)
+			NAStuff._removeAdsLoop=nil
+			return
+		end
+		state.active=false
 		NAStuff._removeAdsLoop=nil
-		return
-	end
-	state.active=false
-	NAStuff._removeAdsLoop=nil
-	NAlib.disconnect("removeads_added")
-	DoNotif("Remove Ads disabled",2)
-end)
+		NAlib.disconnect("removeads_added")
+		DoNotif("Remove Ads disabled",2)
+	end,
+})
 
 NAmanage.EngineSettings = NAmanage.EngineSettings or {}
 
@@ -5207,48 +5681,48 @@ NAmanage.EngineSettings.setNumber = function(entry, value, silent)
 end
 
 NAmanage.EngineSettings.boolCommands = {
-	{ aliases = {"renderstreamedregions","streamedregions"}, offAliases = {"unrenderstreamedregions","nostreamedregions"}, service = "NetworkSettings", property = "RenderStreamedRegions", label = "Render Streamed Regions" },
-	{ aliases = {"joinbreakdown","printjoinsize"}, offAliases = {"unjoinbreakdown","noprintjoinsize"}, service = "NetworkSettings", property = "PrintJoinSizeBreakdown", label = "Print Join Size Breakdown" },
-	{ aliases = {"streamquota","printstreamquota"}, offAliases = {"unstreamquota","noprintstreamquota"}, service = "NetworkSettings", property = "PrintStreamInstanceQuota", label = "Print Stream Instance Quota" },
-	{ aliases = {"animationassetdata","showanimationasset"}, offAliases = {"unanimationassetdata","noanimationasset"}, service = "NetworkSettings", property = "ShowActiveAnimationAsset", label = "Show Active Animation Asset" },
-	{ aliases = {"randomizejoinorder","randomjoinorder"}, offAliases = {"unrandomizejoinorder","norandomjoinorder"}, service = "NetworkSettings", property = "RandomizeJoinInstanceOrder", label = "Randomize Join Instance Order" },
-	{ aliases = {"physallowsleep","allowsleep"}, offAliases = {"unphysallowsleep","noallowsleep"}, service = "PhysicsSettings", property = "AllowSleep", label = "Physics Allow Sleep" },
-	{ aliases = {"physanchors","anchorsshown"}, offAliases = {"unphysanchors","noanchorsshown"}, service = "PhysicsSettings", property = "AreAnchorsShown", label = "Physics Anchors Shown" },
-	{ aliases = {"physassemblies","assembliesshown"}, offAliases = {"unphysassemblies","noassembliesshown"}, service = "PhysicsSettings", property = "AreAssembliesShown", label = "Physics Assemblies Shown" },
-	{ aliases = {"physbodytypes","bodytypesshown"}, offAliases = {"unphysbodytypes","nobodytypesshown"}, service = "PhysicsSettings", property = "AreBodyTypesShown", label = "Physics Body Types Shown" },
-	{ aliases = {"collisioncosts","physcollisioncosts"}, offAliases = {"uncollisioncosts","nophyscollisioncosts"}, service = "PhysicsSettings", property = "AreCollisionCostsShown", label = "Collision Costs Shown" },
-	{ aliases = {"jointcoords","physjointcoords"}, offAliases = {"unjointcoords","nophysjointcoords"}, service = "PhysicsSettings", property = "AreJointCoordinatesShown", label = "Joint Coordinates Shown" },
-	{ aliases = {"physowners","ownersshown"}, offAliases = {"unphysowners","noownersshown"}, service = "PhysicsSettings", property = "AreOwnersShown", label = "Physics Owners Shown" },
-	{ aliases = {"physregions","regionsshown"}, offAliases = {"unphysregions","noregionsshown"}, service = "PhysicsSettings", property = "AreRegionsShown", label = "Physics Regions Shown" },
-	{ aliases = {"awakeparts","awakehighlight"}, offAliases = {"unawakeparts","noawakehighlight"}, service = "PhysicsSettings", property = "AreAwakePartsHighlighted", label = "Awake Parts Highlighted" },
-	{ aliases = {"contactpoints","physcontactpoints"}, offAliases = {"uncontactpoints","nophyscontactpoints"}, service = "PhysicsSettings", property = "AreContactPointsShown", label = "Contact Points Shown" },
-	{ aliases = {"mechanismsshown","physmechanisms"}, offAliases = {"unmechanismsshown","nophysmechanisms"}, service = "PhysicsSettings", property = "AreMechanismsShown", label = "Mechanisms Shown" },
-	{ aliases = {"unalignedparts","showunaligned"}, offAliases = {"ununalignedparts","nounalignedparts"}, service = "PhysicsSettings", property = "AreUnalignedPartsShown", label = "Unaligned Parts Shown" },
-	{ aliases = {"receiveage","showreceiveage"}, offAliases = {"unreceiveage","noreceiveage"}, service = "PhysicsSettings", property = "IsReceiveAgeShown", label = "Receive Age Shown" },
-	{ aliases = {"interpolationthrottle","showinterpolationthrottle"}, offAliases = {"uninterpolationthrottle","nointerpolationthrottle"}, service = "PhysicsSettings", property = "IsInterpolationThrottleShown", label = "Interpolation Throttle Shown" },
-	{ aliases = {"phystree","physicstree"}, offAliases = {"unphystree","nophysicstree"}, service = "PhysicsSettings", property = "IsTreeShown", label = "Physics Tree Shown" },
-	{ aliases = {"decompositiongeometry","showdecomposition"}, offAliases = {"undecompositiongeometry","nodecomposition"}, service = "PhysicsSettings", property = "ShowDecompositionGeometry", label = "Decomposition Geometry" },
-	{ aliases = {"drawcontactsforce","contactsnetforce"}, offAliases = {"undrawcontactsforce","nocontactsnetforce"}, service = "PhysicsSettings", property = "DrawContactsNetForce", label = "Draw Contacts Net Force" },
-	{ aliases = {"drawconstraintsforce","constraintsnetforce"}, offAliases = {"undrawconstraintsforce","noconstraintsnetforce"}, service = "PhysicsSettings", property = "DrawConstraintsNetForce", label = "Draw Constraints Net Force" },
-	{ aliases = {"drawtotalforce","totalnetforce"}, offAliases = {"undrawtotalforce","nototalnetforce"}, service = "PhysicsSettings", property = "DrawTotalNetForce", label = "Draw Total Net Force" },
-	{ aliases = {"forceinstancenames","drawforcenames"}, offAliases = {"unforceinstancenames","noforcenames"}, service = "PhysicsSettings", property = "ShowInstanceNamesForDrawnForcesAndTorques", label = "Force Instance Names" },
-	{ aliases = {"renderboundingboxes","showboundingboxes"}, offAliases = {"unrenderboundingboxes","noboundingboxes"}, service = "RenderSettings", property = "ShowBoundingBoxes", label = "Render Bounding Boxes" },
-	{ aliases = {"rendercsgtriangles","rendercsgdebug"}, offAliases = {"unrendercsgtriangles","norendercsgdebug"}, service = "RenderSettings", property = "RenderCSGTrianglesDebug", label = "Render CSG Triangles Debug" },
-	{ aliases = {"renderfrm","enablefrm"}, offAliases = {"unrenderfrm","disablefrm"}, service = "RenderSettings", property = "EnableFRM", label = "Frame Rate Manager" },
-	{ aliases = {"eagerbulkexecution","renderbulk"}, offAliases = {"uneagerbulkexecution","norenderbulk"}, service = "RenderSettings", property = "EagerBulkExecution", label = "Eager Bulk Execution" },
-	{ aliases = {"exportmergebymaterial","mergebymaterial"}, offAliases = {"unexportmergebymaterial","nomergebymaterial"}, service = "RenderSettings", property = "ExportMergeByMaterial", label = "Export Merge By Material" },
-	{ aliases = {"soundwarnings","reportsoundwarnings"}, offAliases = {"unsoundwarnings","noreportsoundwarnings"}, service = "DebugSettings", property = "ReportSoundWarnings", label = "Report Sound Warnings" },
-	{ aliases = {"videocapture","videocaptureenabled"}, offAliases = {"unvideocapture","novideocapture"}, service = "GameSettings", property = "VideoCaptureEnabled", label = "Video Capture Enabled" },
+	{ name = "renderstreamedregions", aliases = {"streamedregions"}, offName = "unrenderstreamedregions", offAliases = {"nostreamedregions"}, service = "NetworkSettings", property = "RenderStreamedRegions", label = "Render Streamed Regions" },
+	{ name = "joinbreakdown", aliases = {"printjoinsize"}, offName = "unjoinbreakdown", offAliases = {"noprintjoinsize"}, service = "NetworkSettings", property = "PrintJoinSizeBreakdown", label = "Print Join Size Breakdown" },
+	{ name = "streamquota", aliases = {"printstreamquota"}, offName = "unstreamquota", offAliases = {"noprintstreamquota"}, service = "NetworkSettings", property = "PrintStreamInstanceQuota", label = "Print Stream Instance Quota" },
+	{ name = "animationassetdata", aliases = {"showanimationasset"}, offName = "unanimationassetdata", offAliases = {"noanimationasset"}, service = "NetworkSettings", property = "ShowActiveAnimationAsset", label = "Show Active Animation Asset" },
+	{ name = "randomizejoinorder", aliases = {"randomjoinorder"}, offName = "unrandomizejoinorder", offAliases = {"norandomjoinorder"}, service = "NetworkSettings", property = "RandomizeJoinInstanceOrder", label = "Randomize Join Instance Order" },
+	{ name = "physallowsleep", aliases = {"allowsleep"}, offName = "unphysallowsleep", offAliases = {"noallowsleep"}, service = "PhysicsSettings", property = "AllowSleep", label = "Physics Allow Sleep" },
+	{ name = "physanchors", aliases = {"anchorsshown"}, offName = "unphysanchors", offAliases = {"noanchorsshown"}, service = "PhysicsSettings", property = "AreAnchorsShown", label = "Physics Anchors Shown" },
+	{ name = "physassemblies", aliases = {"assembliesshown"}, offName = "unphysassemblies", offAliases = {"noassembliesshown"}, service = "PhysicsSettings", property = "AreAssembliesShown", label = "Physics Assemblies Shown" },
+	{ name = "physbodytypes", aliases = {"bodytypesshown"}, offName = "unphysbodytypes", offAliases = {"nobodytypesshown"}, service = "PhysicsSettings", property = "AreBodyTypesShown", label = "Physics Body Types Shown" },
+	{ name = "collisioncosts", aliases = {"physcollisioncosts"}, offName = "uncollisioncosts", offAliases = {"nophyscollisioncosts"}, service = "PhysicsSettings", property = "AreCollisionCostsShown", label = "Collision Costs Shown" },
+	{ name = "jointcoords", aliases = {"physjointcoords"}, offName = "unjointcoords", offAliases = {"nophysjointcoords"}, service = "PhysicsSettings", property = "AreJointCoordinatesShown", label = "Joint Coordinates Shown" },
+	{ name = "physowners", aliases = {"ownersshown"}, offName = "unphysowners", offAliases = {"noownersshown"}, service = "PhysicsSettings", property = "AreOwnersShown", label = "Physics Owners Shown" },
+	{ name = "physregions", aliases = {"regionsshown"}, offName = "unphysregions", offAliases = {"noregionsshown"}, service = "PhysicsSettings", property = "AreRegionsShown", label = "Physics Regions Shown" },
+	{ name = "awakeparts", aliases = {"awakehighlight"}, offName = "unawakeparts", offAliases = {"noawakehighlight"}, service = "PhysicsSettings", property = "AreAwakePartsHighlighted", label = "Awake Parts Highlighted" },
+	{ name = "contactpoints", aliases = {"physcontactpoints"}, offName = "uncontactpoints", offAliases = {"nophyscontactpoints"}, service = "PhysicsSettings", property = "AreContactPointsShown", label = "Contact Points Shown" },
+	{ name = "mechanismsshown", aliases = {"physmechanisms"}, offName = "unmechanismsshown", offAliases = {"nophysmechanisms"}, service = "PhysicsSettings", property = "AreMechanismsShown", label = "Mechanisms Shown" },
+	{ name = "unalignedparts", aliases = {"showunaligned"}, offName = "ununalignedparts", offAliases = {"nounalignedparts"}, service = "PhysicsSettings", property = "AreUnalignedPartsShown", label = "Unaligned Parts Shown" },
+	{ name = "receiveage", aliases = {"showreceiveage"}, offName = "unreceiveage", offAliases = {"noreceiveage"}, service = "PhysicsSettings", property = "IsReceiveAgeShown", label = "Receive Age Shown" },
+	{ name = "interpolationthrottle", aliases = {"showinterpolationthrottle"}, offName = "uninterpolationthrottle", offAliases = {"nointerpolationthrottle"}, service = "PhysicsSettings", property = "IsInterpolationThrottleShown", label = "Interpolation Throttle Shown" },
+	{ name = "phystree", aliases = {"physicstree"}, offName = "unphystree", offAliases = {"nophysicstree"}, service = "PhysicsSettings", property = "IsTreeShown", label = "Physics Tree Shown" },
+	{ name = "decompositiongeometry", aliases = {"showdecomposition"}, offName = "undecompositiongeometry", offAliases = {"nodecomposition"}, service = "PhysicsSettings", property = "ShowDecompositionGeometry", label = "Decomposition Geometry" },
+	{ name = "drawcontactsforce", aliases = {"contactsnetforce"}, offName = "undrawcontactsforce", offAliases = {"nocontactsnetforce"}, service = "PhysicsSettings", property = "DrawContactsNetForce", label = "Draw Contacts Net Force" },
+	{ name = "drawconstraintsforce", aliases = {"constraintsnetforce"}, offName = "undrawconstraintsforce", offAliases = {"noconstraintsnetforce"}, service = "PhysicsSettings", property = "DrawConstraintsNetForce", label = "Draw Constraints Net Force" },
+	{ name = "drawtotalforce", aliases = {"totalnetforce"}, offName = "undrawtotalforce", offAliases = {"nototalnetforce"}, service = "PhysicsSettings", property = "DrawTotalNetForce", label = "Draw Total Net Force" },
+	{ name = "forceinstancenames", aliases = {"drawforcenames"}, offName = "unforceinstancenames", offAliases = {"noforcenames"}, service = "PhysicsSettings", property = "ShowInstanceNamesForDrawnForcesAndTorques", label = "Force Instance Names" },
+	{ name = "renderboundingboxes", aliases = {"showboundingboxes"}, offName = "unrenderboundingboxes", offAliases = {"noboundingboxes"}, service = "RenderSettings", property = "ShowBoundingBoxes", label = "Render Bounding Boxes" },
+	{ name = "rendercsgtriangles", aliases = {"rendercsgdebug"}, offName = "unrendercsgtriangles", offAliases = {"norendercsgdebug"}, service = "RenderSettings", property = "RenderCSGTrianglesDebug", label = "Render CSG Triangles Debug" },
+	{ name = "renderfrm", aliases = {"enablefrm"}, offName = "unrenderfrm", offAliases = {"disablefrm"}, service = "RenderSettings", property = "EnableFRM", label = "Frame Rate Manager" },
+	{ name = "eagerbulkexecution", aliases = {"renderbulk"}, offName = "uneagerbulkexecution", offAliases = {"norenderbulk"}, service = "RenderSettings", property = "EagerBulkExecution", label = "Eager Bulk Execution" },
+	{ name = "exportmergebymaterial", aliases = {"mergebymaterial"}, offName = "unexportmergebymaterial", offAliases = {"nomergebymaterial"}, service = "RenderSettings", property = "ExportMergeByMaterial", label = "Export Merge By Material" },
+	{ name = "soundwarnings", aliases = {"reportsoundwarnings"}, offName = "unsoundwarnings", offAliases = {"noreportsoundwarnings"}, service = "DebugSettings", property = "ReportSoundWarnings", label = "Report Sound Warnings" },
+	{ name = "videocapture", aliases = {"videocaptureenabled"}, offName = "unvideocapture", offAliases = {"novideocapture"}, service = "GameSettings", property = "VideoCaptureEnabled", label = "Video Capture Enabled" },
 }
 
 NAmanage.EngineSettings.numberCommands = {
-	{ aliases = {"forcedrawscale","forcevisualscale"}, service = "PhysicsSettings", property = "ForceDrawScale", label = "Force Draw Scale", usage = "forcedrawscale <number>", min = 0, max = 1000 },
-	{ aliases = {"torquedrawscale","torquevisualscale"}, service = "PhysicsSettings", property = "TorqueDrawScale", label = "Torque Draw Scale", usage = "torquedrawscale <number>", min = 0, max = 1000 },
-	{ aliases = {"fluidforcedrawscale","fluidforcescale"}, service = "PhysicsSettings", property = "FluidForceDrawScale", label = "Fluid Force Draw Scale", usage = "fluidforcedrawscale <number>", min = 0, max = 1000 },
-	{ aliases = {"forcesmoothingsteps","forcevisualsteps"}, service = "PhysicsSettings", property = "ForceVisualizationSmoothingSteps", label = "Force Smoothing Steps", usage = "forcesmoothingsteps <0-100>", min = 0, max = 100, integer = true },
-	{ aliases = {"throttleadjusttime","physadjusttime"}, service = "PhysicsSettings", property = "ThrottleAdjustTime", label = "Throttle Adjust Time", usage = "throttleadjusttime <seconds>", min = 0, max = 120 },
-	{ aliases = {"renderautofrm","autofrmlevel"}, service = "RenderSettings", property = "AutoFRMLevel", label = "Auto FRM Level", usage = "renderautofrm <number>", min = 0, max = 21, integer = true },
-	{ aliases = {"meshcachesize","rendermeshcache"}, service = "RenderSettings", property = "MeshCacheSize", label = "Mesh Cache Size", usage = "meshcachesize <number>", min = 0, integer = true },
+	{ name = "forcedrawscale", aliases = {"forcevisualscale"}, service = "PhysicsSettings", property = "ForceDrawScale", label = "Force Draw Scale", usage = "forcedrawscale <number>", min = 0, max = 1000 },
+	{ name = "torquedrawscale", aliases = {"torquevisualscale"}, service = "PhysicsSettings", property = "TorqueDrawScale", label = "Torque Draw Scale", usage = "torquedrawscale <number>", min = 0, max = 1000 },
+	{ name = "fluidforcedrawscale", aliases = {"fluidforcescale"}, service = "PhysicsSettings", property = "FluidForceDrawScale", label = "Fluid Force Draw Scale", usage = "fluidforcedrawscale <number>", min = 0, max = 1000 },
+	{ name = "forcesmoothingsteps", aliases = {"forcevisualsteps"}, service = "PhysicsSettings", property = "ForceVisualizationSmoothingSteps", label = "Force Smoothing Steps", usage = "forcesmoothingsteps <0-100>", min = 0, max = 100, integer = true },
+	{ name = "throttleadjusttime", aliases = {"physadjusttime"}, service = "PhysicsSettings", property = "ThrottleAdjustTime", label = "Throttle Adjust Time", usage = "throttleadjusttime <seconds>", min = 0, max = 120 },
+	{ name = "renderautofrm", aliases = {"autofrmlevel"}, service = "RenderSettings", property = "AutoFRMLevel", label = "Auto FRM Level", usage = "renderautofrm <number>", min = 0, max = 21, integer = true },
+	{ name = "meshcachesize", aliases = {"rendermeshcache"}, service = "RenderSettings", property = "MeshCacheSize", label = "Mesh Cache Size", usage = "meshcachesize <number>", min = 0, integer = true },
 }
 
 NAmanage.EngineSettings.extraSavedSettings = {
@@ -5275,204 +5749,319 @@ NAmanage.EngineSettings.loadSaved = function()
 end
 
 for _, entry in NAmanage.EngineSettings.boolCommands do
-	cmd.add(entry.aliases, {entry.usage or (entry.aliases[1].." [on/off]"), "Set "..entry.label}, function(...)
-		const args = {...}
-		NAmanage.EngineSettings.setBool(entry, NAmanage.EngineSettings.parseBool(args[1], true))
-	end)
-	if entry.offAliases then
-		cmd.add(entry.offAliases, {entry.offAliases[1], "Disable "..entry.label}, function()
-			NAmanage.EngineSettings.setBool(entry, false)
-		end)
+	cmd.register({
+		name = entry.name,
+		aliases = entry.aliases,
+		description = "Set "..entry.label,
+		usage = entry.usage or (entry.name.." [on/off]"),
+		callback = function(value)
+			NAmanage.EngineSettings.setBool(entry, NAmanage.EngineSettings.parseBool(value, true))
+		end,
+	})
+	if entry.offName then
+		cmd.register({
+			name = entry.offName,
+			aliases = entry.offAliases,
+			description = "Disable "..entry.label,
+			callback = function()
+				NAmanage.EngineSettings.setBool(entry, false)
+			end,
+		})
 	end
 end
 
 for _, entry in NAmanage.EngineSettings.numberCommands do
-	cmd.add(entry.aliases, {entry.usage, "Set "..entry.label}, function(value)
-		NAmanage.EngineSettings.setNumber(entry, value)
-	end, true)
+	cmd.register({
+		name = entry.name,
+		aliases = entry.aliases,
+		description = "Set "..entry.label,
+		usage = entry.usage,
+		requiresArguments = true,
+		callback = function(value)
+			NAmanage.EngineSettings.setNumber(entry, value)
+		end,
+	})
 end
 
-cmd.add({"reloadassets","renderreloadassets"},{"reloadassets","Set RenderSettings.ReloadAssets"},function()
-	NAmanage.EngineSettings.set("RenderSettings", "ReloadAssets", true, "Reload Assets")
-end)
+cmd.register({
+	name = "reloadassets",
+	aliases = { "renderreloadassets" },
+	description = "Set RenderSettings.ReloadAssets",
+	callback = function()
+		NAmanage.EngineSettings.set("RenderSettings", "ReloadAssets", true, "Reload Assets")
+	end,
+})
 
-cmd.add({"enginesettingsinfo","enginedebug","rblxsettingsinfo"},{"enginesettingsinfo","Show Roblox settings service diagnostics"},function()
-	const lines = {}
-	const debugSettings = NAmanage.EngineSettings.getService("DebugSettings")
-	if debugSettings then
-		const function addDebug(label, prop)
-			local ok, value = pcall(function()
-				return debugSettings[prop]
-			end)
-			if ok and value ~= nil then
-				Insert(lines, label..": "..tostring(value))
+cmd.register({
+	name = "enginesettingsinfo",
+	aliases = { "enginedebug", "rblxsettingsinfo" },
+	description = "Show Roblox settings service diagnostics",
+	callback = function()
+		const lines = {}
+		const debugSettings = NAmanage.EngineSettings.getService("DebugSettings")
+		if debugSettings then
+			const function addDebug(label, prop)
+				local ok, value = pcall(function()
+					return debugSettings[prop]
+				end)
+				if ok and value ~= nil then
+					Insert(lines, label..": "..tostring(value))
+				end
 			end
-		end
-		addDebug("RobloxVersion", "RobloxVersion")
-		addDebug("InstanceCount", "InstanceCount")
-		addDebug("JobCount", "JobCount")
-		addDebug("PlayerCount", "PlayerCount")
-	else
-		Insert(lines, "DebugSettings unavailable")
-	end
-	Insert(lines, "GameSettings: "..(NAmanage.EngineSettings.getService("GameSettings") and "available" or "unavailable"))
-	Insert(lines, "LuaSettings: "..(NAmanage.EngineSettings.getService("LuaSettings") and "available" or "unavailable"))
-	Insert(lines, "Studio: "..(NAmanage.EngineSettings.getService("Studio") and "available" or "unavailable"))
-	DoNotif(Concat(lines, "\n"), 6, "Engine Settings")
-end)
-
-cmd.add({"replicationlag", "backtrack"}, {"replicationlag (backtrack)", "Set IncomingReplicationLag"}, function(num)
-	NAmanage.EngineSettings.setAndSave("NetworkSettings", "IncomingReplicationLag", tonumber(num) or 0, "Incoming Replication Lag")
-end, true)
-
-cmd.add({"animdata"}, {"animdata", "Shows you information about your current animations"}, function(num)
-	NAmanage.EngineSettings.setAndSave("NetworkSettings", "ShowActiveAnimationAsset", true, "Show Active Animation Asset")
-end, true)
-
-cmd.add({"unanimdata"}, {"unanimdata", ""}, function(num)
-	NAmanage.EngineSettings.setAndSave("NetworkSettings", "ShowActiveAnimationAsset", false, "Show Active Animation Asset")
-end, true)
-
-cmd.add({"sleepon"}, {"sleepon", "Enable AllowSleep"}, function()
-	NAmanage.EngineSettings.setAndSave("PhysicsSettings", "AllowSleep", true, "Physics Allow Sleep")
-end)
-
-cmd.add({"unsleepon"}, {"unsleepon", "Disable AllowSleep"}, function()
-	NAmanage.EngineSettings.setAndSave("PhysicsSettings", "AllowSleep", false, "Physics Allow Sleep")
-end)
-
-cmd.add({"throttle"}, {"throttle", "Set PhysicsEnvironmentalThrottle (1 = default, 2 = disabled)"}, function(num)
-	NAmanage.EngineSettings.setAndSave("PhysicsSettings", "PhysicsEnvironmentalThrottle", tonumber(num) or 1, "Physics Environmental Throttle")
-end, true)
-
-cmd.add({"quality","qualitylevel"},{"quality <1-21>","Manage rendering quality settings"},function(...)
-	const args = {...}
-	const target = args[1]
-	const buttons = {}
-	for _, ql in Enum.QualityLevel:GetEnumItems() do
-		Insert(buttons, {
-			Text = ql.Name,
-			Callback = function()
-				settings().Rendering.QualityLevel = ql
-			end
-		})
-	end
-	if target and target ~= "" then
-		local key = tostring(target)
-		local n = tonumber(key)
-		if n then
-			n = math.clamp(math.floor(n), 1, 21)
-			key = Format("Level%02d", n)
+			addDebug("RobloxVersion", "RobloxVersion")
+			addDebug("InstanceCount", "InstanceCount")
+			addDebug("JobCount", "JobCount")
+			addDebug("PlayerCount", "PlayerCount")
 		else
-			const l = Lower(key)
-			if l == "auto" or l == "automatic" then
-				key = "Automatic"
+			Insert(lines, "DebugSettings unavailable")
+		end
+		Insert(lines, "GameSettings: "..(NAmanage.EngineSettings.getService("GameSettings") and "available" or "unavailable"))
+		Insert(lines, "LuaSettings: "..(NAmanage.EngineSettings.getService("LuaSettings") and "available" or "unavailable"))
+		Insert(lines, "Studio: "..(NAmanage.EngineSettings.getService("Studio") and "available" or "unavailable"))
+		DoNotif(Concat(lines, "\n"), 6, "Engine Settings")
+	end,
+})
+
+cmd.register({
+	name = "replicationlag",
+	aliases = { "backtrack" },
+	description = "Set IncomingReplicationLag",
+	usage = "replicationlag (backtrack)",
+	requiresArguments = true,
+	callback = function(num)
+		NAmanage.EngineSettings.setAndSave("NetworkSettings", "IncomingReplicationLag", tonumber(num) or 0, "Incoming Replication Lag")
+	end,
+})
+
+cmd.register({
+	name = "animdata",
+	description = "Shows you information about your current animations",
+	requiresArguments = true,
+	callback = function(num)
+		NAmanage.EngineSettings.setAndSave("NetworkSettings", "ShowActiveAnimationAsset", true, "Show Active Animation Asset")
+	end,
+})
+
+cmd.register({
+	name = "unanimdata",
+	description = "",
+	requiresArguments = true,
+	callback = function(num)
+		NAmanage.EngineSettings.setAndSave("NetworkSettings", "ShowActiveAnimationAsset", false, "Show Active Animation Asset")
+	end,
+})
+
+cmd.register({
+	name = "sleepon",
+	description = "Enable AllowSleep",
+	callback = function()
+		NAmanage.EngineSettings.setAndSave("PhysicsSettings", "AllowSleep", true, "Physics Allow Sleep")
+	end,
+})
+
+cmd.register({
+	name = "unsleepon",
+	description = "Disable AllowSleep",
+	callback = function()
+		NAmanage.EngineSettings.setAndSave("PhysicsSettings", "AllowSleep", false, "Physics Allow Sleep")
+	end,
+})
+
+cmd.register({
+	name = "throttle",
+	description = "Set PhysicsEnvironmentalThrottle (1 = default, 2 = disabled)",
+	requiresArguments = true,
+	callback = function(num)
+		NAmanage.EngineSettings.setAndSave("PhysicsSettings", "PhysicsEnvironmentalThrottle", tonumber(num) or 1, "Physics Environmental Throttle")
+	end,
+})
+
+cmd.register({
+	name = "quality",
+	aliases = { "qualitylevel" },
+	description = "Manage rendering quality settings",
+	usage = "quality <1-21>",
+	callback = function(...)
+		const args = {...}
+		const target = args[1]
+		const buttons = {}
+		for _, ql in Enum.QualityLevel:GetEnumItems() do
+			Insert(buttons, {
+				Text = ql.Name,
+				Callback = function()
+					settings().Rendering.QualityLevel = ql
+				end
+			})
+		end
+		if target and target ~= "" then
+			local key = tostring(target)
+			local n = tonumber(key)
+			if n then
+				n = math.clamp(math.floor(n), 1, 21)
+				key = Format("Level%02d", n)
+			else
+				const l = Lower(key)
+				if l == "auto" or l == "automatic" then
+					key = "Automatic"
+				end
 			end
-		end
-		local found = false
-		for _, btn in buttons do
-			if Match(Lower(btn.Text), Lower(key)) then
-				btn.Callback()
-				DebugNotif("Quality set to "..btn.Text, 3)
-				found = true
-				break
+			local found = false
+			for _, btn in buttons do
+				if Match(Lower(btn.Text), Lower(key)) then
+					btn.Callback()
+					DebugNotif("Quality set to "..btn.Text, 3)
+					found = true
+					break
+				end
 			end
+			if not found then
+				DebugNotif("No matching quality level for: "..target, 3)
+			end
+		else
+			Window({
+				Title = "Rendering Quality Options",
+				Buttons = buttons
+			})
 		end
-		if not found then
-			DebugNotif("No matching quality level for: "..target, 3)
-		end
-	else
-		Window({
-			Title = "Rendering Quality Options",
-			Buttons = buttons
-		})
-	end
-end)
+	end,
+})
 
-cmd.add({"logphysics"}, {"logphysics", "Enable Physics Error Logging"}, function()
-	__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = true
-	NAmanage.jlCfg.PhysicsLog = true
-	NAmanage.jlSave()
-end)
+cmd.register({
+	name = "logphysics",
+	description = "Enable Physics Error Logging",
+	callback = function()
+		__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = true
+		NAmanage.jlCfg.PhysicsLog = true
+		NAmanage.jlSave()
+	end,
+})
 
-cmd.add({"nologphysics"}, {"nologphysics", "Disable Physics Error Logging"}, function()
-	__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = false
-	NAmanage.jlCfg.PhysicsLog = false
-	NAmanage.jlSave()
-end)
+cmd.register({
+	name = "nologphysics",
+	description = "Disable Physics Error Logging",
+	callback = function()
+		__lt.cv(settings():GetService("NetworkSettings")).PrintPhysicsErrors = false
+		NAmanage.jlCfg.PhysicsLog = false
+		NAmanage.jlSave()
+	end,
+})
 
-cmd.add({"norender"},{"norender","Disable 3d Rendering to decrease the amount of CPU the client uses"},function()
-	__lt.cm("RunService", "Set3dRenderingEnabled", false)
-end)
+cmd.register({
+	name = "norender",
+	description = "Disable 3d Rendering to decrease the amount of CPU the client uses",
+	callback = function()
+		__lt.cm("RunService", "Set3dRenderingEnabled", false)
+	end,
+})
 
-cmd.add({"render"},{"render","Enable 3d Rendering"},function()
-	__lt.cm("RunService", "Set3dRenderingEnabled", true)
-end)
+cmd.register({
+	name = "render",
+	description = "Enable 3d Rendering",
+	callback = function()
+		__lt.cm("RunService", "Set3dRenderingEnabled", true)
+	end,
+})
 
-cmd.add({"noreset","disablereset"},{"noreset","disable reset button"},function()
-	__lt.cm("StarterGui", "SetCore", "ResetButtonCallback",false)
-end,true)
+cmd.register({
+	name = "noreset",
+	aliases = { "disablereset" },
+	description = "disable reset button",
+	requiresArguments = true,
+	callback = function()
+		__lt.cm("StarterGui", "SetCore", "ResetButtonCallback",false)
+	end,
+})
 
-cmd.add({"resetbtn","enablereset"},{"resetbtn","enable reset button"},function()
-	__lt.cm("StarterGui", "SetCore", "ResetButtonCallback",true)
-end,true)
+cmd.register({
+	name = "resetbtn",
+	aliases = { "enablereset" },
+	description = "enable reset button",
+	requiresArguments = true,
+	callback = function()
+		__lt.cm("StarterGui", "SetCore", "ResetButtonCallback",true)
+	end,
+})
 
 oofing = false
 
-cmd.add({"loopoof"},{"loopoof","Loops everyone's character sounds (everyone can hear)"},function()
-	oofing = true
-	repeat Wait(0.1)
-		for _, player in __lt.cm("Players", "GetPlayers") do
-			const char = player.Character
-			const head = getHead(char)
-			if head then
-				for _, child in head:GetChildren() do
-					if child:IsA("Sound") and not child.Playing then
-						child.Playing = true
+cmd.register({
+	name = "loopoof",
+	description = "Loops everyone's character sounds (everyone can hear)",
+	callback = function()
+		oofing = true
+		repeat Wait(0.1)
+			for _, player in __lt.cm("Players", "GetPlayers") do
+				const char = player.Character
+				const head = getHead(char)
+				if head then
+					for _, child in head:GetChildren() do
+						if child:IsA("Sound") and not child.Playing then
+							child.Playing = true
+						end
 					end
 				end
 			end
+		until not oofing
+	end,
+})
+
+cmd.register({
+	name = "unloopoof",
+	description = "Stops the oof chaos",
+	callback = function()
+		oofing = false
+	end,
+})
+
+cmd.register({
+	name = "strengthen",
+	description = "Makes your character more dense (CustomPhysicalProperties)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		const density = math.clamp(tonumber(args[1]) or 100, 0.01, 100)
+		for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
+			pcall(function()
+				child.CustomPhysicalProperties=PhysicalProperties.new(density,0.3,0.5)
+			end)
 		end
-	until not oofing
-end)
+		if NAmanage.RebuildVelocityWalkSpeedHelper then
+			NAmanage.RebuildVelocityWalkSpeedHelper()
+		end
+	end,
+})
 
-cmd.add({"unloopoof"},{"unloopoof","Stops the oof chaos"},function()
-	oofing = false
-end)
+cmd.register({
+	name = "unweaken",
+	aliases = { "unstrengthen" },
+	description = "Sets your characters CustomPhysicalProperties to default",
+	usage = "unweaken (unstrengthen)",
+	callback = function()
+		for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
+			pcall(function()
+				child.CustomPhysicalProperties=PhysicalProperties.new(0.7,0.3,0.5)
+			end)
+		end
+		if NAmanage.RebuildVelocityWalkSpeedHelper then
+			NAmanage.RebuildVelocityWalkSpeedHelper()
+		end
+	end,
+})
 
-cmd.add({"strengthen"},{"strengthen","Makes your character more dense (CustomPhysicalProperties)"},function(...)
-	const args={...}
-	const density = math.clamp(tonumber(args[1]) or 100, 0.01, 100)
-	for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
-		pcall(function()
-			child.CustomPhysicalProperties=PhysicalProperties.new(density,0.3,0.5)
-		end)
-	end
-	if NAmanage.RebuildVelocityWalkSpeedHelper then
-		NAmanage.RebuildVelocityWalkSpeedHelper()
-	end
-end,true)
-
-cmd.add({"unweaken","unstrengthen"},{"unweaken (unstrengthen)","Sets your characters CustomPhysicalProperties to default"},function()
-	for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
-		pcall(function()
-			child.CustomPhysicalProperties=PhysicalProperties.new(0.7,0.3,0.5)
-		end)
-	end
-	if NAmanage.RebuildVelocityWalkSpeedHelper then
-		NAmanage.RebuildVelocityWalkSpeedHelper()
-	end
-end)
-
-cmd.add({"weaken"},{"weaken","Makes your character less dense"},function(...)
-	const args={...}
-	const density = math.clamp(tonumber(args[1]) or 0.01, 0.01, 100)
-	for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
-		pcall(function()
-			child.CustomPhysicalProperties=PhysicalProperties.new(density,0.3,0.5)
-		end)
-	end
-	if NAmanage.RebuildVelocityWalkSpeedHelper then
-		NAmanage.RebuildVelocityWalkSpeedHelper()
-	end
-end,true)
+cmd.register({
+	name = "weaken",
+	description = "Makes your character less dense",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		const density = math.clamp(tonumber(args[1]) or 0.01, 0.01, 100)
+		for _,child in (getChar() and getChar():QueryDescendants("BasePart") or {}) do
+			pcall(function()
+				child.CustomPhysicalProperties=PhysicalProperties.new(density,0.3,0.5)
+			end)
+		end
+		if NAmanage.RebuildVelocityWalkSpeedHelper then
+			NAmanage.RebuildVelocityWalkSpeedHelper()
+		end
+	end,
+})

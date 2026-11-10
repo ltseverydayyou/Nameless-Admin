@@ -489,7 +489,14 @@ NAmanage.OpenAnimationPicker = function(force)
 	return ok and result or false
 end
 
-cmd.add({ "animationpicker", "animpicker", "animpackpicker" }, { "animationpicker", "Browse animation packs and save a full pack or mix individual movement types" }, function() NAmanage.OpenAnimationPicker() end, false, { category = "Avatar" })
+cmd.register({
+	name = "animationpicker",
+	aliases = { "animpicker", "animpackpicker" },
+	description = "Browse animation packs and save a full pack or mix individual movement types",
+	requiresArguments = false,
+	category = "Avatar",
+	callback = function() NAmanage.OpenAnimationPicker() end,
+})
 
 NAmanage.spawnStartupLoader("AvatarPickerSettings", function()
 	NAmanage.InitEmotePicker()

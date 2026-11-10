@@ -174,176 +174,227 @@ originalIO.startMultiTool=function()
 	DoNotif("Multitool enabled. Equip another tool to stack it.", 3)
 end
 
-cmd.add({"edgejump", "ejump"}, {"edgejump (ejump)", "Automatically jumps when you get to the edge of an object"}, function()
-	local Char = speaker.Character
-	local Human = getHum()
-	local currentState
-	local previousState
-	local lastCFrame
+cmd.register({
+	name = "edgejump",
+	aliases = { "ejump" },
+	description = "Automatically jumps when you get to the edge of an object",
+	usage = "edgejump (ejump)",
+	callback = function()
+		local Char = speaker.Character
+		local Human = getHum()
+		local currentState
+		local previousState
+		local lastCFrame
 
-	const function edgeJump()
-		if Char and Human then
-			previousState = currentState
-			currentState = Human:GetState()
-			if previousState ~= currentState and currentState == Enum.HumanoidStateType.Freefall and previousState ~= Enum.HumanoidStateType.Jumping then
-				const rootPart = getRoot(Char)
-				rootPart.CFrame = lastCFrame
-				rootPart.Velocity = Vector3.new(rootPart.Velocity.X, Human.JumpPower or Human.JumpHeight, rootPart.Velocity.Z)
+		const function edgeJump()
+			if Char and Human then
+				previousState = currentState
+				currentState = Human:GetState()
+				if previousState ~= currentState and currentState == Enum.HumanoidStateType.Freefall and previousState ~= Enum.HumanoidStateType.Jumping then
+					const rootPart = getRoot(Char)
+					rootPart.CFrame = lastCFrame
+					rootPart.Velocity = Vector3.new(rootPart.Velocity.X, Human.JumpPower or Human.JumpHeight, rootPart.Velocity.Z)
+				end
+				lastCFrame = getRoot(Char).CFrame
 			end
-			lastCFrame = getRoot(Char).CFrame
 		end
-	end
 
-	edgeJump()
-	if HumanModCons.ejLoop then HumanModCons.ejLoop:Disconnect() end
-	HumanModCons.ejLoop = NAlib.reconnect("edgejump_loop", Services.RunService.RenderStepped:Connect(edgeJump))
-	HumanModCons.ejCA = (HumanModCons.ejCA and HumanModCons.ejCA:Disconnect() and false) or speaker.CharacterAdded:Connect(function(newChar)
-		Char = newChar
-		Human = getPlrHum(newChar)
 		edgeJump()
 		if HumanModCons.ejLoop then HumanModCons.ejLoop:Disconnect() end
 		HumanModCons.ejLoop = NAlib.reconnect("edgejump_loop", Services.RunService.RenderStepped:Connect(edgeJump))
-	end)
-end)
+		HumanModCons.ejCA = (HumanModCons.ejCA and HumanModCons.ejCA:Disconnect() and false) or speaker.CharacterAdded:Connect(function(newChar)
+			Char = newChar
+			Human = getPlrHum(newChar)
+			edgeJump()
+			if HumanModCons.ejLoop then HumanModCons.ejLoop:Disconnect() end
+			HumanModCons.ejLoop = NAlib.reconnect("edgejump_loop", Services.RunService.RenderStepped:Connect(edgeJump))
+		end)
+	end,
+})
 
-cmd.add({"unedgejump", "noedgejump", "noejump", "unejump"}, {"unedgejump (noedgejump, noejump, unejump)", "Disables edgejump"}, function()
-	if HumanModCons.ejLoop then
-		HumanModCons.ejLoop:Disconnect()
-		HumanModCons.ejLoop = nil
-	end
-	NAlib.disconnect("edgejump_loop")
-
-	if HumanModCons.ejCA then
-		HumanModCons.ejCA:Disconnect()
-		HumanModCons.ejCA = nil
-	end
-end)
-
-cmd.add({"equiptools","etools","equipt"},{"equiptools (etools,equipt)","Equips every tool in your inventory"},function()
-	for i,v in LocalPlayer:FindFirstChildOfClass("Backpack"):GetChildren() do
-		if v:IsA("Tool") then
-			v.Parent = getChar()
+cmd.register({
+	name = "unedgejump",
+	aliases = { "noedgejump", "noejump", "unejump" },
+	description = "Disables edgejump",
+	usage = "unedgejump (noedgejump, noejump, unejump)",
+	callback = function()
+		if HumanModCons.ejLoop then
+			HumanModCons.ejLoop:Disconnect()
+			HumanModCons.ejLoop = nil
 		end
-	end
-end)
-cmd.add({"unequiptools"},{"unequiptools","Unequips every tool you are currently holding"},function()
-	if getChar() then
-		getChar():FindFirstChildOfClass('Humanoid'):UnequipTools()
-	end
-end)
+		NAlib.disconnect("edgejump_loop")
 
-cmd.add({"equiptool","etool"},{"equiptool (etool)","Equip a specific tool by name or selection"},function(...)
-	local char, backpack, tools = originalIO.gatherPlayerTools()
-	if not char or not backpack then
-		DoNotif("Could not find your character or backpack.", 2)
-		return
-	end
-
-	if #tools == 0 then
-		DoNotif("You do not have any tools to equip.", 2)
-		return
-	end
-
-	local rawInput = Concat({...}, " ")
-	rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
-
-	if rawInput ~= "" then
-		const match = originalIO.findToolByName(tools, rawInput)
-		if match then
-			originalIO.equipToolInstance(match)
-		else
-			DoNotif(Format("No tools matching '%s' found.", rawInput), 2)
+		if HumanModCons.ejCA then
+			HumanModCons.ejCA:Disconnect()
+			HumanModCons.ejCA = nil
 		end
-		return
-	end
+	end,
+})
 
-	if type(Popup) ~= "function" then
-		DoNotif("Popup UI is unavailable in this session. Provide a tool name instead.", 3)
-		return
-	end
-
-	const buttons = originalIO.buildToolButtons(tools, function(toolRef)
-		originalIO.equipToolInstance(toolRef)
-	end)
-
-	Popup({
-		Title = "Equip Tool",
-		Description = "Select a tool to equip.",
-		Buttons = buttons
-	})
-end)
-
-cmd.add({"loopequiptool","lequiptool","loopet"},{"loopequiptool <tool name>","Keeps a specific tool equipped until disabled"},function(...)
-	local char, backpack, tools = originalIO.gatherPlayerTools()
-	if not char or not backpack then
-		DoNotif("Could not find your character or backpack.", 2)
-		return
-	end
-
-	if #tools == 0 then
-		DoNotif("You do not have any tools to loop equip.", 2)
-		return
-	end
-
-	local rawInput = Concat({...}, " ")
-	rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
-
-	if rawInput ~= "" then
-		const match = originalIO.findToolByName(tools, rawInput)
-		if match then
-			originalIO.startLoopForTool(match)
-		else
-			DoNotif(Format("No tools matching '%s' found.", rawInput), 2)
+cmd.register({
+	name = "equiptools",
+	aliases = { "etools", "equipt" },
+	description = "Equips every tool in your inventory",
+	usage = "equiptools (etools,equipt)",
+	callback = function()
+		for i,v in LocalPlayer:FindFirstChildOfClass("Backpack"):GetChildren() do
+			if v:IsA("Tool") then
+				v.Parent = getChar()
+			end
 		end
-		return
-	end
+	end,
+})
+cmd.register({
+	name = "unequiptools",
+	description = "Unequips every tool you are currently holding",
+	callback = function()
+		if getChar() then
+			getChar():FindFirstChildOfClass('Humanoid'):UnequipTools()
+		end
+	end,
+})
 
-	if type(Popup) ~= "function" then
-		DoNotif("Popup UI is unavailable in this session. Provide a tool name instead.", 3)
-		return
-	end
+cmd.register({
+	name = "equiptool",
+	aliases = { "etool" },
+	description = "Equip a specific tool by name or selection",
+	usage = "equiptool (etool)",
+	callback = function(...)
+		local char, backpack, tools = originalIO.gatherPlayerTools()
+		if not char or not backpack then
+			DoNotif("Could not find your character or backpack.", 2)
+			return
+		end
 
-	const buttons = originalIO.buildToolButtons(tools, function(toolRef)
-		originalIO.startLoopForTool(toolRef)
-	end)
+		if #tools == 0 then
+			DoNotif("You do not have any tools to equip.", 2)
+			return
+		end
 
-	Popup({
-		Title = "Loop Equip Tool",
-		Description = "Select a tool to keep equipped.",
-		Buttons = buttons
-	})
-end)
+		local rawInput = Concat({...}, " ")
+		rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
 
-cmd.add({"unloopequiptool","unloopet","unlequiptool"},{"unloopequiptool","Stops the loop equip behaviour"},function()
-	originalIO.stopEquipToolLoop()
-end)
+		if rawInput ~= "" then
+			const match = originalIO.findToolByName(tools, rawInput)
+			if match then
+				originalIO.equipToolInstance(match)
+			else
+				DoNotif(Format("No tools matching '%s' found.", rawInput), 2)
+			end
+			return
+		end
 
-cmd.add({"multitool","mtool"},{"multitool (mtool)","Allows stacking equipped tools from your inventory"},function(mode)
-	const arg = type(mode) == "string" and Lower(mode) or ""
-	if arg == "off" or arg == "false" or arg == "0" then
+		if type(Popup) ~= "function" then
+			DoNotif("Popup UI is unavailable in this session. Provide a tool name instead.", 3)
+			return
+		end
+
+		const buttons = originalIO.buildToolButtons(tools, function(toolRef)
+			originalIO.equipToolInstance(toolRef)
+		end)
+
+		Popup({
+			Title = "Equip Tool",
+			Description = "Select a tool to equip.",
+			Buttons = buttons
+		})
+	end,
+})
+
+cmd.register({
+	name = "loopequiptool",
+	aliases = { "lequiptool", "loopet" },
+	description = "Keeps a specific tool equipped until disabled",
+	usage = "loopequiptool <tool name>",
+	callback = function(...)
+		local char, backpack, tools = originalIO.gatherPlayerTools()
+		if not char or not backpack then
+			DoNotif("Could not find your character or backpack.", 2)
+			return
+		end
+
+		if #tools == 0 then
+			DoNotif("You do not have any tools to loop equip.", 2)
+			return
+		end
+
+		local rawInput = Concat({...}, " ")
+		rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
+
+		if rawInput ~= "" then
+			const match = originalIO.findToolByName(tools, rawInput)
+			if match then
+				originalIO.startLoopForTool(match)
+			else
+				DoNotif(Format("No tools matching '%s' found.", rawInput), 2)
+			end
+			return
+		end
+
+		if type(Popup) ~= "function" then
+			DoNotif("Popup UI is unavailable in this session. Provide a tool name instead.", 3)
+			return
+		end
+
+		const buttons = originalIO.buildToolButtons(tools, function(toolRef)
+			originalIO.startLoopForTool(toolRef)
+		end)
+
+		Popup({
+			Title = "Loop Equip Tool",
+			Description = "Select a tool to keep equipped.",
+			Buttons = buttons
+		})
+	end,
+})
+
+cmd.register({
+	name = "unloopequiptool",
+	aliases = { "unloopet", "unlequiptool" },
+	description = "Stops the loop equip behaviour",
+	callback = function()
+		originalIO.stopEquipToolLoop()
+	end,
+})
+
+cmd.register({
+	name = "multitool",
+	aliases = { "mtool" },
+	description = "Allows stacking equipped tools from your inventory",
+	usage = "multitool (mtool)",
+	callback = function(mode)
+		const arg = type(mode) == "string" and Lower(mode) or ""
+		if arg == "off" or arg == "false" or arg == "0" then
+			if MultiToolCons.enabled then
+				originalIO.stopMultiTool()
+			else
+				DoNotif("Multitool is already disabled.", 2)
+			end
+			return
+		end
+
+		if MultiToolCons.enabled then
+			DoNotif("Multitool is already enabled. Use unmultitool to disable.", 2)
+			return
+		end
+
+		originalIO.startMultiTool()
+	end,
+})
+
+cmd.register({
+	name = "unmultitool",
+	aliases = { "nomultitool" },
+	description = "Disables multitool mode",
+	usage = "unmultitool (nomultitool)",
+	callback = function()
 		if MultiToolCons.enabled then
 			originalIO.stopMultiTool()
 		else
 			DoNotif("Multitool is already disabled.", 2)
 		end
-		return
-	end
-
-	if MultiToolCons.enabled then
-		DoNotif("Multitool is already enabled. Use unmultitool to disable.", 2)
-		return
-	end
-
-	originalIO.startMultiTool()
-end)
-
-cmd.add({"unmultitool","nomultitool"},{"unmultitool (nomultitool)","Disables multitool mode"},function()
-	if MultiToolCons.enabled then
-		originalIO.stopMultiTool()
-	else
-		DoNotif("Multitool is already disabled.", 2)
-	end
-end)
+	end,
+})
 
 bangLoop = nil
 bangAnim = nil
@@ -362,32 +413,47 @@ originalIO.stopBang = function()
 	BANGPARTS = {}
 end
 
-cmd.addRestricted({"bang", "fuck"}, {"bang <player> <number> (fuck)", "fucks the player by attaching to them"}, function(h, d)
-	originalIO.stopBang()
-	const speed = d or 10
-	const targets = h and h ~= "" and getPlr(h) or {}
-	const plr = targets[1]
-	if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
-	const targetChar = plr and plr.Character
-	const targetRoot = targetChar and getRoot(targetChar)
-	if not targetRoot then return end
+cmd.register({
+	name = "bang",
+	aliases = { "fuck" },
+	description = "fucks the player by attaching to them",
+	usage = "bang <player> <number> (fuck)",
+	requiresArguments = true,
+	sfwRestricted = true,
+	callback = function(h, d)
+		originalIO.stopBang()
+		const speed = d or 10
+		const targets = h and h ~= "" and getPlr(h) or {}
+		const plr = targets[1]
+		if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
+		const targetChar = plr and plr.Character
+		const targetRoot = targetChar and getRoot(targetChar)
+		if not targetRoot then return end
 
-	bangAnim = InstanceNew("Animation")
-	bangAnim.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://148840371" or "rbxassetid://5918726674"
-	const hum = getHum()
-	if not hum then return end
-	doBang = hum:LoadAnimation(bangAnim)
-	doBang:Play(0.1, 1, 1)
-	doBang:AdjustSpeed(speed)
+		bangAnim = InstanceNew("Animation")
+		bangAnim.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://148840371" or "rbxassetid://5918726674"
+		const hum = getHum()
+		if not hum then return end
+		doBang = hum:LoadAnimation(bangAnim)
+		doBang:Play(0.1, 1, 1)
+		doBang:AdjustSpeed(speed)
 
-	bangWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0, 0, 1.1), LocalPlayer, nil)
-	if not bangWeld then return originalIO.stopBang() end
-	bangDied = NAmanage.ConnectHumanoidDeath(hum, originalIO.stopBang)
-end, true)
+		bangWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0, 0, 1.1), LocalPlayer, nil)
+		if not bangWeld then return originalIO.stopBang() end
+		bangDied = NAmanage.ConnectHumanoidDeath(hum, originalIO.stopBang)
+	end,
+})
 
-cmd.addRestricted({"unbang", "unfuck"}, {"unbang (unfuck)", "Unbangs the player"}, function()
-	originalIO.stopBang()
-end)
+cmd.register({
+	name = "unbang",
+	aliases = { "unfuck" },
+	description = "Unbangs the player",
+	usage = "unbang (unfuck)",
+	sfwRestricted = true,
+	callback = function()
+		originalIO.stopBang()
+	end,
+})
 
 carpetLoop = nil
 carpetDied = nil
@@ -447,113 +513,125 @@ NAmanage.RegisterUnloadCleanup("carpet_cleanup", function()
 	originalIO.stopCarpet()
 end, 60)
 
-cmd.add({"carpet"}, {"carpet <player>", "Be someone's carpet"}, function(username)
-	originalIO.stopCarpet()
-	const targets = username and username ~= "" and getPlr(username) or {}
-	if username and username ~= "" and #targets == 0 then return DoNotif("No targets found", 2) end
-	const targetPlayer = targets[1]
-	const targetChar = targetPlayer and NAmanage.PlayerArgChar(targetPlayer)
-	const targetRoot = targetChar and getRoot(targetChar)
-	const character = getChar()
-	const humanoid = character and getHum(character)
-	const root = character and getRoot(character)
-	if not (targetPlayer and targetChar and targetRoot and character and humanoid and root) then return end
-	carpetReplicationRoot = root
-	carpetReplicationState = NAmanage.AcquireWeldReplicationRoot(root)
+cmd.register({
+	name = "carpet",
+	description = "Be someone's carpet",
+	usage = "carpet <player>",
+	requiresArguments = true,
+	callback = function(username)
+		originalIO.stopCarpet()
+		const targets = username and username ~= "" and getPlr(username) or {}
+		if username and username ~= "" and #targets == 0 then return DoNotif("No targets found", 2) end
+		const targetPlayer = targets[1]
+		const targetChar = targetPlayer and NAmanage.PlayerArgChar(targetPlayer)
+		const targetRoot = targetChar and getRoot(targetChar)
+		const character = getChar()
+		const humanoid = character and getHum(character)
+		const root = character and getRoot(character)
+		if not (targetPlayer and targetChar and targetRoot and character and humanoid and root) then return end
+		carpetReplicationRoot = root
+		carpetReplicationState = NAmanage.AcquireWeldReplicationRoot(root)
 
-	carpetHumanoidState = {
-		humanoid = humanoid;
-		sit = humanoid.Sit;
-		platformStand = humanoid.PlatformStand;
-		autoRotate = humanoid.AutoRotate;
-	}
+		carpetHumanoidState = {
+			humanoid = humanoid;
+			sit = humanoid.Sit;
+			platformStand = humanoid.PlatformStand;
+			autoRotate = humanoid.AutoRotate;
+		}
 
-	for _, part in NAmanage.QueryDescendants(character, "BasePart") do
-		carpetCollisionState[part] = part.CanCollide
-		part.CanCollide = false
-	end
-
-	NAlib.connect("carpet_noclip", Services.RunService.PreSimulation:Connect(function()
-		const currentChar = getChar()
-		if currentChar ~= character then
-			return originalIO.stopCarpet()
-		end
-		for _, part in NAmanage.QueryDescendants(currentChar, "BasePart") do
-			if carpetCollisionState[part] == nil then
-				carpetCollisionState[part] = part.CanCollide
-			end
-			if part.CanCollide then part.CanCollide = false end
-		end
-	end))
-
-	-- Use the same forced flat pose on both R6 and R15. The old R6 carpet
-	-- animation sat at a different height and made the support position inconsistent.
-	humanoid.Sit = false
-	humanoid.AutoRotate = false
-	humanoid.PlatformStand = true
-	pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Physics) end)
-
-	const targetRef = NAmanage.NewPersistentPlayerRef(targetPlayer)
-	const layRotation = CFrame.Angles(math.pi * 0.5, 0, 0)
-
-	const function feetFromRoot(tgtChar, tgtRoot, tgtHum)
-		local lowest
-		for _, name in {"LeftFoot", "RightFoot", "Left Leg", "Right Leg"} do
-			const foot = tgtChar:FindFirstChild(name)
-			if foot and foot:IsA("BasePart") then
-				const bottom = foot.Position.Y - (foot.Size.Y * 0.5)
-				lowest = lowest and math.min(lowest, bottom) or bottom
-			end
-		end
-		if lowest then
-			return math.max(0, tgtRoot.Position.Y - lowest)
+		for _, part in NAmanage.QueryDescendants(character, "BasePart") do
+			carpetCollisionState[part] = part.CanCollide
+			part.CanCollide = false
 		end
 
-		const hrpHalf = ((NAlib.isProperty(tgtRoot, "Size") and tgtRoot.Size.Y) or 2) * 0.5
-		if tgtHum.RigType == Enum.HumanoidRigType.R6 then
-			return hrpHalf + ((tgtHum.HipHeight and tgtHum.HipHeight > 0) and tgtHum.HipHeight or 2)
-		end
-		return hrpHalf + (tgtHum.HipHeight or 2)
-	end
-
-	carpetLoop = NAlib.reconnect("carpet_loop", Services.RunService.Heartbeat:Connect(function()
-		NACaller(function()
-			const target = NAmanage.ResolvePersistentPlayer(targetRef)
-			const tgtChar = target and NAmanage.PlayerArgChar(target)
-			const tgtRoot = tgtChar and getRoot(tgtChar)
-			const tgtHum = tgtChar and getHum(tgtChar)
-			const localChar = getChar()
-			const localRoot = localChar and getRoot(localChar)
-			if not (target and tgtChar and tgtRoot and tgtHum and localChar == character and localRoot == root) then
+		NAlib.connect("carpet_noclip", Services.RunService.PreSimulation:Connect(function()
+			const currentChar = getChar()
+			if currentChar ~= character then
 				return originalIO.stopCarpet()
 			end
+			for _, part in NAmanage.QueryDescendants(currentChar, "BasePart") do
+				if carpetCollisionState[part] == nil then
+					carpetCollisionState[part] = part.CanCollide
+				end
+				if part.CanCollide then part.CanCollide = false end
+			end
+		end))
 
-			const footDistance = feetFromRoot(tgtChar, tgtRoot, tgtHum)
-			-- The 90-degree X rotation makes the character's original Z depth its vertical thickness.
-			-- Place the root by half of the thickest central body part so the flattened body's top
-			-- sits on the target's foot-bottom plane instead of using an animation/limb offset.
-			local flatThickness = localRoot.Size.Z
-			for _, name in {"Torso", "UpperTorso", "LowerTorso"} do
-				const bodyPart = localChar:FindFirstChild(name)
-				if bodyPart and bodyPart:IsA("BasePart") then
-					flatThickness = math.max(flatThickness, bodyPart.Size.Z)
+		-- Use the same forced flat pose on both R6 and R15. The old R6 carpet
+		-- animation sat at a different height and made the support position inconsistent.
+		humanoid.Sit = false
+		humanoid.AutoRotate = false
+		humanoid.PlatformStand = true
+		pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Physics) end)
+
+		const targetRef = NAmanage.NewPersistentPlayerRef(targetPlayer)
+		const layRotation = CFrame.Angles(math.pi * 0.5, 0, 0)
+
+		const function feetFromRoot(tgtChar, tgtRoot, tgtHum)
+			local lowest
+			for _, name in {"LeftFoot", "RightFoot", "Left Leg", "Right Leg"} do
+				const foot = tgtChar:FindFirstChild(name)
+				if foot and foot:IsA("BasePart") then
+					const bottom = foot.Position.Y - (foot.Size.Y * 0.5)
+					lowest = lowest and math.min(lowest, bottom) or bottom
 				end
 			end
-			const flatHalf = math.max(0.05, flatThickness * 0.5)
-			const offset = CFrame.new(0, -(footDistance + flatHalf), 0) * layRotation
-			localRoot.CFrame = tgtRoot.CFrame * offset
-			localRoot.AssemblyLinearVelocity = Vector3.zero
-			localRoot.AssemblyAngularVelocity = Vector3.zero
-			NAmanage.SetWeldReplicationRoot(localRoot, tgtRoot)
-		end)
-	end))
+			if lowest then
+				return math.max(0, tgtRoot.Position.Y - lowest)
+			end
 
-	carpetDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopCarpet)
-end, true)
+			const hrpHalf = ((NAlib.isProperty(tgtRoot, "Size") and tgtRoot.Size.Y) or 2) * 0.5
+			if tgtHum.RigType == Enum.HumanoidRigType.R6 then
+				return hrpHalf + ((tgtHum.HipHeight and tgtHum.HipHeight > 0) and tgtHum.HipHeight or 2)
+			end
+			return hrpHalf + (tgtHum.HipHeight or 2)
+		end
 
-cmd.add({"uncarpet", "nocarpet"}, {"uncarpet (nocarpet)", "Undoes carpet"}, function()
-	originalIO.stopCarpet()
-end)
+		carpetLoop = NAlib.reconnect("carpet_loop", Services.RunService.Heartbeat:Connect(function()
+			NACaller(function()
+				const target = NAmanage.ResolvePersistentPlayer(targetRef)
+				const tgtChar = target and NAmanage.PlayerArgChar(target)
+				const tgtRoot = tgtChar and getRoot(tgtChar)
+				const tgtHum = tgtChar and getHum(tgtChar)
+				const localChar = getChar()
+				const localRoot = localChar and getRoot(localChar)
+				if not (target and tgtChar and tgtRoot and tgtHum and localChar == character and localRoot == root) then
+					return originalIO.stopCarpet()
+				end
+
+				const footDistance = feetFromRoot(tgtChar, tgtRoot, tgtHum)
+				-- The 90-degree X rotation makes the character's original Z depth its vertical thickness.
+				-- Place the root by half of the thickest central body part so the flattened body's top
+				-- sits on the target's foot-bottom plane instead of using an animation/limb offset.
+				local flatThickness = localRoot.Size.Z
+				for _, name in {"Torso", "UpperTorso", "LowerTorso"} do
+					const bodyPart = localChar:FindFirstChild(name)
+					if bodyPart and bodyPart:IsA("BasePart") then
+						flatThickness = math.max(flatThickness, bodyPart.Size.Z)
+					end
+				end
+				const flatHalf = math.max(0.05, flatThickness * 0.5)
+				const offset = CFrame.new(0, -(footDistance + flatHalf), 0) * layRotation
+				localRoot.CFrame = tgtRoot.CFrame * offset
+				localRoot.AssemblyLinearVelocity = Vector3.zero
+				localRoot.AssemblyAngularVelocity = Vector3.zero
+				NAmanage.SetWeldReplicationRoot(localRoot, tgtRoot)
+			end)
+		end))
+
+		carpetDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopCarpet)
+	end,
+})
+
+cmd.register({
+	name = "uncarpet",
+	aliases = { "nocarpet" },
+	description = "Undoes carpet",
+	usage = "uncarpet (nocarpet)",
+	callback = function()
+		originalIO.stopCarpet()
+	end,
+})
 
 climbPart = nil
 climbLoop = nil
@@ -569,41 +647,49 @@ originalIO.stopClimb=function()
 	end
 end
 
-cmd.add({"climb"}, {"climb", "Allows you to climb while in air"}, function()
-	originalIO.stopClimb()
+cmd.register({
+	name = "climb",
+	description = "Allows you to climb while in air",
+	callback = function()
+		originalIO.stopClimb()
 
-	const char = getChar()
-	const root = char and getRoot(char)
-	if not (char and root) then
-		return DoNotif and DoNotif("Your character is unavailable.", 3) or nil
-	end
+		const char = getChar()
+		const root = char and getRoot(char)
+		if not (char and root) then
+			return DoNotif and DoNotif("Your character is unavailable.", 3) or nil
+		end
 
-	climbPart = InstanceNew("TrussPart")
-	climbPart.Size = Vector3.new(2, 10, 2)
-	climbPart.Transparency = 1
-	climbPart.CanCollide = true
-	climbPart.Anchored = true
-	climbPart.Name = NAmanage.GetSessionInstanceName("ClimbPart")
-	climbPart.Parent = Services.Workspace
+		climbPart = InstanceNew("TrussPart")
+		climbPart.Size = Vector3.new(2, 10, 2)
+		climbPart.Transparency = 1
+		climbPart.CanCollide = true
+		climbPart.Anchored = true
+		climbPart.Name = NAmanage.GetSessionInstanceName("ClimbPart")
+		climbPart.Parent = Services.Workspace
 
-	climbLoop = NAlib.reconnect("climb_loop", Services.RunService.Heartbeat:Connect(function()
-		NACaller(function()
-			if not climbPart or not climbPart.Parent then
-				return originalIO.stopClimb()
-			end
-			const c = getChar()
-			const r = c and getRoot(c)
-			if not r then
-				return originalIO.stopClimb()
-			end
-			climbPart.CFrame = r.CFrame * CFrame.new(0, 0, -1.5)
-		end)
-	end))
-end)
+		climbLoop = NAlib.reconnect("climb_loop", Services.RunService.Heartbeat:Connect(function()
+			NACaller(function()
+				if not climbPart or not climbPart.Parent then
+					return originalIO.stopClimb()
+				end
+				const c = getChar()
+				const r = c and getRoot(c)
+				if not r then
+					return originalIO.stopClimb()
+				end
+				climbPart.CFrame = r.CFrame * CFrame.new(0, 0, -1.5)
+			end)
+		end))
+	end,
+})
 
-cmd.add({"unclimb"}, {"unclimb", "Disables climb"}, function()
-	originalIO.stopClimb()
-end)
+cmd.register({
+	name = "unclimb",
+	description = "Disables climb",
+	callback = function()
+		originalIO.stopClimb()
+	end,
+})
 
 inversebangLoop = nil
 inversebangAnim = nil
@@ -626,152 +712,185 @@ function stopInversebang()
 	INVERSEBANGPARTS = {}
 end
 
-cmd.addRestricted({"inversebang","ibang","inverseb"},{"inversebang <player> <number>","you're the one getting fucked today ;)"},function(h,d)
-	stopInversebang()
-	const speed = d or 10
-	const targets = h and h ~= "" and getPlr(h) or {}
-	const plr = targets[1]
-	if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
-	const targetRoot = plr and plr.Character and getRoot(plr.Character)
-	if not targetRoot then return end
+cmd.register({
+	name = "inversebang",
+	aliases = { "ibang", "inverseb" },
+	description = "you're the one getting fucked today ;)",
+	usage = "inversebang <player> <number>",
+	requiresArguments = true,
+	sfwRestricted = true,
+	callback = function(h,d)
+		stopInversebang()
+		const speed = d or 10
+		const targets = h and h ~= "" and getPlr(h) or {}
+		const plr = targets[1]
+		if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
+		const targetRoot = plr and plr.Character and getRoot(plr.Character)
+		if not targetRoot then return end
 
-	inversebangAnim = InstanceNew("Animation")
-	const isR15 = IsR15(Services.Players.LocalPlayer)
-	if not isR15 then
-		inversebangAnim.AnimationId = "rbxassetid://189854234"
-		inversebangAnim2 = InstanceNew("Animation")
-		inversebangAnim2.AnimationId = "rbxassetid://106772613"
-	else
-		inversebangAnim.AnimationId = "rbxassetid://10714360343"
-		inversebangAnim2 = nil
-	end
-	const hum = getHum()
-	if not hum then return end
-	doInversebang = hum:LoadAnimation(inversebangAnim)
-	doInversebang:Play(0.1,1,1)
-	doInversebang:AdjustSpeed(speed)
-	if not isR15 and inversebangAnim2 then
-		doInversebang2 = hum:LoadAnimation(inversebangAnim2)
-		doInversebang2:Play(0.1,1,1)
-		doInversebang2:AdjustSpeed(speed)
-	end
+		inversebangAnim = InstanceNew("Animation")
+		const isR15 = IsR15(Services.Players.LocalPlayer)
+		if not isR15 then
+			inversebangAnim.AnimationId = "rbxassetid://189854234"
+			inversebangAnim2 = InstanceNew("Animation")
+			inversebangAnim2.AnimationId = "rbxassetid://106772613"
+		else
+			inversebangAnim.AnimationId = "rbxassetid://10714360343"
+			inversebangAnim2 = nil
+		end
+		const hum = getHum()
+		if not hum then return end
+		doInversebang = hum:LoadAnimation(inversebangAnim)
+		doInversebang:Play(0.1,1,1)
+		doInversebang:AdjustSpeed(speed)
+		if not isR15 and inversebangAnim2 then
+			doInversebang2 = hum:LoadAnimation(inversebangAnim2)
+			doInversebang2:Play(0.1,1,1)
+			doInversebang2:AdjustSpeed(speed)
+		end
 
-	inversebangWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0,0,-1.3), LocalPlayer, nil)
-	if not inversebangWeld then return stopInversebang() end
-	inversebangDied = NAmanage.ConnectHumanoidDeath(hum, stopInversebang)
-end,true)
+		inversebangWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0,0,-1.3), LocalPlayer, nil)
+		if not inversebangWeld then return stopInversebang() end
+		inversebangDied = NAmanage.ConnectHumanoidDeath(hum, stopInversebang)
+	end,
+})
 
-cmd.addRestricted({"uninversebang","unibang","uninverseb"},{"uninversebang","no more fun"},function()
-	stopInversebang()
-end)
+cmd.register({
+	name = "uninversebang",
+	aliases = { "unibang", "uninverseb" },
+	description = "no more fun",
+	sfwRestricted = true,
+	callback = function()
+		stopInversebang()
+	end,
+})
 
 sussyID = "rbxassetid://106772613"
 susTrack, susCONN = nil, nil
 
-cmd.addRestricted({"suslay", "laysus"}, {"suslay (laysus)", "Lay down in a suspicious way"}, function()
-	if not IsR6() then return DoNotif("R6 only") end
+cmd.register({
+	name = "suslay",
+	aliases = { "laysus" },
+	description = "Lay down in a suspicious way",
+	usage = "suslay (laysus)",
+	sfwRestricted = true,
+	callback = function()
+		if not IsR6() then return DoNotif("R6 only") end
 
-	if susTrack then
-		susTrack:Stop()
-		susTrack = nil
-	end
-
-	if susCONN then
-		susCONN:Disconnect()
-		susCONN = nil
-	end
-
-	const hum = getHum()
-	const root = hum.RootPart
-
-	hum.Sit = true
-	Wait(0.1)
-	NAmanage.UG_setRootCFrame(root, (NAmanage.UG_clientCFrame(root) or root.CFrame) * CFrame.Angles(math.pi * 0.5, 0, 0))
-
-	for _, a in hum:GetPlayingAnimationTracks() do
-		a:Stop()
-	end
-
-	const anim = InstanceNew("Animation")
-	anim.AnimationId = sussyID
-	susTrack = hum:LoadAnimation(anim)
-	susTrack:Play()
-
-	susCONN = hum:GetPropertyChangedSignal("Jump"):Connect(function()
 		if susTrack then
 			susTrack:Stop()
 			susTrack = nil
 		end
+
 		if susCONN then
 			susCONN:Disconnect()
 			susCONN = nil
 		end
-	end)
-end)
 
-cmd.addRestricted({"unsuslay"}, {"unsuslay", "Stand up from the sussy lay"}, function()
-	const hum = getHum()
-	if hum then
-		NAmanage.LaunchHumanoid(hum)
-	end
+		const hum = getHum()
+		const root = hum.RootPart
 
-	if susTrack then
-		susTrack:Stop()
-		susTrack = nil
-	end
+		hum.Sit = true
+		Wait(0.1)
+		NAmanage.UG_setRootCFrame(root, (NAmanage.UG_clientCFrame(root) or root.CFrame) * CFrame.Angles(math.pi * 0.5, 0, 0))
 
-	if susCONN then
-		susCONN:Disconnect()
-		susCONN = nil
-	end
-end)
-
-cmd.addRestricted({"jerk", "jork"}, {"jerk (jork)", "jorking it"}, function()
-	const humanoid = getHum()
-	const backpack = getBp()
-	if not humanoid or not backpack then return end
-
-	const tool = InstanceNew("Tool")
-	tool.Name = "Jerk"
-	tool.ToolTip = "oh yes i am feeling it COMING OUT AHHHHHHHHHHHHHHHHHHHHH"
-	tool.RequiresHandle = false
-	tool.Parent = backpack
-
-	local jorkin = false
-	local track = nil
-
-	const function stopTomfoolery()
-		jorkin = false
-		if track then
-			track:Stop()
-			track = nil
-		end
-	end
-
-	tool.Equipped:Connect(function() jorkin = true end)
-	tool.Unequipped:Connect(stopTomfoolery)
-	NAmanage.ConnectHumanoidDeath(humanoid, stopTomfoolery)
-
-	while Wait() do
-		if not jorkin then continue end
-
-		if not track then
-			const anim = InstanceNew("Animation")
-			anim.AnimationId = not IsR15() and "rbxassetid://72042024" or "rbxassetid://698251653"
-			track = humanoid:LoadAnimation(anim)
+		for _, a in hum:GetPlayingAnimationTracks() do
+			a:Stop()
 		end
 
-		track:Play()
-		track:AdjustSpeed(IsR15() and 0.7 or 0.65)
-		track.TimePosition = 0.6
-		Wait(0.2)
-		while track and track.TimePosition < (not IsR15() and 0.65 or 0.7) do Wait(0.2) end
-		if track then
-			track:Stop()
-			track = nil
+		const anim = InstanceNew("Animation")
+		anim.AnimationId = sussyID
+		susTrack = hum:LoadAnimation(anim)
+		susTrack:Play()
+
+		susCONN = hum:GetPropertyChangedSignal("Jump"):Connect(function()
+			if susTrack then
+				susTrack:Stop()
+				susTrack = nil
+			end
+			if susCONN then
+				susCONN:Disconnect()
+				susCONN = nil
+			end
+		end)
+	end,
+})
+
+cmd.register({
+	name = "unsuslay",
+	description = "Stand up from the sussy lay",
+	sfwRestricted = true,
+	callback = function()
+		const hum = getHum()
+		if hum then
+			NAmanage.LaunchHumanoid(hum)
 		end
-	end
-end)
+
+		if susTrack then
+			susTrack:Stop()
+			susTrack = nil
+		end
+
+		if susCONN then
+			susCONN:Disconnect()
+			susCONN = nil
+		end
+	end,
+})
+
+cmd.register({
+	name = "jerk",
+	aliases = { "jork" },
+	description = "jorking it",
+	usage = "jerk (jork)",
+	sfwRestricted = true,
+	callback = function()
+		const humanoid = getHum()
+		const backpack = getBp()
+		if not humanoid or not backpack then return end
+
+		const tool = InstanceNew("Tool")
+		tool.Name = "Jerk"
+		tool.ToolTip = "oh yes i am feeling it COMING OUT AHHHHHHHHHHHHHHHHHHHHH"
+		tool.RequiresHandle = false
+		tool.Parent = backpack
+
+		local jorkin = false
+		local track = nil
+
+		const function stopTomfoolery()
+			jorkin = false
+			if track then
+				track:Stop()
+				track = nil
+			end
+		end
+
+		tool.Equipped:Connect(function() jorkin = true end)
+		tool.Unequipped:Connect(stopTomfoolery)
+		NAmanage.ConnectHumanoidDeath(humanoid, stopTomfoolery)
+
+		while Wait() do
+			if not jorkin then continue end
+
+			if not track then
+				const anim = InstanceNew("Animation")
+				anim.AnimationId = not IsR15() and "rbxassetid://72042024" or "rbxassetid://698251653"
+				track = humanoid:LoadAnimation(anim)
+			end
+
+			track:Play()
+			track:AdjustSpeed(IsR15() and 0.7 or 0.65)
+			track.TimePosition = 0.6
+			Wait(0.2)
+			while track and track.TimePosition < (not IsR15() and 0.65 or 0.7) do Wait(0.2) end
+			if track then
+				track:Stop()
+				track = nil
+			end
+		end
+	end,
+})
 
 huggiePARTS = {}
 hugUI = nil
@@ -803,119 +922,129 @@ originalIO.startCurrentHugWeld = function(targetCharacter)
 	return currentHugWeld ~= nil
 end
 
-cmd.add({"hug", "clickhug"}, {"hug (clickhug)", "huggies time (click on a target to hug)"}, function()
-	if not IsR6() then return DoNotif("command requires R6") end
-	const mouse = NAmanage.GetMouse(LocalPlayer)
-	NAlib.disconnect("hug_toggle")
-	NAlib.disconnect("hug_side")
-	NAlib.disconnect("hug_click")
-	NAlib.disconnect("hug_plat")
-	originalIO.stopCurrentHugWeld()
-	for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
-	currentHugTracks = {}
-	if hugUI then hugUI:Destroy() end
-	hugFromFront = false
-	currentHugTarget = nil
-	hugModeEnabled = false
-	for _, part in huggiePARTS do pcall(function() part:Destroy() end) end
-	huggiePARTS = {}
-
-	hugUI = InstanceNew("ScreenGui")
-	hugUI.Name = "HugModeUI"
-	NAgui.NaProtectUI(hugUI)
-	const toggleHugButton = InstanceNew("TextButton")
-	toggleHugButton.AnchorPoint = Vector2.new(0.5, 0)
-	toggleHugButton.Size = UDim2.new(0, 150, 0, 50)
-	toggleHugButton.Position = UDim2.new(0.4, 0, 0.1, 0)
-	toggleHugButton.Text = "Hug Mode: OFF"
-	toggleHugButton.TextSize = 14
-	toggleHugButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	toggleHugButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	toggleHugButton.Parent = hugUI
-	const sideToggleButton = InstanceNew("TextButton")
-	sideToggleButton.AnchorPoint = Vector2.new(0.5, 0)
-	sideToggleButton.Size = UDim2.new(0, 150, 0, 50)
-	sideToggleButton.Position = UDim2.new(0.6, 0, 0.1, 0)
-	sideToggleButton.Text = "Hug Side: Back"
-	sideToggleButton.TextSize = 14
-	sideToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	sideToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	sideToggleButton.Parent = hugUI
-	const uiCorner = InstanceNew("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, 6)
-	uiCorner.Parent = toggleHugButton
-	const sideUICorner = InstanceNew("UICorner")
-	sideUICorner.CornerRadius = UDim.new(0, 6)
-	sideUICorner.Parent = sideToggleButton
-	NAgui.draggerV2(toggleHugButton)
-	NAgui.draggerV2(sideToggleButton)
-
-	const function performHug(targetCharacter)
-		currentHugTarget = targetCharacter
+cmd.register({
+	name = "hug",
+	aliases = { "clickhug" },
+	description = "huggies time (click on a target to hug)",
+	usage = "hug (clickhug)",
+	callback = function()
+		if not IsR6() then return DoNotif("command requires R6") end
+		const mouse = NAmanage.GetMouse(LocalPlayer)
+		NAlib.disconnect("hug_toggle")
+		NAlib.disconnect("hug_side")
+		NAlib.disconnect("hug_click")
+		NAlib.disconnect("hug_plat")
+		originalIO.stopCurrentHugWeld()
 		for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
 		currentHugTracks = {}
-		const humanoid = getPlrHum(LocalPlayer.Character)
-		if humanoid then
-			const anim1 = InstanceNew("Animation")
-			anim1.AnimationId = "rbxassetid://283545583"
-			const track1 = humanoid:LoadAnimation(anim1)
-			const anim2 = InstanceNew("Animation")
-			anim2.AnimationId = "rbxassetid://225975820"
-			const track2 = humanoid:LoadAnimation(anim2)
-			Insert(currentHugTracks, track1)
-			Insert(currentHugTracks, track2)
-			track1:Play()
-			track2:Play()
-		end
-		originalIO.startCurrentHugWeld(targetCharacter)
-	end
+		if hugUI then hugUI:Destroy() end
+		hugFromFront = false
+		currentHugTarget = nil
+		hugModeEnabled = false
+		for _, part in huggiePARTS do pcall(function() part:Destroy() end) end
+		huggiePARTS = {}
 
-	NAlib.connect("hug_toggle", MouseButtonFix(toggleHugButton, function()
-		hugModeEnabled = not hugModeEnabled
-		toggleHugButton.Text = hugModeEnabled and "Hug Mode: ON" or "Hug Mode: OFF"
-		if not hugModeEnabled then
-			originalIO.stopCurrentHugWeld()
+		hugUI = InstanceNew("ScreenGui")
+		hugUI.Name = "HugModeUI"
+		NAgui.NaProtectUI(hugUI)
+		const toggleHugButton = InstanceNew("TextButton")
+		toggleHugButton.AnchorPoint = Vector2.new(0.5, 0)
+		toggleHugButton.Size = UDim2.new(0, 150, 0, 50)
+		toggleHugButton.Position = UDim2.new(0.4, 0, 0.1, 0)
+		toggleHugButton.Text = "Hug Mode: OFF"
+		toggleHugButton.TextSize = 14
+		toggleHugButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		toggleHugButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+		toggleHugButton.Parent = hugUI
+		const sideToggleButton = InstanceNew("TextButton")
+		sideToggleButton.AnchorPoint = Vector2.new(0.5, 0)
+		sideToggleButton.Size = UDim2.new(0, 150, 0, 50)
+		sideToggleButton.Position = UDim2.new(0.6, 0, 0.1, 0)
+		sideToggleButton.Text = "Hug Side: Back"
+		sideToggleButton.TextSize = 14
+		sideToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		sideToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+		sideToggleButton.Parent = hugUI
+		const uiCorner = InstanceNew("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 6)
+		uiCorner.Parent = toggleHugButton
+		const sideUICorner = InstanceNew("UICorner")
+		sideUICorner.CornerRadius = UDim.new(0, 6)
+		sideUICorner.Parent = sideToggleButton
+		NAgui.draggerV2(toggleHugButton)
+		NAgui.draggerV2(sideToggleButton)
+
+		const function performHug(targetCharacter)
+			currentHugTarget = targetCharacter
 			for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
 			currentHugTracks = {}
-			currentHugTarget = nil
+			const humanoid = getPlrHum(LocalPlayer.Character)
+			if humanoid then
+				const anim1 = InstanceNew("Animation")
+				anim1.AnimationId = "rbxassetid://283545583"
+				const track1 = humanoid:LoadAnimation(anim1)
+				const anim2 = InstanceNew("Animation")
+				anim2.AnimationId = "rbxassetid://225975820"
+				const track2 = humanoid:LoadAnimation(anim2)
+				Insert(currentHugTracks, track1)
+				Insert(currentHugTracks, track2)
+				track1:Play()
+				track2:Play()
+			end
+			originalIO.startCurrentHugWeld(targetCharacter)
 		end
-	end))
 
-	NAlib.connect("hug_side", MouseButtonFix(sideToggleButton, function()
-		hugFromFront = not hugFromFront
-		sideToggleButton.Text = hugFromFront and "Hug Side: Front" or "Hug Side: Back"
-		if hugModeEnabled and currentHugTarget then
-			originalIO.startCurrentHugWeld(currentHugTarget)
-		end
-	end))
+		NAlib.connect("hug_toggle", MouseButtonFix(toggleHugButton, function()
+			hugModeEnabled = not hugModeEnabled
+			toggleHugButton.Text = hugModeEnabled and "Hug Mode: ON" or "Hug Mode: OFF"
+			if not hugModeEnabled then
+				originalIO.stopCurrentHugWeld()
+				for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
+				currentHugTracks = {}
+				currentHugTarget = nil
+			end
+		end))
 
-	NAlib.connect("hug_click", mouse.Button1Down:Connect(function()
-		if not hugModeEnabled then return end
-		const target = NAmanage.GetMouseTargetPart(mouse, { LocalPlayer and LocalPlayer.Character }, 1024)
-		if not target then return end
-		const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(target)
-		const targetPlayer = targetCharacter and __lt.cm("Players", "GetPlayerFromCharacter", targetCharacter)
-		if targetPlayer and targetPlayer ~= LocalPlayer and targetPlayer.Character then
-			performHug(targetPlayer.Character)
-		end
-	end))
-end)
+		NAlib.connect("hug_side", MouseButtonFix(sideToggleButton, function()
+			hugFromFront = not hugFromFront
+			sideToggleButton.Text = hugFromFront and "Hug Side: Front" or "Hug Side: Back"
+			if hugModeEnabled and currentHugTarget then
+				originalIO.startCurrentHugWeld(currentHugTarget)
+			end
+		end))
 
-cmd.add({"unhug"}, {"unhug", "no huggies :("}, function()
-	NAlib.disconnect("hug_toggle")
-	NAlib.disconnect("hug_side")
-	NAlib.disconnect("hug_click")
-	NAlib.disconnect("hug_plat")
-	originalIO.stopCurrentHugWeld()
-	for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
-	currentHugTracks = {}
-	currentHugTarget = nil
-	hugFromFront = false
-	hugModeEnabled = false
-	for _, part in huggiePARTS do pcall(function() part:Destroy() end) end
-	huggiePARTS = {}
-	if hugUI then hugUI:Destroy() hugUI = nil end
-end)
+		NAlib.connect("hug_click", mouse.Button1Down:Connect(function()
+			if not hugModeEnabled then return end
+			const target = NAmanage.GetMouseTargetPart(mouse, { LocalPlayer and LocalPlayer.Character }, 1024)
+			if not target then return end
+			const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(target)
+			const targetPlayer = targetCharacter and __lt.cm("Players", "GetPlayerFromCharacter", targetCharacter)
+			if targetPlayer and targetPlayer ~= LocalPlayer and targetPlayer.Character then
+				performHug(targetPlayer.Character)
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unhug",
+	description = "no huggies :(",
+	callback = function()
+		NAlib.disconnect("hug_toggle")
+		NAlib.disconnect("hug_side")
+		NAlib.disconnect("hug_click")
+		NAlib.disconnect("hug_plat")
+		originalIO.stopCurrentHugWeld()
+		for _, track in currentHugTracks do NACaller(function() track:Stop() end) end
+		currentHugTracks = {}
+		currentHugTarget = nil
+		hugFromFront = false
+		hugModeEnabled = false
+		for _, part in huggiePARTS do pcall(function() part:Destroy() end) end
+		huggiePARTS = {}
+		if hugUI then hugUI:Destroy() hugUI = nil end
+	end,
+})
 
 glueloop = {}
 GLUE_LOOP_ID = GLUE_LOOP_ID or 0
@@ -950,63 +1079,76 @@ NAmanage.StopAllGlueTargets = function()
 	glueloop = {}
 end
 
-cmd.add({"glue","loopgoto","lgoto"},{"glue <player|npc:filter>","Loop teleport to a player or NPC"},function(...)
-	const RawPlayers = __lt.gs("Players")
-	const query = Concat({...}, " ")
-	const targets = getPlr(query)
-	if #targets == 0 then
-		return DebugNotif("No player or NPC matched: "..query, 3)
-	end
+cmd.register({
+	name = "glue",
+	aliases = { "loopgoto", "lgoto" },
+	description = "Loop teleport to a player or NPC",
+	usage = "glue <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(...)
+		const RawPlayers = __lt.gs("Players")
+		const query = Concat({...}, " ")
+		const targets = getPlr(query)
+		if #targets == 0 then
+			return DebugNotif("No player or NPC matched: "..query, 3)
+		end
 
-	for _, target in next, targets do
-		if typeof(target) == "Instance" and target ~= LocalPlayer then
-			NAmanage.StopGlueTarget(target)
+		for _, target in next, targets do
+			if typeof(target) == "Instance" and target ~= LocalPlayer then
+				NAmanage.StopGlueTarget(target)
 
-			const targetChar = NAmanage.PlayerArgChar(target)
-			const targetRoot = targetChar and getRoot(targetChar)
-			const localChar = getChar()
-			if targetChar and targetRoot and localChar then
-				const weld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(), LocalPlayer, nil)
-				if weld then
-					GLUE_LOOP_ID += 1
-					const connectionName = "glue_loop_"..tostring(GLUE_LOOP_ID)
-					const entry = {
-						Weld = weld;
-						ConnectionName = connectionName;
-						TargetCharacter = targetChar;
-						TargetRoot = targetRoot;
-						LocalCharacter = localChar;
-					}
-					glueloop[target] = entry
-					NAlib.connect(connectionName, weld)
+				const targetChar = NAmanage.PlayerArgChar(target)
+				const targetRoot = targetChar and getRoot(targetChar)
+				const localChar = getChar()
+				if targetChar and targetRoot and localChar then
+					const weld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(), LocalPlayer, nil)
+					if weld then
+						GLUE_LOOP_ID += 1
+						const connectionName = "glue_loop_"..tostring(GLUE_LOOP_ID)
+						const entry = {
+							Weld = weld;
+							ConnectionName = connectionName;
+							TargetCharacter = targetChar;
+							TargetRoot = targetRoot;
+							LocalCharacter = localChar;
+						}
+						glueloop[target] = entry
+						NAlib.connect(connectionName, weld)
 
-					NAlib.connect(connectionName, Services.RunService.Heartbeat:Connect(function()
-						if glueloop[target] ~= entry then
-							return NAlib.disconnect(connectionName)
-						end
+						NAlib.connect(connectionName, Services.RunService.Heartbeat:Connect(function()
+							if glueloop[target] ~= entry then
+								return NAlib.disconnect(connectionName)
+							end
 
-						const currentTargetChar = NAmanage.PlayerArgChar(target)
-						const targetGone = not target.Parent
-							or (target:IsA("Player") and target.Parent ~= RawPlayers)
-							or (target:IsA("Model") and not target:IsDescendantOf(Services.Workspace))
-						const targetChanged = currentTargetChar ~= targetChar
-							or not targetRoot.Parent
-							or not targetRoot:IsDescendantOf(targetChar)
-						const localChanged = getChar() ~= localChar or not localChar.Parent
+							const currentTargetChar = NAmanage.PlayerArgChar(target)
+							const targetGone = not target.Parent
+								or (target:IsA("Player") and target.Parent ~= RawPlayers)
+								or (target:IsA("Model") and not target:IsDescendantOf(Services.Workspace))
+							const targetChanged = currentTargetChar ~= targetChar
+								or not targetRoot.Parent
+								or not targetRoot:IsDescendantOf(targetChar)
+							const localChanged = getChar() ~= localChar or not localChar.Parent
 
-						if targetGone or targetChanged or localChanged then
-							NAmanage.StopGlueTarget(target)
-						end
-					end))
+							if targetGone or targetChanged or localChanged then
+								NAmanage.StopGlueTarget(target)
+							end
+						end))
+					end
 				end
 			end
 		end
-	end
-end,true)
+	end,
+})
 
-cmd.add({"unglue","unloopgoto","noloopgoto"},{"unglue (unloopgoto, noloopgoto)","Stops teleporting you to a player or NPC"},function()
-	NAmanage.StopAllGlueTargets()
-end)
+cmd.register({
+	name = "unglue",
+	aliases = { "unloopgoto", "noloopgoto" },
+	description = "Stops teleporting you to a player or NPC",
+	usage = "unglue (unloopgoto, noloopgoto)",
+	callback = function()
+		NAmanage.StopAllGlueTargets()
+	end,
+})
 
 NAmanage.RegisterUnloadCleanup("glue_cleanup", function()
 	NAmanage.StopAllGlueTargets()
@@ -1014,80 +1156,111 @@ end, 60)
 
 glueBACKER = {}
 
-cmd.add({"glueback","loopbehind","lbehind"},{"glueback <player>","Loop teleport behind a player"},function(...)
-	const targets = getPlr((...))
-	for _, target in next, targets do
-		const name = target.Name
-		if glueBACKER[name] then glueBACKER[name]:Destroy() end
-		const targetRoot = target.Character and getRoot(target.Character)
-		if targetRoot then
-			glueBACKER[name] = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0,0,3), LocalPlayer, nil)
-		end
-	end
-end,true)
-
-cmd.add({"unglueback","unloopbehind","unlbehind"},{"unglueback","Stops teleporting you to a player"},function()
-	for name, weld in glueBACKER do
-		if weld and weld.Destroy then weld:Destroy() end
-		NAlib.disconnect("glueback_loop_"..name)
-	end
-	glueBACKER = {}
-end)
-
-cmd.add({"spook", "scare"}, {"spook <player|npc:filter> (scare)", "Teleports next to a player or NPC for a few seconds"}, function(...)
-	const username = (...)
-	const targets = getPlr(username)
-	for _, plr in next, targets do
-		const char = getChar()
-		const root = getRoot(char)
-		const oldCF = NAmanage.UG_clientCFrame(root) or root.CFrame
-		const distancepl = 2
-		if getPlrHum(plr) then
-			const targetRoot = getRoot(NAmanage.PlayerArgChar(plr))
+cmd.register({
+	name = "glueback",
+	aliases = { "loopbehind", "lbehind" },
+	description = "Loop teleport behind a player",
+	usage = "glueback <player>",
+	requiresArguments = true,
+	callback = function(...)
+		const targets = getPlr((...))
+		for _, target in next, targets do
+			const name = target.Name
+			if glueBACKER[name] then glueBACKER[name]:Destroy() end
+			const targetRoot = target.Character and getRoot(target.Character)
 			if targetRoot then
-				const nextCF = targetRoot.CFrame + targetRoot.CFrame.LookVector * distancepl
-				NAmanage.UG_setClientCFrame(root, nextCF)
-				NAmanage.UG_setClientCFrame(root, CFrame.new(nextCF.Position, targetRoot.Position))
-				Wait(0.5)
-				NAmanage.UG_setClientCFrame(root, oldCF)
+				glueBACKER[name] = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0,0,3), LocalPlayer, nil)
 			end
 		end
-	end
-end, true)
+	end,
+})
+
+cmd.register({
+	name = "unglueback",
+	aliases = { "unloopbehind", "unlbehind" },
+	description = "Stops teleporting you to a player",
+	callback = function()
+		for name, weld in glueBACKER do
+			if weld and weld.Destroy then weld:Destroy() end
+			NAlib.disconnect("glueback_loop_"..name)
+		end
+		glueBACKER = {}
+	end,
+})
+
+cmd.register({
+	name = "spook",
+	aliases = { "scare" },
+	description = "Teleports next to a player or NPC for a few seconds",
+	usage = "spook <player|npc:filter> (scare)",
+	requiresArguments = true,
+	callback = function(...)
+		const username = (...)
+		const targets = getPlr(username)
+		for _, plr in next, targets do
+			const char = getChar()
+			const root = getRoot(char)
+			const oldCF = NAmanage.UG_clientCFrame(root) or root.CFrame
+			const distancepl = 2
+			if getPlrHum(plr) then
+				const targetRoot = getRoot(NAmanage.PlayerArgChar(plr))
+				if targetRoot then
+					const nextCF = targetRoot.CFrame + targetRoot.CFrame.LookVector * distancepl
+					NAmanage.UG_setClientCFrame(root, nextCF)
+					NAmanage.UG_setClientCFrame(root, CFrame.new(nextCF.Position, targetRoot.Position))
+					Wait(0.5)
+					NAmanage.UG_setClientCFrame(root, oldCF)
+				end
+			end
+		end
+	end,
+})
 
 loopspook = false
 
-cmd.add({"loopspook","loopscare"},{"loopspook <player>","Teleports next to a player repeatedly"},function(...)
-	const input = (...)
-	const targets = NAmanage.PersistentPlayerRefs(input)
-	loopspook = true
+cmd.register({
+	name = "loopspook",
+	aliases = { "loopscare" },
+	description = "Teleports next to a player repeatedly",
+	usage = "loopspook <player>",
+	requiresArguments = true,
+	callback = function(...)
+		const input = (...)
+		const targets = NAmanage.PersistentPlayerRefs(input)
+		loopspook = true
 
-	SpawnCall(function()
-		while loopspook do
-			for _, ref in targets do
-				const target = NAmanage.ResolvePersistentPlayer(ref)
-				if target and getPlrHum(target) then
-					const lc = getChar()
-					const lr = getRoot(lc)
-					const tr = getRoot(target.Character)
-					if lr and tr then
-						const old = NAmanage.UG_clientCFrame(lr) or lr.CFrame
-						const nextCF = tr.CFrame + tr.CFrame.LookVector * 2
-						NAmanage.UG_setClientCFrame(lr, nextCF)
-						NAmanage.UG_setClientCFrame(lr, CFrame.new(nextCF.Position, tr.Position))
-						Wait(0.5)
-						NAmanage.UG_setClientCFrame(lr, old)
+		SpawnCall(function()
+			while loopspook do
+				for _, ref in targets do
+					const target = NAmanage.ResolvePersistentPlayer(ref)
+					if target and getPlrHum(target) then
+						const lc = getChar()
+						const lr = getRoot(lc)
+						const tr = getRoot(target.Character)
+						if lr and tr then
+							const old = NAmanage.UG_clientCFrame(lr) or lr.CFrame
+							const nextCF = tr.CFrame + tr.CFrame.LookVector * 2
+							NAmanage.UG_setClientCFrame(lr, nextCF)
+							NAmanage.UG_setClientCFrame(lr, CFrame.new(nextCF.Position, tr.Position))
+							Wait(0.5)
+							NAmanage.UG_setClientCFrame(lr, old)
+						end
 					end
 				end
+				Wait(0.3)
 			end
-			Wait(0.3)
-		end
-	end)
-end,true)
+		end)
+	end,
+})
 
-cmd.add({"unloopspook","unloopscare"},{"unloopspook","Stops the loopspook command"},function()
-	loopspook = false
-end)
+cmd.register({
+	name = "unloopspook",
+	aliases = { "unloopscare" },
+	description = "Stops the loopspook command",
+	callback = function()
+		loopspook = false
+	end,
+})
 
 Airwalker, awPart = nil, nil
 NAStuff.airwalk = {
@@ -1169,140 +1342,152 @@ NAmanage.AirwalkApplyTargetFilter = function(part)
 	return true
 end
 
-cmd.add({"airwalk", "float", "aw"}, {"airwalk (float, aw)", "Press space to go up, unairwalk to stop"}, function()
-	DebugNotif(IsOnMobile and "Airwalk: ON" or "Airwalk: ON (Q And E)")
-	if Airwalker then Airwalker:Disconnect() Airwalker = nil end
-	NAlib.disconnect("airwalk_loop")
-	NAmanage.AirwalkRestoreTargetFilter()
-	if awPart then awPart:Destroy() awPart = nil end
-	for _, conn in NAStuff.airwalk.connections do
-		if conn then conn:Disconnect() end
-	end
-	NAStuff.airwalk.connections = {}
-	for _, guiObject in NAStuff.airwalk.guis do
-		if guiObject then guiObject:Destroy() end
-	end
-	NAStuff.airwalk.guis = {}
-	NAStuff.airwalk.Vars.decrease = false
-	NAStuff.airwalk.Vars.increase = false
+cmd.register({
+	name = "airwalk",
+	aliases = { "float", "aw" },
+	description = "Press space to go up, unairwalk to stop",
+	usage = "airwalk (float, aw)",
+	callback = function()
+		DebugNotif(IsOnMobile and "Airwalk: ON" or "Airwalk: ON (Q And E)")
+		if Airwalker then Airwalker:Disconnect() Airwalker = nil end
+		NAlib.disconnect("airwalk_loop")
+		NAmanage.AirwalkRestoreTargetFilter()
+		if awPart then awPart:Destroy() awPart = nil end
+		for _, conn in NAStuff.airwalk.connections do
+			if conn then conn:Disconnect() end
+		end
+		NAStuff.airwalk.connections = {}
+		for _, guiObject in NAStuff.airwalk.guis do
+			if guiObject then guiObject:Destroy() end
+		end
+		NAStuff.airwalk.guis = {}
+		NAStuff.airwalk.Vars.decrease = false
+		NAStuff.airwalk.Vars.increase = false
 
-	const function createButton(parent, text, position, callbackDown, callbackUp)
-		const button = InstanceNew("TextButton")
-		button.Name = "Airwalk" .. text .. "Button"
-		button.Parent = parent
-		button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-		button.BackgroundTransparency = 0
-		button.Position = position
-		button.Size = UDim2.new(0.05, 0, 0.1, 0)
-		button.Font = Enum.Font.Gotham
-		if Font and type(Font.new) == "function" then
-			local ok, font = pcall(Font.new, "rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			if ok and font then
-				button.FontFace = font
+		const function createButton(parent, text, position, callbackDown, callbackUp)
+			const button = InstanceNew("TextButton")
+			button.Name = "Airwalk" .. text .. "Button"
+			button.Parent = parent
+			button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+			button.BackgroundTransparency = 0
+			button.Position = position
+			button.Size = UDim2.new(0.05, 0, 0.1, 0)
+			button.Font = Enum.Font.Gotham
+			if Font and type(Font.new) == "function" then
+				local ok, font = pcall(Font.new, "rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+				if ok and font then
+					button.FontFace = font
+				end
 			end
-		end
-		button.Text = text
-		button.TextColor3 = Color3.fromRGB(255, 255, 255)
-		button.TextSize = 18
-		button.TextScaled = true
-		button.AutoButtonColor = false
+			button.Text = text
+			button.TextColor3 = Color3.fromRGB(255, 255, 255)
+			button.TextSize = 18
+			button.TextScaled = true
+			button.AutoButtonColor = false
 
-		const corner = InstanceNew("UICorner", button)
-		corner.CornerRadius = UDim.new(0, 6)
+			const corner = InstanceNew("UICorner", button)
+			corner.CornerRadius = UDim.new(0, 6)
 
-		const stroke = InstanceNew("UIStroke", button)
-		stroke.Color = Color3.fromRGB(255, 255, 255)
-		stroke.Thickness = 2
+			const stroke = InstanceNew("UIStroke", button)
+			stroke.Color = Color3.fromRGB(255, 255, 255)
+			stroke.Thickness = 2
 
-		const hoverEffect = function(isHovering)
-			button.BackgroundColor3 = isHovering and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(45, 45, 45)
-		end
-
-		button.MouseEnter:Connect(function() hoverEffect(true) end)
-		button.MouseLeave:Connect(function() hoverEffect(false) end)
-		button.MouseButton1Down:Connect(callbackDown)
-		button.MouseButton1Up:Connect(callbackUp)
-		NAgui.draggerV2(button)
-
-		return button
-	end
-
-	if IsOnMobile then
-		if not NAmanage.waitForScreenGui(5) then
-			DebugNotif("Airwalk: UI unavailable")
-			return
-		end
-
-		NAStuff.airwalk.guis.down = createButton(NAStuff.NASCREENGUI, "DOWN", UDim2.new(0.9, 0, 0.7, 0), function() NAStuff.airwalk.Vars.decrease = true end, function() NAStuff.airwalk.Vars.decrease = false end)
-		NAStuff.airwalk.guis.up = createButton(NAStuff.NASCREENGUI, "UP", UDim2.new(0.9, 0, 0.5, 0), function() NAStuff.airwalk.Vars.increase = true end, function() NAStuff.airwalk.Vars.increase = false end)
-	else
-		NAStuff.airwalk.connections.focused = Services.UserInputService.TextBoxFocused:Connect(function() NAStuff.airwalk.Vars.isTyping = true end)
-		NAStuff.airwalk.connections.released = Services.UserInputService.TextBoxFocusReleased:Connect(function() NAStuff.airwalk.Vars.isTyping = false end)
-
-		NAStuff.airwalk.connections.inputBegan = uis.InputBegan:Connect(function(input, gpe)
-			if gpe or NAStuff.airwalk.Vars.isTyping then return end
-			if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Increase then NAStuff.airwalk.Vars.increase = true end
-			if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Decrease then NAStuff.airwalk.Vars.decrease = true end
-		end)
-		NAStuff.airwalk.connections.inputEnded = uis.InputEnded:Connect(function(input, gpe)
-			if gpe then return end
-			if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Increase then NAStuff.airwalk.Vars.increase = false end
-			if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Decrease then NAStuff.airwalk.Vars.decrease = false end
-		end)
-	end
-
-	awPart = InstanceNew("Part", Services.Workspace)
-	awPart.Size = Vector3.new(10, 2, 10)
-	awPart.Transparency = 1
-	awPart.Anchored = true
-	awPart.CanCollide = true
-	NAmanage.AirwalkApplyTargetFilter(awPart)
-
-	Airwalker = NAlib.reconnect("airwalk_loop", Services.RunService.RenderStepped:Connect(function()
-		if not awPart then Airwalker:Disconnect() return end
-
-		const char = getChar()
-		const root = getRoot(char)
-		const hum = getHum(char)
-		if not (char and root and hum) then return end
-
-		const hrpY = root.Position.Y
-		const hrpHalf = ((NAlib.isProperty(root, "Size") and root.Size.Y) or 2) * 0.5
-		const partHalf = awPart.Size.Y * 0.5
-
-		local feetFromRoot
-		if IsR6() then
-			feetFromRoot = hrpHalf + 2
-			if hum.HipHeight and hum.HipHeight > 0 then
-				feetFromRoot = hrpHalf + hum.HipHeight
+			const hoverEffect = function(isHovering)
+				button.BackgroundColor3 = isHovering and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(45, 45, 45)
 			end
+
+			button.MouseEnter:Connect(function() hoverEffect(true) end)
+			button.MouseLeave:Connect(function() hoverEffect(false) end)
+			button.MouseButton1Down:Connect(callbackDown)
+			button.MouseButton1Up:Connect(callbackUp)
+			NAgui.draggerV2(button)
+
+			return button
+		end
+
+		if IsOnMobile then
+			if not NAmanage.waitForScreenGui(5) then
+				DebugNotif("Airwalk: UI unavailable")
+				return
+			end
+
+			NAStuff.airwalk.guis.down = createButton(NAStuff.NASCREENGUI, "DOWN", UDim2.new(0.9, 0, 0.7, 0), function() NAStuff.airwalk.Vars.decrease = true end, function() NAStuff.airwalk.Vars.decrease = false end)
+			NAStuff.airwalk.guis.up = createButton(NAStuff.NASCREENGUI, "UP", UDim2.new(0.9, 0, 0.5, 0), function() NAStuff.airwalk.Vars.increase = true end, function() NAStuff.airwalk.Vars.increase = false end)
 		else
-			feetFromRoot = hrpHalf + (hum.HipHeight or 2)
+			NAStuff.airwalk.connections.focused = Services.UserInputService.TextBoxFocused:Connect(function() NAStuff.airwalk.Vars.isTyping = true end)
+			NAStuff.airwalk.connections.released = Services.UserInputService.TextBoxFocusReleased:Connect(function() NAStuff.airwalk.Vars.isTyping = false end)
+
+			NAStuff.airwalk.connections.inputBegan = uis.InputBegan:Connect(function(input, gpe)
+				if gpe or NAStuff.airwalk.Vars.isTyping then return end
+				if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Increase then NAStuff.airwalk.Vars.increase = true end
+				if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Decrease then NAStuff.airwalk.Vars.decrease = true end
+			end)
+			NAStuff.airwalk.connections.inputEnded = uis.InputEnded:Connect(function(input, gpe)
+				if gpe then return end
+				if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Increase then NAStuff.airwalk.Vars.increase = false end
+				if input.KeyCode == NAStuff.airwalk.Vars.keybinds.Decrease then NAStuff.airwalk.Vars.decrease = false end
+			end)
 		end
 
-		const baseOffset = feetFromRoot + partHalf
-		const delta = (NAStuff.airwalk.Vars.decrease and 1.5) or (NAStuff.airwalk.Vars.increase and -1.5) or 0
-		NAStuff.airwalk.Vars.offset = math.max(0, baseOffset + delta)
+		awPart = InstanceNew("Part", Services.Workspace)
+		awPart.Size = Vector3.new(10, 2, 10)
+		awPart.Transparency = 1
+		awPart.Anchored = true
+		awPart.CanCollide = true
+		NAmanage.AirwalkApplyTargetFilter(awPart)
 
-		awPart.CFrame = CFrame.new(root.Position.X, hrpY - NAStuff.airwalk.Vars.offset, root.Position.Z)
-	end))
-end)
+		Airwalker = NAlib.reconnect("airwalk_loop", Services.RunService.RenderStepped:Connect(function()
+			if not awPart then Airwalker:Disconnect() return end
 
-cmd.add({"unairwalk", "unfloat", "unaw"}, {"unairwalk (unfloat, unaw)", "Stops the airwalk command"}, function()
-	if Airwalker then Airwalker:Disconnect() Airwalker = nil end
-	NAlib.disconnect("airwalk_loop")
-	NAmanage.AirwalkRestoreTargetFilter()
-	if awPart then awPart:Destroy() awPart = nil end
-	for _, conn in NAStuff.airwalk.connections do
-		if conn then conn:Disconnect() end
-	end
-	NAStuff.airwalk.connections = {}
-	for _, guiObject in NAStuff.airwalk.guis do
-		if guiObject then guiObject:Destroy() end
-	end
-	NAStuff.airwalk.guis = {}
-	DebugNotif("Airwalk: OFF")
-end)
+			const char = getChar()
+			const root = getRoot(char)
+			const hum = getHum(char)
+			if not (char and root and hum) then return end
+
+			const hrpY = root.Position.Y
+			const hrpHalf = ((NAlib.isProperty(root, "Size") and root.Size.Y) or 2) * 0.5
+			const partHalf = awPart.Size.Y * 0.5
+
+			local feetFromRoot
+			if IsR6() then
+				feetFromRoot = hrpHalf + 2
+				if hum.HipHeight and hum.HipHeight > 0 then
+					feetFromRoot = hrpHalf + hum.HipHeight
+				end
+			else
+				feetFromRoot = hrpHalf + (hum.HipHeight or 2)
+			end
+
+			const baseOffset = feetFromRoot + partHalf
+			const delta = (NAStuff.airwalk.Vars.decrease and 1.5) or (NAStuff.airwalk.Vars.increase and -1.5) or 0
+			NAStuff.airwalk.Vars.offset = math.max(0, baseOffset + delta)
+
+			awPart.CFrame = CFrame.new(root.Position.X, hrpY - NAStuff.airwalk.Vars.offset, root.Position.Z)
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unairwalk",
+	aliases = { "unfloat", "unaw" },
+	description = "Stops the airwalk command",
+	usage = "unairwalk (unfloat, unaw)",
+	callback = function()
+		if Airwalker then Airwalker:Disconnect() Airwalker = nil end
+		NAlib.disconnect("airwalk_loop")
+		NAmanage.AirwalkRestoreTargetFilter()
+		if awPart then awPart:Destroy() awPart = nil end
+		for _, conn in NAStuff.airwalk.connections do
+			if conn then conn:Disconnect() end
+		end
+		NAStuff.airwalk.connections = {}
+		for _, guiObject in NAStuff.airwalk.guis do
+			if guiObject then guiObject:Destroy() end
+		end
+		NAStuff.airwalk.guis = {}
+		DebugNotif("Airwalk: OFF")
+	end,
+})
 
 NAStuff.airMomentum = NAStuff.airMomentum or {
 	enabled = false,
@@ -1454,13 +1639,25 @@ NAmanage.EnableAirMomentum = function()
 	DebugNotif("Air momentum: ON")
 end
 
-cmd.add({"airmomentum", "amomentum", "aircontrol"}, {"airmomentum (amomentum, aircontrol)", "Overrides default in-air horizontal movement with custom air control"}, function()
-	NAmanage.EnableAirMomentum()
-end)
+cmd.register({
+	name = "airmomentum",
+	aliases = { "amomentum", "aircontrol" },
+	description = "Overrides default in-air horizontal movement with custom air control",
+	usage = "airmomentum (amomentum, aircontrol)",
+	callback = function()
+		NAmanage.EnableAirMomentum()
+	end,
+})
 
-cmd.add({"unairmomentum", "unamomentum", "unaircontrol"}, {"unairmomentum (unamomentum, unaircontrol)", "Stops the custom air momentum command"}, function()
-	NAmanage.DisableAirMomentum()
-end)
+cmd.register({
+	name = "unairmomentum",
+	aliases = { "unamomentum", "unaircontrol" },
+	description = "Stops the custom air momentum command",
+	usage = "unairmomentum (unamomentum, unaircontrol)",
+	callback = function()
+		NAmanage.DisableAirMomentum()
+	end,
+})
 
 bringc = {}
 
@@ -1479,26 +1676,33 @@ NAmanage.bringOffsetCFrame=function(cf, distance)
 	return cf + cf.LookVector * distance
 end
 
-cmd.add({"cbring", "clientbring", "clientb"}, {"cbring <player|npc:filter> [distance]", "Brings a player or NPC once on your client"}, function(...)
-	const args = {...}
-	const distance = NAmanage.parseBringDistance(args, 3)
-	const username = args[1]
-	const target = getPlr(username)
-	if #target == 0 then return end
-	const localChar = getChar()
-	if not localChar then return end
-	const localRoot = getRoot(localChar)
-	if not localRoot then return end
-	for _, plr in next, target do
-		const targetChar = getPlrChar(plr)
-		if targetChar then
-			const targetRoot = getRoot(targetChar)
-			if targetRoot then
-				targetRoot.CFrame = NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
+cmd.register({
+	name = "cbring",
+	aliases = { "clientbring", "clientb" },
+	description = "Brings a player or NPC once on your client",
+	usage = "cbring <player|npc:filter> [distance]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const distance = NAmanage.parseBringDistance(args, 3)
+		const username = args[1]
+		const target = getPlr(username)
+		if #target == 0 then return end
+		const localChar = getChar()
+		if not localChar then return end
+		const localRoot = getRoot(localChar)
+		if not localRoot then return end
+		for _, plr in next, target do
+			const targetChar = getPlrChar(plr)
+			if targetChar then
+				const targetRoot = getRoot(targetChar)
+				if targetRoot then
+					targetRoot.CFrame = NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
+				end
 			end
 		end
-	end
-end, true)
+	end,
+})
 
 NAmanage.CBringStop = function()
 	NAlib.disconnect("cbring")
@@ -1507,59 +1711,78 @@ NAmanage.CBringStop = function()
 end
 NAmanage.RegisterUnloadCleanup("cbring_cleanup", NAmanage.CBringStop)
 
-cmd.add({"loopcbring", "loopclientb", "loppclientb", "loopclientbring", "lcbring", "lclientb"}, {"loopcbring <player|npc:filter> [distance]", "Continuously brings a player or NPC on your client"}, function(...)
-	const args = {...}
-	const distance = NAmanage.parseBringDistance(args, 3)
-	const target = getPlr(args[1])
-	if #target == 0 then return end
-	NAmanage.CBringStop()
-	NAlib.connect("cbnoclip", Services.RunService.PreSimulation:Connect(function()
-		const char = getChar()
-		if not char then return end
-		for part in NAmanage.GetCharacterParts(char) do
-			if part.Parent and part.CanCollide then part.CanCollide = false end
-		end
-	end))
-	Insert(bringc, NAlib.connect("cbring", Services.RunService.RenderStepped:Connect(function()
-		const char = getChar()
-		const root = char and getRoot(char)
-		if not root then return end
-		const cf = NAmanage.bringOffsetCFrame(root.CFrame, distance)
-		for _, plr in target do
-			const model = getPlrChar(plr)
-			const part = model and getRoot(model)
-			if part then part.CFrame = cf end
-		end
-	end)))
-end, true)
+cmd.register({
+	name = "loopcbring",
+	aliases = { "loopclientb", "loppclientb", "loopclientbring", "lcbring", "lclientb" },
+	description = "Continuously brings a player or NPC on your client",
+	usage = "loopcbring <player|npc:filter> [distance]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const distance = NAmanage.parseBringDistance(args, 3)
+		const target = getPlr(args[1])
+		if #target == 0 then return end
+		NAmanage.CBringStop()
+		NAlib.connect("cbnoclip", Services.RunService.PreSimulation:Connect(function()
+			const char = getChar()
+			if not char then return end
+			for part in NAmanage.GetCharacterParts(char) do
+				if part.Parent and part.CanCollide then part.CanCollide = false end
+			end
+		end))
+		Insert(bringc, NAlib.connect("cbring", Services.RunService.RenderStepped:Connect(function()
+			const char = getChar()
+			const root = char and getRoot(char)
+			if not root then return end
+			const cf = NAmanage.bringOffsetCFrame(root.CFrame, distance)
+			for _, plr in target do
+				const model = getPlrChar(plr)
+				const part = model and getRoot(model)
+				if part then part.CFrame = cf end
+			end
+		end)))
+	end,
+})
 
-cmd.add({"unloopcbring", "unloopclientb", "unloopcientb", "unlcbring", "unlclientb", "uncbring", "unclientb"}, {"unloopcbring", "Disable looped client bring"}, NAmanage.CBringStop)
+cmd.register({
+	name = "unloopcbring",
+	aliases = { "unloopclientb", "unloopcientb", "unlcbring", "unlclientb", "uncbring", "unclientb" },
+	description = "Disable looped client bring",
+	callback = NAmanage.CBringStop,
+})
 
-cmd.add({"mute", "muteboombox"}, {"mute <player|npc:filter> (muteboombox)", "Mutes sounds from a player or NPC"}, function(...)
-	const uuuu = ...
-	const pp = getPlr(uuuu)
-	if #pp == 0 then return end
+cmd.register({
+	name = "mute",
+	aliases = { "muteboombox" },
+	description = "Mutes sounds from a player or NPC",
+	usage = "mute <player|npc:filter> (muteboombox)",
+	requiresArguments = true,
+	callback = function(...)
+		const uuuu = ...
+		const pp = getPlr(uuuu)
+		if #pp == 0 then return end
 
-	const function NONOSOUND(container)
-		for _, descendant in NAmanage.QueryDescendants(container, "Sound") do
-			if descendant.Playing then
-				descendant.Playing = false
+		const function NONOSOUND(container)
+			for _, descendant in NAmanage.QueryDescendants(container, "Sound") do
+				if descendant.Playing then
+					descendant.Playing = false
+				end
 			end
 		end
-	end
 
-	for _, plr in pp do
-		const targetChar = plr and NAmanage.PlayerArgChar(plr)
-		if targetChar then
-			NONOSOUND(targetChar)
-		end
+		for _, plr in pp do
+			const targetChar = plr and NAmanage.PlayerArgChar(plr)
+			if targetChar then
+				NONOSOUND(targetChar)
+			end
 
-		const BK = plr:IsA("Player") and plr:FindFirstChildOfClass("Backpack") or nil
-		if BK then
-			NONOSOUND(BK)
+			const BK = plr:IsA("Player") and plr:FindFirstChildOfClass("Backpack") or nil
+			if BK then
+				NONOSOUND(BK)
+			end
 		end
-	end
-end, true)
+	end,
+})
 
 NAmanage.GetOffsetWalkState = function()
 	if type(NAStuff.OffsetWalkState) ~= "table" then
@@ -1868,80 +2091,104 @@ NAmanage.StartOffsetWalk = function(value)
 	return true
 end
 
-cmd.add({"offsetwalk", "owalk", "offsetspeed", "ospeed"}, {"offsetwalk <number|off> (owalk,offsetspeed,ospeed)", "moves the character by teleporting it a set number of studs every frame"}, function(...)
-	const args = {...}
-	const value = args[2] or args[1]
-	const text = string.lower(tostring(value or "16"))
-	if text == "off" or text == "disable" or text == "disabled" or text == "reset" then
-		NAmanage.StopOffsetWalk(true)
-		DoNotif("Offset Walk disabled", 2)
-		return
-	end
-	const speed = tonumber(value) or 16
-	if speed <= 0 then
-		NAmanage.StopOffsetWalk(true)
-		DoNotif("Offset Walk disabled", 2)
-		return
-	end
-	if NAmanage.StartOffsetWalk(speed) then
-		DoNotif("Offset Walk: "..tostring(speed).." ("..(NAStuff.SafeSpeedMethod ~= false and "Safe Speed" or "WalkSpeed")..")", 2)
-	else
-		DoNotif("Offset Walk failed: character is not ready", 3)
-	end
-end, true)
+cmd.register({
+	name = "offsetwalk",
+	aliases = { "owalk", "offsetspeed", "ospeed" },
+	description = "moves the character by teleporting it a set number of studs every frame",
+	usage = "offsetwalk <number|off> (owalk,offsetspeed,ospeed)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const value = args[2] or args[1]
+		const text = string.lower(tostring(value or "16"))
+		if text == "off" or text == "disable" or text == "disabled" or text == "reset" then
+			NAmanage.StopOffsetWalk(true)
+			DoNotif("Offset Walk disabled", 2)
+			return
+		end
+		const speed = tonumber(value) or 16
+		if speed <= 0 then
+			NAmanage.StopOffsetWalk(true)
+			DoNotif("Offset Walk disabled", 2)
+			return
+		end
+		if NAmanage.StartOffsetWalk(speed) then
+			DoNotif("Offset Walk: "..tostring(speed).." ("..(NAStuff.SafeSpeedMethod ~= false and "Safe Speed" or "WalkSpeed")..")", 2)
+		else
+			DoNotif("Offset Walk failed: character is not ready", 3)
+		end
+	end,
+})
 
-cmd.add({"unoffsetwalk", "unowalk", "unoffsetspeed", "unospeed"}, {"unoffsetwalk (unowalk,unoffsetspeed,unospeed)", "Stops Offset Walk"}, function()
-	NAmanage.StopOffsetWalk(true)
-	DoNotif("Offset Walk disabled", 2)
-end)
+cmd.register({
+	name = "unoffsetwalk",
+	aliases = { "unowalk", "unoffsetspeed", "unospeed" },
+	description = "Stops Offset Walk",
+	usage = "unoffsetwalk (unowalk,unoffsetspeed,unospeed)",
+	callback = function()
+		NAmanage.StopOffsetWalk(true)
+		DoNotif("Offset Walk disabled", 2)
+	end,
+})
 
 TPWalk = false
 
-cmd.add({"tpwalk", "tpwalk"}, {"tpwalk <number>", "More undetectable walkspeed script"}, function(...)
-	if type(NAmanage.StopOffsetWalk) == "function" then
-		NAmanage.StopOffsetWalk(true)
-	end
-	if TPWalk then
+cmd.register({
+	name = "tpwalk",
+	aliases = { "tpwalk" },
+	description = "More undetectable walkspeed script",
+	usage = "tpwalk <number>",
+	requiresArguments = true,
+	callback = function(...)
+		if type(NAmanage.StopOffsetWalk) == "function" then
+			NAmanage.StopOffsetWalk(true)
+		end
+		if TPWalk then
+			TPWalk = false
+			NAlib.disconnect("TPWalkingConnection")
+		end
+
+		TPWalk = true
+		const Speed = tonumber(...) or 1
+		const stepRate = 1 / 60
+		const maxSteps = 3
+		local accumulator = 0
+
+		NAlib.connect("TPWalkingConnection", Services.RunService.Heartbeat:Connect(function(deltaTime)
+			if not TPWalk then
+				return
+			end
+			accumulator = math.min(accumulator + (tonumber(deltaTime) or 0), stepRate * maxSteps)
+			const humanoid = getHum()
+			const char = getChar()
+			if not humanoid or not char or humanoid.MoveDirection.Magnitude <= 0 then
+				return
+			end
+			const moveDirection = humanoid.MoveDirection
+			local steps = 0
+			while accumulator >= stepRate and steps < maxSteps do
+				const stepDelta = moveDirection * Speed * stepRate * 10
+				const undergroundState = NAStuff and NAStuff.NAundergroundState
+				if undergroundState and undergroundState.Underground then
+					undergroundState.PendingTranslation = (undergroundState.PendingTranslation or Vector3.new(0, 0, 0)) + stepDelta
+				else
+					char:TranslateBy(stepDelta)
+				end
+				accumulator -= stepRate
+				steps += 1
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "untpwalk",
+	description = "Stops the tpwalk command",
+	callback = function()
 		TPWalk = false
 		NAlib.disconnect("TPWalkingConnection")
-	end
-
-	TPWalk = true
-	const Speed = tonumber(...) or 1
-	const stepRate = 1 / 60
-	const maxSteps = 3
-	local accumulator = 0
-
-	NAlib.connect("TPWalkingConnection", Services.RunService.Heartbeat:Connect(function(deltaTime)
-		if not TPWalk then
-			return
-		end
-		accumulator = math.min(accumulator + (tonumber(deltaTime) or 0), stepRate * maxSteps)
-		const humanoid = getHum()
-		const char = getChar()
-		if not humanoid or not char or humanoid.MoveDirection.Magnitude <= 0 then
-			return
-		end
-		const moveDirection = humanoid.MoveDirection
-		local steps = 0
-		while accumulator >= stepRate and steps < maxSteps do
-			const stepDelta = moveDirection * Speed * stepRate * 10
-			const undergroundState = NAStuff and NAStuff.NAundergroundState
-			if undergroundState and undergroundState.Underground then
-				undergroundState.PendingTranslation = (undergroundState.PendingTranslation or Vector3.new(0, 0, 0)) + stepDelta
-			else
-				char:TranslateBy(stepDelta)
-			end
-			accumulator -= stepRate
-			steps += 1
-		end
-	end))
-end, true)
-
-cmd.add({"untpwalk"}, {"untpwalk", "Stops the tpwalk command"}, function()
-	TPWalk = false
-	NAlib.disconnect("TPWalkingConnection")
-end)
+	end,
+})
 
 TPJump = false
 
@@ -1979,273 +2226,343 @@ NAmanage.TPJumpPulse = function(force)
 	return true
 end
 
-cmd.add({"tpjump", "tjump"}, {"tpjump <number>",""}, function(...)
-	if TPJump then
+cmd.register({
+	name = "tpjump",
+	aliases = { "tjump" },
+	description = "",
+	usage = "tpjump <number>",
+	requiresArguments = true,
+	callback = function(...)
+		if TPJump then
+			TPJump = false
+			NAlib.disconnect("TPJumpConnection")
+			NAlib.disconnect("TPJumpRequest")
+			NAlib.disconnect("TPJumpCharacter")
+			NAlib.disconnect("TPJumpHumanoidJump")
+		end
+
+		TPJump = true
+		const Speed = math.clamp(math.abs(tonumber(...) or 1), 0.1, 100)
+		const stepRate = 1 / 60
+		const maxSteps = 3
+		const st = {
+			speed = Speed,
+			stepRate = stepRate,
+			maxSteps = maxSteps,
+			accumulator = 0,
+			untilTime = 0,
+			lastPulse = 0,
+		}
+		NAStuff.TPJumpState = st
+
+		const function bindHumanoidJump()
+			NAlib.disconnect("TPJumpHumanoidJump")
+			const hum = getHum()
+			if hum then
+				NAlib.connect("TPJumpHumanoidJump", hum.Jumping:Connect(function(active)
+					if active then
+						NAmanage.TPJumpPulse()
+					end
+				end))
+			end
+		end
+
+		bindHumanoidJump()
+
+		NAlib.reconnect("TPJumpRequest", Services.UserInputService.JumpRequest:Connect(function()
+			NAmanage.TPJumpPulse()
+		end))
+
+		NAlib.reconnect("TPJumpCharacter", LocalPlayer.CharacterAdded:Connect(function()
+			st.accumulator = 0
+			st.untilTime = 0
+			Defer(function()
+				Wait(0.15)
+				if TPJump then
+					bindHumanoidJump()
+				end
+			end)
+		end))
+
+		NAlib.reconnect("TPJumpConnection", Services.RunService.Heartbeat:Connect(function(deltaTime)
+			if not TPJump then
+				return
+			end
+
+			const humanoid = getHum()
+			const char = getChar()
+			if not humanoid or not char or humanoid.Health <= 0 then
+				return
+			end
+
+			const state = humanoid:GetState()
+			const jumping = humanoid.Jump == true or state == Enum.HumanoidStateType.Jumping
+			if jumping then
+				NAmanage.TPJumpPulse()
+			end
+
+			if os.clock() > (st.untilTime or 0) then
+				st.accumulator = 0
+				return
+			end
+
+			st.accumulator = math.min((st.accumulator or 0) + (tonumber(deltaTime) or 0), stepRate * maxSteps)
+			const root = getRoot(char)
+			local steps = 0
+			while st.accumulator >= stepRate and steps < maxSteps do
+				const stepDelta = Vector3.new(0, st.speed * stepRate * 10, 0)
+				const undergroundState = NAStuff and NAStuff.NAundergroundState
+				if undergroundState and undergroundState.Underground then
+					undergroundState.PendingTranslation = (undergroundState.PendingTranslation or Vector3.new(0, 0, 0)) + stepDelta
+				else
+					char:TranslateBy(stepDelta)
+				end
+				st.accumulator -= stepRate
+				steps += 1
+			end
+			if root then
+				const vel = NAlib.isProperty(root, "AssemblyLinearVelocity") or root.Velocity
+				if typeof(vel) == "Vector3" and vel.Y > 20 then
+					NAlib.setProperty(root, "AssemblyLinearVelocity", Vector3.new(vel.X, 20, vel.Z))
+				end
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "untpjump",
+	aliases = { "untjump" },
+	description = "Stops the tpjump command",
+	callback = function()
 		TPJump = false
+		NAStuff.TPJumpState = nil
 		NAlib.disconnect("TPJumpConnection")
 		NAlib.disconnect("TPJumpRequest")
 		NAlib.disconnect("TPJumpCharacter")
 		NAlib.disconnect("TPJumpHumanoidJump")
-	end
-
-	TPJump = true
-	const Speed = math.clamp(math.abs(tonumber(...) or 1), 0.1, 100)
-	const stepRate = 1 / 60
-	const maxSteps = 3
-	const st = {
-		speed = Speed,
-		stepRate = stepRate,
-		maxSteps = maxSteps,
-		accumulator = 0,
-		untilTime = 0,
-		lastPulse = 0,
-	}
-	NAStuff.TPJumpState = st
-
-	const function bindHumanoidJump()
-		NAlib.disconnect("TPJumpHumanoidJump")
-		const hum = getHum()
-		if hum then
-			NAlib.connect("TPJumpHumanoidJump", hum.Jumping:Connect(function(active)
-				if active then
-					NAmanage.TPJumpPulse()
-				end
-			end))
-		end
-	end
-
-	bindHumanoidJump()
-
-	NAlib.reconnect("TPJumpRequest", Services.UserInputService.JumpRequest:Connect(function()
-		NAmanage.TPJumpPulse()
-	end))
-
-	NAlib.reconnect("TPJumpCharacter", LocalPlayer.CharacterAdded:Connect(function()
-		st.accumulator = 0
-		st.untilTime = 0
-		Defer(function()
-			Wait(0.15)
-			if TPJump then
-				bindHumanoidJump()
-			end
-		end)
-	end))
-
-	NAlib.reconnect("TPJumpConnection", Services.RunService.Heartbeat:Connect(function(deltaTime)
-		if not TPJump then
-			return
-		end
-
-		const humanoid = getHum()
-		const char = getChar()
-		if not humanoid or not char or humanoid.Health <= 0 then
-			return
-		end
-
-		const state = humanoid:GetState()
-		const jumping = humanoid.Jump == true or state == Enum.HumanoidStateType.Jumping
-		if jumping then
-			NAmanage.TPJumpPulse()
-		end
-
-		if os.clock() > (st.untilTime or 0) then
-			st.accumulator = 0
-			return
-		end
-
-		st.accumulator = math.min((st.accumulator or 0) + (tonumber(deltaTime) or 0), stepRate * maxSteps)
-		const root = getRoot(char)
-		local steps = 0
-		while st.accumulator >= stepRate and steps < maxSteps do
-			const stepDelta = Vector3.new(0, st.speed * stepRate * 10, 0)
-			const undergroundState = NAStuff and NAStuff.NAundergroundState
-			if undergroundState and undergroundState.Underground then
-				undergroundState.PendingTranslation = (undergroundState.PendingTranslation or Vector3.new(0, 0, 0)) + stepDelta
-			else
-				char:TranslateBy(stepDelta)
-			end
-			st.accumulator -= stepRate
-			steps += 1
-		end
-		if root then
-			const vel = NAlib.isProperty(root, "AssemblyLinearVelocity") or root.Velocity
-			if typeof(vel) == "Vector3" and vel.Y > 20 then
-				NAlib.setProperty(root, "AssemblyLinearVelocity", Vector3.new(vel.X, 20, vel.Z))
-			end
-		end
-	end))
-end, true)
-
-cmd.add({"untpjump", "untjump"}, {"untpjump", "Stops the tpjump command"}, function()
-	TPJump = false
-	NAStuff.TPJumpState = nil
-	NAlib.disconnect("TPJumpConnection")
-	NAlib.disconnect("TPJumpRequest")
-	NAlib.disconnect("TPJumpCharacter")
-	NAlib.disconnect("TPJumpHumanoidJump")
-end)
+	end,
+})
 
 muteLOOP = {}
 
-cmd.add({"loopmute", "loopmuteboombox"}, {"loopmute <player|npc:filter> (loopmuteboombox)", "Loop mutes sounds from a player or NPC"}, function(...)
-	const u = ...
-	const pls = getPlr(u)
-	if #pls == 0 then return end
+cmd.register({
+	name = "loopmute",
+	aliases = { "loopmuteboombox" },
+	description = "Loop mutes sounds from a player or NPC",
+	usage = "loopmute <player|npc:filter> (loopmuteboombox)",
+	requiresArguments = true,
+	callback = function(...)
+		const u = ...
+		const pls = getPlr(u)
+		if #pls == 0 then return end
 
-	const function mute(p)
-		const targetChar = p and NAmanage.PlayerArgChar(p)
-		if targetChar then
-			for _, d in NAmanage.QueryDescendants(targetChar, "Sound") do
-				if d.Playing then
-					d.Playing = false
+		const function mute(p)
+			const targetChar = p and NAmanage.PlayerArgChar(p)
+			if targetChar then
+				for _, d in NAmanage.QueryDescendants(targetChar, "Sound") do
+					if d.Playing then
+						d.Playing = false
+					end
+				end
+			end
+			const bp = p and p:IsA("Player") and p:FindFirstChildOfClass("Backpack") or nil
+			if bp then
+				for _, d in NAmanage.QueryDescendants(bp, "Sound") do
+					if d.Playing then
+						d.Playing = false
+					end
 				end
 			end
 		end
-		const bp = p and p:IsA("Player") and p:FindFirstChildOfClass("Backpack") or nil
-		if bp then
-			for _, d in NAmanage.QueryDescendants(bp, "Sound") do
-				if d.Playing then
-					d.Playing = false
-				end
+
+		for _, p in pls do
+			const id = p:IsA("Player") and ("player:"..tostring(p.UserId)) or p
+			if not muteLOOP[id] then
+				muteLOOP[id] = Spawn(function()
+					while p and p.Parent do
+						mute(p)
+						Wait(1)
+					end
+					muteLOOP[id] = nil
+				end)
+				DebugNotif("Loopmuted "..p.Name)
+			else
+				DebugNotif(p.Name.." already loopmuted")
 			end
 		end
-	end
+	end,
+})
 
-	for _, p in pls do
-		const id = p:IsA("Player") and ("player:"..tostring(p.UserId)) or p
-		if not muteLOOP[id] then
-			muteLOOP[id] = Spawn(function()
-				while p and p.Parent do
-					mute(p)
-					Wait(1)
-				end
+cmd.register({
+	name = "unloopmute",
+	aliases = { "unloopmuteboombox" },
+	description = "Stops loop muting a player or NPC",
+	usage = "unloopmute <player|npc:filter> (unloopmuteboombox)",
+	requiresArguments = true,
+	callback = function(...)
+		const u = ...
+		const pls = getPlr(u)
+		if #pls == 0 then return end
+
+		for _, p in pls do
+			const id = p:IsA("Player") and ("player:"..tostring(p.UserId)) or p
+			const t = muteLOOP[id]
+			if t then
+				coroutine.close(t)
 				muteLOOP[id] = nil
-			end)
-			DebugNotif("Loopmuted "..p.Name)
-		else
-			DebugNotif(p.Name.." already loopmuted")
-		end
-	end
-end, true)
-
-cmd.add({"unloopmute", "unloopmuteboombox"}, {"unloopmute <player|npc:filter> (unloopmuteboombox)", "Stops loop muting a player or NPC"}, function(...)
-	const u = ...
-	const pls = getPlr(u)
-	if #pls == 0 then return end
-
-	for _, p in pls do
-		const id = p:IsA("Player") and ("player:"..tostring(p.UserId)) or p
-		const t = muteLOOP[id]
-		if t then
-			coroutine.close(t)
-			muteLOOP[id] = nil
-			DebugNotif("Unloopmuted "..p.Name)
-		else
-			DebugNotif(p.Name.." not loopmuted")
-		end
-	end
-end, true)
-
-cmd.add({"getmass"}, {"getmass <player|npc:filter>", "Get a player or NPC root mass"}, function(...)
-	const target = getPlr(NAmanage.PlayerQueryFromArgs(...))
-	for _, plr in next, target do
-		const char = NAmanage.PlayerArgChar(plr)
-		if char then
-			const root = getRoot(char)
-			if root then
-				const mass = root.AssemblyMass
-				DoNotif(nameChecker(plr).."'s mass is "..mass)
+				DebugNotif("Unloopmuted "..p.Name)
+			else
+				DebugNotif(p.Name.." not loopmuted")
 			end
 		end
-		Wait()
-	end
-end, true)
+	end,
+})
 
-cmd.add({"copyposition", "copypos", "cpos"}, {"copyposition <player|npc:filter>", "Get the position of a player or NPC"}, function(...)
-	const args = {...}
-	local targetList
-
-	if #args == 0 then
-		targetList = {Services.Players and Services.Players.LocalPlayer}
-	else
-		targetList = getPlr(NAmanage.PlayerQueryFromArgs(...))
-	end
-
-	const plr = targetList and targetList[1]
-	if not plr then
-		DebugNotif("No matching players found")
-		return
-	end
-
-	const char = NAmanage.PlayerArgChar(plr)
-	if not char then
-		DebugNotif("Unable to find "..tostring(plr.Name).."'s character")
-		return
-	end
-
-	const root = getRoot(char)
-	if not root then
-		DebugNotif("Unable to find "..tostring(plr.Name).."'s root part")
-		return
-	end
-
-	const pos = root.Position
-	const formatted = Format("%.3f, %.3f, %.3f", pos.X, pos.Y, pos.Z)
-	DebugNotif(nameChecker(plr).."'s position is: "..formatted)
-	if setclipboard then
-		setclipboard(formatted)
-	end
-end, true)
-
-cmd.add({"equiptools"},{"equiptools","Equips every tool in your inventory at once"},function()
-	for i,v in Player:FindFirstChildOfClass("Backpack"):GetChildren() do
-		if v:IsA("Tool") or v:IsA("HopperBin") then
-			v.Parent=Player.Character
+cmd.register({
+	name = "getmass",
+	description = "Get a player or NPC root mass",
+	usage = "getmass <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(...)
+		const target = getPlr(NAmanage.PlayerQueryFromArgs(...))
+		for _, plr in next, target do
+			const char = NAmanage.PlayerArgChar(plr)
+			if char then
+				const root = getRoot(char)
+				if root then
+					const mass = root.AssemblyMass
+					DoNotif(nameChecker(plr).."'s mass is "..mass)
+				end
+			end
+			Wait()
 		end
-	end
-end)
+	end,
+})
 
-cmd.add({"unequiptools"},{"unequiptools","Unequips every tool you are currently holding at once"},function()
-	Player.Character:FindFirstChildOfClass('Humanoid'):UnequipTools()
-end)
+cmd.register({
+	name = "copyposition",
+	aliases = { "copypos", "cpos" },
+	description = "Get the position of a player or NPC",
+	usage = "copyposition <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local targetList
 
-cmd.add({"removeterrain", "rterrain", "noterrain"},{"removeterrain (rterrain, noterrain)","clears terrain"},function()
-	Services.Workspace:FindFirstChildOfClass('Terrain'):Clear()
-end)
-
-cmd.add({"memory", "mem"}, {"memory", "Shows you your current memory usage"}, function(args)
-	--DoNotif(stats():GetTotalMemoryUsageMb().." mb",5,"Memory")
-	DoNotif(__lt.cm("Stats", "WaitForChild", "PerformanceStats"):WaitForChild("Memory"):GetValueString(),5,"Memory")
-end, true)
-
-cmd.add({"clearnilinstances", "nonilinstances", "cni"},{"clearnilinstances (nonilinstances, cni)","Removes nil instances"},function()
-	if getnilinstances then
-		for _,nill in getnilinstances() do
-			nill:Destroy()
-		end
-	else
-		DoNotif("Your exploit does not support getnilinstances")
-	end
-end)
-
-cmd.add({"inspect"}, {"inspect", "checks a user's items"}, function(args)
-	const query = type(args) == "table" and NAmanage.PlayerQueryFromArgs(Unpack(args)) or tostring(args or "")
-	const targetPlayers = getPlr(query)
-
-	if targetPlayers and #targetPlayers > 0 then
-		for _, plr in next, targetPlayers do
-			__lt.cm("GuiService", "CloseInspectMenu")
-			__lt.cm("GuiService", "InspectPlayerFromUserId", plr.UserId)
-		end
-	else
-		const userId = NAmanage.NAClientResolveUserId(query)
-		if userId then
-			__lt.cm("GuiService", "InspectPlayerFromUserId", userId)
+		if #args == 0 then
+			targetList = {Services.Players and Services.Players.LocalPlayer}
 		else
-			DebugNotif("No matching player or user found", 3)
+			targetList = getPlr(NAmanage.PlayerQueryFromArgs(...))
 		end
-	end
-end, true)
+
+		const plr = targetList and targetList[1]
+		if not plr then
+			DebugNotif("No matching players found")
+			return
+		end
+
+		const char = NAmanage.PlayerArgChar(plr)
+		if not char then
+			DebugNotif("Unable to find "..tostring(plr.Name).."'s character")
+			return
+		end
+
+		const root = getRoot(char)
+		if not root then
+			DebugNotif("Unable to find "..tostring(plr.Name).."'s root part")
+			return
+		end
+
+		const pos = root.Position
+		const formatted = Format("%.3f, %.3f, %.3f", pos.X, pos.Y, pos.Z)
+		DebugNotif(nameChecker(plr).."'s position is: "..formatted)
+		if setclipboard then
+			setclipboard(formatted)
+		end
+	end,
+})
+
+cmd.register({
+	name = "equiptools",
+	description = "Equips every tool in your inventory at once",
+	callback = function()
+		for i,v in Player:FindFirstChildOfClass("Backpack"):GetChildren() do
+			if v:IsA("Tool") or v:IsA("HopperBin") then
+				v.Parent=Player.Character
+			end
+		end
+	end,
+})
+
+cmd.register({
+	name = "unequiptools",
+	description = "Unequips every tool you are currently holding at once",
+	callback = function()
+		Player.Character:FindFirstChildOfClass('Humanoid'):UnequipTools()
+	end,
+})
+
+cmd.register({
+	name = "removeterrain",
+	aliases = { "rterrain", "noterrain" },
+	description = "clears terrain",
+	usage = "removeterrain (rterrain, noterrain)",
+	callback = function()
+		Services.Workspace:FindFirstChildOfClass('Terrain'):Clear()
+	end,
+})
+
+cmd.register({
+	name = "memory",
+	aliases = { "mem" },
+	description = "Shows you your current memory usage",
+	requiresArguments = true,
+	callback = function(args)
+		--DoNotif(stats():GetTotalMemoryUsageMb().." mb",5,"Memory")
+		DoNotif(__lt.cm("Stats", "WaitForChild", "PerformanceStats"):WaitForChild("Memory"):GetValueString(),5,"Memory")
+	end,
+})
+
+cmd.register({
+	name = "clearnilinstances",
+	aliases = { "nonilinstances", "cni" },
+	description = "Removes nil instances",
+	usage = "clearnilinstances (nonilinstances, cni)",
+	callback = function()
+		if getnilinstances then
+			for _,nill in getnilinstances() do
+				nill:Destroy()
+			end
+		else
+			DoNotif("Your exploit does not support getnilinstances")
+		end
+	end,
+})
+
+cmd.register({
+	name = "inspect",
+	description = "checks a user's items",
+	requiresArguments = true,
+	callback = function(args)
+		const query = type(args) == "table" and NAmanage.PlayerQueryFromArgs(Unpack(args)) or tostring(args or "")
+		const targetPlayers = getPlr(query)
+
+		if targetPlayers and #targetPlayers > 0 then
+			for _, plr in next, targetPlayers do
+				__lt.cm("GuiService", "CloseInspectMenu")
+				__lt.cm("GuiService", "InspectPlayerFromUserId", plr.UserId)
+			end
+		else
+			const userId = NAmanage.NAClientResolveUserId(query)
+			if userId then
+				__lt.cm("GuiService", "InspectPlayerFromUserId", userId)
+			else
+				DebugNotif("No matching player or user found", 3)
+			end
+		end
+	end,
+})
 
 promptTBL = promptTBL or {}
 promptTBL.tracked = promptTBL.tracked or {}
@@ -3005,37 +3322,65 @@ if NAStuff and NAStuff.NetworkPauseDisabled == true then
 	NAmanage.setNetworkPauseBlocked(true)
 end
 
-cmd.add({"noprompt","nopurchaseprompts","noprompts","np"},{"noprompt (nopurchaseprompts,noprompts,np)","remove the stupid purchase prompt"},function()
-	NAStuff.PurchasePromptsDisabled = true
-	pcall(NAmanage.NASettingsSet, "purchasePromptsDisabled", true)
-	NAmanage.nuhuhprompt(false)
-	DebugNotif("Purchase prompts have been disabled")
-end)
+cmd.register({
+	name = "noprompt",
+	aliases = { "nopurchaseprompts", "noprompts", "np" },
+	description = "remove the stupid purchase prompt",
+	usage = "noprompt (nopurchaseprompts,noprompts,np)",
+	callback = function()
+		NAStuff.PurchasePromptsDisabled = true
+		pcall(NAmanage.NASettingsSet, "purchasePromptsDisabled", true)
+		NAmanage.nuhuhprompt(false)
+		DebugNotif("Purchase prompts have been disabled")
+	end,
+})
 
-cmd.add({"prompt","purchaseprompts","showprompts","showpurchaseprompts","ppr"},{"prompt (purchaseprompts,showprompts,showpurchaseprompts,ppr)","allows the stupid purchase prompt"},function()
-	NAStuff.PurchasePromptsDisabled = false
-	pcall(NAmanage.NASettingsSet, "purchasePromptsDisabled", false)
-	NAmanage.nuhuhprompt(true)
-	DebugNotif("Purchase prompts have been enabled")
-end)
+cmd.register({
+	name = "prompt",
+	aliases = { "purchaseprompts", "showprompts", "showpurchaseprompts", "ppr" },
+	description = "allows the stupid purchase prompt",
+	usage = "prompt (purchaseprompts,showprompts,showpurchaseprompts,ppr)",
+	callback = function()
+		NAStuff.PurchasePromptsDisabled = false
+		pcall(NAmanage.NASettingsSet, "purchasePromptsDisabled", false)
+		NAmanage.nuhuhprompt(true)
+		DebugNotif("Purchase prompts have been enabled")
+	end,
+})
 
-cmd.add({"nonetworkpause","disableNetworkPause","nnw","nnpause"},{"nonetworkpause (disableNetworkPause,nnw,nnpause)","Disable Roblox network pause overlay"},function()
-	NAStuff.NetworkPauseDisabled = true
-	pcall(NAmanage.NASettingsSet, "networkPauseDisabled", true)
-	NAmanage.setNetworkPauseBlocked(true)
-	DoNotif("Network pause UI blocked", 3)
-end)
+cmd.register({
+	name = "nonetworkpause",
+	aliases = { "disableNetworkPause", "nnw", "nnpause" },
+	description = "Disable Roblox network pause overlay",
+	usage = "nonetworkpause (disableNetworkPause,nnw,nnpause)",
+	callback = function()
+		NAStuff.NetworkPauseDisabled = true
+		pcall(NAmanage.NASettingsSet, "networkPauseDisabled", true)
+		NAmanage.setNetworkPauseBlocked(true)
+		DoNotif("Network pause UI blocked", 3)
+	end,
+})
 
-cmd.add({"networkpause","enablenetworkpause","nw","npause"},{"networkpause (enablenetworkpause,nw,npause)","Re-enable Roblox network pause overlay"},function()
-	NAStuff.NetworkPauseDisabled = false
-	pcall(NAmanage.NASettingsSet, "networkPauseDisabled", false)
-	NAmanage.setNetworkPauseBlocked(false)
-	DoNotif("Network pause UI allowed", 3)
-end)
+cmd.register({
+	name = "networkpause",
+	aliases = { "enablenetworkpause", "nw", "npause" },
+	description = "Re-enable Roblox network pause overlay",
+	usage = "networkpause (enablenetworkpause,nw,npause)",
+	callback = function()
+		NAStuff.NetworkPauseDisabled = false
+		pcall(NAmanage.NASettingsSet, "networkPauseDisabled", false)
+		NAmanage.setNetworkPauseBlocked(false)
+		DoNotif("Network pause UI allowed", 3)
+	end,
+})
 
-cmd.add({"wallwalk"},{"wallwalk","Makes you walk on walls"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WallWalk.lua") -- backup cause i don't trust pastebin
-end)
+cmd.register({
+	name = "wallwalk",
+	description = "Makes you walk on walls",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WallWalk.lua") -- backup cause i don't trust pastebin
+	end,
+})
 
 hiddenGUIS = hiddenGUIS or {}
 showPrev = showPrev or {}
@@ -3238,484 +3583,639 @@ NAmanage.HideCurrentGuiCollect = function()
 	return top
 end
 
-cmd.add({"hideguis"}, {"hideguis","Hides GUIs"}, function()
-	for _, guiElement in NAmanage.QueryDescendants(PlrGui, "GuiObject") do
-		if guiElement.Visible then
-			guiElement.Visible = false
-			if not Discover(hiddenGUIS, guiElement) then
-				Insert(hiddenGUIS, guiElement)
+cmd.register({
+	name = "hideguis",
+	description = "Hides GUIs",
+	callback = function()
+		for _, guiElement in NAmanage.QueryDescendants(PlrGui, "GuiObject") do
+			if guiElement.Visible then
+				guiElement.Visible = false
+				if not Discover(hiddenGUIS, guiElement) then
+					Insert(hiddenGUIS, guiElement)
+				end
 			end
 		end
-	end
-end)
+	end,
+})
 
-cmd.add({"unhideguis"}, {"unhideguis","Restores GUIs hidden by hideguis"}, function()
-	for _, guiElement in hiddenGUIS do
-		if guiElement and guiElement.Parent then
-			guiElement.Visible = true
-		end
-	end
-	hiddenGUIS = {}
-end)
-
-cmd.add({"hidecurrentguis","hidecurrentgui","hidecguis","hcguis","hcgui","cguis","currentguis"}, {"hidecurrentguis","Hides only currently visible GUIs"}, function()
-	const store = NAStuff.HideCurrentGuiPrev
-	local changed = 0
-
-	for _, inst in NAmanage.HideCurrentGuiCollect() do
-		NAmanage.TargetGuiSaveState(store, inst)
-		if NAmanage.TargetGuiSetShown(inst, false) then
-			changed += 1
-		end
-	end
-
-	DoNotif(("Hidden %d current GUI object(s)."):format(changed), 3, "Current GUIs")
-end)
-
-cmd.add({"unhidecurrentguis","unhidecurrentgui","unhidecguis","unhcguis","unhcgui","uncguis","restorecurrentguis","restorecguis"}, {"unhidecurrentguis","Restores GUIs hidden by hidecurrentguis"}, function()
-	const n = NAmanage.TargetGuiRestore(NAStuff.HideCurrentGuiPrev)
-	DoNotif(("Restored %d current GUI object(s)."):format(n), 2, "Current GUIs")
-end)
-
-cmd.add({"showguis"}, {"showguis","Enables every UI"}, function()
-	for _, inst in NAmanage.QueryDescendants(PlrGui, "ScreenGui") do
-		if not showPrev[inst] then showPrev[inst] = {enabled = inst.Enabled} end
-		inst.Enabled = true
-	end
-	for _, inst in NAmanage.QueryDescendants(PlrGui, "GuiObject") do
-		if not showPrev[inst] then showPrev[inst] = {visible = inst.Visible} else if showPrev[inst].visible == nil then showPrev[inst].visible = inst.Visible end end
-		inst.Visible = true
-	end
-end)
-
-cmd.add({"unshowguis"}, {"unshowguis","Restores UI states set by showguis"}, function()
-	for inst, prev in showPrev do
-		if inst and inst.Parent then
-			if prev.enabled ~= nil and inst:IsA("ScreenGui") then inst.Enabled = prev.enabled end
-			if prev.visible ~= nil and inst:IsA("GuiObject") then inst.Visible = prev.visible end
-		end
-		showPrev[inst] = nil
-	end
-end)
-
-cmd.add({"hidetargetgui","hidegui"},{"hidetargetgui <name>","Hides a specific GUI by name"},function(...)
-	const args = {...}
-	const query = (Concat(args, " "):match("^%s*(.-)%s*$"))
-	if query == "" then
-		DebugNotif("Usage: hidetargetgui <name>", 3)
-		return
-	end
-	const matches = NAmanage.TargetGuiFind(query)
-	if #matches == 0 then
-		DebugNotif("No GUI found matching: "..query, 3)
-		return
-	end
-	const store = NAStuff.TargetGuiHidePrev
-	local changed = 0
-	for _, inst in matches do
-		NAmanage.TargetGuiSaveState(store, inst)
-		if NAmanage.TargetGuiSetShown(inst, false) then
-			changed += 1
-		end
-	end
-	DoNotif(("Hidden %d GUI object(s) matching '%s'."):format(changed, query), 3, "Target GUI")
-end)
-
-cmd.add({"unhidetargetgui","unhidegui"},{"unhidetargetgui","Restores GUIs hidden by hidetargetgui"},function()
-	const n = NAmanage.TargetGuiRestore(NAStuff.TargetGuiHidePrev)
-	DoNotif(("Restored %d hidden GUI object(s)."):format(n), 2, "Target GUI")
-end)
-
-cmd.add({"showtargetgui","onlygui"},{"showtargetgui <name>","Shows only a specific GUI by name"},function(...)
-	const args = {...}
-	const query = (Concat(args, " "):match("^%s*(.-)%s*$"))
-	if query == "" then
-		DebugNotif("Usage: showtargetgui <name>", 3)
-		return
-	end
-	const matches = NAmanage.TargetGuiFind(query)
-	if #matches == 0 then
-		DebugNotif("No GUI found matching: "..query, 3)
-		return
-	end
-
-	const keep = {}
-	for _, inst in matches do
-		keep[inst] = true
-		for _, desc in NAmanage.QueryDescendants(inst, "Instance") do
-			if NAmanage.TargetGuiIsUi(desc) then
-				keep[desc] = true
+cmd.register({
+	name = "unhideguis",
+	description = "Restores GUIs hidden by hideguis",
+	callback = function()
+		for _, guiElement in hiddenGUIS do
+			if guiElement and guiElement.Parent then
+				guiElement.Visible = true
 			end
 		end
-		local parent = inst.Parent
-		while parent do
-			if NAmanage.TargetGuiIsUi(parent) then
-				keep[parent] = true
+		hiddenGUIS = {}
+	end,
+})
+
+cmd.register({
+	name = "hidecurrentguis",
+	aliases = { "hidecurrentgui", "hidecguis", "hcguis", "hcgui", "cguis", "currentguis" },
+	description = "Hides only currently visible GUIs",
+	callback = function()
+		const store = NAStuff.HideCurrentGuiPrev
+		local changed = 0
+
+		for _, inst in NAmanage.HideCurrentGuiCollect() do
+			NAmanage.TargetGuiSaveState(store, inst)
+			if NAmanage.TargetGuiSetShown(inst, false) then
+				changed += 1
 			end
-			parent = parent.Parent
 		end
-	end
 
-	const store = NAStuff.TargetGuiShowPrev
-	local changed = 0
-	for _, inst in NAmanage.TargetGuiCollectUi() do
-		NAmanage.TargetGuiSaveState(store, inst)
-		if NAmanage.TargetGuiSetShown(inst, keep[inst] == true) then
-			changed += 1
+		DoNotif(("Hidden %d current GUI object(s)."):format(changed), 3, "Current GUIs")
+	end,
+})
+
+cmd.register({
+	name = "unhidecurrentguis",
+	aliases = { "unhidecurrentgui", "unhidecguis", "unhcguis", "unhcgui", "uncguis", "restorecurrentguis", "restorecguis" },
+	description = "Restores GUIs hidden by hidecurrentguis",
+	callback = function()
+		const n = NAmanage.TargetGuiRestore(NAStuff.HideCurrentGuiPrev)
+		DoNotif(("Restored %d current GUI object(s)."):format(n), 2, "Current GUIs")
+	end,
+})
+
+cmd.register({
+	name = "showguis",
+	description = "Enables every UI",
+	callback = function()
+		for _, inst in NAmanage.QueryDescendants(PlrGui, "ScreenGui") do
+			if not showPrev[inst] then showPrev[inst] = {enabled = inst.Enabled} end
+			inst.Enabled = true
 		end
-	end
-	DoNotif(("Showing only '%s' (%d GUI object(s) updated)."):format(query, changed), 3, "Target GUI")
-end)
+		for _, inst in NAmanage.QueryDescendants(PlrGui, "GuiObject") do
+			if not showPrev[inst] then showPrev[inst] = {visible = inst.Visible} else if showPrev[inst].visible == nil then showPrev[inst].visible = inst.Visible end end
+			inst.Visible = true
+		end
+	end,
+})
 
-cmd.add({"unshowtargetgui","restoreguis"},{"unshowtargetgui","Restores GUI states changed by showtargetgui"},function()
-	const n = NAmanage.TargetGuiRestore(NAStuff.TargetGuiShowPrev)
-	DoNotif(("Restored %d GUI object(s)."):format(n), 2, "Target GUI")
-end)
+cmd.register({
+	name = "unshowguis",
+	description = "Restores UI states set by showguis",
+	callback = function()
+		for inst, prev in showPrev do
+			if inst and inst.Parent then
+				if prev.enabled ~= nil and inst:IsA("ScreenGui") then inst.Enabled = prev.enabled end
+				if prev.visible ~= nil and inst:IsA("GuiObject") then inst.Visible = prev.visible end
+			end
+			showPrev[inst] = nil
+		end
+	end,
+})
+
+cmd.register({
+	name = "hidetargetgui",
+	aliases = { "hidegui" },
+	description = "Hides a specific GUI by name",
+	usage = "hidetargetgui <name>",
+	callback = function(...)
+		const args = {...}
+		const query = (Concat(args, " "):match("^%s*(.-)%s*$"))
+		if query == "" then
+			DebugNotif("Usage: hidetargetgui <name>", 3)
+			return
+		end
+		const matches = NAmanage.TargetGuiFind(query)
+		if #matches == 0 then
+			DebugNotif("No GUI found matching: "..query, 3)
+			return
+		end
+		const store = NAStuff.TargetGuiHidePrev
+		local changed = 0
+		for _, inst in matches do
+			NAmanage.TargetGuiSaveState(store, inst)
+			if NAmanage.TargetGuiSetShown(inst, false) then
+				changed += 1
+			end
+		end
+		DoNotif(("Hidden %d GUI object(s) matching '%s'."):format(changed, query), 3, "Target GUI")
+	end,
+})
+
+cmd.register({
+	name = "unhidetargetgui",
+	aliases = { "unhidegui" },
+	description = "Restores GUIs hidden by hidetargetgui",
+	callback = function()
+		const n = NAmanage.TargetGuiRestore(NAStuff.TargetGuiHidePrev)
+		DoNotif(("Restored %d hidden GUI object(s)."):format(n), 2, "Target GUI")
+	end,
+})
+
+cmd.register({
+	name = "showtargetgui",
+	aliases = { "onlygui" },
+	description = "Shows only a specific GUI by name",
+	usage = "showtargetgui <name>",
+	callback = function(...)
+		const args = {...}
+		const query = (Concat(args, " "):match("^%s*(.-)%s*$"))
+		if query == "" then
+			DebugNotif("Usage: showtargetgui <name>", 3)
+			return
+		end
+		const matches = NAmanage.TargetGuiFind(query)
+		if #matches == 0 then
+			DebugNotif("No GUI found matching: "..query, 3)
+			return
+		end
+
+		const keep = {}
+		for _, inst in matches do
+			keep[inst] = true
+			for _, desc in NAmanage.QueryDescendants(inst, "Instance") do
+				if NAmanage.TargetGuiIsUi(desc) then
+					keep[desc] = true
+				end
+			end
+			local parent = inst.Parent
+			while parent do
+				if NAmanage.TargetGuiIsUi(parent) then
+					keep[parent] = true
+				end
+				parent = parent.Parent
+			end
+		end
+
+		const store = NAStuff.TargetGuiShowPrev
+		local changed = 0
+		for _, inst in NAmanage.TargetGuiCollectUi() do
+			NAmanage.TargetGuiSaveState(store, inst)
+			if NAmanage.TargetGuiSetShown(inst, keep[inst] == true) then
+				changed += 1
+			end
+		end
+		DoNotif(("Showing only '%s' (%d GUI object(s) updated)."):format(query, changed), 3, "Target GUI")
+	end,
+})
+
+cmd.register({
+	name = "unshowtargetgui",
+	aliases = { "restoreguis" },
+	description = "Restores GUI states changed by showtargetgui",
+	callback = function()
+		const n = NAmanage.TargetGuiRestore(NAStuff.TargetGuiShowPrev)
+		DoNotif(("Restored %d GUI object(s)."):format(n), 2, "Target GUI")
+	end,
+})
 
 spinThingy = nil
 spinPart = nil
 
-cmd.add({"spin"}, {"spin {amount}", "Makes your character spin as fast as you want"}, function(...)
-	Wait()
+cmd.register({
+	name = "spin",
+	description = "Makes your character spin as fast as you want",
+	usage = "spin {amount}",
+	requiresArguments = true,
+	callback = function(...)
+		Wait()
 
-	local spinSpeed = (...)
-	if not spinSpeed then spinSpeed = 20 end
+		local spinSpeed = (...)
+		if not spinSpeed then spinSpeed = 20 end
 
-	if spinThingy then
-		spinThingy:Destroy()
-		spinThingy = nil
-	end
-
-	if spinPart then
-		spinPart:Destroy()
-		spinPart = nil
-	end
-
-	spinPart = InstanceNew("Part")
-	spinPart.Anchored = false
-	spinPart.CanCollide = false
-	spinPart.Transparency = 1
-	spinPart.Size = Vector3.new(1, 1, 1)
-	NAmanage.Helper_StoreInstance(spinPart)
-	spinPart.CFrame = getRoot(LocalPlayer.Character).CFrame
-
-	spinThingy = InstanceNew("BodyAngularVelocity")
-	spinThingy.Parent = spinPart
-	spinThingy.MaxTorque = Vector3.new(0, math.huge, 0)
-	spinThingy.AngularVelocity = Vector3.new(0, spinSpeed, 0)
-
-	const weld = InstanceNew("WeldConstraint")
-	weld.Part0 = spinPart
-	weld.Part1 = getRoot(LocalPlayer.Character)
-	weld.Parent = spinPart
-
-	DebugNotif("Spinning...")
-end, true)
-
-cmd.add({"unspin"}, {"unspin", "Makes your character unspin"}, function()
-	Wait()
-
-	if spinThingy then
-		spinThingy:Destroy()
-		spinThingy = nil
-	end
-
-	if spinPart then
-		spinPart:Destroy()
-		spinPart = nil
-	end
-
-	DebugNotif("Spin Disabled", 3)
-end)
-
-cmd.add({"notepad","npad"},{"notepad","integrated notepad"},function()
-	if NAmanage.Notepad_Toggle then
-		NAmanage.Notepad_Toggle()
-	else
-		DoNotif("Notepad UI unavailable.", 3)
-	end
-end)
-
-cmd.add({"rc7"},{"rc7","RC7 Internal UI"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/rc%20sexy%207")
-end)
-
-cmd.add({"scriptviewer","viewscripts"},{"scriptviewer (viewscripts)","Can view scripts made by 0866"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/scriptviewer",true)
-end)
-
-cmd.add({"moduleeditor","moduletable","modulartable","mtable","mt"},{"moduleeditor","loads the module editor UI"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ModuleEditor.lua")
-end)
-
-cmd.add({"upvalueeditor","upvaleditor","uveditor","upeditor","uve"},{"upvalueeditor","loads the upvalue editor UI"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UpvalueEditor.lua")
-end)
-
-cmd.add({"hydroxide","hydro"},{"hydroxide (hydro)","executes hydroxide"},function()
-	Spawn(function()
-		Wait(0.85)
-		const user = "ltseverydayyou"
-		const repo = "uuuuuuu"
-		const branch = "main"
-		const repoPath = "Hydroxide"
-
-		const function webImport(file)
-			const url = ("https://raw.githubusercontent.com/%s/%s/%s/%s/%s.lua"):format(user, repo, branch, repoPath, file)
-			return loadstring(NAmanage.HttpGetOrError(url, { timeout = 10 }), file..".luau")()
+		if spinThingy then
+			spinThingy:Destroy()
+			spinThingy = nil
 		end
 
-		webImport("init")
-		webImport("ui/main")
-	end)
-end)
+		if spinPart then
+			spinPart:Destroy()
+			spinPart = nil
+		end
 
-cmd.add({"remotespy","simplespy","rspy"},{"remotespy (simplespy,rspy)","executes simplespy that supports both pc and mobile"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/SimpleSpyRework.luau")
-end)
+		spinPart = InstanceNew("Part")
+		spinPart.Anchored = false
+		spinPart.CanCollide = false
+		spinPart.Transparency = 1
+		spinPart.Size = Vector3.new(1, 1, 1)
+		NAmanage.Helper_StoreInstance(spinPart)
+		spinPart.CFrame = getRoot(LocalPlayer.Character).CFrame
 
-cmd.add({"cobaltspy","cobalt","cspy"},{"cobaltspy (cobalt,cspy)"},function()
-	NAmanage.RunURL("https://gitlab.com/upio/cobalt/-/releases/permalink/latest/downloads/Cobalt.luau")
-end)
+		spinThingy = InstanceNew("BodyAngularVelocity")
+		spinThingy.Parent = spinPart
+		spinThingy.MaxTorque = Vector3.new(0, math.huge, 0)
+		spinThingy.AngularVelocity = Vector3.new(0, spinSpeed, 0)
 
-cmd.add({"turtlespy","tspy"},{"turtlespy (tspy)","executes Turtle Spy that supports both pc and mobile"},function()
-	NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Turtle%20Spy.lua")
-end)
+		const weld = InstanceNew("WeldConstraint")
+		weld.Part0 = spinPart
+		weld.Part1 = getRoot(LocalPlayer.Character)
+		weld.Parent = spinPart
 
-cmd.add({"gravity","grav"},{"gravity <amount> (grav)","sets game gravity to whatever u want"},function(...)
-	Services.Workspace.Gravity=(...)
-end,true)
+		DebugNotif("Spinning...")
+	end,
+})
 
-cmd.add({"fireclickdetectors","fcd","firecd"},{"fireclickdetectors (fcd,firecd)","Fires every ClickDetector in Workspace"},function(...)
-	const args={...}
-	const targetText = args[1] and Concat(args," ")
-	const target = targetText and Lower(targetText) or nil
-	if typeof(fireclickdetector)~="function" then return DoNotif("fireclickdetector not available",3) end
-	NAindex.init()
-	local list,f={},0
-	for _,inst in InstancesTbl.click or {} do
-		if inst and inst.Parent then
-			const names = NAindex.namesForClick(inst)
-			if NAindex.matchAny(names, target) then
-				Insert(list,inst)
+cmd.register({
+	name = "unspin",
+	description = "Makes your character unspin",
+	callback = function()
+		Wait()
+
+		if spinThingy then
+			spinThingy:Destroy()
+			spinThingy = nil
+		end
+
+		if spinPart then
+			spinPart:Destroy()
+			spinPart = nil
+		end
+
+		DebugNotif("Spin Disabled", 3)
+	end,
+})
+
+cmd.register({
+	name = "notepad",
+	aliases = { "npad" },
+	description = "integrated notepad",
+	callback = function()
+		if NAmanage.Notepad_Toggle then
+			NAmanage.Notepad_Toggle()
+		else
+			DoNotif("Notepad UI unavailable.", 3)
+		end
+	end,
+})
+
+cmd.register({
+	name = "rc7",
+	description = "RC7 Internal UI",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/rc%20sexy%207")
+	end,
+})
+
+cmd.register({
+	name = "scriptviewer",
+	aliases = { "viewscripts" },
+	description = "Can view scripts made by 0866",
+	usage = "scriptviewer (viewscripts)",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/scriptviewer",true)
+	end,
+})
+
+cmd.register({
+	name = "moduleeditor",
+	aliases = { "moduletable", "modulartable", "mtable", "mt" },
+	description = "loads the module editor UI",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ModuleEditor.lua")
+	end,
+})
+
+cmd.register({
+	name = "upvalueeditor",
+	aliases = { "upvaleditor", "uveditor", "upeditor", "uve" },
+	description = "loads the upvalue editor UI",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UpvalueEditor.lua")
+	end,
+})
+
+cmd.register({
+	name = "hydroxide",
+	aliases = { "hydro" },
+	description = "executes hydroxide",
+	usage = "hydroxide (hydro)",
+	callback = function()
+		Spawn(function()
+			Wait(0.85)
+			const user = "ltseverydayyou"
+			const repo = "uuuuuuu"
+			const branch = "main"
+			const repoPath = "Hydroxide"
+
+			const function webImport(file)
+				const url = ("https://raw.githubusercontent.com/%s/%s/%s/%s/%s.lua"):format(user, repo, branch, repoPath, file)
+				return loadstring(NAmanage.HttpGetOrError(url, { timeout = 10 }), file..".luau")()
 			end
-		end
-	end
-	if #list==0 then
-		if target then return DebugNotif("No ClickDetectors found matching \""..targetText.."\"",2) end
-		return DebugNotif("No ClickDetectors found",2)
-	end
-	for _,d in list do
-		if not pcall(fireclickdetector, d) then f += 1 end
-	end
-	Wait()
-	if f>0 then
-		DebugNotif(("Fired %d ClickDetectors, Failed: %d"):format(#list,f),2)
-	else
-		DebugNotif(("Fired %d ClickDetectors"):format(#list),2)
-	end
-end,true)
 
-cmd.add({"fireclickdetectorsfind","fcdfind","firecdfind"},{"fireclickdetectorsfind <target> (fcdfind,firecdfind)","Fires ClickDetectors substring-matching [target] in Workspace"},function(...)
-	const args={...}
-	if not args[1] then return DebugNotif("Usage: fireclickdetectorsfind <target>",2) end
-	const targetText = Concat(args," ")
-	const target = Lower(targetText)
-	if typeof(fireclickdetector)~="function" then return DoNotif("fireclickdetector not available",3) end
-	NAindex.init()
-	local list,f={},0
-	for _,inst in InstancesTbl.click or {} do
-		if inst and inst.Parent then
-			const names = NAindex.namesForClick(inst)
-			if NAindex.matchAnyFind(names, target) then
-				Insert(list,inst)
-			end
-		end
-	end
-	if #list==0 then
-		return DebugNotif(("No ClickDetectors found matching \"%s\""):format(targetText),2)
-	end
-	for _,d in list do
-		if not pcall(fireclickdetector, d) then f += 1 end
-	end
-	Wait()
-	if f>0 then
-		DebugNotif(("Fired %d ClickDetectors, Failed: %d"):format(#list,f),2)
-	else
-		DebugNotif(("Fired %d ClickDetectors"):format(#list),2)
-	end
-end,true)
+			webImport("init")
+			webImport("ui/main")
+		end)
+	end,
+})
 
-cmd.add({"fireproximityprompts","fpp","firepp"},{"fireproximityprompts (fpp,firepp)","Fires every ProximityPrompt in Workspace"},function(...)
-	const args={...}
-	const targetText = args[1] and Concat(args," ")
-	const target = targetText and Lower(targetText) or nil
-	if typeof(fireproximityprompt)~="function" then return DoNotif("fireproximityprompt not available",3) end
-	NAindex.init()
-	local list,f={},0
-	for _,inst in InstancesTbl.proxy or {} do
-		if inst and inst.Parent and inst.Enabled then
-			const names = NAindex.namesForPrompt(inst)
-			if NAindex.matchAny(names, target) then
-				Insert(list,inst)
-			end
-		end
-	end
-	if #list==0 then
-		if target then return DebugNotif("No ProximityPrompts found matching \""..targetText.."\"",2) end
-		return DebugNotif("No ProximityPrompts found",2)
-	end
-	for _,p in list do
-		const ok = pcall(fireproximityprompt, p)
-		if not ok then
-			f += 1
-		end
-	end
-	Wait()
-	if f>0 then
-		DebugNotif(("Fired %d ProximityPrompts, Failed: %d"):format(#list,f),2)
-	else
-		DebugNotif(("Fired %d ProximityPrompts"):format(#list),2)
-	end
-end,true)
+cmd.register({
+	name = "remotespy",
+	aliases = { "simplespy", "rspy" },
+	description = "executes simplespy that supports both pc and mobile",
+	usage = "remotespy (simplespy,rspy)",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/SimpleSpyRework.luau")
+	end,
+})
 
-cmd.add({"fireproximitypromptsfind","fppfind","fireppfind"},{"fireproximitypromptsfind <target> (fppfind,fireppfind)","Fires ProximityPrompts substring-matching [target] in Workspace"},function(...)
-	const args={...}
-	if not args[1] then return DebugNotif("Usage: fireproximitypromptsfind <target>",2) end
-	const targetText = Concat(args," ")
-	const target = Lower(targetText)
-	if typeof(fireproximityprompt)~="function" then return DoNotif("fireproximityprompt not available",3) end
-	NAindex.init()
-	local list,f={},0
-	for _,inst in InstancesTbl.proxy or {} do
-		if inst and inst.Parent and inst.Enabled then
-			const names = NAindex.namesForPrompt(inst)
-			if NAindex.matchAnyFind(names, target) then
-				Insert(list,inst)
-			end
-		end
-	end
-	if #list==0 then
-		return DebugNotif(("No ProximityPrompts found matching \"%s\""):format(targetText),2)
-	end
-	for _,p in list do
-		const ok = pcall(fireproximityprompt, p)
-		if not ok then
-			f += 1
-		end
-	end
-	Wait()
-	if f>0 then
-		DebugNotif(("Fired %d ProximityPrompts, Failed: %d"):format(#list,f),2)
-	else
-		DebugNotif(("Fired %d ProximityPrompts"):format(#list),2)
-	end
-end,true)
+cmd.register({
+	name = "cobaltspy",
+	aliases = { "cobalt", "cspy" },
+	usage = "cobaltspy (cobalt,cspy)",
+	callback = function()
+		NAmanage.RunURL("https://gitlab.com/upio/cobalt/-/releases/permalink/latest/downloads/Cobalt.luau")
+	end,
+})
 
-cmd.add({"firetouchinterests","fti"},{"firetouchinterests (fti)","Fires every TouchInterest in Workspace"},function(...)
-	const args = {...}
-	const targetText = args[1] and Concat(args," ")
-	const target = targetText and Lower(targetText) or nil
-	if typeof(firetouchinterest) ~= "function" then return end
-	const char = getChar()
-	const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
-	if not root then return end
-	NAindex.init()
-	local found = 0
-	for _,ti in InstancesTbl.touch or {} do
-		const container = ti.Parent
-		if container and container.Parent then
-			const part = NAindex.carPart(container)
-			if part and part.Parent then
-				const names = {}
-				if ti.Name and ti.Name ~= "" then Insert(names, NAindex.lc(ti.Name)) end
-				if container.Name and container.Name ~= "" then Insert(names, NAindex.lc(container.Name)) end
-				if part.Name and part.Name ~= "" then Insert(names, NAindex.lc(part.Name)) end
-				local model = part:FindFirstAncestorWhichIsA("Model")
-				while model do
-					if model.Name and model.Name ~= "" then Insert(names, NAindex.lc(model.Name)) end
-					model = model:FindFirstAncestorWhichIsA("Model")
-				end
+cmd.register({
+	name = "turtlespy",
+	aliases = { "tspy" },
+	description = "executes Turtle Spy that supports both pc and mobile",
+	usage = "turtlespy (tspy)",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Turtle%20Spy.lua")
+	end,
+})
+
+cmd.register({
+	name = "gravity",
+	aliases = { "grav" },
+	description = "sets game gravity to whatever u want",
+	usage = "gravity <amount> (grav)",
+	requiresArguments = true,
+	callback = function(...)
+		Services.Workspace.Gravity=(...)
+	end,
+})
+
+cmd.register({
+	name = "fireclickdetectors",
+	aliases = { "fcd", "firecd" },
+	description = "Fires every ClickDetector in Workspace",
+	usage = "fireclickdetectors (fcd,firecd)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		const targetText = args[1] and Concat(args," ")
+		const target = targetText and Lower(targetText) or nil
+		if typeof(fireclickdetector)~="function" then return DoNotif("fireclickdetector not available",3) end
+		NAindex.init()
+		local list,f={},0
+		for _,inst in InstancesTbl.click or {} do
+			if inst and inst.Parent then
+				const names = NAindex.namesForClick(inst)
 				if NAindex.matchAny(names, target) then
-					found += 1
-					const targetPart = part
-					SpawnCall(function()
-						const orig = targetPart.CFrame
-						targetPart.CFrame = root.CFrame
-						firetouchinterest(targetPart,root,1)
-						Wait()
-						firetouchinterest(targetPart,root,0)
-						Delay(0.1,function()
-							if targetPart and targetPart.Parent then
-								targetPart.CFrame = orig
-							end
-						end)
-					end)
+					Insert(list,inst)
 				end
 			end
 		end
-	end
-	if found == 0 then
-		if target then
+		if #list==0 then
+			if target then return DebugNotif("No ClickDetectors found matching \""..targetText.."\"",2) end
+			return DebugNotif("No ClickDetectors found",2)
+		end
+		for _,d in list do
+			if not pcall(fireclickdetector, d) then f += 1 end
+		end
+		Wait()
+		if f>0 then
+			DebugNotif(("Fired %d ClickDetectors, Failed: %d"):format(#list,f),2)
+		else
+			DebugNotif(("Fired %d ClickDetectors"):format(#list),2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "fireclickdetectorsfind",
+	aliases = { "fcdfind", "firecdfind" },
+	description = "Fires ClickDetectors substring-matching [target] in Workspace",
+	usage = "fireclickdetectorsfind <target> (fcdfind,firecdfind)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		if not args[1] then return DebugNotif("Usage: fireclickdetectorsfind <target>",2) end
+		const targetText = Concat(args," ")
+		const target = Lower(targetText)
+		if typeof(fireclickdetector)~="function" then return DoNotif("fireclickdetector not available",3) end
+		NAindex.init()
+		local list,f={},0
+		for _,inst in InstancesTbl.click or {} do
+			if inst and inst.Parent then
+				const names = NAindex.namesForClick(inst)
+				if NAindex.matchAnyFind(names, target) then
+					Insert(list,inst)
+				end
+			end
+		end
+		if #list==0 then
+			return DebugNotif(("No ClickDetectors found matching \"%s\""):format(targetText),2)
+		end
+		for _,d in list do
+			if not pcall(fireclickdetector, d) then f += 1 end
+		end
+		Wait()
+		if f>0 then
+			DebugNotif(("Fired %d ClickDetectors, Failed: %d"):format(#list,f),2)
+		else
+			DebugNotif(("Fired %d ClickDetectors"):format(#list),2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "fireproximityprompts",
+	aliases = { "fpp", "firepp" },
+	description = "Fires every ProximityPrompt in Workspace",
+	usage = "fireproximityprompts (fpp,firepp)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		const targetText = args[1] and Concat(args," ")
+		const target = targetText and Lower(targetText) or nil
+		if typeof(fireproximityprompt)~="function" then return DoNotif("fireproximityprompt not available",3) end
+		NAindex.init()
+		local list,f={},0
+		for _,inst in InstancesTbl.proxy or {} do
+			if inst and inst.Parent and inst.Enabled then
+				const names = NAindex.namesForPrompt(inst)
+				if NAindex.matchAny(names, target) then
+					Insert(list,inst)
+				end
+			end
+		end
+		if #list==0 then
+			if target then return DebugNotif("No ProximityPrompts found matching \""..targetText.."\"",2) end
+			return DebugNotif("No ProximityPrompts found",2)
+		end
+		for _,p in list do
+			const ok = pcall(fireproximityprompt, p)
+			if not ok then
+				f += 1
+			end
+		end
+		Wait()
+		if f>0 then
+			DebugNotif(("Fired %d ProximityPrompts, Failed: %d"):format(#list,f),2)
+		else
+			DebugNotif(("Fired %d ProximityPrompts"):format(#list),2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "fireproximitypromptsfind",
+	aliases = { "fppfind", "fireppfind" },
+	description = "Fires ProximityPrompts substring-matching [target] in Workspace",
+	usage = "fireproximitypromptsfind <target> (fppfind,fireppfind)",
+	requiresArguments = true,
+	callback = function(...)
+		const args={...}
+		if not args[1] then return DebugNotif("Usage: fireproximitypromptsfind <target>",2) end
+		const targetText = Concat(args," ")
+		const target = Lower(targetText)
+		if typeof(fireproximityprompt)~="function" then return DoNotif("fireproximityprompt not available",3) end
+		NAindex.init()
+		local list,f={},0
+		for _,inst in InstancesTbl.proxy or {} do
+			if inst and inst.Parent and inst.Enabled then
+				const names = NAindex.namesForPrompt(inst)
+				if NAindex.matchAnyFind(names, target) then
+					Insert(list,inst)
+				end
+			end
+		end
+		if #list==0 then
+			return DebugNotif(("No ProximityPrompts found matching \"%s\""):format(targetText),2)
+		end
+		for _,p in list do
+			const ok = pcall(fireproximityprompt, p)
+			if not ok then
+				f += 1
+			end
+		end
+		Wait()
+		if f>0 then
+			DebugNotif(("Fired %d ProximityPrompts, Failed: %d"):format(#list,f),2)
+		else
+			DebugNotif(("Fired %d ProximityPrompts"):format(#list),2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "firetouchinterests",
+	aliases = { "fti" },
+	description = "Fires every TouchInterest in Workspace",
+	usage = "firetouchinterests (fti)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const targetText = args[1] and Concat(args," ")
+		const target = targetText and Lower(targetText) or nil
+		if typeof(firetouchinterest) ~= "function" then return end
+		const char = getChar()
+		const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
+		if not root then return end
+		NAindex.init()
+		local found = 0
+		for _,ti in InstancesTbl.touch or {} do
+			const container = ti.Parent
+			if container and container.Parent then
+				const part = NAindex.carPart(container)
+				if part and part.Parent then
+					const names = {}
+					if ti.Name and ti.Name ~= "" then Insert(names, NAindex.lc(ti.Name)) end
+					if container.Name and container.Name ~= "" then Insert(names, NAindex.lc(container.Name)) end
+					if part.Name and part.Name ~= "" then Insert(names, NAindex.lc(part.Name)) end
+					local model = part:FindFirstAncestorWhichIsA("Model")
+					while model do
+						if model.Name and model.Name ~= "" then Insert(names, NAindex.lc(model.Name)) end
+						model = model:FindFirstAncestorWhichIsA("Model")
+					end
+					if NAindex.matchAny(names, target) then
+						found += 1
+						const targetPart = part
+						SpawnCall(function()
+							const orig = targetPart.CFrame
+							targetPart.CFrame = root.CFrame
+							firetouchinterest(targetPart,root,1)
+							Wait()
+							firetouchinterest(targetPart,root,0)
+							Delay(0.1,function()
+								if targetPart and targetPart.Parent then
+									targetPart.CFrame = orig
+								end
+							end)
+						end)
+					end
+				end
+			end
+		end
+		if found == 0 then
+			if target then
+				DebugNotif(("No TouchInterests found matching \"%s\""):format(targetText),2)
+			else
+				DebugNotif("No TouchInterests found",2)
+			end
+		else
+			DebugNotif(("Fired %d TouchInterests"):format(found),2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "firetouchinterestsfind",
+	aliases = { "ftifind", "firetifind" },
+	description = "Fires TouchInterests substring-matching [target] in Workspace",
+	usage = "firetouchinterestsfind <target> (ftifind,firetifind)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		if not args[1] then return DebugNotif("Usage: firetouchinterestsfind <target>",2) end
+		const targetText = Concat(args," ")
+		const target = Lower(targetText)
+		if typeof(firetouchinterest) ~= "function" then return end
+		const char = getChar()
+		const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
+		if not root then return end
+		NAindex.init()
+		local found = 0
+		for _,ti in InstancesTbl.touch or {} do
+			const container = ti.Parent
+			if container and container.Parent then
+				const part = NAindex.carPart(container)
+				if part and part.Parent then
+					const names = {}
+					if ti.Name and ti.Name ~= "" then Insert(names, NAindex.lc(ti.Name)) end
+					if container.Name and container.Name ~= "" then Insert(names, NAindex.lc(container.Name)) end
+					if part.Name and part.Name ~= "" then Insert(names, NAindex.lc(part.Name)) end
+					local model = part:FindFirstAncestorWhichIsA("Model")
+					while model do
+						if model.Name and model.Name ~= "" then Insert(names, NAindex.lc(model.Name)) end
+						model = model:FindFirstAncestorWhichIsA("Model")
+					end
+					if NAindex.matchAnyFind(names, target) then
+						found += 1
+						const targetPart = part
+						SpawnCall(function()
+							const orig = targetPart.CFrame
+							targetPart.CFrame = root.CFrame
+							firetouchinterest(targetPart,root,1)
+							Wait()
+							firetouchinterest(targetPart,root,0)
+							Delay(0.1,function()
+								if targetPart and targetPart.Parent then
+									targetPart.CFrame = orig
+								end
+							end)
+						end)
+					end
+				end
+			end
+		end
+		if found == 0 then
 			DebugNotif(("No TouchInterests found matching \"%s\""):format(targetText),2)
 		else
-			DebugNotif("No TouchInterests found",2)
+			DebugNotif(("Fired %d TouchInterests"):format(found),2)
 		end
-	else
-		DebugNotif(("Fired %d TouchInterests"):format(found),2)
-	end
-end,true)
-
-cmd.add({"firetouchinterestsfind","ftifind","firetifind"},{"firetouchinterestsfind <target> (ftifind,firetifind)","Fires TouchInterests substring-matching [target] in Workspace"},function(...)
-	const args = {...}
-	if not args[1] then return DebugNotif("Usage: firetouchinterestsfind <target>",2) end
-	const targetText = Concat(args," ")
-	const target = Lower(targetText)
-	if typeof(firetouchinterest) ~= "function" then return end
-	const char = getChar()
-	const root = char and (getRoot(char) or char:FindFirstChildWhichIsA("BasePart"))
-	if not root then return end
-	NAindex.init()
-	local found = 0
-	for _,ti in InstancesTbl.touch or {} do
-		const container = ti.Parent
-		if container and container.Parent then
-			const part = NAindex.carPart(container)
-			if part and part.Parent then
-				const names = {}
-				if ti.Name and ti.Name ~= "" then Insert(names, NAindex.lc(ti.Name)) end
-				if container.Name and container.Name ~= "" then Insert(names, NAindex.lc(container.Name)) end
-				if part.Name and part.Name ~= "" then Insert(names, NAindex.lc(part.Name)) end
-				local model = part:FindFirstAncestorWhichIsA("Model")
-				while model do
-					if model.Name and model.Name ~= "" then Insert(names, NAindex.lc(model.Name)) end
-					model = model:FindFirstAncestorWhichIsA("Model")
-				end
-				if NAindex.matchAnyFind(names, target) then
-					found += 1
-					const targetPart = part
-					SpawnCall(function()
-						const orig = targetPart.CFrame
-						targetPart.CFrame = root.CFrame
-						firetouchinterest(targetPart,root,1)
-						Wait()
-						firetouchinterest(targetPart,root,0)
-						Delay(0.1,function()
-							if targetPart and targetPart.Parent then
-								targetPart.CFrame = orig
-							end
-						end)
-					end)
-				end
-			end
-		end
-	end
-	if found == 0 then
-		DebugNotif(("No TouchInterests found matching \"%s\""):format(targetText),2)
-	else
-		DebugNotif(("Fired %d TouchInterests"):format(found),2)
-	end
-end,true)
+	end,
+})
 
 NAutil.parseInterval = function(defaultInterval, ...)
 	const args = { ... }
@@ -4081,17 +4581,38 @@ NAmanage.GotoInteractable = function(kind, ...)
 	end
 end
 
-cmd.add({"proximitypromptgoto", "promptgoto", "ppgoto"}, {"proximitypromptgoto [name] (promptgoto, ppgoto)", "Teleports to the nearest ProximityPrompt part, optionally matching its name/object/action/parent/model"}, function(...)
-	NAmanage.GotoInteractable("prompt", ...)
-end, true)
+cmd.register({
+	name = "proximitypromptgoto",
+	aliases = { "promptgoto", "ppgoto" },
+	description = "Teleports to the nearest ProximityPrompt part, optionally matching its name/object/action/parent/model",
+	usage = "proximitypromptgoto [name] (promptgoto, ppgoto)",
+	requiresArguments = true,
+	callback = function(...)
+		NAmanage.GotoInteractable("prompt", ...)
+	end,
+})
 
-cmd.add({"clickdetectorgoto", "clickgoto", "cdgoto"}, {"clickdetectorgoto [name] (clickgoto, cdgoto)", "Teleports to the nearest ClickDetector part, optionally matching its name/parent/model"}, function(...)
-	NAmanage.GotoInteractable("click", ...)
-end, true)
+cmd.register({
+	name = "clickdetectorgoto",
+	aliases = { "clickgoto", "cdgoto" },
+	description = "Teleports to the nearest ClickDetector part, optionally matching its name/parent/model",
+	usage = "clickdetectorgoto [name] (clickgoto, cdgoto)",
+	requiresArguments = true,
+	callback = function(...)
+		NAmanage.GotoInteractable("click", ...)
+	end,
+})
 
-cmd.add({"touchinterestgoto", "touchgoto", "tigoto"}, {"touchinterestgoto [name] (touchgoto, tigoto)", "Teleports to the nearest TouchInterest part, optionally matching its name/parent/part/model"}, function(...)
-	NAmanage.GotoInteractable("touch", ...)
-end, true)
+cmd.register({
+	name = "touchinterestgoto",
+	aliases = { "touchgoto", "tigoto" },
+	description = "Teleports to the nearest TouchInterest part, optionally matching its name/parent/part/model",
+	usage = "touchinterestgoto [name] (touchgoto, tigoto)",
+	requiresArguments = true,
+	callback = function(...)
+		NAmanage.GotoInteractable("touch", ...)
+	end,
+})
 
 NAmanage.ClickTouchGetConfig = function()
 	local maxDistance = math.floor((tonumber(NAStuff.ClickTouchMaxDistance) or 1024) + 0.5)
@@ -5777,175 +6298,293 @@ NAmanage._windowStopKindFind=function(kind, titleText)
 	buildStopWindow(kind, titleText, true)
 end
 
-cmd.add({"autofireproxi","afp"},{"autofireproxi <interval> [target]","Automatically fires ProximityPrompts matching [target] every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("prompt", interval, target)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afp %s (%s) → %s"):format(action, target, id) or ("afp %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireproxi",
+	aliases = { "afp" },
+	description = "Automatically fires ProximityPrompts matching [target] every <interval> seconds",
+	usage = "autofireproxi <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("prompt", interval, target)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afp %s (%s) → %s"):format(action, target, id) or ("afp %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autofireproxifind","afpfind"},{"autofireproxifind <interval> [target]","Automatically fires ProximityPrompts matching [target] using substring matching every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("prompt", interval, target, true)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afpfind %s (%s) → %s"):format(action, target, id) or ("afpfind %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireproxifind",
+	aliases = { "afpfind" },
+	description = "Automatically fires ProximityPrompts matching [target] using substring matching every <interval> seconds",
+	usage = "autofireproxifind <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("prompt", interval, target, true)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afpfind %s (%s) → %s"):format(action, target, id) or ("afpfind %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autofireclick","afc"},{"autofireclick <interval> [target]","Automatically fires ClickDetectors matching [target] every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("click", interval, target)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afc %s (%s) → %s"):format(action, target, id) or ("afc %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireclick",
+	aliases = { "afc" },
+	description = "Automatically fires ClickDetectors matching [target] every <interval> seconds",
+	usage = "autofireclick <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("click", interval, target)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afc %s (%s) → %s"):format(action, target, id) or ("afc %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autofireclickfind","afcfind"},{"autofireclickfind <interval> [target]","Automatically fires ClickDetectors matching [target] using substring matching every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("click", interval, target, true)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afcfind %s (%s) → %s"):format(action, target, id) or ("afcfind %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireclickfind",
+	aliases = { "afcfind" },
+	description = "Automatically fires ClickDetectors matching [target] using substring matching every <interval> seconds",
+	usage = "autofireclickfind <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoInteractDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("click", interval, target, true)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afcfind %s (%s) → %s"):format(action, target, id) or ("afcfind %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autotouch","at"},{"autotouch <interval> [target]","Automatically fires TouchInterests on parts matching [target] every <interval> seconds"}, function(...)
-	const args = {...}
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	local interval, target = NAutil.parseInterval(NAmanage.getAutoInteractDefaultInterval(), ...)
-	local id, reused = NAjobs.start("touch", interval, target)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("at %s (%s) → %s"):format(action, target, id) or ("at %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autotouch",
+	aliases = { "at" },
+	description = "Automatically fires TouchInterests on parts matching [target] every <interval> seconds",
+	usage = "autotouch <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		local interval, target = NAutil.parseInterval(NAmanage.getAutoInteractDefaultInterval(), ...)
+		local id, reused = NAjobs.start("touch", interval, target)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("at %s (%s) → %s"):format(action, target, id) or ("at %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autotouchfind","atfind"},{"autotouchfind <interval> [target]","Automatically fires TouchInterests on parts matching [target] using substring matching every <interval> seconds"}, function(...)
-	const args = {...}
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	local interval, target = NAutil.parseInterval(NAmanage.getAutoInteractDefaultInterval(), ...)
-	local id, reused = NAjobs.start("touch", interval, target, true)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("atfind %s (%s) → %s"):format(action, target, id) or ("atfind %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autotouchfind",
+	aliases = { "atfind" },
+	description = "Automatically fires TouchInterests on parts matching [target] using substring matching every <interval> seconds",
+	usage = "autotouchfind <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		local interval, target = NAutil.parseInterval(NAmanage.getAutoInteractDefaultInterval(), ...)
+		local id, reused = NAjobs.start("touch", interval, target, true)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("atfind %s (%s) → %s"):format(action, target, id) or ("atfind %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autofireremote","afr"},{"autofireremote <interval> [target]","Automatically fires remotes matching [target] every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoFireRemoteDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("remote", interval, target)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afr %s (%s) → %s"):format(action, target, id) or ("afr %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireremote",
+	aliases = { "afr" },
+	description = "Automatically fires remotes matching [target] every <interval> seconds",
+	usage = "autofireremote <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoFireRemoteDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("remote", interval, target)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afr %s (%s) → %s"):format(action, target, id) or ("afr %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"autofireremotefind","afrfind"},{"autofireremotefind <interval> [target]","Automatically fires remotes matching [target] using substring matching every <interval> seconds"}, function(...)
-	const args = {...}
-	local interval, target
-	const defaultInterval = NAmanage.getAutoFireRemoteDefaultInterval()
-	const useDefaultInterval = args[1] == nil or not tonumber(args[1])
-	if args[1] and not tonumber(args[1]) then
-		interval = defaultInterval
-		target = Lower(Concat(args, " ", 1))
-	else
-		interval, target = NAutil.parseInterval(defaultInterval, ...)
-	end
-	local id, reused = NAjobs.start("remote", interval, target, true)
-	NAjobs.setAutoIntervalLink(id, useDefaultInterval)
-	const action = reused and "updated" or "started"
-	DebugNotif(target and ("afrfind %s (%s) → %s"):format(action, target, id) or ("afrfind %s → %s"):format(action, id), 2)
-end, true)
+cmd.register({
+	name = "autofireremotefind",
+	aliases = { "afrfind" },
+	description = "Automatically fires remotes matching [target] using substring matching every <interval> seconds",
+	usage = "autofireremotefind <interval> [target]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local interval, target
+		const defaultInterval = NAmanage.getAutoFireRemoteDefaultInterval()
+		const useDefaultInterval = args[1] == nil or not tonumber(args[1])
+		if args[1] and not tonumber(args[1]) then
+			interval = defaultInterval
+			target = Lower(Concat(args, " ", 1))
+		else
+			interval, target = NAutil.parseInterval(defaultInterval, ...)
+		end
+		local id, reused = NAjobs.start("remote", interval, target, true)
+		NAjobs.setAutoIntervalLink(id, useDefaultInterval)
+		const action = reused and "updated" or "started"
+		DebugNotif(target and ("afrfind %s (%s) → %s"):format(action, target, id) or ("afrfind %s → %s"):format(action, id), 2)
+	end,
+})
 
-cmd.add({"unautofireproxi","uafp"},{"unautofireproxi (uafp)","Stops all AutoFireProxi loops"}, function()
-	NAmanage._windowStopKind("prompt","AutoFireProxi Jobs")
-end)
+cmd.register({
+	name = "unautofireproxi",
+	aliases = { "uafp" },
+	description = "Stops all AutoFireProxi loops",
+	usage = "unautofireproxi (uafp)",
+	callback = function()
+		NAmanage._windowStopKind("prompt","AutoFireProxi Jobs")
+	end,
+})
 
-cmd.add({"unautofireclick","uafc"},{"unautofireclick (uafc)","Stops all AutoFireClick loops"}, function()
-	NAmanage._windowStopKind("click","AutoFireClick Jobs")
-end)
+cmd.register({
+	name = "unautofireclick",
+	aliases = { "uafc" },
+	description = "Stops all AutoFireClick loops",
+	usage = "unautofireclick (uafc)",
+	callback = function()
+		NAmanage._windowStopKind("click","AutoFireClick Jobs")
+	end,
+})
 
-cmd.add({"unautotouch","uat"},{"unautotouch (uat)","Stops all AutoTouch loops"}, function()
-	NAmanage._windowStopKind("touch","AutoTouch Jobs")
-end)
+cmd.register({
+	name = "unautotouch",
+	aliases = { "uat" },
+	description = "Stops all AutoTouch loops",
+	usage = "unautotouch (uat)",
+	callback = function()
+		NAmanage._windowStopKind("touch","AutoTouch Jobs")
+	end,
+})
 
-cmd.add({"unautofireremote","uafr"},{"unautofireremote (uafr)","Stops all AutoFireRemote loops"}, function()
-	NAmanage._windowStopKind("remote","AutoFireRemote Jobs")
-end)
+cmd.register({
+	name = "unautofireremote",
+	aliases = { "uafr" },
+	description = "Stops all AutoFireRemote loops",
+	usage = "unautofireremote (uafr)",
+	callback = function()
+		NAmanage._windowStopKind("remote","AutoFireRemote Jobs")
+	end,
+})
 
-cmd.add({"unautotouchfind","uatfind"},{"unautotouchfind (uatfind)","Stops substring-matching AutoTouch loops"}, function()
-	NAmanage._windowStopKindFind("touch","AutoTouchFind Jobs")
-end)
+cmd.register({
+	name = "unautotouchfind",
+	aliases = { "uatfind" },
+	description = "Stops substring-matching AutoTouch loops",
+	usage = "unautotouchfind (uatfind)",
+	callback = function()
+		NAmanage._windowStopKindFind("touch","AutoTouchFind Jobs")
+	end,
+})
 
-cmd.add({"unautofireproxifind","uafpfind"},{"unautofireproxifind (uafpfind)","Stops substring-matching AutoFireProxi loops"}, function()
-	NAmanage._windowStopKindFind("prompt","AutoFireProxiFind Jobs")
-end)
+cmd.register({
+	name = "unautofireproxifind",
+	aliases = { "uafpfind" },
+	description = "Stops substring-matching AutoFireProxi loops",
+	usage = "unautofireproxifind (uafpfind)",
+	callback = function()
+		NAmanage._windowStopKindFind("prompt","AutoFireProxiFind Jobs")
+	end,
+})
 
-cmd.add({"unautofireclickfind","uafcfind"},{"unautofireclickfind (uafcfind)","Stops substring-matching AutoFireClick loops"}, function()
-	NAmanage._windowStopKindFind("click","AutoFireClickFind Jobs")
-end)
+cmd.register({
+	name = "unautofireclickfind",
+	aliases = { "uafcfind" },
+	description = "Stops substring-matching AutoFireClick loops",
+	usage = "unautofireclickfind (uafcfind)",
+	callback = function()
+		NAmanage._windowStopKindFind("click","AutoFireClickFind Jobs")
+	end,
+})
 
-cmd.add({"unautofireremotefind","uafrfind"},{"unautofireremotefind (uafrfind)","Stops substring-matching AutoFireRemote loops"}, function()
-	NAmanage._windowStopKindFind("remote","AutoFireRemoteFind Jobs")
-end)
+cmd.register({
+	name = "unautofireremotefind",
+	aliases = { "uafrfind" },
+	description = "Stops substring-matching AutoFireRemote loops",
+	usage = "unautofireremotefind (uafrfind)",
+	callback = function()
+		NAmanage._windowStopKindFind("remote","AutoFireRemoteFind Jobs")
+	end,
+})
 
-cmd.add({"noclickdetectorlimits","nocdlimits","removecdlimits"},{"noclickdetectorlimits <limit> (nocdlimits,removecdlimits)","Sets all click detectors MaxActivationDistance to math.huge"},function(...)
-	const limit = (...) or math.huge
-	NAindex.init()
-	for _,v in InstancesTbl.click do
-		v.MaxActivationDistance = limit
-	end
-end,true)
+cmd.register({
+	name = "noclickdetectorlimits",
+	aliases = { "nocdlimits", "removecdlimits" },
+	description = "Sets all click detectors MaxActivationDistance to math.huge",
+	usage = "noclickdetectorlimits <limit> (nocdlimits,removecdlimits)",
+	requiresArguments = true,
+	callback = function(...)
+		const limit = (...) or math.huge
+		NAindex.init()
+		for _,v in InstancesTbl.click do
+			v.MaxActivationDistance = limit
+		end
+	end,
+})
 
-cmd.add({"noproximitypromptlimits","nopplimits","removepplimits"},{"noproximitypromptlimits <limit> (nopplimits,removepplimits)","Sets all proximity prompts MaxActivationDistance to math.huge"},function(...)
-	const limit = (...) or math.huge
-	NAindex.init()
-	for _,v in InstancesTbl.proxy do
-		v.MaxActivationDistance = limit
-	end
-end,true)
+cmd.register({
+	name = "noproximitypromptlimits",
+	aliases = { "nopplimits", "removepplimits" },
+	description = "Sets all proximity prompts MaxActivationDistance to math.huge",
+	usage = "noproximitypromptlimits <limit> (nopplimits,removepplimits)",
+	requiresArguments = true,
+	callback = function(...)
+		const limit = (...) or math.huge
+		NAindex.init()
+		for _,v in InstancesTbl.proxy do
+			v.MaxActivationDistance = limit
+		end
+	end,
+})
 
 NAStuff.instantProximityPrompts = { active = false; epoch = 0 }
 NAStuff.fastProximityPrompts = type(NAStuff.fastProximityPrompts) == "table" and NAStuff.fastProximityPrompts or {}

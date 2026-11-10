@@ -2014,10 +2014,7 @@ NAmanage.LoadPlugins = function(opts)
 
 		setfenv(func, proxyEnv)
 
-		const prevSkipAdd = cmds._skipAutoSuffix
-		cmds._skipAutoSuffix = true
 		local ok, execRes = NACaller({ context = "Plugin load: "..file }, func)
-		cmds._skipAutoSuffix = prevSkipAdd
 		if not ok then
 			DoWindow("[Plugin Error] '"..file.."' => "..tostring(execRes))
 			return
@@ -2053,20 +2050,22 @@ NAmanage.LoadPlugins = function(opts)
 					if #notes > 0 then
 						desc = desc.." | "..Concat(notes, " | ")
 					end
-					const info = { formattedDisplay, desc }
 					const displaced = displaceCoreAliases(pluginKey, overriddenAliases)
-					const prevSkip = cmds._skipAutoSuffix
-					cmds._skipAutoSuffix = true
-					local okAdd, errAdd = pcall(cmd.add, uniqueAliases, info, handler, plugin.RequiresArguments or false)
-					cmds._skipAutoSuffix = prevSkip
-					const primaryLow = uniqueAliases[1] and type(uniqueAliases[1]) == "string" and uniqueAliases[1]:lower() or nil
-					const dataRef = primaryLow and cmds.Commands[primaryLow] or nil
-					if okAdd and dataRef then
-						AddCmdPlug(pluginKey, uniqueAliases, dataRef)
+					local okAdd, data = pcall(cmd.register, {
+						name = uniqueAliases[1],
+						aliases = table.move(uniqueAliases, 2, #uniqueAliases, 1, {}),
+						description = desc,
+						usage = formattedDisplay,
+						requiresArguments = plugin.RequiresArguments or false,
+						skipAutoSuffix = true,
+						callback = handler,
+					})
+					if okAdd then
+						AddCmdPlug(pluginKey, uniqueAliases, data)
 						Insert(cmdNames, uniqueAliases[1])
 					else
 						restoreDisplacedAliases(pluginKey, displaced)
-						DoWindow("[Plugin Error] Failed to register command: "..tostring(errAdd or "command data unavailable"))
+						DoWindow("[Plugin Error] Failed to register command: "..tostring(data))
 					end
 				end
 			else
@@ -5003,21 +5002,23 @@ NAmanage.InitPlugs=function()
 		return NAmanage.PluginMaker_BuildUI()
 	end
 
-	cmd.add(
-		{"pluginmaker","makeplugin","pluginbuilder","plugmaker","pmaker"},
-		{"pluginmaker","Open the no-code .na/.iy plugin builder"},
-		function()
+	cmd.register({
+		name = "pluginmaker",
+		aliases = { "makeplugin", "pluginbuilder", "plugmaker", "pmaker" },
+		description = "Open the no-code .na/.iy plugin builder",
+		callback = function()
 			local ok, err = NAmanage.PluginMaker_Open()
 			if not ok then
 				DoNotif("Plugin Maker failed: "..tostring(err or "unknown error"), 3)
 			end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"addallplugins","addplugins","aap","aaplugs"},
-		{"addallplugins","Move all .na to Nameless-Admin/Plugins and all .iy to Nameless-Admin/PluginsIY, then load them"},
-		function()
+	cmd.register({
+		name = "addallplugins",
+		aliases = { "addplugins", "aap", "aaplugs" },
+		description = "Move all .na to Nameless-Admin/Plugins and all .iy to Nameless-Admin/PluginsIY, then load them",
+		callback = function()
 			mk(plugsDirNA)
 			mk(plugsDirIY)
 			const ws = root()
@@ -5048,13 +5049,14 @@ NAmanage.InitPlugs=function()
 			else
 				DoNotif((errs>0) and ("No plugins moved ("..errs.." error(s))") or "No .na/.iy files found outside Plugins/PluginsIY", 3)
 			end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"addplugin","addplug","ap","aplug"},
-		{"addplugin","Move one .na to Plugins or one .iy to PluginsIY, then load it"},
-		function(...)
+	cmd.register({
+		name = "addplugin",
+		aliases = { "addplug", "ap", "aplug" },
+		description = "Move one .na to Plugins or one .iy to PluginsIY, then load it",
+		callback = function(...)
 			mk(plugsDirNA)
 			mk(plugsDirIY)
 			const query = tostring((...) or ""):lower()
@@ -5105,13 +5107,15 @@ NAmanage.InitPlugs=function()
 			end
 			const show = Window or DoWindow
 			if show then show({Title = "Add Plugin", Buttons = btns}) else DoNotif("UI not available",3) end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"reloadplugin","relplug","rp"},
-		{"reloadplugin [name]","Reload plugin files (reloads all if no name provided)"},
-		function(...)
+	cmd.register({
+		name = "reloadplugin",
+		aliases = { "relplug", "rp" },
+		description = "Reload plugin files (reloads all if no name provided)",
+		usage = "reloadplugin [name]",
+		callback = function(...)
 			if not CustomFunctionSupport or not (NAmanage and NAmanage.LoadPlugins) then
 				DoNotif("Plugin loader unavailable",3)
 				return
@@ -5148,13 +5152,14 @@ NAmanage.InitPlugs=function()
 					pcall(NAgui.loadCMDS, { force = true })
 				end
 			end)
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"removeplugin","rmplugin","delplugin","rmp"},
-		{"removeplugin","Move a plugin file from Nameless-Admin/Plugins or Nameless-Admin/PluginsIY back to workspace"},
-		function()
+	cmd.register({
+		name = "removeplugin",
+		aliases = { "rmplugin", "delplugin", "rmp" },
+		description = "Move a plugin file from Nameless-Admin/Plugins or Nameless-Admin/PluginsIY back to workspace",
+		callback = function()
 			if not (isfolder(plugsDirNA) or isfolder(plugsDirIY)) then DoNotif("Plugins folder not found",3); return end
 			const btns = {}
 			const function addButtons(dir, prefix, extPat)
@@ -5194,13 +5199,14 @@ NAmanage.InitPlugs=function()
 			if #btns == 0 then DoNotif("No plugins found in Plugins/PluginsIY folders",3); return end
 			const show = Window or DoWindow
 			if show then show({Title = "Move Plugin to Workspace", Buttons = btns}) else DoNotif("Window UI not available",3) end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"removeallplugins","rmaplugins","clearplugins","rmap","rmaplugs"},
-		{"removeallplugins","Move all plugins from Nameless-Admin/Plugins and Nameless-Admin/PluginsIY back to workspace"},
-		function()
+	cmd.register({
+		name = "removeallplugins",
+		aliases = { "rmaplugins", "clearplugins", "rmap", "rmaplugs" },
+		description = "Move all plugins from Nameless-Admin/Plugins and Nameless-Admin/PluginsIY back to workspace",
+		callback = function()
 			if not (isfolder(plugsDirNA) or isfolder(plugsDirIY)) then DoNotif("Plugins folder not found",3); return end
 			local moved, errs = {}, 0
 			const function moveAll(dir, extPat)
@@ -5236,8 +5242,8 @@ NAmanage.InitPlugs=function()
 				DoNotif((errs>0) and ("No plugin files moved ("..errs.." error(s))") or "No plugins found",3)
 			end
 			deferPluginReload()
-		end
-	)
+		end,
+	})
 end
 
 NAmanage.SaveWaypoints = function()

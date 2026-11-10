@@ -1228,18 +1228,23 @@ NAmanage.Unload = function(opts)
 	return true, summary
 end
 
-cmd.add({"unload", "unloadna", "exitna"}, {"unload", "Unload Nameless Admin and clean up its active runtime"}, function()
-	if NAStuff._unloadBusy then
-		return
-	end
-	if type(DoNotif) == "function" then
-		DoNotif("Unloading Nameless Admin...", 2)
-	end
-	const unloadDefer = NAmanage._rawTaskDefer or task.defer
-	unloadDefer(function()
-		NAmanage.Unload()
-	end)
-end)
+cmd.register({
+	name = "unload",
+	aliases = { "unloadna", "exitna" },
+	description = "Unload Nameless Admin and clean up its active runtime",
+	callback = function()
+		if NAStuff._unloadBusy then
+			return
+		end
+		if type(DoNotif) == "function" then
+			DoNotif("Unloading Nameless Admin...", 2)
+		end
+		const unloadDefer = NAmanage._rawTaskDefer or task.defer
+		unloadDefer(function()
+			NAmanage.Unload()
+		end)
+	end,
+})
 
 cmd.run = function(args)
 	const rawArgs = {}

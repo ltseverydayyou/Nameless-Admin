@@ -65,8 +65,14 @@ def plan(path: Path, ast: str) -> list[list]:
         if node.get("type") == "AstExprCall":
             fn = node.get("func", {})
             args = node.get("args", [])
-            if fn.get("index") == "add" and fn.get("expr", {}).get("global") == "cmd" and len(args) >= 3:
+            if fn.get("expr", {}).get("global") != "cmd":
+                continue
+            if fn.get("index") == "add" and len(args) >= 3:
                 allowed.add(id(args[2]))
+            elif fn.get("index") == "register" and args and args[0].get("type") == "AstExprTable":
+                for item in args[0]["items"]:
+                    if item.get("kind") == "record" and item["key"].get("value") == "callback":
+                        allowed.add(id(item["value"]))
     chosen = []
     for cb in walk(tree["root"]):
         if cb.get("type") != "AstExprFunction" or cb.get("functionDepth") != 1 or id(cb) not in allowed:

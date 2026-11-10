@@ -460,9 +460,9 @@
         "commandloop",
         "cmdloop"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "commandloop <command> {arguments} (cmdloop)",
+      "args": "<command>",
+      "desc": "Run a command on loop"
     },
     {
       "name": "stoploop",
@@ -6480,9 +6480,9 @@
       "aliases": [
         "spin"
       ],
-      "usage": "",
+      "usage": "spin {amount}",
       "args": "",
-      "desc": ""
+      "desc": "Makes your character spin as fast as you want"
     },
     {
       "name": "unspin",
@@ -7368,9 +7368,9 @@
         "remove",
         "del"
       ],
-      "usage": "",
+      "usage": "delete {partname} (remove, del)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from the workspace"
     },
     {
       "name": "deletefind",
@@ -7379,9 +7379,9 @@
         "removefind",
         "delfind"
       ],
-      "usage": "",
+      "usage": "deletefind {partname} (removefind, delfind)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a name containing the given text from the workspace"
     },
     {
       "name": "deletelighting",
@@ -7413,9 +7413,9 @@
         "autoremove",
         "autodel"
       ],
-      "usage": "",
+      "usage": "autodelete {partname} (autoremove, autodel)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from the workspace on loop"
     },
     {
       "name": "unautodelete",
@@ -7424,9 +7424,9 @@
         "unautoremove",
         "unautodel"
       ],
-      "usage": "",
+      "usage": "unautodelete {partname} (unautoremove, unautodel)",
       "args": "",
-      "desc": ""
+      "desc": "Disables autodelete"
     },
     {
       "name": "autodeletefind",
@@ -7435,9 +7435,9 @@
         "autoremovefind",
         "autodelfind"
       ],
-      "usage": "",
+      "usage": "autodeletefind {name} (autoremovefind, autodelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Auto removes parts with names containing text"
     },
     {
       "name": "unautodeletefind",
@@ -7457,9 +7457,9 @@
         "removeclass",
         "dc"
       ],
-      "usage": "",
+      "usage": "deleteclass {ClassName} (removeclass, dc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from the workspace"
     },
     {
       "name": "autodeleteclass",
@@ -7468,9 +7468,9 @@
         "autoremoveclass",
         "autodc"
       ],
-      "usage": "",
+      "usage": "autodeleteclass {ClassName} (autoremoveclass, autodc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from the workspace on loop"
     },
     {
       "name": "unautodeleteclass",
@@ -7479,9 +7479,9 @@
         "unautoremoveclass",
         "unautodc"
       ],
-      "usage": "",
+      "usage": "unautodeleteclass {ClassName} (unautoremoveclass, unautodc)",
       "args": "",
-      "desc": ""
+      "desc": "Disables autodeleteclass"
     },
     {
       "name": "chardelete",
@@ -7493,9 +7493,9 @@
         "cremove",
         "cdel"
       ],
-      "usage": "",
+      "usage": "chardelete {partname} (charremove, chardel, cdelete, cremove, cdel)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from your character"
     },
     {
       "name": "chardeletefind",
@@ -7507,9 +7507,9 @@
         "cremovefind",
         "cdelfind"
       ],
-      "usage": "",
+      "usage": "chardeletefind {name} (charremovefind, chardelfind, cdeletefind, cremovefind, cdelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Removes parts in your character with names containing text"
     },
     {
       "name": "chardeleteclass",
@@ -7519,9 +7519,9 @@
         "chardeleteclassname",
         "cdc"
       ],
-      "usage": "",
+      "usage": "chardeleteclass {ClassName} (charremoveclass, chardeleteclassname, cdc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from your character"
     },
     {
       "name": "gotopartnext",
@@ -7570,9 +7570,9 @@
         "topart",
         "toprt"
       ],
-      "usage": "",
+      "usage": "gotopart {partname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to each matching part by name once"
     },
     {
       "name": "tweengotopart",
@@ -7593,9 +7593,9 @@
         "topartfind",
         "toprtfind"
       ],
-      "usage": "",
+      "usage": "gotopartfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each part containing name once"
     },
     {
       "name": "tweengotopartfind",
@@ -7605,9 +7605,9 @@
         "ttopartfind",
         "ttoprtfind"
       ],
-      "usage": "",
+      "usage": "tweengotopartfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Tweens to each part containing name once"
     },
     {
       "name": "gotopartclass",
@@ -7617,9 +7617,9 @@
         "gotopartc",
         "gotoprtc"
       ],
-      "usage": "",
+      "usage": "gotopartclass {classname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each part of class once"
     },
     {
       "name": "bringpart",
@@ -7628,9 +7628,9 @@
         "bpart",
         "bprt"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringpart {partname} [distance] (bpart, bprt)",
+      "args": "[distance]",
+      "desc": "Brings a part to your character by name"
     },
     {
       "name": "bringpartfind",
@@ -7639,9 +7639,9 @@
         "bpartfind",
         "bprtfind"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringpartfind {name} [distance] (bpartfind, bprtfind)",
+      "args": "[distance]",
+      "desc": "Brings all parts containing name to your character"
     },
     {
       "name": "bringmodel",
@@ -7649,9 +7649,9 @@
         "bringmodel",
         "bmodel"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringmodel {modelname} [distance] (bmodel)",
+      "args": "[distance]",
+      "desc": "Brings a model to your character by name"
     },
     {
       "name": "bringmodelfind",
@@ -7659,9 +7659,9 @@
         "bringmodelfind",
         "bmodelfind"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringmodelfind {name} [distance] (bmodelfind)",
+      "args": "[distance]",
+      "desc": "Brings all models whose name contains the given text to your character"
     },
     {
       "name": "bringfolder",
@@ -7669,9 +7669,9 @@
         "bringfolder",
         "bfldr"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringfolder {folderName} [partName] [distance] (bfldr)",
+      "args": "[partName] [distance]",
+      "desc": "Brings all parts in a folder or a specified part"
     },
     {
       "name": "gotomodel",
@@ -7679,9 +7679,9 @@
         "gotomodel",
         "tomodel"
       ],
-      "usage": "",
+      "usage": "gotomodel {modelname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each model with name once"
     },
     {
       "name": "gotomodelfind",
@@ -7689,9 +7689,9 @@
         "gotomodelfind",
         "tomodelfind"
       ],
-      "usage": "",
+      "usage": "gotomodelfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each model containing name once"
     },
     {
       "name": "gotomodelfind",
@@ -7699,9 +7699,9 @@
         "gotomodelfind",
         "tomodelfind"
       ],
-      "usage": "",
+      "usage": "gotomodelfind {name} (tomodelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to a model whose name contains the given text"
     },
     {
       "name": "gotofolder",
@@ -7709,18 +7709,18 @@
         "gotofolder",
         "gofldr"
       ],
-      "usage": "",
+      "usage": "gotofolder {folderName}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to all parts in a folder"
     },
     {
       "name": "swim",
       "aliases": [
         "swim"
       ],
-      "usage": "",
+      "usage": "swim {speed}",
       "args": "",
-      "desc": ""
+      "desc": "Swim in the air"
     },
     {
       "name": "unswim",
@@ -7920,7 +7920,7 @@
         "esppart",
         "partesp"
       ],
-      "usage": "",
+      "usage": "pesp {partname}",
       "args": "",
       "desc": ""
     },
@@ -7942,7 +7942,7 @@
         "partespfind",
         "esppartfind"
       ],
-      "usage": "",
+      "usage": "pespfind {partname}",
       "args": "",
       "desc": ""
     },
@@ -8099,9 +8099,9 @@
         "folderesp",
         "fesp"
       ],
-      "usage": "",
+      "usage": "folderesp {folderName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights folder contents (parts or models)"
     },
     {
       "name": "unfolderesp",
@@ -8120,9 +8120,9 @@
         "viewp",
         "vpart"
       ],
-      "usage": "",
+      "usage": "viewpart {partName} (viewp, vpart)",
       "args": "",
-      "desc": ""
+      "desc": "Focuses camera on a part, model, or folder"
     },
     {
       "name": "unviewpart",
@@ -8141,9 +8141,9 @@
         "viewpfind",
         "vpartfind"
       ],
-      "usage": "",
+      "usage": "viewpartfind {name} (viewpfind, vpartfind)",
       "args": "",
-      "desc": ""
+      "desc": "Focuses camera on a part, model, or folder with name containing the given text"
     },
     {
       "name": "unviewpart",
@@ -8213,9 +8213,9 @@
         "psize",
         "sizepart"
       ],
-      "usage": "",
+      "usage": "partsize {name} {size}",
       "args": "",
-      "desc": ""
+      "desc": "Grow a part or model named exactly <name> to the cube size you choose."
     },
     {
       "name": "partsizefind",
@@ -8225,9 +8225,9 @@
         "sizefind",
         "partsizef"
       ],
-      "usage": "",
+      "usage": "partsizefind {term} {size}",
       "args": "",
-      "desc": ""
+      "desc": "Grow every part or model whose name contains <term> to the cube size you choose."
     },
     {
       "name": "unpartsize",
@@ -9532,9 +9532,9 @@
         "modelesp",
         "mesp"
       ],
-      "usage": "",
+      "usage": "modelesp {modelName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights matching models and keeps tracking future matches"
     },
     {
       "name": "modelespfind",
@@ -9544,9 +9544,9 @@
         "mfindesp",
         "modelfindesp"
       ],
-      "usage": "",
+      "usage": "modelespfind {modelName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights models containing the name and keeps tracking future matches"
     },
     {
       "name": "unmodelespfind",

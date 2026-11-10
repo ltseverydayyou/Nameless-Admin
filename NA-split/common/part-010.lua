@@ -200,193 +200,226 @@ NAmanage.UG_enable = function(state, rootPart)
 	NAmanage.UG_updateVisualizer(state, rootPart, state.UndergroundCurrent or rootPart.CFrame, true)
 end
 
-cmd.add({"offset","offpos","off"},{"offset [x y z|y]","Offsets and rotates your character for others using the Character-tab customization"},function(...)
-	local character, rootPart, humanoid = NAmanage.UG_fetchCharPieces()
-	if not (character and rootPart and humanoid) then
+cmd.register({
+	name = "offset",
+	aliases = { "offpos", "off" },
+	description = "Offsets and rotates your character for others using the Character-tab customization",
+	usage = "offset [x y z|y]",
+	callback = function(...)
+		local character, rootPart, humanoid = NAmanage.UG_fetchCharPieces()
+		if not (character and rootPart and humanoid) then
+			if type(DoNotif) == "function" then
+				DoNotif("Character is not ready yet", 2)
+			end
+			return
+		end
+
+		const raw = Concat({...}, " ")
+		const nums = {}
+		for token in tostring(raw):gmatch("[^,%s]+") do
+			const numberValue = tonumber(token)
+			if numberValue then
+				Insert(nums, numberValue)
+			end
+		end
+
+		local offsetVec = nil
+		if #nums >= 3 then
+			offsetVec = Vector3.new(nums[1], nums[2], nums[3])
+		elseif #nums == 2 then
+			offsetVec = Vector3.new(nums[1], nums[2], 0)
+		elseif #nums == 1 then
+			offsetVec = Vector3.new(0, nums[1], 0)
+		end
+
+		const wasActive = NAStuff.NAundergroundState.Underground == true and NAStuff.NAundergroundState.UndergroundOffsetActive == true
+		if not NAmanage.UG_enableConfiguredOffset(offsetVec) then
+			if type(DoNotif) == "function" then
+				DoNotif("Unable to enable offset", 2)
+			end
+			return
+		end
 		if type(DoNotif) == "function" then
-			DoNotif("Character is not ready yet", 2)
+			DoNotif(wasActive and "Offset customization updated" or "Offset customization enabled (replicates for others)", 2)
 		end
-		return
-	end
+	end,
+})
 
-	const raw = Concat({...}, " ")
-	const nums = {}
-	for token in tostring(raw):gmatch("[^,%s]+") do
-		const numberValue = tonumber(token)
-		if numberValue then
-			Insert(nums, numberValue)
+cmd.register({
+	name = "upsidedown",
+	aliases = { "flipchar" },
+	description = "Flips your character upside down for others using the offset replication method",
+	callback = function()
+		const state = NAStuff.NAundergroundState
+		local character, rootPart, humanoid = NAmanage.UG_fetchCharPieces()
+		if not (character and rootPart and humanoid) then
+			if type(DoNotif) == "function" then
+				DoNotif("Character is not ready yet", 2)
+			end
+			return
 		end
-	end
 
-	local offsetVec = nil
-	if #nums >= 3 then
-		offsetVec = Vector3.new(nums[1], nums[2], nums[3])
-	elseif #nums == 2 then
-		offsetVec = Vector3.new(nums[1], nums[2], 0)
-	elseif #nums == 1 then
-		offsetVec = Vector3.new(0, nums[1], 0)
-	end
+		state.UndergroundUpsideDown = true
+		state.UndergroundMirrorGround = true
+		NAmanage.UG_refreshTransform(state)
+		if not state.Underground then
+			state.UndergroundOffset = state.UndergroundOffsetActive == true and NAmanage.UG_getConfiguredOffset() or Vector3.new(0, 0, 0)
+			state.PendingTranslation = nil
+			NAmanage.UG_enable(state, rootPart)
+			if type(DoNotif) == "function" then
+				DoNotif("Upsidedown enabled (replicates for others)", 2)
+			end
+			return
+		end
 
-	const wasActive = NAStuff.NAundergroundState.Underground == true and NAStuff.NAundergroundState.UndergroundOffsetActive == true
-	if not NAmanage.UG_enableConfiguredOffset(offsetVec) then
+		state.UndergroundResolvedOffset = NAmanage.UG_getActiveOffset(state, rootPart, humanoid)
+		NAmanage.UG_updateVisualizer(state, rootPart, state.UndergroundCurrent or rootPart.CFrame, true)
 		if type(DoNotif) == "function" then
-			DoNotif("Unable to enable offset", 2)
+			DoNotif("Upsidedown updated", 2)
 		end
-		return
-	end
-	if type(DoNotif) == "function" then
-		DoNotif(wasActive and "Offset customization updated" or "Offset customization enabled (replicates for others)", 2)
-	end
-end)
+	end,
+})
 
-cmd.add({"upsidedown","flipchar"},{"upsidedown","Flips your character upside down for others using the offset replication method"},function()
-	const state = NAStuff.NAundergroundState
-	local character, rootPart, humanoid = NAmanage.UG_fetchCharPieces()
-	if not (character and rootPart and humanoid) then
-		if type(DoNotif) == "function" then
-			DoNotif("Character is not ready yet", 2)
+cmd.register({
+	name = "unoffset",
+	aliases = { "unoffpos", "unoff" },
+	description = "Disables offset customization and restores your character",
+	callback = function()
+		const state = NAStuff.NAundergroundState
+		if type(state) ~= "table" then
+			return
 		end
-		return
-	end
-
-	state.UndergroundUpsideDown = true
-	state.UndergroundMirrorGround = true
-	NAmanage.UG_refreshTransform(state)
-	if not state.Underground then
-		state.UndergroundOffset = state.UndergroundOffsetActive == true and NAmanage.UG_getConfiguredOffset() or Vector3.new(0, 0, 0)
-		state.PendingTranslation = nil
-		NAmanage.UG_enable(state, rootPart)
-		if type(DoNotif) == "function" then
-			DoNotif("Upsidedown enabled (replicates for others)", 2)
+		if state.Underground ~= true or state.UndergroundOffsetActive ~= true then
+			if type(DoNotif) == "function" then
+				DoNotif("Offset is already disabled", 2)
+			end
+			return
 		end
-		return
-	end
 
-	state.UndergroundResolvedOffset = NAmanage.UG_getActiveOffset(state, rootPart, humanoid)
-	NAmanage.UG_updateVisualizer(state, rootPart, state.UndergroundCurrent or rootPart.CFrame, true)
-	if type(DoNotif) == "function" then
-		DoNotif("Upsidedown updated", 2)
-	end
-end)
-
-cmd.add({"unoffset","unoffpos","unoff"},{"unoffset","Disables offset customization and restores your character"},function()
-	const state = NAStuff.NAundergroundState
-	if type(state) ~= "table" then
-		return
-	end
-	if state.Underground ~= true or state.UndergroundOffsetActive ~= true then
-		if type(DoNotif) == "function" then
-			DoNotif("Offset is already disabled", 2)
+		state.UndergroundOffsetActive = nil
+		state.UndergroundOffset = nil
+		NAmanage.UG_refreshTransform(state)
+		if state.UndergroundUpsideDown == true then
+			local _, root, hum = NAmanage.UG_fetchCharPieces()
+			state.UndergroundResolvedOffset = NAmanage.UG_getActiveOffset(state, root, hum)
+			NAmanage.UG_updateVisualizer(state, root, state.UndergroundCurrent or (root and root.CFrame), true)
+			if type(DoNotif) == "function" then
+				DoNotif("Offset disabled, upside down is still active", 2)
+			end
+			return
 		end
-		return
-	end
 
-	state.UndergroundOffsetActive = nil
-	state.UndergroundOffset = nil
-	NAmanage.UG_refreshTransform(state)
-	if state.UndergroundUpsideDown == true then
-		local _, root, hum = NAmanage.UG_fetchCharPieces()
-		state.UndergroundResolvedOffset = NAmanage.UG_getActiveOffset(state, root, hum)
-		NAmanage.UG_updateVisualizer(state, root, state.UndergroundCurrent or (root and root.CFrame), true)
-		if type(DoNotif) == "function" then
-			DoNotif("Offset disabled, upside down is still active", 2)
+		NAmanage.UG_disable(state, "Offset disabled, you're back to normal")
+	end,
+})
+
+cmd.register({
+	name = "unupsidedown",
+	aliases = { "unflipchar" },
+	description = "Disables the upside down replication and restores your character",
+	callback = function()
+		const state = NAStuff.NAundergroundState
+		if type(state) ~= "table" or state.Underground ~= true or state.UndergroundUpsideDown ~= true then
+			if type(DoNotif) == "function" then
+				DoNotif("Upsidedown is already disabled", 2)
+			end
+			return
 		end
-		return
-	end
 
-	NAmanage.UG_disable(state, "Offset disabled, you're back to normal")
-end)
-
-cmd.add({"unupsidedown","unflipchar"},{"unupsidedown","Disables the upside down replication and restores your character"},function()
-	const state = NAStuff.NAundergroundState
-	if type(state) ~= "table" or state.Underground ~= true or state.UndergroundUpsideDown ~= true then
-		if type(DoNotif) == "function" then
-			DoNotif("Upsidedown is already disabled", 2)
+		state.UndergroundUpsideDown = nil
+		state.UndergroundMirrorGround = nil
+		NAmanage.UG_refreshTransform(state)
+		if state.UndergroundOffsetActive == true then
+			state.UndergroundOffset = NAmanage.UG_getConfiguredOffset()
+			state.UndergroundResolvedOffset = state.UndergroundOffset
+			local _, root = NAmanage.UG_fetchCharPieces()
+			NAmanage.UG_updateVisualizer(state, root, state.UndergroundCurrent or (root and root.CFrame), true)
+			if type(DoNotif) == "function" then
+				DoNotif("Upsidedown disabled, offset customization is still active", 2)
+			end
+			return
 		end
-		return
-	end
 
-	state.UndergroundUpsideDown = nil
-	state.UndergroundMirrorGround = nil
-	NAmanage.UG_refreshTransform(state)
-	if state.UndergroundOffsetActive == true then
-		state.UndergroundOffset = NAmanage.UG_getConfiguredOffset()
-		state.UndergroundResolvedOffset = state.UndergroundOffset
-		local _, root = NAmanage.UG_fetchCharPieces()
-		NAmanage.UG_updateVisualizer(state, root, state.UndergroundCurrent or (root and root.CFrame), true)
-		if type(DoNotif) == "function" then
-			DoNotif("Upsidedown disabled, offset customization is still active", 2)
-		end
-		return
-	end
-
-	NAmanage.UG_disable(state, "Upsidedown disabled, you're back to normal")
-end)
+		NAmanage.UG_disable(state, "Upsidedown disabled, you're back to normal")
+	end,
+})
 
 clickscareUI = nil
 clickscareEnabled = true
 
-cmd.add({"clickscare","clickspook"},{"clickscare (clickspook)","Teleports next to a clicked player for a few seconds"},function()
-	clickscareEnabled = true
-	if clickscareUI then clickscareUI:Destroy() end
-	NAlib.disconnect("clickscare_mouse")
+cmd.register({
+	name = "clickscare",
+	aliases = { "clickspook" },
+	description = "Teleports next to a clicked player for a few seconds",
+	usage = "clickscare (clickspook)",
+	callback = function()
+		clickscareEnabled = true
+		if clickscareUI then clickscareUI:Destroy() end
+		NAlib.disconnect("clickscare_mouse")
 
-	const Mouse = NAmanage.GetMouse(player)
-	clickscareUI = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(clickscareUI)
+		const Mouse = NAmanage.GetMouse(player)
+		clickscareUI = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(clickscareUI)
 
-	const toggleButton = InstanceNew("TextButton")
-	toggleButton.Size = UDim2.new(0,120,0,40)
-	toggleButton.Text = "ClickScare: ON"
-	toggleButton.Position = UDim2.new(0.5,-60,0,10)
-	toggleButton.TextScaled = 16
-	toggleButton.TextColor3 = Color3.new(1,1,1)
-	toggleButton.Font = Enum.Font.GothamBold
-	toggleButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
-	toggleButton.BackgroundTransparency = 0.2
-	toggleButton.Parent = clickscareUI
+		const toggleButton = InstanceNew("TextButton")
+		toggleButton.Size = UDim2.new(0,120,0,40)
+		toggleButton.Text = "ClickScare: ON"
+		toggleButton.Position = UDim2.new(0.5,-60,0,10)
+		toggleButton.TextScaled = 16
+		toggleButton.TextColor3 = Color3.new(1,1,1)
+		toggleButton.Font = Enum.Font.GothamBold
+		toggleButton.BackgroundColor3 = Color3.fromRGB(40,40,40)
+		toggleButton.BackgroundTransparency = 0.2
+		toggleButton.Parent = clickscareUI
 
-	const uiCorner = InstanceNew("UICorner")
-	uiCorner.CornerRadius = UDim.new(0, 6)
-	uiCorner.Parent = toggleButton
+		const uiCorner = InstanceNew("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 6)
+		uiCorner.Parent = toggleButton
 
-	NAgui.draggerV2(toggleButton)
+		NAgui.draggerV2(toggleButton)
 
-	MouseButtonFix(toggleButton,function()
-		clickscareEnabled = not clickscareEnabled
-		toggleButton.Text = clickscareEnabled and "ClickScare: ON" or "ClickScare: OFF"
-	end)
+		MouseButtonFix(toggleButton,function()
+			clickscareEnabled = not clickscareEnabled
+			toggleButton.Text = clickscareEnabled and "ClickScare: ON" or "ClickScare: OFF"
+		end)
 
-	const conn = Mouse.Button1Down:Connect(function()
-		if not clickscareEnabled then return end
-		const target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
-		const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(target)
-		if not targetCharacter then return end
-		const clickedPlayer = __lt.cm("Players", "GetPlayerFromCharacter", targetCharacter)
-		if not clickedPlayer or not getPlrHum(clickedPlayer) then return end
+		const conn = Mouse.Button1Down:Connect(function()
+			if not clickscareEnabled then return end
+			const target = NAmanage.GetMouseTargetPart(Mouse, { player and player.Character }, 1024)
+			const targetCharacter = NAmanage.ResolveHumanoidModelFromPart(target)
+			if not targetCharacter then return end
+			const clickedPlayer = __lt.cm("Players", "GetPlayerFromCharacter", targetCharacter)
+			if not clickedPlayer or not getPlrHum(clickedPlayer) then return end
 
-		const char = getChar()
-		const root = getRoot(char)
-		const oldCF = NAmanage.UG_clientCFrame(root) or root.CFrame
-		const distancepl = 2
-		const targetRoot = getRoot(clickedPlayer.Character)
-		if targetRoot then
-			const nextCF = targetRoot.CFrame + targetRoot.CFrame.LookVector * distancepl
-			NAmanage.UG_setClientCFrame(root, nextCF)
-			NAmanage.UG_setClientCFrame(root, CFrame.new(nextCF.Position, targetRoot.Position))
-			Wait(0.5)
-			NAmanage.UG_setClientCFrame(root, oldCF)
-		end
-	end)
+			const char = getChar()
+			const root = getRoot(char)
+			const oldCF = NAmanage.UG_clientCFrame(root) or root.CFrame
+			const distancepl = 2
+			const targetRoot = getRoot(clickedPlayer.Character)
+			if targetRoot then
+				const nextCF = targetRoot.CFrame + targetRoot.CFrame.LookVector * distancepl
+				NAmanage.UG_setClientCFrame(root, nextCF)
+				NAmanage.UG_setClientCFrame(root, CFrame.new(nextCF.Position, targetRoot.Position))
+				Wait(0.5)
+				NAmanage.UG_setClientCFrame(root, oldCF)
+			end
+		end)
 
-	NAlib.connect("clickscare_mouse",conn)
-end)
+		NAlib.connect("clickscare_mouse",conn)
+	end,
+})
 
-cmd.add({"unclickscare","unclickspook"},{"unclickscare (unclickspook)","Disables clickscare"},function()
-	clickscareEnabled = false
-	if clickscareUI then clickscareUI:Destroy() end
-	NAlib.disconnect("clickscare_mouse")
-end)
+cmd.register({
+	name = "unclickscare",
+	aliases = { "unclickspook" },
+	description = "Disables clickscare",
+	usage = "unclickscare (unclickspook)",
+	callback = function()
+		clickscareEnabled = false
+		if clickscareUI then clickscareUI:Destroy() end
+		NAlib.disconnect("clickscare_mouse")
+	end,
+})
 
 hoverNameGui = nil
 hoverNameLabel = nil
@@ -410,133 +443,143 @@ NAmanage.cleanupHoverName=function()
 	end
 end
 
-cmd.add({"hovername","namehover"}, {"hovername", "Shows player's username on hover"}, function()
-	NAmanage.cleanupHoverName()
-
-	hoverNameGui = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(hoverNameGui)
-
-	hoverNameLabel = InstanceNew("TextLabel")
-	hoverNameLabel.BackgroundTransparency = 1
-	hoverNameLabel.Size = UDim2.new(0,200,0,30)
-	hoverNameLabel.Font = Enum.Font.GothamBold
-	hoverNameLabel.TextSize = 16
-	hoverNameLabel.Text = ""
-	hoverNameLabel.TextColor3 = Color3.new(1,1,1)
-	hoverNameLabel.TextStrokeTransparency = 0
-	hoverNameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	hoverNameLabel.Visible = false
-	hoverNameLabel.ZIndex = 10
-	hoverNameLabel.Parent = hoverNameGui
-
-	hoverNameSelection = InstanceNew("SelectionBox")
-	NAgui.NAProtection(hoverNameSelection)
-	hoverNameSelection.LineThickness = 0.03
-	hoverNameSelection.Color3 = Color3.new(1,1,1)
-	hoverNameSelection.Adornee = nil
-	hoverNameSelection.Parent = nil
-
-	const mouse = player and NAmanage.GetMouse(player)
-	if not mouse then
+cmd.register({
+	name = "hovername",
+	aliases = { "namehover" },
+	description = "Shows player's username on hover",
+	callback = function()
 		NAmanage.cleanupHoverName()
-		return
-	end
 
-	local lastTarget = nil
-	local lastCharacter = nil
-	local lastResolvedAt = 0
-	local lastHoverText = ""
-	local lastHoverAlignRight = nil
+		hoverNameGui = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(hoverNameGui)
 
-	const function resolveHoverCharacter(target)
-		if not target then
+		hoverNameLabel = InstanceNew("TextLabel")
+		hoverNameLabel.BackgroundTransparency = 1
+		hoverNameLabel.Size = UDim2.new(0,200,0,30)
+		hoverNameLabel.Font = Enum.Font.GothamBold
+		hoverNameLabel.TextSize = 16
+		hoverNameLabel.Text = ""
+		hoverNameLabel.TextColor3 = Color3.new(1,1,1)
+		hoverNameLabel.TextStrokeTransparency = 0
+		hoverNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+		hoverNameLabel.Visible = false
+		hoverNameLabel.ZIndex = 10
+		hoverNameLabel.Parent = hoverNameGui
+
+		hoverNameSelection = InstanceNew("SelectionBox")
+		NAgui.NAProtection(hoverNameSelection)
+		hoverNameSelection.LineThickness = 0.03
+		hoverNameSelection.Color3 = Color3.new(1,1,1)
+		hoverNameSelection.Adornee = nil
+		hoverNameSelection.Parent = nil
+
+		const mouse = player and NAmanage.GetMouse(player)
+		if not mouse then
+			NAmanage.cleanupHoverName()
+			return
+		end
+
+		local lastTarget = nil
+		local lastCharacter = nil
+		local lastResolvedAt = 0
+		local lastHoverText = ""
+		local lastHoverAlignRight = nil
+
+		const function resolveHoverCharacter(target)
+			if not target then
+				return nil
+			end
+			const parent = target.Parent
+			if not parent then
+				return nil
+			end
+			local humanoid = parent:FindFirstChildOfClass("Humanoid")
+			if not humanoid and parent.Parent then
+				humanoid = parent.Parent:FindFirstChildOfClass("Humanoid")
+			end
+			if humanoid then
+				return humanoid.Parent
+			end
 			return nil
 		end
-		const parent = target.Parent
-		if not parent then
-			return nil
-		end
-		local humanoid = parent:FindFirstChildOfClass("Humanoid")
-		if not humanoid and parent.Parent then
-			humanoid = parent.Parent:FindFirstChildOfClass("Humanoid")
-		end
-		if humanoid then
-			return humanoid.Parent
-		end
-		return nil
-	end
 
-	const function updateHoverName(x, y, now)
-		now = tonumber(now) or os.clock()
-		x = tonumber(x) or mouse.X or 0
-		y = tonumber(y) or mouse.Y or 0
+		const function updateHoverName(x, y, now)
+			now = tonumber(now) or os.clock()
+			x = tonumber(x) or mouse.X or 0
+			y = tonumber(y) or mouse.Y or 0
 
-		const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
-		const shouldResolve = target ~= lastTarget or (now - lastResolvedAt) >= 0.08
-		if shouldResolve then
-			lastTarget = target
-			lastResolvedAt = now
-			lastCharacter = resolveHoverCharacter(target)
-		end
-
-		const character = lastCharacter
-		if character and character:IsA("Model") and character.Parent then
-			const alignRight = x > 200
-			local xPos
-			if alignRight then
-				xPos = x - 205
-			else
-				xPos = x + 25
-			end
-			hoverNameLabel.Position = UDim2.new(0, xPos, 0, y)
-			if lastHoverAlignRight ~= alignRight then
-				hoverNameLabel.TextXAlignment = alignRight and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
-				lastHoverAlignRight = alignRight
-			end
+			const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+			const shouldResolve = target ~= lastTarget or (now - lastResolvedAt) >= 0.08
 			if shouldResolve then
-				const isPlr = __lt.cm("Players", "GetPlayerFromCharacter", character)
-				const text = nameChecker(isPlr or character)
-				if text ~= lastHoverText then
-					hoverNameLabel.Text = text
-					lastHoverText = text
+				lastTarget = target
+				lastResolvedAt = now
+				lastCharacter = resolveHoverCharacter(target)
+			end
+
+			const character = lastCharacter
+			if character and character:IsA("Model") and character.Parent then
+				const alignRight = x > 200
+				local xPos
+				if alignRight then
+					xPos = x - 205
+				else
+					xPos = x + 25
 				end
-				if hoverNameSelection.Adornee ~= character then
-					hoverNameSelection.Adornee = character
+				hoverNameLabel.Position = UDim2.new(0, xPos, 0, y)
+				if lastHoverAlignRight ~= alignRight then
+					hoverNameLabel.TextXAlignment = alignRight and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
+					lastHoverAlignRight = alignRight
 				end
-				if hoverNameSelection.Parent ~= character then
-					hoverNameSelection.Parent = character
+				if shouldResolve then
+					const isPlr = __lt.cm("Players", "GetPlayerFromCharacter", character)
+					const text = nameChecker(isPlr or character)
+					if text ~= lastHoverText then
+						hoverNameLabel.Text = text
+						lastHoverText = text
+					end
+					if hoverNameSelection.Adornee ~= character then
+						hoverNameSelection.Adornee = character
+					end
+					if hoverNameSelection.Parent ~= character then
+						hoverNameSelection.Parent = character
+					end
 				end
-			end
-			if not hoverNameLabel.Visible then
-				hoverNameLabel.Visible = true
-			end
-		else
-			lastCharacter = nil
-			lastHoverText = ""
-			if hoverNameLabel.Visible then
-				hoverNameLabel.Visible = false
-			end
-			if hoverNameSelection.Adornee ~= nil then
-				hoverNameSelection.Adornee = nil
-			end
-			if hoverNameSelection.Parent ~= nil then
-				hoverNameSelection.Parent = nil
+				if not hoverNameLabel.Visible then
+					hoverNameLabel.Visible = true
+				end
+			else
+				lastCharacter = nil
+				lastHoverText = ""
+				if hoverNameLabel.Visible then
+					hoverNameLabel.Visible = false
+				end
+				if hoverNameSelection.Adornee ~= nil then
+					hoverNameSelection.Adornee = nil
+				end
+				if hoverNameSelection.Parent ~= nil then
+					hoverNameSelection.Parent = nil
+				end
 			end
 		end
-	end
 
-	NAlib.disconnect("hovername_track")
-	NAlib.connect("hovername_track", NAmanage.mouseMoveSub(mouse, {
-		fn = updateHoverName,
-		minInterval = 0.02,
-		minDelta = 1,
-	}))
-	updateHoverName(mouse.X, mouse.Y, os.clock())
-end)
+		NAlib.disconnect("hovername_track")
+		NAlib.connect("hovername_track", NAmanage.mouseMoveSub(mouse, {
+			fn = updateHoverName,
+			minInterval = 0.02,
+			minDelta = 1,
+		}))
+		updateHoverName(mouse.X, mouse.Y, os.clock())
+	end,
+})
 
-cmd.add({"unhovername","unnamehover"}, {"unhovername", "Disables hovername"}, function()
-	NAmanage.cleanupHoverName()
-end)
+cmd.register({
+	name = "unhovername",
+	aliases = { "unnamehover" },
+	description = "Disables hovername",
+	callback = function()
+		NAmanage.cleanupHoverName()
+	end,
+})
 
 hoverInventoryGui = nil
 hoverInventoryFrame = nil
@@ -565,214 +608,231 @@ NAmanage.cleanupHoverInventory=function()
 	end
 end
 
-cmd.add({"hoverinventory","hoverinv"}, {"hoverinventory (hoverinv)", "Shows a player's inventory on hover"}, function()
-	NAmanage.cleanupHoverInventory()
-
-	const T = NAstatsUI and NAstatsUI.Theme
-	const colors = T and T.Colors or {}
-	hoverInventoryGui = InstanceNew("ScreenGui")
-	hoverInventoryGui.Name = "NAHoverInventory"
-	NAgui.NaProtectUI(hoverInventoryGui)
-
-	hoverInventoryFrame = InstanceNew("Frame")
-	hoverInventoryFrame.BackgroundColor3 = colors.Primary or Color3.fromRGB(20, 23, 34)
-	hoverInventoryFrame.BackgroundTransparency = 0.08
-	hoverInventoryFrame.BorderSizePixel = 0
-	hoverInventoryFrame.Size = UDim2.new(0, 270, 0, 42)
-	hoverInventoryFrame.Visible = false
-	hoverInventoryFrame.ZIndex = 10
-	hoverInventoryFrame.Parent = hoverInventoryGui
-	InstanceNew("UICorner", hoverInventoryFrame).CornerRadius = UDim.new(0, 6)
-	const stroke = InstanceNew("UIStroke")
-	stroke.Color = NAUISTROKER or colors.Border or Color3.fromRGB(70, 75, 95)
-	stroke.Thickness = 1
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = hoverInventoryFrame
-
-	const padding = InstanceNew("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 10)
-	padding.PaddingRight = UDim.new(0, 10)
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.PaddingBottom = UDim.new(0, 8)
-	padding.Parent = hoverInventoryFrame
-
-	hoverInventoryLabel = InstanceNew("TextLabel")
-	hoverInventoryLabel.BackgroundTransparency = 1
-	hoverInventoryLabel.Size = UDim2.new(1, 0, 1, 0)
-	hoverInventoryLabel.Font = (T and T.Fonts and T.Fonts.BodySemibold) or Enum.Font.GothamSemibold
-	hoverInventoryLabel.TextSize = 13
-	hoverInventoryLabel.Text = ""
-	hoverInventoryLabel.TextColor3 = colors.Text or Color3.fromRGB(235, 238, 250)
-	hoverInventoryLabel.TextStrokeTransparency = 1
-	hoverInventoryLabel.TextXAlignment = Enum.TextXAlignment.Left
-	hoverInventoryLabel.TextYAlignment = Enum.TextYAlignment.Top
-	hoverInventoryLabel.TextWrapped = false
-	hoverInventoryLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	hoverInventoryLabel.ZIndex = 11
-	hoverInventoryLabel.Parent = hoverInventoryFrame
-
-	hoverInventorySelection = InstanceNew("SelectionBox")
-	NAgui.NAProtection(hoverInventorySelection)
-	hoverInventorySelection.LineThickness = 0.03
-	hoverInventorySelection.Color3 = NAUISTROKER or colors.Accent or Color3.fromRGB(90, 190, 255)
-	hoverInventorySelection.Adornee = nil
-	hoverInventorySelection.Parent = nil
-
-	const mouse = player and NAmanage.GetMouse(player)
-	if not mouse then
+cmd.register({
+	name = "hoverinventory",
+	aliases = { "hoverinv" },
+	description = "Shows a player's inventory on hover",
+	usage = "hoverinventory (hoverinv)",
+	callback = function()
 		NAmanage.cleanupHoverInventory()
-		return
-	end
 
-	local lastTarget = nil
-	local lastCharacter = nil
-	local lastResolvedAt = 0
-	local lastInventoryText = ""
-	local lastTextAt = 0
-	local lastAlignRight = nil
+		const T = NAstatsUI and NAstatsUI.Theme
+		const colors = T and T.Colors or {}
+		hoverInventoryGui = InstanceNew("ScreenGui")
+		hoverInventoryGui.Name = "NAHoverInventory"
+		NAgui.NaProtectUI(hoverInventoryGui)
 
-	const function resolveHoverCharacter(target)
-		if not target then
+		hoverInventoryFrame = InstanceNew("Frame")
+		hoverInventoryFrame.BackgroundColor3 = colors.Primary or Color3.fromRGB(20, 23, 34)
+		hoverInventoryFrame.BackgroundTransparency = 0.08
+		hoverInventoryFrame.BorderSizePixel = 0
+		hoverInventoryFrame.Size = UDim2.new(0, 270, 0, 42)
+		hoverInventoryFrame.Visible = false
+		hoverInventoryFrame.ZIndex = 10
+		hoverInventoryFrame.Parent = hoverInventoryGui
+		InstanceNew("UICorner", hoverInventoryFrame).CornerRadius = UDim.new(0, 6)
+		const stroke = InstanceNew("UIStroke")
+		stroke.Color = NAUISTROKER or colors.Border or Color3.fromRGB(70, 75, 95)
+		stroke.Thickness = 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = hoverInventoryFrame
+
+		const padding = InstanceNew("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 10)
+		padding.PaddingRight = UDim.new(0, 10)
+		padding.PaddingTop = UDim.new(0, 8)
+		padding.PaddingBottom = UDim.new(0, 8)
+		padding.Parent = hoverInventoryFrame
+
+		hoverInventoryLabel = InstanceNew("TextLabel")
+		hoverInventoryLabel.BackgroundTransparency = 1
+		hoverInventoryLabel.Size = UDim2.new(1, 0, 1, 0)
+		hoverInventoryLabel.Font = (T and T.Fonts and T.Fonts.BodySemibold) or Enum.Font.GothamSemibold
+		hoverInventoryLabel.TextSize = 13
+		hoverInventoryLabel.Text = ""
+		hoverInventoryLabel.TextColor3 = colors.Text or Color3.fromRGB(235, 238, 250)
+		hoverInventoryLabel.TextStrokeTransparency = 1
+		hoverInventoryLabel.TextXAlignment = Enum.TextXAlignment.Left
+		hoverInventoryLabel.TextYAlignment = Enum.TextYAlignment.Top
+		hoverInventoryLabel.TextWrapped = false
+		hoverInventoryLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		hoverInventoryLabel.ZIndex = 11
+		hoverInventoryLabel.Parent = hoverInventoryFrame
+
+		hoverInventorySelection = InstanceNew("SelectionBox")
+		NAgui.NAProtection(hoverInventorySelection)
+		hoverInventorySelection.LineThickness = 0.03
+		hoverInventorySelection.Color3 = NAUISTROKER or colors.Accent or Color3.fromRGB(90, 190, 255)
+		hoverInventorySelection.Adornee = nil
+		hoverInventorySelection.Parent = nil
+
+		const mouse = player and NAmanage.GetMouse(player)
+		if not mouse then
+			NAmanage.cleanupHoverInventory()
+			return
+		end
+
+		local lastTarget = nil
+		local lastCharacter = nil
+		local lastResolvedAt = 0
+		local lastInventoryText = ""
+		local lastTextAt = 0
+		local lastAlignRight = nil
+
+		const function resolveHoverCharacter(target)
+			if not target then
+				return nil
+			end
+			const parent = target.Parent
+			if not parent then
+				return nil
+			end
+			local humanoid = parent:FindFirstChildOfClass("Humanoid")
+			if not humanoid and parent.Parent then
+				humanoid = parent.Parent:FindFirstChildOfClass("Humanoid")
+			end
+			if humanoid then
+				return humanoid.Parent
+			end
 			return nil
 		end
-		const parent = target.Parent
-		if not parent then
-			return nil
-		end
-		local humanoid = parent:FindFirstChildOfClass("Humanoid")
-		if not humanoid and parent.Parent then
-			humanoid = parent.Parent:FindFirstChildOfClass("Humanoid")
-		end
-		if humanoid then
-			return humanoid.Parent
-		end
-		return nil
-	end
 
-	const function getInventoryText(plr, character)
-		const equipped = {}
-		const backpack = {}
-		if character then
-			for _, item in character:GetChildren() do
-				if item:IsA("Tool") then
-					Insert(equipped, item.Name)
+		const function getInventoryText(plr, character)
+			const equipped = {}
+			const backpack = {}
+			if character then
+				for _, item in character:GetChildren() do
+					if item:IsA("Tool") then
+						Insert(equipped, item.Name)
+					end
+				end
+			end
+			const bp = plr and (plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack"))
+			if bp then
+				for _, item in bp:GetChildren() do
+					if item:IsA("Tool") then
+						Insert(backpack, item.Name)
+					end
+				end
+			end
+			table.sort(equipped)
+			table.sort(backpack)
+
+			const lines = {}
+			for _, name in equipped do
+				Insert(lines, "* "..name)
+			end
+			for _, name in backpack do
+				Insert(lines, name)
+			end
+			if #lines == 0 then
+				return "No tools"
+			end
+			return Concat(lines, "\n")
+		end
+
+		const function fitBox(text)
+			local lines = 1
+			for _ in tostring(text or ""):gmatch("\n") do
+				lines += 1
+			end
+			const height = math.clamp((lines * 17) + 18, 42, 220)
+			hoverInventoryFrame.Size = UDim2.new(0, 270, 0, height)
+		end
+
+		const function updateHoverInventory(x, y, now)
+			now = tonumber(now) or os.clock()
+			x = tonumber(x) or mouse.X or 0
+			y = tonumber(y) or mouse.Y or 0
+
+			const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+			const shouldResolve = target ~= lastTarget or (now - lastResolvedAt) >= 0.08
+			if shouldResolve then
+				lastTarget = target
+				lastResolvedAt = now
+				lastCharacter = resolveHoverCharacter(target)
+			end
+
+			const character = lastCharacter
+			if character and character:IsA("Model") and character.Parent then
+				const plr = __lt.cm("Players", "GetPlayerFromCharacter", character)
+				const refreshText = shouldResolve or (now - lastTextAt) >= 0.25
+				if refreshText then
+					const text = getInventoryText(plr, character)
+					if text ~= lastInventoryText then
+						hoverInventoryLabel.Text = text
+						lastInventoryText = text
+						fitBox(text)
+					end
+					lastTextAt = now
+				end
+
+				const width = hoverInventoryFrame.AbsoluteSize.X > 0 and hoverInventoryFrame.AbsoluteSize.X or 270
+				const camera = Services.Workspace and Services.Workspace.CurrentCamera
+				const viewportX = camera and camera.ViewportSize.X or 0
+				const alignRight = (viewportX > 0 and (x + width + 30) > viewportX) or x > 300
+				const xPos = alignRight and (x - width - 15) or (x + 25)
+				hoverInventoryFrame.Position = UDim2.new(0, xPos, 0, y)
+				if lastAlignRight ~= alignRight then
+					hoverInventoryLabel.TextXAlignment = alignRight and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
+					lastAlignRight = alignRight
+				end
+
+				if hoverInventorySelection.Adornee ~= character then
+					hoverInventorySelection.Adornee = character
+				end
+				if hoverInventorySelection.Parent ~= character then
+					hoverInventorySelection.Parent = character
+				end
+				if not hoverInventoryFrame.Visible then
+					hoverInventoryFrame.Visible = true
+				end
+			else
+				lastCharacter = nil
+				lastInventoryText = ""
+				if hoverInventoryFrame.Visible then
+					hoverInventoryFrame.Visible = false
+				end
+				if hoverInventorySelection.Adornee ~= nil then
+					hoverInventorySelection.Adornee = nil
+				end
+				if hoverInventorySelection.Parent ~= nil then
+					hoverInventorySelection.Parent = nil
 				end
 			end
 		end
-		const bp = plr and (plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack"))
-		if bp then
-			for _, item in bp:GetChildren() do
-				if item:IsA("Tool") then
-					Insert(backpack, item.Name)
-				end
-			end
+
+		NAlib.disconnect("hoverinventory_track")
+		NAlib.connect("hoverinventory_track", NAmanage.mouseMoveSub(mouse, {
+			fn = updateHoverInventory,
+			minInterval = 0.02,
+			minDelta = 1,
+		}))
+		updateHoverInventory(mouse.X, mouse.Y, os.clock())
+	end,
+})
+
+cmd.register({
+	name = "unhoverinventory",
+	aliases = { "unhoverinv", "nohoverinventory" },
+	description = "Disables hoverinventory",
+	usage = "unhoverinventory (unhoverinv)",
+	callback = function()
+		NAmanage.cleanupHoverInventory()
+	end,
+})
+
+cmd.register({
+	name = "resetfilter",
+	aliases = { "ref" },
+	description = "If Pedoblox keeps tagging your messages, run this to reset the filter",
+	callback = function()
+		for Index = 1, 3 do
+			__lt.cm("Players", "Chat", Format("/e hi"))
 		end
-		table.sort(equipped)
-		table.sort(backpack)
-
-		const lines = {}
-		for _, name in equipped do
-			Insert(lines, "* "..name)
-		end
-		for _, name in backpack do
-			Insert(lines, name)
-		end
-		if #lines == 0 then
-			return "No tools"
-		end
-		return Concat(lines, "\n")
-	end
-
-	const function fitBox(text)
-		local lines = 1
-		for _ in tostring(text or ""):gmatch("\n") do
-			lines += 1
-		end
-		const height = math.clamp((lines * 17) + 18, 42, 220)
-		hoverInventoryFrame.Size = UDim2.new(0, 270, 0, height)
-	end
-
-	const function updateHoverInventory(x, y, now)
-		now = tonumber(now) or os.clock()
-		x = tonumber(x) or mouse.X or 0
-		y = tonumber(y) or mouse.Y or 0
-
-		const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
-		const shouldResolve = target ~= lastTarget or (now - lastResolvedAt) >= 0.08
-		if shouldResolve then
-			lastTarget = target
-			lastResolvedAt = now
-			lastCharacter = resolveHoverCharacter(target)
-		end
-
-		const character = lastCharacter
-		if character and character:IsA("Model") and character.Parent then
-			const plr = __lt.cm("Players", "GetPlayerFromCharacter", character)
-			const refreshText = shouldResolve or (now - lastTextAt) >= 0.25
-			if refreshText then
-				const text = getInventoryText(plr, character)
-				if text ~= lastInventoryText then
-					hoverInventoryLabel.Text = text
-					lastInventoryText = text
-					fitBox(text)
-				end
-				lastTextAt = now
-			end
-
-			const width = hoverInventoryFrame.AbsoluteSize.X > 0 and hoverInventoryFrame.AbsoluteSize.X or 270
-			const camera = Services.Workspace and Services.Workspace.CurrentCamera
-			const viewportX = camera and camera.ViewportSize.X or 0
-			const alignRight = (viewportX > 0 and (x + width + 30) > viewportX) or x > 300
-			const xPos = alignRight and (x - width - 15) or (x + 25)
-			hoverInventoryFrame.Position = UDim2.new(0, xPos, 0, y)
-			if lastAlignRight ~= alignRight then
-				hoverInventoryLabel.TextXAlignment = alignRight and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left
-				lastAlignRight = alignRight
-			end
-
-			if hoverInventorySelection.Adornee ~= character then
-				hoverInventorySelection.Adornee = character
-			end
-			if hoverInventorySelection.Parent ~= character then
-				hoverInventorySelection.Parent = character
-			end
-			if not hoverInventoryFrame.Visible then
-				hoverInventoryFrame.Visible = true
-			end
-		else
-			lastCharacter = nil
-			lastInventoryText = ""
-			if hoverInventoryFrame.Visible then
-				hoverInventoryFrame.Visible = false
-			end
-			if hoverInventorySelection.Adornee ~= nil then
-				hoverInventorySelection.Adornee = nil
-			end
-			if hoverInventorySelection.Parent ~= nil then
-				hoverInventorySelection.Parent = nil
-			end
-		end
-	end
-
-	NAlib.disconnect("hoverinventory_track")
-	NAlib.connect("hoverinventory_track", NAmanage.mouseMoveSub(mouse, {
-		fn = updateHoverInventory,
-		minInterval = 0.02,
-		minDelta = 1,
-	}))
-	updateHoverInventory(mouse.X, mouse.Y, os.clock())
-end)
-
-cmd.add({"unhoverinventory","unhoverinv","nohoverinventory"}, {"unhoverinventory (unhoverinv)", "Disables hoverinventory"}, function()
-	NAmanage.cleanupHoverInventory()
-end)
-
-cmd.add({"resetfilter", "ref"}, {"resetfilter","If Pedoblox keeps tagging your messages, run this to reset the filter"}, function()
-	for Index = 1, 3 do
-		__lt.cm("Players", "Chat", Format("/e hi"))
-	end
-	return "Filter", "Reset"
-end)
+		return "Filter", "Reset"
+	end,
+})
 
 NAstatsUI = {}
 windowCounter = (windowCounter or 0)
@@ -1217,118 +1277,138 @@ do
 		end)
 	end
 
-	cmd.add({ "ping" }, { "ping", "Shows your network latency" }, function()
-		startOverlay("Ping", "Ping", 132, 0, 0, function(ui)
-			return function()
-				const ping = getPing()
-				ui.setBaseTitle("Ping  "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
-			end
-		end)
-	end)
+	cmd.register({
+		name = "ping",
+		description = "Shows your network latency",
+		callback = function()
+			startOverlay("Ping", "Ping", 132, 0, 0, function(ui)
+				return function()
+					const ping = getPing()
+					ui.setBaseTitle("Ping  "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
+				end
+			end)
+		end,
+	})
 
-	cmd.add({ "fps" }, { "fps", "Shows your frames per second" }, function()
-		startOverlay("FPS", "FPS", 116, 0, 1, function(ui)
-			return function()
-				const fps = NAmanage.getRealFPS()
-				ui.setBaseTitle("FPS  "..accent(fpsText(fps), fpsColor(fps)))
-			end
-		end)
-	end)
+	cmd.register({
+		name = "fps",
+		description = "Shows your frames per second",
+		callback = function()
+			startOverlay("FPS", "FPS", 116, 0, 1, function(ui)
+				return function()
+					const fps = NAmanage.getRealFPS()
+					ui.setBaseTitle("FPS  "..accent(fpsText(fps), fpsColor(fps)))
+				end
+			end)
+		end,
+	})
 
-	cmd.add({ "fpsping", "pingfps", "fpsp", "pfps" }, { "fpsping (pingfps)", "Shows FPS and ping in one strip" }, function()
-		startOverlay("FPSPing", "FPS / Ping", 202, 0, 2, function(ui)
-			return function()
-				const fps = NAmanage.getRealFPS()
-				const ping = getPing()
-				ui.setBaseTitle(accent(fpsText(fps), fpsColor(fps)).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
-			end
-		end)
-	end)
+	cmd.register({
+		name = "fpsping",
+		aliases = { "pingfps", "fpsp", "pfps" },
+		description = "Shows FPS and ping in one strip",
+		usage = "fpsping (pingfps)",
+		callback = function()
+			startOverlay("FPSPing", "FPS / Ping", 202, 0, 2, function(ui)
+				return function()
+					const fps = NAmanage.getRealFPS()
+					const ping = getPing()
+					ui.setBaseTitle(accent(fpsText(fps), fpsColor(fps)).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingColor(ping)))
+				end
+			end)
+		end,
+	})
 
-	cmd.add({ "stats", "devstats", "loadstats" }, { "stats (devstats, loadstats)", "Shows FPS, physics, network and memory stats" }, function()
-		const names = { "Render FPS", "Ping", "Heartbeat", "Physics FPS", "Receive", "Send", "Memory", "Instances", "Speed", "Velocity", "Humanoid" }
-		startOverlay("Stats", "Stats", 304, math.ceil(#names / 2), 3, function(ui)
-			const T = NAstatsUI.Theme
-			const make = NAstatsUI.createInstance
-			make("UIGridLayout", {
-				CellSize = UDim2.new(0.5, -gap / 2, 0, rowH),
-				CellPadding = UDim2.fromOffset(gap, gap),
-				FillDirectionMaxCells = 2,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}, ui.content)
-
-			const labels = {}
-			for i, name in names do
-				const cell = make("Frame", {
-					Name = name,
-					LayoutOrder = i,
-					BackgroundColor3 = C.Secondary,
-					BackgroundTransparency = 0.18,
-					BorderSizePixel = 0,
+	cmd.register({
+		name = "stats",
+		aliases = { "devstats", "loadstats" },
+		description = "Shows FPS, physics, network and memory stats",
+		usage = "stats (devstats, loadstats)",
+		callback = function()
+			const names = { "Render FPS", "Ping", "Heartbeat", "Physics FPS", "Receive", "Send", "Memory", "Instances", "Speed", "Velocity", "Humanoid" }
+			startOverlay("Stats", "Stats", 304, math.ceil(#names / 2), 3, function(ui)
+				const T = NAstatsUI.Theme
+				const make = NAstatsUI.createInstance
+				make("UIGridLayout", {
+					CellSize = UDim2.new(0.5, -gap / 2, 0, rowH),
+					CellPadding = UDim2.fromOffset(gap, gap),
+					FillDirectionMaxCells = 2,
+					SortOrder = Enum.SortOrder.LayoutOrder,
 				}, ui.content)
-				make("UICorner", { CornerRadius = UDim.new(0, 4) }, cell)
-				make("TextLabel", {
-					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(5, 0),
-					Size = UDim2.new(0.5, 0, 1, 0),
-					Font = T.Fonts.Body,
-					Text = name,
-					TextColor3 = C.TextMuted,
-					TextSize = 11,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					TextXAlignment = Enum.TextXAlignment.Left,
-				}, cell)
-				labels[i] = make("TextLabel", {
-					Name = "Value",
-					BackgroundTransparency = 1,
-					Position = UDim2.new(0.5, 5, 0, 0),
-					Size = UDim2.new(0.5, -10, 1, 0),
-					Font = T.Fonts.BodySemibold,
-					Text = "—",
-					TextColor3 = C.Text,
-					TextSize = 11,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					TextXAlignment = Enum.TextXAlignment.Right,
-				}, cell)
-			end
 
-			const stats = Services.Stats
-			return function()
-				const fps = NAmanage.getRealFPS()
-				const ping = getPing()
-				const fpsCol, pingCol = fpsColor(fps), pingColor(ping)
-				ui.setCollapsedTitle("Stats   "..accent(fpsText(fps), fpsCol).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingCol))
-				if not ui.content.Visible then
-					return
+				const labels = {}
+				for i, name in names do
+					const cell = make("Frame", {
+						Name = name,
+						LayoutOrder = i,
+						BackgroundColor3 = C.Secondary,
+						BackgroundTransparency = 0.18,
+						BorderSizePixel = 0,
+					}, ui.content)
+					make("UICorner", { CornerRadius = UDim.new(0, 4) }, cell)
+					make("TextLabel", {
+						BackgroundTransparency = 1,
+						Position = UDim2.fromOffset(5, 0),
+						Size = UDim2.new(0.5, 0, 1, 0),
+						Font = T.Fonts.Body,
+						Text = name,
+						TextColor3 = C.TextMuted,
+						TextSize = 11,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						TextXAlignment = Enum.TextXAlignment.Left,
+					}, cell)
+					labels[i] = make("TextLabel", {
+						Name = "Value",
+						BackgroundTransparency = 1,
+						Position = UDim2.new(0.5, 5, 0, 0),
+						Size = UDim2.new(0.5, -10, 1, 0),
+						Font = T.Fonts.BodySemibold,
+						Text = "—",
+						TextColor3 = C.Text,
+						TextSize = 11,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						TextXAlignment = Enum.TextXAlignment.Right,
+					}, cell)
 				end
 
-				const char = getChar()
-				const root = char and getRoot(char)
-				const vel = root and root.AssemblyLinearVelocity
-				const hum = getHum()
-				const values = {
-					fpsText(fps),
-					valueText(ping, "%.0f ms"),
-					fpsText(NAmanage.getHeartbeatFPS()),
-					valueText(NAmanage.getRealPhysicsFPS(), "%.0f"),
-					valueText(stats and stats.DataReceiveKbps, "%.1f kb/s"),
-					valueText(stats and stats.DataSendKbps, "%.1f kb/s"),
-					valueText(NAmanage.getMemoryMb(), "%.0f MB"),
-					valueText(stats and stats.InstanceCount, "%.0f"),
-					valueText(vel and Vector3.new(vel.X, 0, vel.Z).Magnitude, "%.1f st/s"),
-					valueText(vel and vel.Magnitude, "%.1f st/s"),
-					hum and hum:GetState().Name or "—",
-				}
-				for i, value in values do
-					if labels[i].Text ~= value then
-						labels[i].Text = value
+				const stats = Services.Stats
+				return function()
+					const fps = NAmanage.getRealFPS()
+					const ping = getPing()
+					const fpsCol, pingCol = fpsColor(fps), pingColor(ping)
+					ui.setCollapsedTitle("Stats   "..accent(fpsText(fps), fpsCol).." FPS   ·   "..accent(valueText(ping, "%.0f ms"), pingCol))
+					if not ui.content.Visible then
+						return
 					end
+
+					const char = getChar()
+					const root = char and getRoot(char)
+					const vel = root and root.AssemblyLinearVelocity
+					const hum = getHum()
+					const values = {
+						fpsText(fps),
+						valueText(ping, "%.0f ms"),
+						fpsText(NAmanage.getHeartbeatFPS()),
+						valueText(NAmanage.getRealPhysicsFPS(), "%.0f"),
+						valueText(stats and stats.DataReceiveKbps, "%.1f kb/s"),
+						valueText(stats and stats.DataSendKbps, "%.1f kb/s"),
+						valueText(NAmanage.getMemoryMb(), "%.0f MB"),
+						valueText(stats and stats.InstanceCount, "%.0f"),
+						valueText(vel and Vector3.new(vel.X, 0, vel.Z).Magnitude, "%.1f st/s"),
+						valueText(vel and vel.Magnitude, "%.1f st/s"),
+						hum and hum:GetState().Name or "—",
+					}
+					for i, value in values do
+						if labels[i].Text ~= value then
+							labels[i].Text = value
+						end
+					end
+					if labels[1].TextColor3 ~= fpsCol then labels[1].TextColor3 = fpsCol end
+					if labels[2].TextColor3 ~= pingCol then labels[2].TextColor3 = pingCol end
 				end
-				if labels[1].TextColor3 ~= fpsCol then labels[1].TextColor3 = fpsCol end
-				if labels[2].TextColor3 ~= pingCol then labels[2].TextColor3 = pingCol end
-			end
-		end)
-	end)
+			end)
+		end,
+	})
 end
 
 NAmanage.RegisterUnloadCleanup("StatsOverlays", function()
@@ -1348,70 +1428,97 @@ NAmanage.CloseSpeedometerUI = NAmanage.CloseSpeedometerUI or function()
 	windowRegistry["Speedometer"] = nil
 end
 
-cmd.add({"speedometer", "sps", "speedo"}, {"speedometer (sps,speedo)", "Toggles a NA-themed speedometer"}, function()
-	const existing = windowRegistry["Speedometer"]
-	if existing and existing.screenGui and existing.screenGui.Parent then
-		NAmanage.CloseSpeedometerUI()
-		return
-	end
-
-	const T = NAstatsUI.Theme
-	const ui = NAstatsUI.createWindow(UDim2.new(0.5, 0, 0.82, 0), UDim2.new(0, IsOnMobile and 230 or 210, 0, IsOnMobile and 120 or 110), "Speedometer")
-	windowRegistry["Speedometer"] = ui
-
-	const statDisplay = NAstatsUI.createStatDisplay(ui.content, "Speed", "Studs / sec")
-	local lastUpdate = 0
-	const updateInterval = 0.08
-
-	const function speedColor(speed)
-		if speed >= 100 then
-			return T.Colors.Bad
-		end
-		if speed >= 50 then
-			return T.Colors.Warn
-		end
-		return T.Colors.Accent
-	end
-
-	NAlib.reconnect("UI:Speedometer", Services.RunService.RenderStepped:Connect(function()
-		const now = os.clock()
-		if now - lastUpdate < updateInterval then
+cmd.register({
+	name = "speedometer",
+	aliases = { "sps", "speedo" },
+	description = "Toggles a NA-themed speedometer",
+	usage = "speedometer (sps,speedo)",
+	callback = function()
+		const existing = windowRegistry["Speedometer"]
+		if existing and existing.screenGui and existing.screenGui.Parent then
+			NAmanage.CloseSpeedometerUI()
 			return
 		end
-		lastUpdate = now
 
-		const char = getChar()
-		const root = char and getRoot(char)
-		const velocity = root and (root.AssemblyLinearVelocity or root.Velocity)
-		const speed = velocity and Vector3.new(velocity.X, 0, velocity.Z).Magnitude or 0
-		const text = Format("%.2f", speed)
-		const color = speedColor(speed)
+		const T = NAstatsUI.Theme
+		const ui = NAstatsUI.createWindow(UDim2.new(0.5, 0, 0.82, 0), UDim2.new(0, IsOnMobile and 230 or 210, 0, IsOnMobile and 120 or 110), "Speedometer")
+		windowRegistry["Speedometer"] = ui
 
-		statDisplay.value.Text = "<b>"..text.."</b>"
-		statDisplay.value.TextColor3 = color
-		ui.setCollapsedTitle(Format("Speed: <font color='%s'>%s</font>", NAstatsUI.colorToHex(color), text))
-	end))
+		const statDisplay = NAstatsUI.createStatDisplay(ui.content, "Speed", "Studs / sec")
+		local lastUpdate = 0
+		const updateInterval = 0.08
 
-	MouseButtonFix(ui.closeButton, function()
+		const function speedColor(speed)
+			if speed >= 100 then
+				return T.Colors.Bad
+			end
+			if speed >= 50 then
+				return T.Colors.Warn
+			end
+			return T.Colors.Accent
+		end
+
+		NAlib.reconnect("UI:Speedometer", Services.RunService.RenderStepped:Connect(function()
+			const now = os.clock()
+			if now - lastUpdate < updateInterval then
+				return
+			end
+			lastUpdate = now
+
+			const char = getChar()
+			const root = char and getRoot(char)
+			const velocity = root and (root.AssemblyLinearVelocity or root.Velocity)
+			const speed = velocity and Vector3.new(velocity.X, 0, velocity.Z).Magnitude or 0
+			const text = Format("%.2f", speed)
+			const color = speedColor(speed)
+
+			statDisplay.value.Text = "<b>"..text.."</b>"
+			statDisplay.value.TextColor3 = color
+			ui.setCollapsedTitle(Format("Speed: <font color='%s'>%s</font>", NAstatsUI.colorToHex(color), text))
+		end))
+
+		MouseButtonFix(ui.closeButton, function()
+			NAmanage.CloseSpeedometerUI()
+		end)
+	end,
+})
+
+cmd.register({
+	name = "closespeedometer",
+	aliases = { "stopspeedometer", "nosps", "unspeedo" },
+	description = "Closes the speedometer",
+	usage = "closespeedometer (nosps,unspeedo)",
+	callback = function()
 		NAmanage.CloseSpeedometerUI()
-	end)
-end)
+	end,
+})
 
-cmd.add({"closespeedometer", "stopspeedometer", "nosps", "unspeedo"}, {"closespeedometer (nosps,unspeedo)", "Closes the speedometer"}, function()
-	NAmanage.CloseSpeedometerUI()
-end)
+cmd.register({
+	name = "commands",
+	aliases = { "cmds" },
+	description = "Open the command list",
+	callback = function()
+		NAgui.commands()
+	end,
+})
 
-cmd.add({"commands","cmds"},{"commands","Open the command list"},function()
-	NAgui.commands()
-end)
+cmd.register({
+	name = "settings",
+	description = "Open the settings menu",
+	callback = function()
+		NAgui.settingss()
+	end,
+})
 
-cmd.add({"settings"},{"settings","Open the settings menu"},function()
-	NAgui.settingss()
-end)
-
-cmd.add({"commandkeybinds", "cmdkeybinds", "ckeybinds"}, {"commandkeybinds (cmdkeybinds, ckeybinds)", "Open the command keybinds window"}, function()
-	NAgui.commandkeybinds()
-end)
+cmd.register({
+	name = "commandkeybinds",
+	aliases = { "cmdkeybinds", "ckeybinds" },
+	description = "Open the command keybinds window",
+	usage = "commandkeybinds (cmdkeybinds, ckeybinds)",
+	callback = function()
+		NAgui.commandkeybinds()
+	end,
+})
 
 NAStuff.NAClientPreviewRig = NAStuff.NAClientPreviewRig or nil
 
@@ -1912,260 +2019,301 @@ NAmanage.NAClientCharacterReset = function()
 	return ok, err
 end
 
-cmd.add({"inspectoutfit", "outfitinspect"}, {"inspectoutfit <user/player/userid|outfit:id>", "Open a user's saved outfits and inspect a selected outfit"}, function(arg)
-	if not arg or arg == "" then
-		DoNotif("Usage: inspectoutfit <user/player/userid|outfit:id>", 3, "InspectOutfit")
-		return
-	end
-
-	const raw = tostring(arg):gsub("^%s+", ""):gsub("%s+$", "")
-
-	const function getDesc(id)
-		id = tonumber(id)
-		if not id or id <= 0 then
-			return nil, "Invalid outfit id"
+cmd.register({
+	name = "inspectoutfit",
+	aliases = { "outfitinspect" },
+	description = "Open a user's saved outfits and inspect a selected outfit",
+	usage = "inspectoutfit <user/player/userid|outfit:id>",
+	requiresArguments = true,
+	callback = function(arg)
+		if not arg or arg == "" then
+			DoNotif("Usage: inspectoutfit <user/player/userid|outfit:id>", 3, "InspectOutfit")
+			return
 		end
-		local ok, res = pcall(function()
-			if type(Services.Players.GetHumanoidDescriptionFromOutfitIdAsync) == "function" then
-				return Services.Players:GetHumanoidDescriptionFromOutfitIdAsync(math.floor(id))
+
+		const raw = tostring(arg):gsub("^%s+", ""):gsub("%s+$", "")
+
+		const function getDesc(id)
+			id = tonumber(id)
+			if not id or id <= 0 then
+				return nil, "Invalid outfit id"
 			end
-			return Services.Players:GetHumanoidDescriptionFromOutfitId(math.floor(id))
-		end)
-		if ok and res then
-			return res, math.floor(id)
-		end
-		return nil, tostring(res)
-	end
-
-	const function inspectDesc(desc, label)
-		if not desc then
-			DoNotif("Missing description", 3, "InspectOutfit")
-			return false
-		end
-		const gui = SafeGetService("GuiService")
-		if not gui then
-			DoNotif("GuiService unavailable", 3, "InspectOutfit")
-			return false
-		end
-		local ok, res = pcall(function()
-			gui:InspectPlayerFromHumanoidDescription(desc, tostring(label or "Outfit"))
-			return true
-		end)
-		if ok then
-			DebugNotif("Inspect outfit: "..tostring(label or "Outfit"))
-			return true
-		end
-		DoNotif("Inspect outfit failed: "..tostring(res), 3, "InspectOutfit")
-		return false
-	end
-
-	const function inspectId(id, name, quiet)
-		local desc, err = getDesc(id)
-		if not desc then
-			if not quiet then
-				DoNotif("Failed to fetch outfit: "..tostring(err), 3, "InspectOutfit")
-			end
-			return false
-		end
-		return inspectDesc(desc, name or ("Outfit #"..tostring(id)))
-	end
-
-	local id = nil
-	if type(NAmanage._resolveExplicitOutfitId) == "function" then
-		id = NAmanage._resolveExplicitOutfitId(raw)
-	end
-	if not id and raw:match("^%d+$") then
-		id = tonumber(raw)
-	end
-	if id and inspectId(id, "Outfit #"..tostring(id), raw:match("^%d+$") ~= nil) then
-		return
-	end
-	if id and not raw:match("^%d+$") then
-		return
-	end
-
-	NAStuff = NAStuff or {}
-	NAStuff._outfitCache = NAStuff._outfitCache or {}
-	NAStuff._httpBackoff = NAStuff._httpBackoff or {}
-	NAStuff._httpCooldown = NAStuff._httpCooldown or {}
-
-	const uid = NAmanage.NAClientResolveUserId(raw)
-	if not uid then
-		DoNotif("Couldn't resolve user", 3, "InspectOutfit")
-		return
-	end
-
-	const function curBtn()
-		return {Text = Format("Current Avatar  (#%d)", uid), Callback = function()
-			local desc = nil
-			local userId = uid
-			if type(NAmanage._resolveHumanoidDescription) == "function" then
-				desc, userId = NAmanage._resolveHumanoidDescription(tostring(uid))
-			else
-				local ok, res = pcall(function()
-					return Services.Players:GetHumanoidDescriptionFromUserIdAsync(uid)
-				end)
-				if ok then
-					desc = res
+			local ok, res = pcall(function()
+				if type(Services.Players.GetHumanoidDescriptionFromOutfitIdAsync) == "function" then
+					return Services.Players:GetHumanoidDescriptionFromOutfitIdAsync(math.floor(id))
 				end
+				return Services.Players:GetHumanoidDescriptionFromOutfitId(math.floor(id))
+			end)
+			if ok and res then
+				return res, math.floor(id)
 			end
+			return nil, tostring(res)
+		end
+
+		const function inspectDesc(desc, label)
 			if not desc then
-				DoNotif("Failed to fetch current avatar", 3, "InspectOutfit")
+				DoNotif("Missing description", 3, "InspectOutfit")
+				return false
+			end
+			const gui = SafeGetService("GuiService")
+			if not gui then
+				DoNotif("GuiService unavailable", 3, "InspectOutfit")
+				return false
+			end
+			local ok, res = pcall(function()
+				gui:InspectPlayerFromHumanoidDescription(desc, tostring(label or "Outfit"))
+				return true
+			end)
+			if ok then
+				DebugNotif("Inspect outfit: "..tostring(label or "Outfit"))
+				return true
+			end
+			DoNotif("Inspect outfit failed: "..tostring(res), 3, "InspectOutfit")
+			return false
+		end
+
+		const function inspectId(id, name, quiet)
+			local desc, err = getDesc(id)
+			if not desc then
+				if not quiet then
+					DoNotif("Failed to fetch outfit: "..tostring(err), 3, "InspectOutfit")
+				end
+				return false
+			end
+			return inspectDesc(desc, name or ("Outfit #"..tostring(id)))
+		end
+
+		local id = nil
+		if type(NAmanage._resolveExplicitOutfitId) == "function" then
+			id = NAmanage._resolveExplicitOutfitId(raw)
+		end
+		if not id and raw:match("^%d+$") then
+			id = tonumber(raw)
+		end
+		if id and inspectId(id, "Outfit #"..tostring(id), raw:match("^%d+$") ~= nil) then
+			return
+		end
+		if id and not raw:match("^%d+$") then
+			return
+		end
+
+		NAStuff = NAStuff or {}
+		NAStuff._outfitCache = NAStuff._outfitCache or {}
+		NAStuff._httpBackoff = NAStuff._httpBackoff or {}
+		NAStuff._httpCooldown = NAStuff._httpCooldown or {}
+
+		const uid = NAmanage.NAClientResolveUserId(raw)
+		if not uid then
+			DoNotif("Couldn't resolve user", 3, "InspectOutfit")
+			return
+		end
+
+		const function curBtn()
+			return {Text = Format("Current Avatar  (#%d)", uid), Callback = function()
+				local desc = nil
+				local userId = uid
+				if type(NAmanage._resolveHumanoidDescription) == "function" then
+					desc, userId = NAmanage._resolveHumanoidDescription(tostring(uid))
+				else
+					local ok, res = pcall(function()
+						return Services.Players:GetHumanoidDescriptionFromUserIdAsync(uid)
+					end)
+					if ok then
+						desc = res
+					end
+				end
+				if not desc then
+					DoNotif("Failed to fetch current avatar", 3, "InspectOutfit")
+					return
+				end
+				inspectDesc(desc, Format("Current Avatar #%d", tonumber(userId) or uid))
+			end}
+		end
+
+		const function makeBtn(o)
+			return {Text = Format("%s  (#%d)", tostring(o.name or "Outfit"), tonumber(o.id) or 0), Callback = function()
+				inspectId(o.id, tostring(o.name or ("Outfit #"..tostring(o.id))))
+			end}
+		end
+
+		const function show(list, cache)
+			NAmanage._openOutfitPagedWindow({
+				titlePrefix = "InspectOutfit",
+				arg = raw,
+				uid = uid,
+				outfits = list,
+				cache = cache == true,
+				currentAvatarButton = curBtn,
+				makeOutfitButton = makeBtn,
+			}, 1)
+		end
+
+		const cache = NAStuff._outfitCache[uid]
+		if cache and (time() - cache.t) < 120 and cache.list and #cache.list > 0 then
+			show(cache.list, true)
+			return
+		end
+
+		local list, fail = NAmanage._fetchUserOutfits(uid)
+		if type(list) ~= "table" or #list == 0 then
+			if not fail then
+				DoNotif("No user-created outfits for that user", 2, "InspectOutfit")
 				return
 			end
-			inspectDesc(desc, Format("Current Avatar #%d", tonumber(userId) or uid))
-		end}
-	end
-
-	const function makeBtn(o)
-		return {Text = Format("%s  (#%d)", tostring(o.name or "Outfit"), tonumber(o.id) or 0), Callback = function()
-			inspectId(o.id, tostring(o.name or ("Outfit #"..tostring(o.id))))
-		end}
-	end
-
-	const function show(list, cache)
-		NAmanage._openOutfitPagedWindow({
-			titlePrefix = "InspectOutfit",
-			arg = raw,
-			uid = uid,
-			outfits = list,
-			cache = cache == true,
-			currentAvatarButton = curBtn,
-			makeOutfitButton = makeBtn,
-		}, 1)
-	end
-
-	const cache = NAStuff._outfitCache[uid]
-	if cache and (time() - cache.t) < 120 and cache.list and #cache.list > 0 then
-		show(cache.list, true)
-		return
-	end
-
-	local list, fail = NAmanage._fetchUserOutfits(uid)
-	if type(list) ~= "table" or #list == 0 then
-		if not fail then
-			DoNotif("No user-created outfits for that user", 2, "InspectOutfit")
-			return
-		end
-		const buttons = {curBtn()}
-		if fail == "cooldown" then
-			local retryAt = math.huge
-			for _, stamp in NAStuff._httpCooldown or {} do
-				if type(stamp) == "number" then
-					retryAt = math.min(retryAt, stamp)
+			const buttons = {curBtn()}
+			if fail == "cooldown" then
+				local retryAt = math.huge
+				for _, stamp in NAStuff._httpCooldown or {} do
+					if type(stamp) == "number" then
+						retryAt = math.min(retryAt, stamp)
+					end
 				end
-			end
-			const left = retryAt < math.huge and math.max(0, retryAt - time()) or 0
-			if left > 0 then
-				DoNotif(Format("Loading outfits… retrying in %.1fs", left), math.max(1.2, left), "InspectOutfit")
-			end
-		elseif fail == "429" or fail == "5xx" then
-			local waitSec = 0
-			for _, stamp in NAStuff._httpCooldown or {} do
-				if type(stamp) == "number" then
-					waitSec = math.max(waitSec, stamp - time())
+				const left = retryAt < math.huge and math.max(0, retryAt - time()) or 0
+				if left > 0 then
+					DoNotif(Format("Loading outfits… retrying in %.1fs", left), math.max(1.2, left), "InspectOutfit")
 				end
+			elseif fail == "429" or fail == "5xx" then
+				local waitSec = 0
+				for _, stamp in NAStuff._httpCooldown or {} do
+					if type(stamp) == "number" then
+						waitSec = math.max(waitSec, stamp - time())
+					end
+				end
+				waitSec = math.max(waitSec, 1.5)
+				DoNotif(Format("Loading outfits… retrying in %.1fs", waitSec), math.max(1.5, waitSec), "InspectOutfit")
+				return
+			elseif fail then
+				DoNotif(tostring(fail), 3, "InspectOutfit")
 			end
-			waitSec = math.max(waitSec, 1.5)
-			DoNotif(Format("Loading outfits… retrying in %.1fs", waitSec), math.max(1.5, waitSec), "InspectOutfit")
+			Window({Title = Format("InspectOutfit • %s (%d)", raw, uid), Buttons = buttons})
 			return
-		elseif fail then
-			DoNotif(tostring(fail), 3, "InspectOutfit")
 		end
-		Window({Title = Format("InspectOutfit • %s (%d)", raw, uid), Buttons = buttons})
-		return
-	end
 
-	NAStuff._outfitCache[uid] = {t = time(), list = list}
-	show(list, false)
-end, true)
+		NAStuff._outfitCache[uid] = {t = time(), list = list}
+		show(list, false)
+	end,
+})
 
-cmd.add({"avatarpreview", "apreview", "clientavatar"}, {"avatarpreview <me/player/userId/outfitId>", "Creates a client-only avatar preview rig"}, function(kind, value)
-	const text = Lower(tostring(kind or "me"))
-	local rig, label
-	if text == "outfit" or text == "fit" or text == "o" then
-		local desc
-		desc, label = NAmanage.NAClientGetDescription("outfit", value)
+cmd.register({
+	name = "avatarpreview",
+	aliases = { "apreview", "clientavatar" },
+	description = "Creates a client-only avatar preview rig",
+	usage = "avatarpreview <me/player/userId/outfitId>",
+	requiresArguments = true,
+	callback = function(kind, value)
+		const text = Lower(tostring(kind or "me"))
+		local rig, label
+		if text == "outfit" or text == "fit" or text == "o" then
+			local desc
+			desc, label = NAmanage.NAClientGetDescription("outfit", value)
+			if not desc then
+				DoNotif("Preview failed: "..tostring(label))
+				return
+			end
+			local res
+			rig, res = NAmanage.NAClientCreateRigFromDescription(desc)
+			if not rig then
+				DoNotif("Preview failed: "..tostring(res))
+				return
+			end
+		else
+			local desc
+			desc, label = NAmanage.NAClientGetDescription("user", kind)
+			if not desc then
+				DoNotif("Preview failed: "..tostring(label))
+				return
+			end
+			local res
+			rig, res = NAmanage.NAClientCreateRigFromDescription(desc)
+			if not rig then
+				DoNotif("Preview failed: "..tostring(res))
+				return
+			end
+		end
+		if NAmanage.NAClientPlacePreview(rig) then
+			DebugNotif("Client avatar preview: "..tostring(label))
+		else
+			DoNotif("Preview rig placement failed.")
+		end
+	end,
+})
+
+cmd.register({
+	name = "char",
+	description = "Transforms your client character to a user's avatar appearance",
+	usage = "char <me/player/userId> | char outfit <outfitId>",
+	requiresArguments = true,
+	callback = function(kind, value)
+		const text = Lower(tostring(kind or ""))
+		if text == "" then
+			DoNotif("Usage: char <me/player/userId> | char outfit <outfitId>")
+			return
+		end
+
+		local desc, label
+		if text == "outfit" or text == "fit" or text == "o" then
+			desc, label = NAmanage.NAClientGetDescription("outfit", value)
+		else
+			desc, label = NAmanage.NAClientGetDescription("user", kind)
+		end
+
 		if not desc then
-			DoNotif("Preview failed: "..tostring(label))
+			DoNotif("Char failed: "..tostring(label))
 			return
 		end
-		local res
-		rig, res = NAmanage.NAClientCreateRigFromDescription(desc)
-		if not rig then
-			DoNotif("Preview failed: "..tostring(res))
+
+		local ok, err = NAmanage.NAClientCharacterApplyDescription(desc)
+		if not ok then
+			DoNotif("Char failed: "..tostring(err))
 			return
 		end
-	else
-		local desc
-		desc, label = NAmanage.NAClientGetDescription("user", kind)
-		if not desc then
-			DoNotif("Preview failed: "..tostring(label))
-			return
+
+		DebugNotif("Character changed to "..tostring(label)..".")
+	end,
+})
+
+cmd.register({
+	name = "unchar",
+	aliases = { "resetchar", "charreset" },
+	description = "Restores your appearance",
+	usage = "unchar (resetchar, charreset)",
+	callback = function()
+		local ok, err = NAmanage.NAClientCharacterReset()
+		if ok then
+			DebugNotif("Character appearance restored.")
+		else
+			DoNotif("Char reset failed: "..tostring(err))
 		end
-		local res
-		rig, res = NAmanage.NAClientCreateRigFromDescription(desc)
-		if not rig then
-			DoNotif("Preview failed: "..tostring(res))
-			return
-		end
-	end
-	if NAmanage.NAClientPlacePreview(rig) then
-		DebugNotif("Client avatar preview: "..tostring(label))
-	else
-		DoNotif("Preview rig placement failed.")
-	end
-end, true)
+	end,
+})
 
-cmd.add({"char"}, {"char <me/player/userId> | char outfit <outfitId>", "Transforms your client character to a user's avatar appearance"}, function(kind, value)
-	const text = Lower(tostring(kind or ""))
-	if text == "" then
-		DoNotif("Usage: char <me/player/userId> | char outfit <outfitId>")
-		return
-	end
+cmd.register({
+	name = "clearavatarpreview",
+	aliases = { "unavatarpreview", "capreview" },
+	description = "Removes the client-only avatar preview rig",
+	callback = function()
+		NAmanage.NAClientClearPreview()
+		DebugNotif("Client avatar preview cleared.")
+	end,
+})
 
-	local desc, label
-	if text == "outfit" or text == "fit" or text == "o" then
-		desc, label = NAmanage.NAClientGetDescription("outfit", value)
-	else
-		desc, label = NAmanage.NAClientGetDescription("user", kind)
-	end
+cmd.register({
+	name = "waypoints",
+	aliases = { "wp" },
+	description = "Open the waypoints menu",
+	callback = function()
+		NAgui.waypointers()
+	end,
+})
 
-	if not desc then
-		DoNotif("Char failed: "..tostring(label))
-		return
-	end
-
-	local ok, err = NAmanage.NAClientCharacterApplyDescription(desc)
-	if not ok then
-		DoNotif("Char failed: "..tostring(err))
-		return
-	end
-
-	DebugNotif("Character changed to "..tostring(label)..".")
-end, true)
-
-cmd.add({"unchar", "resetchar", "charreset"}, {"unchar (resetchar, charreset)", "Restores your appearance"}, function()
-	local ok, err = NAmanage.NAClientCharacterReset()
-	if ok then
-		DebugNotif("Character appearance restored.")
-	else
-		DoNotif("Char reset failed: "..tostring(err))
-	end
-end)
-
-cmd.add({"clearavatarpreview", "unavatarpreview", "capreview"}, {"clearavatarpreview", "Removes the client-only avatar preview rig"}, function()
-	NAmanage.NAClientClearPreview()
-	DebugNotif("Client avatar preview cleared.")
-end)
-
-cmd.add({"waypoints", "wp"},{"waypoints","Open the waypoints menu"},function()
-	NAgui.waypointers()
-end)
-
-cmd.add({"binders", "binds"},{"binders","Open the event binder menu"},function()
-	NAgui.eventbinders()
-end)
+cmd.register({
+	name = "binders",
+	aliases = { "binds" },
+	description = "Open the event binder menu",
+	callback = function()
+		NAgui.eventbinders()
+	end,
+})
 
 NAmanage.waypointNameFromArgs=function(...)
 	const args = {...}
@@ -2933,13 +3081,24 @@ NAmanage.WaypointESPSetEnabled = NAmanage.WaypointESPSetEnabled or function(enab
 	return 0
 end
 
-cmd.add({"showwaypoints", "showwp", "showwps", "waypointesp", "wpesp"}, {"showwaypoints", "Show saved waypoint ESP markers for this place"}, function()
-	NAmanage.WaypointESPSetEnabled(true)
-end, true)
+cmd.register({
+	name = "showwaypoints",
+	aliases = { "showwp", "showwps", "waypointesp", "wpesp" },
+	description = "Show saved waypoint ESP markers for this place",
+	requiresArguments = true,
+	callback = function()
+		NAmanage.WaypointESPSetEnabled(true)
+	end,
+})
 
-cmd.add({"hidewaypoints", "hidewp", "hidewps", "unshowwaypoints", "unwpesp"}, {"hidewaypoints", "Hide saved waypoint ESP markers"}, function()
-	NAmanage.WaypointESPSetEnabled(false)
-end)
+cmd.register({
+	name = "hidewaypoints",
+	aliases = { "hidewp", "hidewps", "unshowwaypoints", "unwpesp" },
+	description = "Hide saved waypoint ESP markers",
+	callback = function()
+		NAmanage.WaypointESPSetEnabled(false)
+	end,
+})
 
 NAmanage.WaypointPathGetState = function()
 	if type(NAStuff.WaypointPathState) ~= "table" then
@@ -3994,740 +4153,874 @@ NAmanage.WaypointPathPromptLoopMode = NAmanage.WaypointPathPromptLoopMode or fun
 	})
 end
 
-cmd.add({"showpathwaypoint", "showpathwp", "pathwaypoint", "pathwp", "showwppath"}, {"showpathwaypoint <name...>", "Show PathfindingService route nodes to a saved waypoint"}, function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: showpathwaypoint <name...>", 3)
-		return
-	end
-	NAmanage.WaypointPathShow(name)
-end, true)
-
-cmd.add({"hidepathwaypoint", "hidepathwp", "unpathwaypoint", "unpathwp", "stoppathwaypoint", "stoppathwp"}, {"hidepathwaypoint", "Hide waypoint path route nodes and stop waypoint pathfinding"}, function()
-	NAmanage.WaypointPathStop(false)
-end)
-
-cmd.add({"pathfindwaypoint", "pathfindwp", "pfwaypoint", "pfwp"}, {"pathfindwaypoint <name...>", "Pathfind to a saved waypoint and show the route nodes"}, function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: pathfindwaypoint <name...>", 3)
-		return
-	end
-	NAmanage.WaypointPathFollow(name)
-end, true)
-
-cmd.add({"looppath", "looppathwaypoint", "loopwaypoint", "loopwp"}, {"looppath [tween|teleport|walk] <waypoint name...>", "Continuously path to a saved waypoint after death or respawn"}, function(...)
-	local name, mode = NAmanage.WaypointPathParseLoopArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: looppath [tween|teleport|walk] <waypoint name...>", 3)
-		return
-	end
-	if mode then
-		NAmanage.WaypointPathLoopStart(name, mode)
-	else
-		NAmanage.WaypointPathPromptLoopMode(name)
-	end
-end, true)
-
-cmd.add({"looptweenpath", "looptweenwp", "tweenlooppath"}, {"looptweenpath <waypoint name...>", "Loop path to a waypoint using tween movement"}, function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: looptweenpath <waypoint name...>", 3)
-		return
-	end
-	NAmanage.WaypointPathLoopStart(name, "tween")
-end, true)
-
-cmd.add({"loopteleportpath", "looptppath", "looptpwp", "tplooppath"}, {"loopteleportpath <waypoint name...>", "Loop path to a waypoint by teleporting between route nodes"}, function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: loopteleportpath <waypoint name...>", 3)
-		return
-	end
-	NAmanage.WaypointPathLoopStart(name, "teleport")
-end, true)
-
-cmd.add({"loopwalkpath", "loopwalkwp", "walklooppath"}, {"loopwalkpath <waypoint name...>", "Loop path to a waypoint using walking movement"}, function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: loopwalkpath <waypoint name...>", 3)
-		return
-	end
-	NAmanage.WaypointPathLoopStart(name, "walk")
-end, true)
-
-cmd.add({"unlooppath", "stoplooppath", "nolooppath", "unloopwp"}, {"unlooppath", "Stop persistent waypoint pathfinding"}, function()
-	NAmanage.WaypointPathLoopStop(false)
-end)
-
-cmd.add({"looppathtweenspeed", "looppathspeed", "pathloopspeed"}, {"looppathtweenspeed <speed>", "Set loop path tween speed in studs per second"}, function(speed)
-	const rawValue = tonumber(speed)
-	if not rawValue then
-		DoNotif("Usage: looppathtweenspeed <1-500>", 3)
-		return
-	end
-	const value = math.clamp(rawValue, 1, 500)
-	NAStuff.WaypointPath_TweenSpeed = value
-	if type(NAmanage.SaveESPSettings) == "function" then
-		pcall(NAmanage.SaveESPSettings)
-	end
-	DebugNotif(("Loop path tween speed set to %s studs/s."):format(tostring(value)), 2)
-end, true)
-
-cmd.add({"looppathteleportdelay", "looppathtpdelay", "pathloopdelay"}, {"looppathteleportdelay <seconds>", "Set loop path teleport delay between route nodes"}, function(delay)
-	const rawValue = tonumber(delay)
-	if not rawValue then
-		DoNotif("Usage: looppathteleportdelay <0-10>", 3)
-		return
-	end
-	const value = math.clamp(rawValue, 0, 10)
-	NAStuff.WaypointPath_TeleportDelay = value
-	if type(NAmanage.SaveESPSettings) == "function" then
-		pcall(NAmanage.SaveESPSettings)
-	end
-	DebugNotif(("Loop path teleport delay set to %s seconds."):format(tostring(value)), 2)
-end, true)
-
-cmd.add({"setwaypoint","setwp"},{"setwaypoint <name...> [x y z]", "Store your current position, or create/update with custom coordinates"},function(...)
-	local name, x, y, z = NAmanage.WaypointNameAndCoordinatesFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: setwaypoint <name...> [x y z]")
-		return
-	end
-	local cf
-	const usedCustomCoords = x and y and z
-	if usedCustomCoords then
-		cf = NAmanage.WaypointCFrameWithPosition(x, y, z, NAmanage.WaypointEntryToCFrame(Waypoints[name]))
-	else
-		cf = NAmanage.WaypointGetCurrentCFrame()
-	end
-	if not cf then
-		DoNotif(usedCustomCoords and "Waypoint coordinates are invalid." or "Unable to get your character's position.")
-		return
-	end
-	NAmanage.WaypointSet(name, cf, usedCustomCoords and "from custom coordinates" or nil)
-end,true)
-
-cmd.add({"setwaypointpos","setwppos","waypointpos","wppos","editwaypoint","editwp"},{"setwaypointpos <name...> <x> <y> <z>", "Create or edit a waypoint using custom coordinates"},function(...)
-	local name, x, y, z = NAmanage.WaypointNameAndCoordinatesFromArgs(...)
-	if not name or name == "" or not (x and y and z) then
-		DoNotif("Usage: setwaypointpos <name...> <x> <y> <z>")
-		return
-	end
-	const cf = NAmanage.WaypointCFrameWithPosition(x, y, z, NAmanage.WaypointEntryToCFrame(Waypoints[name]))
-	NAmanage.WaypointSet(name, cf, "from custom coordinates")
-end,true)
-
-cmd.add({"gotowaypoint","gotowp"},{"gotowaypoint <name...>", "Teleport to a saved waypoint"},function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: gotowaypoint <name...>")
-		return
-	end
-	const entry = Waypoints[name]
-	if not entry then
-		DoNotif(("No such waypoint '%s'."):format(name))
-		return
-	end
-	const cf = NAmanage.WaypointEntryToCFrame(entry)
-	if typeof(cf) ~= "CFrame" then
-		DoNotif(("Waypoint '%s' is invalid."):format(name))
-		return
-	end
-	local char = getChar()
-	if not char then
-		char = LocalPlayer and LocalPlayer.Character or nil
-		if not char and LocalPlayer then
-			char = LocalPlayer.CharacterAdded:Wait()
+cmd.register({
+	name = "showpathwaypoint",
+	aliases = { "showpathwp", "pathwaypoint", "pathwp", "showwppath" },
+	description = "Show PathfindingService route nodes to a saved waypoint",
+	usage = "showpathwaypoint <name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: showpathwaypoint <name...>", 3)
+			return
 		end
-	end
-	if not char then
-		DoNotif("Unable to get your character.")
-		return
-	end
-	NAmanage.UG_pivotModel(char, cf)
-	DebugNotif(("Teleported to waypoint '%s'."):format(name))
-end,true)
+		NAmanage.WaypointPathShow(name)
+	end,
+})
 
-cmd.add({"removewaypoint","removewp","rwp"},{"removewaypoint <name...>", "Remove a saved waypoint"},function(...)
-	const name = NAmanage.waypointNameFromArgs(...)
-	if not name or name == "" then
-		DoNotif("Usage: removewaypoint <name...>")
-		return
-	end
+cmd.register({
+	name = "hidepathwaypoint",
+	aliases = { "hidepathwp", "unpathwaypoint", "unpathwp", "stoppathwaypoint", "stoppathwp" },
+	description = "Hide waypoint path route nodes and stop waypoint pathfinding",
+	callback = function()
+		NAmanage.WaypointPathStop(false)
+	end,
+})
 
-	if Waypoints[name] then
-		const pathState = NAmanage.WaypointPathGetState and NAmanage.WaypointPathGetState()
-		if pathState and (pathState.followTarget == name or pathState.lastName == name) and type(NAmanage.WaypointPathStop) == "function" then
-			NAmanage.WaypointPathStop(true)
+cmd.register({
+	name = "pathfindwaypoint",
+	aliases = { "pathfindwp", "pfwaypoint", "pfwp" },
+	description = "Pathfind to a saved waypoint and show the route nodes",
+	usage = "pathfindwaypoint <name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: pathfindwaypoint <name...>", 3)
+			return
 		end
-		Waypoints[name] = nil
-		NAmanage.SaveWaypoints()
-		NAmanage.UpdateWaypointList()
-		DebugNotif(("Waypoint '%s' removed."):format(name))
-	else
-		DoNotif(("No such waypoint '%s'."):format(name))
-	end
-end,true)
+		NAmanage.WaypointPathFollow(name)
+	end,
+})
+
+cmd.register({
+	name = "looppath",
+	aliases = { "looppathwaypoint", "loopwaypoint", "loopwp" },
+	description = "Continuously path to a saved waypoint after death or respawn",
+	usage = "looppath [tween|teleport|walk] <waypoint name...>",
+	requiresArguments = true,
+	callback = function(...)
+		local name, mode = NAmanage.WaypointPathParseLoopArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: looppath [tween|teleport|walk] <waypoint name...>", 3)
+			return
+		end
+		if mode then
+			NAmanage.WaypointPathLoopStart(name, mode)
+		else
+			NAmanage.WaypointPathPromptLoopMode(name)
+		end
+	end,
+})
+
+cmd.register({
+	name = "looptweenpath",
+	aliases = { "looptweenwp", "tweenlooppath" },
+	description = "Loop path to a waypoint using tween movement",
+	usage = "looptweenpath <waypoint name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: looptweenpath <waypoint name...>", 3)
+			return
+		end
+		NAmanage.WaypointPathLoopStart(name, "tween")
+	end,
+})
+
+cmd.register({
+	name = "loopteleportpath",
+	aliases = { "looptppath", "looptpwp", "tplooppath" },
+	description = "Loop path to a waypoint by teleporting between route nodes",
+	usage = "loopteleportpath <waypoint name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: loopteleportpath <waypoint name...>", 3)
+			return
+		end
+		NAmanage.WaypointPathLoopStart(name, "teleport")
+	end,
+})
+
+cmd.register({
+	name = "loopwalkpath",
+	aliases = { "loopwalkwp", "walklooppath" },
+	description = "Loop path to a waypoint using walking movement",
+	usage = "loopwalkpath <waypoint name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: loopwalkpath <waypoint name...>", 3)
+			return
+		end
+		NAmanage.WaypointPathLoopStart(name, "walk")
+	end,
+})
+
+cmd.register({
+	name = "unlooppath",
+	aliases = { "stoplooppath", "nolooppath", "unloopwp" },
+	description = "Stop persistent waypoint pathfinding",
+	callback = function()
+		NAmanage.WaypointPathLoopStop(false)
+	end,
+})
+
+cmd.register({
+	name = "looppathtweenspeed",
+	aliases = { "looppathspeed", "pathloopspeed" },
+	description = "Set loop path tween speed in studs per second",
+	usage = "looppathtweenspeed <speed>",
+	requiresArguments = true,
+	callback = function(speed)
+		const rawValue = tonumber(speed)
+		if not rawValue then
+			DoNotif("Usage: looppathtweenspeed <1-500>", 3)
+			return
+		end
+		const value = math.clamp(rawValue, 1, 500)
+		NAStuff.WaypointPath_TweenSpeed = value
+		if type(NAmanage.SaveESPSettings) == "function" then
+			pcall(NAmanage.SaveESPSettings)
+		end
+		DebugNotif(("Loop path tween speed set to %s studs/s."):format(tostring(value)), 2)
+	end,
+})
+
+cmd.register({
+	name = "looppathteleportdelay",
+	aliases = { "looppathtpdelay", "pathloopdelay" },
+	description = "Set loop path teleport delay between route nodes",
+	usage = "looppathteleportdelay <seconds>",
+	requiresArguments = true,
+	callback = function(delay)
+		const rawValue = tonumber(delay)
+		if not rawValue then
+			DoNotif("Usage: looppathteleportdelay <0-10>", 3)
+			return
+		end
+		const value = math.clamp(rawValue, 0, 10)
+		NAStuff.WaypointPath_TeleportDelay = value
+		if type(NAmanage.SaveESPSettings) == "function" then
+			pcall(NAmanage.SaveESPSettings)
+		end
+		DebugNotif(("Loop path teleport delay set to %s seconds."):format(tostring(value)), 2)
+	end,
+})
+
+cmd.register({
+	name = "setwaypoint",
+	aliases = { "setwp" },
+	description = "Store your current position, or create/update with custom coordinates",
+	usage = "setwaypoint <name...> [x y z]",
+	requiresArguments = true,
+	callback = function(...)
+		local name, x, y, z = NAmanage.WaypointNameAndCoordinatesFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: setwaypoint <name...> [x y z]")
+			return
+		end
+		local cf
+		const usedCustomCoords = x and y and z
+		if usedCustomCoords then
+			cf = NAmanage.WaypointCFrameWithPosition(x, y, z, NAmanage.WaypointEntryToCFrame(Waypoints[name]))
+		else
+			cf = NAmanage.WaypointGetCurrentCFrame()
+		end
+		if not cf then
+			DoNotif(usedCustomCoords and "Waypoint coordinates are invalid." or "Unable to get your character's position.")
+			return
+		end
+		NAmanage.WaypointSet(name, cf, usedCustomCoords and "from custom coordinates" or nil)
+	end,
+})
+
+cmd.register({
+	name = "setwaypointpos",
+	aliases = { "setwppos", "waypointpos", "wppos", "editwaypoint", "editwp" },
+	description = "Create or edit a waypoint using custom coordinates",
+	usage = "setwaypointpos <name...> <x> <y> <z>",
+	requiresArguments = true,
+	callback = function(...)
+		local name, x, y, z = NAmanage.WaypointNameAndCoordinatesFromArgs(...)
+		if not name or name == "" or not (x and y and z) then
+			DoNotif("Usage: setwaypointpos <name...> <x> <y> <z>")
+			return
+		end
+		const cf = NAmanage.WaypointCFrameWithPosition(x, y, z, NAmanage.WaypointEntryToCFrame(Waypoints[name]))
+		NAmanage.WaypointSet(name, cf, "from custom coordinates")
+	end,
+})
+
+cmd.register({
+	name = "gotowaypoint",
+	aliases = { "gotowp" },
+	description = "Teleport to a saved waypoint",
+	usage = "gotowaypoint <name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: gotowaypoint <name...>")
+			return
+		end
+		const entry = Waypoints[name]
+		if not entry then
+			DoNotif(("No such waypoint '%s'."):format(name))
+			return
+		end
+		const cf = NAmanage.WaypointEntryToCFrame(entry)
+		if typeof(cf) ~= "CFrame" then
+			DoNotif(("Waypoint '%s' is invalid."):format(name))
+			return
+		end
+		local char = getChar()
+		if not char then
+			char = LocalPlayer and LocalPlayer.Character or nil
+			if not char and LocalPlayer then
+				char = LocalPlayer.CharacterAdded:Wait()
+			end
+		end
+		if not char then
+			DoNotif("Unable to get your character.")
+			return
+		end
+		NAmanage.UG_pivotModel(char, cf)
+		DebugNotif(("Teleported to waypoint '%s'."):format(name))
+	end,
+})
+
+cmd.register({
+	name = "removewaypoint",
+	aliases = { "removewp", "rwp" },
+	description = "Remove a saved waypoint",
+	usage = "removewaypoint <name...>",
+	requiresArguments = true,
+	callback = function(...)
+		const name = NAmanage.waypointNameFromArgs(...)
+		if not name or name == "" then
+			DoNotif("Usage: removewaypoint <name...>")
+			return
+		end
+
+		if Waypoints[name] then
+			const pathState = NAmanage.WaypointPathGetState and NAmanage.WaypointPathGetState()
+			if pathState and (pathState.followTarget == name or pathState.lastName == name) and type(NAmanage.WaypointPathStop) == "function" then
+				NAmanage.WaypointPathStop(true)
+			end
+			Waypoints[name] = nil
+			NAmanage.SaveWaypoints()
+			NAmanage.UpdateWaypointList()
+			DebugNotif(("Waypoint '%s' removed."):format(name))
+		else
+			DoNotif(("No such waypoint '%s'."):format(name))
+		end
+	end,
+})
 
 debugUI, debugDock, isMinimized = nil, nil, false
 
-cmd.add({"chardebug","cdebug"},{"chardebug (cdebug)","debug your character"},function()
-	const CONN_KEY = "CharDebug"
-	const RENDER_BIND = "CharDebug"
+cmd.register({
+	name = "chardebug",
+	aliases = { "cdebug" },
+	description = "debug your character",
+	usage = "chardebug (cdebug)",
+	callback = function()
+		const CONN_KEY = "CharDebug"
+		const RENDER_BIND = "CharDebug"
 
-	const CoreGui = SafeGetService("CoreGui")
+		const CoreGui = SafeGetService("CoreGui")
 
-	const UI_BASE = Vector2.new(860, 520)
-	const HEADER_H = 48
-	const TAB_H = 36
-	const BG_COLOR = Color3.fromRGB(20, 20, 20)
-	const PANEL_BG = Color3.fromRGB(26, 26, 26)
-	const ACCENT = Color3.fromRGB(95, 165, 255)
-	const UPDATE_RATE = 1/30
-	const MAX_LOGS = 600
+		const UI_BASE = Vector2.new(860, 520)
+		const HEADER_H = 48
+		const TAB_H = 36
+		const BG_COLOR = Color3.fromRGB(20, 20, 20)
+		const PANEL_BG = Color3.fromRGB(26, 26, 26)
+		const ACCENT = Color3.fromRGB(95, 165, 255)
+		const UPDATE_RATE = 1/30
+		const MAX_LOGS = 600
 
-	const LocalPlayer = Services.Players.LocalPlayer
-	local paused = false
-	local fps, fpsAlpha, dtAcc = 0, 0, 0
-	local lastDt = UPDATE_RATE
-	local activeTab = "Overview"
-	local logs, errCount, warnCount, infoCount = {}, 0, 0, 0
+		const LocalPlayer = Services.Players.LocalPlayer
+		local paused = false
+		local fps, fpsAlpha, dtAcc = 0, 0, 0
+		local lastDt = UPDATE_RATE
+		local activeTab = "Overview"
+		local logs, errCount, warnCount, infoCount = {}, 0, 0, 0
 
-	const cam = Services.Workspace.CurrentCamera
-	const vp = cam and cam.ViewportSize or Vector2.new(1920,1080)
-	const w = math.min(UI_BASE.X, vp.X * (IsOnMobile and 0.96 or 0.7))
-	const h = math.min(UI_BASE.Y, vp.Y * (IsOnMobile and 0.86 or 0.75))
-	const UI_SIZE = Vector2.new(w, h)
+		const cam = Services.Workspace.CurrentCamera
+		const vp = cam and cam.ViewportSize or Vector2.new(1920,1080)
+		const w = math.min(UI_BASE.X, vp.X * (IsOnMobile and 0.96 or 0.7))
+		const h = math.min(UI_BASE.Y, vp.Y * (IsOnMobile and 0.86 or 0.75))
+		const UI_SIZE = Vector2.new(w, h)
 
-	if debugUI then
-		if debugDock then
-			pcall(function() debugDock:Destroy() end)
-			debugDock = nil
-		end
-		debugUI:Destroy()
-		debugUI = nil
-		NAlib.disconnect(CONN_KEY)
-		__lt.cm("RunService", "UnbindFromRenderStep", RENDER_BIND)
-		return
-	end
-
-	const function velOf(r)
-		if not r then return Vector3.zero end
-		local v = NAlib.isProperty(r,"AssemblyLinearVelocity") or Vector3.zero
-		if v.Magnitude == 0 and NAlib.isProperty(r,"Velocity") then v = r.Velocity end
-		return v
-	end
-	const function angVelOf(r)
-		if not r then return Vector3.zero end
-		local v = NAlib.isProperty(r,"AssemblyAngularVelocity") or Vector3.zero
-		if NAlib.isProperty(r,"RotVelocity") then v = r.RotVelocity end
-		return v
-	end
-	const function char() return LocalPlayer.Character end
-	const function hum() const c=char() return c and getHum() or nil end
-	const function root(c)
-		c = c or char()
-		return c and (c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Torso") or c:FindFirstChild("UpperTorso")) or nil
-	end
-	const function raycastDown(origin, dist)
-		const params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		const c = char()
-		params.FilterDescendantsInstances = c and {c} or {}
-		return Services.Workspace:Raycast(origin, Vector3.new(0,-math.abs(dist or 1000),0), params)
-	end
-	const function getPingMs()
-		local ok,ms = pcall(function()
-			if NAmanage.GetDataPingMs then
-				return NAmanage.GetDataPingMs()
+		if debugUI then
+			if debugDock then
+				pcall(function() debugDock:Destroy() end)
+				debugDock = nil
 			end
-			return nil
-		end)
-		if ok then return ms end
-		return nil
-	end
-	const function getMem()
-		local ok,total = pcall(function() return __lt.cm("Stats", "GetTotalMemoryUsageMb") end)
-		const tags = {"Internal","Instances","Signals","Physics","GraphicsTexture","LuaHeap","HttpCache","Animation","Pathfinding","Sounds","Terrain","Navigation"}
-		const map = {}
-		if ok then map.Total = total end
-		for _,t in tags do
-			local ok2,val = pcall(function() return __lt.cm("Stats", "GetMemoryUsageMbForTag", t) end)
-			if ok2 then map[t] = val end
-		end
-		return map
-	end
-	const function pushLog(msg, t)
-		const tag = tostring(t)
-		if tag:find("Error") then errCount += 1 elseif tag:find("Warning") then warnCount += 1 else infoCount += 1 end
-		Insert(logs, os.date("%X").." | "..tag.." | "..msg)
-		if #logs > MAX_LOGS then table.remove(logs,1) end
-	end
-
-	const function NewI(c) return InstanceNew(c) end
-	const function new(class, props) const inst = NewI(class) for k,v in props do inst[k] = v end return inst end
-
-	debugUI = new("ScreenGui",{Name="CharDebugUI",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1000})
-	pcall(function() NAgui.NaProtectUI(debugUI) end)
-
-	const window = new("Frame",{Name="Window", Size=UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y), Position=UDim2.new(0.5,-UI_SIZE.X/2,0.5,-UI_SIZE.Y/2), BackgroundColor3=BG_COLOR, BorderSizePixel=0, ClipsDescendants=true, Parent=debugUI, ZIndex=10})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=window})
-	new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(35,35,35),Parent=window})
-
-	const hdr = new("Frame",{Name="Header", Size=UDim2.new(1,0,0,HEADER_H), BackgroundColor3=BG_COLOR, BorderSizePixel=0, Parent=window, ZIndex=50})
-	const hdrStroke = new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(45,45,45),Parent=hdr})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=hdr})
-
-	const title = new("TextLabel",{Name="Title", Size=UDim2.new(0.5,-12,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, Font=Enum.Font.Code, TextSize=18, TextColor3=Color3.new(1,1,1), TextXAlignment=Enum.TextXAlignment.Left, Text="Character Debug", Parent=hdr, ZIndex=60})
-
-	const right = new("Frame",{Name="Right", AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,-8,0,6), Size=UDim2.new(0,0,1,-12), BackgroundTransparency=1, AutomaticSize=Enum.AutomaticSize.X, Parent=hdr, ZIndex=60})
-	new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,6),Parent=right})
-
-	const platformStr = tostring(__lt.cm("UserInputService", "GetPlatform"))
-	const status = new("TextLabel",{Name="Status", Size=UDim2.fromOffset(210,HEADER_H-16), BackgroundTransparency=0, BackgroundColor3=Color3.fromRGB(30,30,30), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(230,230,230), TextXAlignment=Enum.TextXAlignment.Center, Text="FPS: -- | Ping: -- | "..platformStr, Parent=right, ZIndex=61})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=status})
-	const btnPause = new("TextButton",{Name="Pause", Size=UDim2.fromOffset(74,HEADER_H-16), BackgroundColor3=ACCENT, AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="Pause", Font=Enum.Font.Code, TextSize=16, Parent=right, ZIndex=61})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnPause})
-	const btnMin = new("TextButton",{Name="Min", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(45,45,45), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="–", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
-	NAmanage.SetIcon(btnMin, "minus")
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnMin})
-	const btnClose = new("TextButton",{Name="Close", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(140,55,55), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="×", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
-	NAmanage.SetIcon(btnClose, "x")
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnClose})
-
-	NAgui.draggerV2(window, hdr)
-
-	const tabbar = new("ScrollingFrame",{Name="Tabs", Size=UDim2.new(1,0,0,TAB_H), Position=UDim2.new(0,0,0,HEADER_H), BackgroundColor3=Color3.fromRGB(28,28,28), BorderSizePixel=0, Parent=window, ScrollingDirection=Enum.ScrollingDirection.X, ScrollBarThickness=IsOnMobile and 10 or 6, Active=true, CanvasSize=UDim2.new(), ZIndex=30})
-	const tabsHolder = new("Frame",{Name="Holder", BackgroundTransparency=1, Size=UDim2.new(0,0,1,0), Parent=tabbar, ZIndex=31})
-	const uilist = new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6),HorizontalAlignment=Enum.HorizontalAlignment.Left,VerticalAlignment=Enum.VerticalAlignment.Center,Parent=tabsHolder})
-
-	const content = new("Frame",{Name="Content", Size=UDim2.new(1,0,1,-(HEADER_H+TAB_H)), Position=UDim2.new(0,0,0,HEADER_H+TAB_H), BackgroundTransparency=1, BorderSizePixel=0, Parent=window, ZIndex=20})
-	const cardsScroll = new("ScrollingFrame",{Name="CardsScroll", Active=true, ScrollingDirection=Enum.ScrollingDirection.Y, ScrollBarThickness=IsOnMobile and 10 or 6, BackgroundTransparency=1, BorderSizePixel=0, Size=UDim2.fromScale(1,1), Parent=content, ZIndex=21})
-	new("UIPadding",{PaddingLeft=UDim.new(0,12),PaddingTop=UDim.new(0,12),Parent=cardsScroll})
-	const cardsHolder = new("Frame",{Name="CardsHolder", BackgroundTransparency=1, Size=UDim2.new(1,-24,0,0), Position=UDim2.new(0,12,0,12), Parent=cardsScroll, AutomaticSize=Enum.AutomaticSize.Y, ZIndex=22})
-	const grid = new("UIGridLayout",{Parent=cardsHolder, CellPadding=UDim2.new(0,10,0,10), StartCorner=Enum.StartCorner.TopLeft, SortOrder=Enum.SortOrder.LayoutOrder})
-	grid.CellSize = IsOnMobile and UDim2.new(1,-10,0,86) or UDim2.new(0.5,-10,0,86)
-	cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
-
-	const logsHolder = new("Frame",{Name="LogsHolder", BackgroundTransparency=1, Visible=false, Size=UDim2.fromScale(1,1), Parent=content, ZIndex=21})
-	const panel = new("Frame",{Name="LogPanel", BackgroundColor3=PANEL_BG, BorderSizePixel=0, Parent=logsHolder, Size=UDim2.new(1,-24,1,-24), Position=UDim2.new(0,12,0,12), ZIndex=22})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=panel})
-	new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(40,40,40),Parent=panel})
-	const counts = new("TextLabel",{Name="Counts", BackgroundTransparency=1, Position=UDim2.new(0,10,0,8), Size=UDim2.new(1,-20,0,18), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(200,200,200), TextXAlignment=Enum.TextXAlignment.Left, Text="Info:0  Warn:0  Error:0", Parent=panel, ZIndex=23})
-	const logScroll = new("ScrollingFrame",{Name="Scroll", Active=true, ScrollBarThickness=IsOnMobile and 10 or 6, ScrollingDirection=Enum.ScrollingDirection.Y, BackgroundTransparency=1, BorderSizePixel=0, Size=UDim2.new(1,-20,1,-40), Position=UDim2.new(0,10,0,30), Parent=panel, ZIndex=23})
-	const logText = new("TextLabel",{Name="Text", BackgroundTransparency=1, Size=UDim2.new(1,-4,0,0), Position=UDim2.new(0,2,0,0), Font=Enum.Font.Code, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top, TextWrapped=false, TextScaled=false, TextSize=14, TextColor3=Color3.fromRGB(230,230,230), Text="", Parent=logScroll, AutomaticSize=Enum.AutomaticSize.Y, ZIndex=23})
-	new("UITextSizeConstraint",{Parent=logText, MaxTextSize=18, MinTextSize=12})
-
-	const tabsList = {"Overview","Movement","Humanoid","Camera","World","Network","Memory","Anim","Tools","Inputs","Physics","Perf","Logs"}
-	const tabBtns = {}
-	for _, name in tabsList do
-		const b = new("TextButton",{Name=name, Size=UDim2.fromOffset(126, TAB_H-10), BackgroundColor3=(name==activeTab) and ACCENT or Color3.fromRGB(45,45,45), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text=name, Font=Enum.Font.Code, TextSize=14, Parent=tabsHolder, ZIndex=32})
-		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=b})
-		tabBtns[name] = b
-	end
-
-	debugDock = new("ScreenGui",{Name="CharDebugDock",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1100})
-	pcall(function() NAgui.NaProtectUI(debugDock) end)
-	const dock = new("Frame",{Name="Dock", Size=UDim2.fromOffset(IsOnMobile and 76 or 64,IsOnMobile and 76 or 64), AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,16,1,-16), BackgroundColor3=ACCENT, Visible=false, Parent=debugDock, ZIndex=100})
-	new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=dock})
-	const dockLabel = new("TextButton",{Name="Btn", BackgroundTransparency=1, Size=UDim2.fromScale(1,1), Text="CD", Font=Enum.Font.Code, TextSize=20, TextColor3=Color3.new(1,1,1), Parent=dock, ZIndex=101})
-
-	NAgui.draggerV2(dock, dockLabel)
-
-	local cards, values = {}, {}
-
-	const function makeCard(parent, key, height)
-		const f = new("Frame",{Name=key, Size=UDim2.fromOffset(400,height or 86), BackgroundColor3=PANEL_BG, BorderSizePixel=0, Parent=parent, ZIndex=22})
-		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=f})
-		new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(40,40,40),Parent=f})
-		new("TextLabel",{Name="Key", BackgroundTransparency=1, Position=UDim2.new(0,10,0,8), Size=UDim2.new(1,-20,0,16), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(180,180,180), TextXAlignment=Enum.TextXAlignment.Left, Text=key, Parent=f, ZIndex=23})
-		const val = new("TextLabel",{Name="Val", BackgroundTransparency=1, Position=UDim2.new(0,10,0,28), Size=UDim2.new(1,-20,1,-36), Font=Enum.Font.Code, TextSize=16, TextColor3=Color3.new(1,1,1), TextXAlignment=Enum.TextXAlignment.Left, TextWrapped=true, Text="", Parent=f, ZIndex=23})
-		return f, val
-	end
-	const function clearCards() for _,v in cards do v:Destroy() end cards, values = {}, {} end
-	const function addCard(key, h)
-		local card, val = makeCard(cardsHolder, key, h)
-		cards[key] = card
-		values[key] = val
-		card.BackgroundTransparency = 0.35
-		__lt.cm("TweenService", "Create", card, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.15}):Play()
-	end
-
-	NAlib.connect(CONN_KEY, grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
-	end))
-	NAlib.connect(CONN_KEY, uilist:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		const w2 = uilist.AbsoluteContentSize.X + 12
-		tabsHolder.Size = UDim2.fromOffset(w2, TAB_H)
-		tabbar.CanvasSize = UDim2.fromOffset(w2 + 12, TAB_H)
-	end))
-	NAlib.connect(CONN_KEY, tabbar.InputChanged:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseWheel then
-			const x = math.clamp(tabbar.CanvasPosition.X - i.Position.Z*32, 0, math.max(0, tabbar.CanvasSize.X.Offset - tabbar.AbsoluteSize.X))
-			tabbar.CanvasPosition = Vector2.new(x, 0)
-		end
-	end))
-
-	const function setVal(key, text) const lbl=values[key] if lbl then lbl.Text=text end end
-	const function getTool() const c=char() return c and c:FindFirstChildOfClass("Tool") or nil end
-	const function statsNetKbps() local i,o; local okI,vI=pcall(function() return Services.Stats.DataReceiveKbps end); if okI then i=vI end local okO,vO=pcall(function() return Services.Stats.DataSendKbps end); if okO then o=vO end return i,o end
-
-	const function setTab(name)
-		activeTab = name
-		for n,b in tabBtns do __lt.cm("TweenService", "Create", b, TweenInfo.new(0.15), {BackgroundColor3 = (n==name) and ACCENT or Color3.fromRGB(45,45,45)}):Play() end
-		const showLogs = (name == "Logs")
-		cardsScroll.Visible = not showLogs
-		logsHolder.Visible = showLogs
-		if not showLogs then
-			clearCards()
-			if name=="Overview" then
-				addCard("CharacterStatus")
-				addCard("Platform")
-				addCard("Username")
-				addCard("UserId")
-				addCard("Position")
-				addCard("Velocity")
-				addCard("Speed")
-				addCard("AngularVel")
-				addCard("Health")
-				addCard("State")
-				addCard("MoveDirection")
-				addCard("FloorMaterial")
-				addCard("Tool")
-				addCard("FOV")
-			elseif name=="Movement" then
-				addCard("WalkSpeed")
-				addCard("JumpPower")
-				addCard("JumpHeight")
-				addCard("HipHeight")
-				addCard("AutoRotate")
-				addCard("AssemblyMass")
-				addCard("PlatformStand")
-				addCard("Sit")
-				addCard("Airborne")
-			elseif name=="Humanoid" then
-				addCard("RigType")
-				addCard("MaxHealth")
-				addCard("HealthDisplayType")
-				addCard("StatesEnabled",110)
-				addCard("SeatPart")
-				addCard("MoveTo")
-			elseif name=="Camera" then
-				addCard("CameraType")
-				addCard("Subject")
-				addCard("SubjectDistance")
-				addCard("CameraCFrame",110)
-				addCard("FOV")
-			elseif name=="World" then
-				addCard("Gravity")
-				addCard("ClockTime")
-				addCard("Brightness")
-				addCard("EnvSpecular")
-				addCard("CurrentZone")
-			elseif name=="Network" then
-				addCard("Ping")
-				addCard("DataInKbps")
-				addCard("DataOutKbps")
-			elseif name=="Memory" then
-				addCard("TotalMB")
-				addCard("LuaHeapMB")
-				addCard("InstancesMB")
-				addCard("GraphicsTextureMB")
-				addCard("PhysicsMB")
-				addCard("TerrainMB")
-				addCard("PathfindingMB")
-			elseif name=="Anim" then
-				addCard("PlayingTracks",130)
-			elseif name=="Tools" then
-				addCard("EquippedTool")
-				addCard("BackpackItems",130)
-			elseif name=="Inputs" then
-				addCard("KeysDown",130)
-				addCard("LastInput")
-			elseif name=="Physics" then
-				addCard("GroundDist")
-				addCard("GroundNormal")
-				addCard("SlopeAngle")
-				addCard("UnderPart")
-				addCard("HumanoidRootCFrame",110)
-				addCard("PivotOffset")
-			elseif name=="Perf" then
-				addCard("HeartbeatDt")
-				addCard("ServerTime")
-				addCard("TouchingParts")
-			end
-			cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
-		else
-			counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
-			logText.Text = (#logs>0) and Concat(logs,"\n") or ""
-			const h2 = logText.TextBounds.Y
-			logScroll.CanvasSize = UDim2.fromOffset(0, h2)
-			logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
-		end
-	end
-
-	for _,b in tabBtns do
-		NAlib.connect(CONN_KEY, MouseButtonFix(b, function() setTab(b.Name) end))
-		NAlib.connect(CONN_KEY, b.MouseEnter:Connect(function() __lt.cm("TweenService", "Create", b, TweenInfo.new(0.12), {TextTransparency = 0.05}):Play() end))
-		NAlib.connect(CONN_KEY, b.MouseLeave:Connect(function() __lt.cm("TweenService", "Create", b, TweenInfo.new(0.12), {TextTransparency = 0}):Play() end))
-	end
-
-	local pressed, lastInput = {}, "-"
-	NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input,gp)
-		if gp then return end
-		if input.UserInputType == Enum.UserInputType.Keyboard then
-			pressed[input.KeyCode.Name] = true
-			lastInput = input.KeyCode.Name
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then lastInput = "Mouse1"
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then lastInput = "Mouse2"
-		elseif input.UserInputType == Enum.UserInputType.MouseWheel then lastInput = "Wheel" end
-	end))
-	NAlib.connect(CONN_KEY, Services.UserInputService.InputEnded:Connect(function(input,gp)
-		if gp then return end
-		if input.UserInputType == Enum.UserInputType.Keyboard then pressed[input.KeyCode.Name] = nil end
-	end))
-	NAlib.connect(CONN_KEY, Services.LogService.MessageOut:Connect(function(m,t)
-		pushLog(m,t)
-		if activeTab=="Logs" then
-			counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
-			logText.Text = (#logs>0) and Concat(logs,"\n") or ""
-			const h2 = logText.TextBounds.Y
-			logScroll.CanvasSize = UDim2.fromOffset(0, h2)
-			logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
-		end
-	end))
-
-	const function updateOverview(h, r)
-		const c = char()
-		if not c then
-			setVal("CharacterStatus","No character")
-		else
-			const rr = root(c)
-			const hh = hum()
-			setVal("CharacterStatus",Format("Char OK | Humanoid:%s | Root:%s", hh and "Yes" or "No", rr and "Yes" or "No"))
-		end
-		setVal("Platform",platformStr.." | Mobile:"..tostring(IsOnMobile).." | PC:"..tostring(IsOnPC))
-		setVal("Username", LocalPlayer and LocalPlayer.Name or "N/A")
-		setVal("UserId", LocalPlayer and tostring(LocalPlayer.UserId) or "N/A")
-		if r then
-			const p = r.Position
-			setVal("Position", Format("X: %.2f  Y: %.2f  Z: %.2f", p.X, p.Y, p.Z))
-			const v = velOf(r)
-			setVal("Velocity", Format("X: %.2f  Y: %.2f  Z: %.2f", v.X, v.Y, v.Z))
-			setVal("Speed", Format("%.2f", v.Magnitude))
-			const av = angVelOf(r)
-			setVal("AngularVel", Format("X: %.2f  Y: %.2f  Z: %.2f", av.X, av.Y, av.Z))
-		end
-		if h then
-			setVal("Health", Format("%.1f / %.1f", h.Health, h.MaxHealth))
-			setVal("State", tostring(h:GetState()))
-			const md = h.MoveDirection
-			setVal("MoveDirection", Format("X: %.2f  Y: %.2f  Z: %.2f", md.X, md.Y, md.Z))
-			setVal("FloorMaterial", tostring(h.FloorMaterial))
-		end
-		const t = getTool()
-		setVal("Tool", t and t.Name or "None")
-		const cc = Services.Workspace.CurrentCamera
-		if cc then setVal("FOV", Format("%.1f", cc.FieldOfView)) end
-	end
-	const function updateMovement(h, r)
-		if h then
-			setVal("WalkSpeed", Format("%.2f", h.WalkSpeed))
-			setVal("JumpPower", Format("%.2f", h.JumpPower))
-			local okJH, jh = pcall(function() return h.JumpHeight end)
-			setVal("JumpHeight", okJH and Format("%.2f", jh) or "N/A")
-			setVal("HipHeight", Format("%.2f", h.HipHeight))
-			setVal("AutoRotate", tostring(h.AutoRotate))
-			setVal("PlatformStand", tostring(h.PlatformStand))
-			setVal("Sit", tostring(h.Sit))
-			const st = h:GetState()
-			const airborne = st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping
-			setVal("Airborne", tostring(airborne))
-		end
-		if r then setVal("AssemblyMass", Format("%.2f", r.AssemblyMass)) end
-	end
-	const function updateHumanoid(h)
-		if not h then return end
-		setVal("RigType", tostring(h.RigType))
-		setVal("MaxHealth", Format("%.1f", h.MaxHealth))
-		setVal("HealthDisplayType", tostring(h.HealthDisplayType))
-		const states = {"Running","RunningNoPhysics","Jumping","Freefall","Landed","Seated","Climbing","Swimming","FallingDown","Ragdoll","GettingUp","Flying"}
-		const list = {}
-		for _,s in states do local ok,val=pcall(function() return h:GetStateEnabled(Enum.HumanoidStateType[s]) end) Insert(list, Format("%s:%s", s, ok and tostring(val) or "N/A")) end
-		setVal("StatesEnabled", Concat(list,"  "))
-		const seat = h.SeatPart
-		setVal("SeatPart", seat and seat.Name or "None")
-		const mpos = h.WalkToPoint
-		setVal("MoveTo", Format("X: %.1f  Y: %.1f  Z: %.1f", mpos.X, mpos.Y, mpos.Z))
-	end
-	const function updateCamera(_, r)
-		const cc = Services.Workspace.CurrentCamera
-		if not cc then return end
-		setVal("CameraType", tostring(cc.CameraType))
-		const subj = cc.CameraSubject
-		setVal("Subject", subj and subj.Name or "None")
-		if r then setVal("SubjectDistance", Format("%.2f", (cc.CFrame.Position - r.Position).Magnitude)) else setVal("SubjectDistance", "N/A") end
-		const cf = cc.CFrame
-		local rx,ry,rz = cf:ToOrientation()
-		setVal("CameraCFrame", Format("P(%.1f,%.1f,%.1f)  R(%.2f,%.2f,%.2f)", cf.X, cf.Y, cf.Z, rx, ry, rz))
-		setVal("FOV", Format("%.1f", cc.FieldOfView))
-	end
-	const function updateWorld()
-		setVal("Gravity", Format("%.1f", Services.Workspace.Gravity))
-		setVal("ClockTime", Format("%.2f", Services.Lighting.ClockTime))
-		setVal("Brightness", Format("%.2f", Services.Lighting.Brightness))
-		local okE, _na_env = pcall(function() return Services.Lighting.EnvironmentSpecularScale end)
-		setVal("EnvSpecular", okE and Format("%.2f", _na_env) or "N/A")
-		setVal("CurrentZone", "N/A")
-	end
-	const function updateNetwork()
-		const ping = getPingMs()
-		setVal("Ping", ping and Format("%.0f ms", ping) or "N/A")
-		local inK, outK = statsNetKbps()
-		setVal("DataInKbps", inK and Format("%.1f", inK) or "N/A")
-		setVal("DataOutKbps", outK and Format("%.1f", outK) or "N/A")
-	end
-	const function updateMemory()
-		const m = getMem()
-		setVal("TotalMB", m.Total and Format("%.1f", m.Total) or "N/A")
-		setVal("LuaHeapMB", m.LuaHeap and Format("%.1f", m.LuaHeap) or "N/A")
-		setVal("InstancesMB", m.Instances and Format("%.1f", m.Instances) or "N/A")
-		setVal("GraphicsTextureMB", m.GraphicsTexture and Format("%.1f", m.GraphicsTexture) or "N/A")
-		setVal("PhysicsMB", m.Physics and Format("%.1f", m.Physics) or "N/A")
-		setVal("TerrainMB", m.Terrain and Format("%.1f", m.Terrain) or "N/A")
-		setVal("PathfindingMB", m.Pathfinding and Format("%.1f", m.Pathfinding) or "N/A")
-	end
-	const function updateAnim(h)
-		if not h then setVal("PlayingTracks","None"); return end
-		const animator = h:FindFirstChildOfClass("Animator")
-		if not animator then setVal("PlayingTracks","None"); return end
-		const tracks = animator:GetPlayingAnimationTracks()
-		if #tracks == 0 then setVal("PlayingTracks","None"); return end
-		const lines = {}
-		for _,t in tracks do
-			const name = (t.Animation and t.Animation.Name) or t.Name or "Track"
-			Insert(lines, Format("%s  w=%.2f  s=%.2f", name, t.WeightCurrent or 0, t.Speed or 1))
-		end
-		setVal("PlayingTracks", Concat(lines,"  "))
-	end
-	const function updateTools()
-		const t = getTool()
-		setVal("EquippedTool", t and t.Name or "None")
-		local items, count = {}, 0
-		if LocalPlayer.Backpack then
-			for _,i in LocalPlayer.Backpack:GetChildren() do
-				if i:IsA("Tool") then count += 1; Insert(items, i.Name) end
-			end
-		end
-		setVal("BackpackItems", count > 0 and Concat(items, ", ") or "None")
-	end
-	const function updateInputs()
-		const keys = {} for k,_ in pressed do Insert(keys,k) end table.sort(keys)
-		setVal("KeysDown", (#keys>0) and Concat(keys,", ") or "None")
-		setVal("LastInput", lastInput or "-")
-	end
-	const function updatePhysics(_, r)
-		if not r then
-			setVal("GroundDist","N/A"); setVal("GroundNormal","N/A"); setVal("SlopeAngle","N/A"); setVal("UnderPart","N/A"); setVal("HumanoidRootCFrame","N/A"); setVal("PivotOffset","N/A")
+			debugUI:Destroy()
+			debugUI = nil
+			NAlib.disconnect(CONN_KEY)
+			__lt.cm("RunService", "UnbindFromRenderStep", RENDER_BIND)
 			return
 		end
-		const res = raycastDown(r.Position, 1000)
-		if res then
-			const d = (r.Position - res.Position).Magnitude
-			setVal("GroundDist", Format("%.2f", d))
-			setVal("GroundNormal", Format("X: %.2f Y: %.2f Z: %.2f", res.Normal.X, res.Normal.Y, res.Normal.Z))
-			const slope = math.deg(math.acos(math.clamp(res.Normal:Dot(Vector3.new(0,1,0)), -1, 1)))
-			setVal("SlopeAngle", Format("%.2f°", slope))
-			setVal("UnderPart", res.Instance and (res.Instance.Name.." ["..tostring(res.Material).."]") or "None")
-		else
-			setVal("GroundDist","--"); setVal("GroundNormal","--"); setVal("SlopeAngle","--"); setVal("UnderPart","--")
+
+		const function velOf(r)
+			if not r then return Vector3.zero end
+			local v = NAlib.isProperty(r,"AssemblyLinearVelocity") or Vector3.zero
+			if v.Magnitude == 0 and NAlib.isProperty(r,"Velocity") then v = r.Velocity end
+			return v
 		end
-		const cf = r.CFrame
-		local rx,ry,rz = cf:ToOrientation()
-		setVal("HumanoidRootCFrame", Format("P(%.1f,%.1f,%.1f)  R(%.2f,%.2f,%.2f)", cf.X, cf.Y, cf.Z, rx, ry, rz))
-		const pv = char() and char():GetPivot() or CFrame.identity
-		const d2 = cf.Position - pv.Position
-		setVal("PivotOffset", Format("Δ(%.2f, %.2f, %.2f)", d2.X, d2.Y, d2.Z))
-	end
-	const function updatePerf()
-		setVal("HeartbeatDt", Format("%.4f s", lastDt))
-		setVal("ServerTime", tostring(os.time()))
-		const r = root(); local n=0 if r then for _,p in r:GetTouchingParts() do n+=1 end end
-		setVal("TouchingParts", tostring(n))
-	end
-	const function updateLogs()
-		counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
-		logText.Text = (#logs>0) and Concat(logs,"\n") or ""
-		const h2 = logText.TextBounds.Y
-		logScroll.CanvasSize = UDim2.fromOffset(0, h2)
-		logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
-	end
-
-	const function safeFPS(dt)
-		if not dt or dt ~= dt or dt <= 0 or dt > 1 then return end
-		const inst = 1/dt
-		if inst ~= inst or inst == math.huge then return end
-		if fpsAlpha == 0 then fps = inst; fpsAlpha = 1 else fps = fps*0.9 + inst*0.1 end
-	end
-
-	const function refresh()
-		if paused then return end
-		const h = hum()
-		const r = root()
-		if activeTab=="Overview" then updateOverview(h,r)
-		elseif activeTab=="Movement" then updateMovement(h,r)
-		elseif activeTab=="Humanoid" then updateHumanoid(h)
-		elseif activeTab=="Camera" then updateCamera(h,r)
-		elseif activeTab=="World" then updateWorld()
-		elseif activeTab=="Network" then updateNetwork()
-		elseif activeTab=="Memory" then updateMemory()
-		elseif activeTab=="Anim" then updateAnim(h)
-		elseif activeTab=="Tools" then updateTools()
-		elseif activeTab=="Inputs" then updateInputs()
-		elseif activeTab=="Physics" then updatePhysics(h,r)
-		elseif activeTab=="Perf" then updatePerf()
-		elseif activeTab=="Logs" then updateLogs()
+		const function angVelOf(r)
+			if not r then return Vector3.zero end
+			local v = NAlib.isProperty(r,"AssemblyAngularVelocity") or Vector3.zero
+			if NAlib.isProperty(r,"RotVelocity") then v = r.RotVelocity end
+			return v
 		end
-		const p = getPingMs()
-		const f = (fps ~= fps or fps == math.huge or fps <= 0) and "--" or tostring(math.clamp(math.floor(fps + 0.5), 1, 999))
-		const charOk = char() and "OK" or "None"
-		status.Text = Format("FPS: %s | Ping: %s | Char:%s", f, p and Format("%d ms", p) or "--", charOk)
-	end
-
-	NAlib.connect(CONN_KEY, MouseButtonFix(btnPause, function()
-		paused = not paused
-		isMinimized = false
-		btnPause.Text = paused and "Resume" or "Pause"
-		__lt.cm("TweenService", "Create", btnPause, TweenInfo.new(0.12), {BackgroundColor3 = paused and Color3.fromRGB(120,120,120) or ACCENT}):Play()
-	end))
-
-	NAlib.connect(CONN_KEY, MouseButtonFix(btnMin, function()
-		if window.Visible then
-			isMinimized = true
-			const out = __lt.cm("TweenService", "Create", window, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96), BackgroundTransparency = 0.4})
-			out.Completed:Connect(function()
-				window.Visible=false
-				dock.Visible=true
-				__lt.cm("TweenService", "Create", dock, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(IsOnMobile and 80 or 70,IsOnMobile and 80 or 70)}):Play()
+		const function char() return LocalPlayer.Character end
+		const function hum() const c=char() return c and getHum() or nil end
+		const function root(c)
+			c = c or char()
+			return c and (c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Torso") or c:FindFirstChild("UpperTorso")) or nil
+		end
+		const function raycastDown(origin, dist)
+			const params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			const c = char()
+			params.FilterDescendantsInstances = c and {c} or {}
+			return Services.Workspace:Raycast(origin, Vector3.new(0,-math.abs(dist or 1000),0), params)
+		end
+		const function getPingMs()
+			local ok,ms = pcall(function()
+				if NAmanage.GetDataPingMs then
+					return NAmanage.GetDataPingMs()
+				end
+				return nil
 			end)
-			out:Play()
+			if ok then return ms end
+			return nil
 		end
-	end))
+		const function getMem()
+			local ok,total = pcall(function() return __lt.cm("Stats", "GetTotalMemoryUsageMb") end)
+			const tags = {"Internal","Instances","Signals","Physics","GraphicsTexture","LuaHeap","HttpCache","Animation","Pathfinding","Sounds","Terrain","Navigation"}
+			const map = {}
+			if ok then map.Total = total end
+			for _,t in tags do
+				local ok2,val = pcall(function() return __lt.cm("Stats", "GetMemoryUsageMbForTag", t) end)
+				if ok2 then map[t] = val end
+			end
+			return map
+		end
+		const function pushLog(msg, t)
+			const tag = tostring(t)
+			if tag:find("Error") then errCount += 1 elseif tag:find("Warning") then warnCount += 1 else infoCount += 1 end
+			Insert(logs, os.date("%X").." | "..tag.." | "..msg)
+			if #logs > MAX_LOGS then table.remove(logs,1) end
+		end
 
-	NAlib.connect(CONN_KEY, MouseButtonFix(dockLabel, function()
-		if not window.Visible then
+		const function NewI(c) return InstanceNew(c) end
+		const function new(class, props) const inst = NewI(class) for k,v in props do inst[k] = v end return inst end
+
+		debugUI = new("ScreenGui",{Name="CharDebugUI",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1000})
+		pcall(function() NAgui.NaProtectUI(debugUI) end)
+
+		const window = new("Frame",{Name="Window", Size=UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y), Position=UDim2.new(0.5,-UI_SIZE.X/2,0.5,-UI_SIZE.Y/2), BackgroundColor3=BG_COLOR, BorderSizePixel=0, ClipsDescendants=true, Parent=debugUI, ZIndex=10})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=window})
+		new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(35,35,35),Parent=window})
+
+		const hdr = new("Frame",{Name="Header", Size=UDim2.new(1,0,0,HEADER_H), BackgroundColor3=BG_COLOR, BorderSizePixel=0, Parent=window, ZIndex=50})
+		const hdrStroke = new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(45,45,45),Parent=hdr})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=hdr})
+
+		const title = new("TextLabel",{Name="Title", Size=UDim2.new(0.5,-12,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, Font=Enum.Font.Code, TextSize=18, TextColor3=Color3.new(1,1,1), TextXAlignment=Enum.TextXAlignment.Left, Text="Character Debug", Parent=hdr, ZIndex=60})
+
+		const right = new("Frame",{Name="Right", AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,-8,0,6), Size=UDim2.new(0,0,1,-12), BackgroundTransparency=1, AutomaticSize=Enum.AutomaticSize.X, Parent=hdr, ZIndex=60})
+		new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,6),Parent=right})
+
+		const platformStr = tostring(__lt.cm("UserInputService", "GetPlatform"))
+		const status = new("TextLabel",{Name="Status", Size=UDim2.fromOffset(210,HEADER_H-16), BackgroundTransparency=0, BackgroundColor3=Color3.fromRGB(30,30,30), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(230,230,230), TextXAlignment=Enum.TextXAlignment.Center, Text="FPS: -- | Ping: -- | "..platformStr, Parent=right, ZIndex=61})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=status})
+		const btnPause = new("TextButton",{Name="Pause", Size=UDim2.fromOffset(74,HEADER_H-16), BackgroundColor3=ACCENT, AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="Pause", Font=Enum.Font.Code, TextSize=16, Parent=right, ZIndex=61})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnPause})
+		const btnMin = new("TextButton",{Name="Min", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(45,45,45), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="–", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
+		NAmanage.SetIcon(btnMin, "minus")
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnMin})
+		const btnClose = new("TextButton",{Name="Close", Size=UDim2.fromOffset(44,HEADER_H-16), BackgroundColor3=Color3.fromRGB(140,55,55), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text="×", Font=Enum.Font.Code, TextSize=20, Parent=right, ZIndex=61})
+		NAmanage.SetIcon(btnClose, "x")
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=btnClose})
+
+		NAgui.draggerV2(window, hdr)
+
+		const tabbar = new("ScrollingFrame",{Name="Tabs", Size=UDim2.new(1,0,0,TAB_H), Position=UDim2.new(0,0,0,HEADER_H), BackgroundColor3=Color3.fromRGB(28,28,28), BorderSizePixel=0, Parent=window, ScrollingDirection=Enum.ScrollingDirection.X, ScrollBarThickness=IsOnMobile and 10 or 6, Active=true, CanvasSize=UDim2.new(), ZIndex=30})
+		const tabsHolder = new("Frame",{Name="Holder", BackgroundTransparency=1, Size=UDim2.new(0,0,1,0), Parent=tabbar, ZIndex=31})
+		const uilist = new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6),HorizontalAlignment=Enum.HorizontalAlignment.Left,VerticalAlignment=Enum.VerticalAlignment.Center,Parent=tabsHolder})
+
+		const content = new("Frame",{Name="Content", Size=UDim2.new(1,0,1,-(HEADER_H+TAB_H)), Position=UDim2.new(0,0,0,HEADER_H+TAB_H), BackgroundTransparency=1, BorderSizePixel=0, Parent=window, ZIndex=20})
+		const cardsScroll = new("ScrollingFrame",{Name="CardsScroll", Active=true, ScrollingDirection=Enum.ScrollingDirection.Y, ScrollBarThickness=IsOnMobile and 10 or 6, BackgroundTransparency=1, BorderSizePixel=0, Size=UDim2.fromScale(1,1), Parent=content, ZIndex=21})
+		new("UIPadding",{PaddingLeft=UDim.new(0,12),PaddingTop=UDim.new(0,12),Parent=cardsScroll})
+		const cardsHolder = new("Frame",{Name="CardsHolder", BackgroundTransparency=1, Size=UDim2.new(1,-24,0,0), Position=UDim2.new(0,12,0,12), Parent=cardsScroll, AutomaticSize=Enum.AutomaticSize.Y, ZIndex=22})
+		const grid = new("UIGridLayout",{Parent=cardsHolder, CellPadding=UDim2.new(0,10,0,10), StartCorner=Enum.StartCorner.TopLeft, SortOrder=Enum.SortOrder.LayoutOrder})
+		grid.CellSize = IsOnMobile and UDim2.new(1,-10,0,86) or UDim2.new(0.5,-10,0,86)
+		cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
+
+		const logsHolder = new("Frame",{Name="LogsHolder", BackgroundTransparency=1, Visible=false, Size=UDim2.fromScale(1,1), Parent=content, ZIndex=21})
+		const panel = new("Frame",{Name="LogPanel", BackgroundColor3=PANEL_BG, BorderSizePixel=0, Parent=logsHolder, Size=UDim2.new(1,-24,1,-24), Position=UDim2.new(0,12,0,12), ZIndex=22})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=panel})
+		new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(40,40,40),Parent=panel})
+		const counts = new("TextLabel",{Name="Counts", BackgroundTransparency=1, Position=UDim2.new(0,10,0,8), Size=UDim2.new(1,-20,0,18), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(200,200,200), TextXAlignment=Enum.TextXAlignment.Left, Text="Info:0  Warn:0  Error:0", Parent=panel, ZIndex=23})
+		const logScroll = new("ScrollingFrame",{Name="Scroll", Active=true, ScrollBarThickness=IsOnMobile and 10 or 6, ScrollingDirection=Enum.ScrollingDirection.Y, BackgroundTransparency=1, BorderSizePixel=0, Size=UDim2.new(1,-20,1,-40), Position=UDim2.new(0,10,0,30), Parent=panel, ZIndex=23})
+		const logText = new("TextLabel",{Name="Text", BackgroundTransparency=1, Size=UDim2.new(1,-4,0,0), Position=UDim2.new(0,2,0,0), Font=Enum.Font.Code, TextXAlignment=Enum.TextXAlignment.Left, TextYAlignment=Enum.TextYAlignment.Top, TextWrapped=false, TextScaled=false, TextSize=14, TextColor3=Color3.fromRGB(230,230,230), Text="", Parent=logScroll, AutomaticSize=Enum.AutomaticSize.Y, ZIndex=23})
+		new("UITextSizeConstraint",{Parent=logText, MaxTextSize=18, MinTextSize=12})
+
+		const tabsList = {"Overview","Movement","Humanoid","Camera","World","Network","Memory","Anim","Tools","Inputs","Physics","Perf","Logs"}
+		const tabBtns = {}
+		for _, name in tabsList do
+			const b = new("TextButton",{Name=name, Size=UDim2.fromOffset(126, TAB_H-10), BackgroundColor3=(name==activeTab) and ACCENT or Color3.fromRGB(45,45,45), AutoButtonColor=true, TextColor3=Color3.new(1,1,1), Text=name, Font=Enum.Font.Code, TextSize=14, Parent=tabsHolder, ZIndex=32})
+			new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=b})
+			tabBtns[name] = b
+		end
+
+		debugDock = new("ScreenGui",{Name="CharDebugDock",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1100})
+		pcall(function() NAgui.NaProtectUI(debugDock) end)
+		const dock = new("Frame",{Name="Dock", Size=UDim2.fromOffset(IsOnMobile and 76 or 64,IsOnMobile and 76 or 64), AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,16,1,-16), BackgroundColor3=ACCENT, Visible=false, Parent=debugDock, ZIndex=100})
+		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=dock})
+		const dockLabel = new("TextButton",{Name="Btn", BackgroundTransparency=1, Size=UDim2.fromScale(1,1), Text="CD", Font=Enum.Font.Code, TextSize=20, TextColor3=Color3.new(1,1,1), Parent=dock, ZIndex=101})
+
+		NAgui.draggerV2(dock, dockLabel)
+
+		local cards, values = {}, {}
+
+		const function makeCard(parent, key, height)
+			const f = new("Frame",{Name=key, Size=UDim2.fromOffset(400,height or 86), BackgroundColor3=PANEL_BG, BorderSizePixel=0, Parent=parent, ZIndex=22})
+			new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=f})
+			new("UIStroke",{Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=Color3.fromRGB(40,40,40),Parent=f})
+			new("TextLabel",{Name="Key", BackgroundTransparency=1, Position=UDim2.new(0,10,0,8), Size=UDim2.new(1,-20,0,16), Font=Enum.Font.Code, TextSize=14, TextColor3=Color3.fromRGB(180,180,180), TextXAlignment=Enum.TextXAlignment.Left, Text=key, Parent=f, ZIndex=23})
+			const val = new("TextLabel",{Name="Val", BackgroundTransparency=1, Position=UDim2.new(0,10,0,28), Size=UDim2.new(1,-20,1,-36), Font=Enum.Font.Code, TextSize=16, TextColor3=Color3.new(1,1,1), TextXAlignment=Enum.TextXAlignment.Left, TextWrapped=true, Text="", Parent=f, ZIndex=23})
+			return f, val
+		end
+		const function clearCards() for _,v in cards do v:Destroy() end cards, values = {}, {} end
+		const function addCard(key, h)
+			local card, val = makeCard(cardsHolder, key, h)
+			cards[key] = card
+			values[key] = val
+			card.BackgroundTransparency = 0.35
+			__lt.cm("TweenService", "Create", card, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.15}):Play()
+		end
+
+		NAlib.connect(CONN_KEY, grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
+		end))
+		NAlib.connect(CONN_KEY, uilist:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			const w2 = uilist.AbsoluteContentSize.X + 12
+			tabsHolder.Size = UDim2.fromOffset(w2, TAB_H)
+			tabbar.CanvasSize = UDim2.fromOffset(w2 + 12, TAB_H)
+		end))
+		NAlib.connect(CONN_KEY, tabbar.InputChanged:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseWheel then
+				const x = math.clamp(tabbar.CanvasPosition.X - i.Position.Z*32, 0, math.max(0, tabbar.CanvasSize.X.Offset - tabbar.AbsoluteSize.X))
+				tabbar.CanvasPosition = Vector2.new(x, 0)
+			end
+		end))
+
+		const function setVal(key, text) const lbl=values[key] if lbl then lbl.Text=text end end
+		const function getTool() const c=char() return c and c:FindFirstChildOfClass("Tool") or nil end
+		const function statsNetKbps() local i,o; local okI,vI=pcall(function() return Services.Stats.DataReceiveKbps end); if okI then i=vI end local okO,vO=pcall(function() return Services.Stats.DataSendKbps end); if okO then o=vO end return i,o end
+
+		const function setTab(name)
+			activeTab = name
+			for n,b in tabBtns do __lt.cm("TweenService", "Create", b, TweenInfo.new(0.15), {BackgroundColor3 = (n==name) and ACCENT or Color3.fromRGB(45,45,45)}):Play() end
+			const showLogs = (name == "Logs")
+			cardsScroll.Visible = not showLogs
+			logsHolder.Visible = showLogs
+			if not showLogs then
+				clearCards()
+				if name=="Overview" then
+					addCard("CharacterStatus")
+					addCard("Platform")
+					addCard("Username")
+					addCard("UserId")
+					addCard("Position")
+					addCard("Velocity")
+					addCard("Speed")
+					addCard("AngularVel")
+					addCard("Health")
+					addCard("State")
+					addCard("MoveDirection")
+					addCard("FloorMaterial")
+					addCard("Tool")
+					addCard("FOV")
+				elseif name=="Movement" then
+					addCard("WalkSpeed")
+					addCard("JumpPower")
+					addCard("JumpHeight")
+					addCard("HipHeight")
+					addCard("AutoRotate")
+					addCard("AssemblyMass")
+					addCard("PlatformStand")
+					addCard("Sit")
+					addCard("Airborne")
+				elseif name=="Humanoid" then
+					addCard("RigType")
+					addCard("MaxHealth")
+					addCard("HealthDisplayType")
+					addCard("StatesEnabled",110)
+					addCard("SeatPart")
+					addCard("MoveTo")
+				elseif name=="Camera" then
+					addCard("CameraType")
+					addCard("Subject")
+					addCard("SubjectDistance")
+					addCard("CameraCFrame",110)
+					addCard("FOV")
+				elseif name=="World" then
+					addCard("Gravity")
+					addCard("ClockTime")
+					addCard("Brightness")
+					addCard("EnvSpecular")
+					addCard("CurrentZone")
+				elseif name=="Network" then
+					addCard("Ping")
+					addCard("DataInKbps")
+					addCard("DataOutKbps")
+				elseif name=="Memory" then
+					addCard("TotalMB")
+					addCard("LuaHeapMB")
+					addCard("InstancesMB")
+					addCard("GraphicsTextureMB")
+					addCard("PhysicsMB")
+					addCard("TerrainMB")
+					addCard("PathfindingMB")
+				elseif name=="Anim" then
+					addCard("PlayingTracks",130)
+				elseif name=="Tools" then
+					addCard("EquippedTool")
+					addCard("BackpackItems",130)
+				elseif name=="Inputs" then
+					addCard("KeysDown",130)
+					addCard("LastInput")
+				elseif name=="Physics" then
+					addCard("GroundDist")
+					addCard("GroundNormal")
+					addCard("SlopeAngle")
+					addCard("UnderPart")
+					addCard("HumanoidRootCFrame",110)
+					addCard("PivotOffset")
+				elseif name=="Perf" then
+					addCard("HeartbeatDt")
+					addCard("ServerTime")
+					addCard("TouchingParts")
+				end
+				cardsScroll.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 24)
+			else
+				counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
+				logText.Text = (#logs>0) and Concat(logs,"\n") or ""
+				const h2 = logText.TextBounds.Y
+				logScroll.CanvasSize = UDim2.fromOffset(0, h2)
+				logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
+			end
+		end
+
+		for _,b in tabBtns do
+			NAlib.connect(CONN_KEY, MouseButtonFix(b, function() setTab(b.Name) end))
+			NAlib.connect(CONN_KEY, b.MouseEnter:Connect(function() __lt.cm("TweenService", "Create", b, TweenInfo.new(0.12), {TextTransparency = 0.05}):Play() end))
+			NAlib.connect(CONN_KEY, b.MouseLeave:Connect(function() __lt.cm("TweenService", "Create", b, TweenInfo.new(0.12), {TextTransparency = 0}):Play() end))
+		end
+
+		local pressed, lastInput = {}, "-"
+		NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input,gp)
+			if gp then return end
+			if input.UserInputType == Enum.UserInputType.Keyboard then
+				pressed[input.KeyCode.Name] = true
+				lastInput = input.KeyCode.Name
+			elseif input.UserInputType == Enum.UserInputType.MouseButton1 then lastInput = "Mouse1"
+			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then lastInput = "Mouse2"
+			elseif input.UserInputType == Enum.UserInputType.MouseWheel then lastInput = "Wheel" end
+		end))
+		NAlib.connect(CONN_KEY, Services.UserInputService.InputEnded:Connect(function(input,gp)
+			if gp then return end
+			if input.UserInputType == Enum.UserInputType.Keyboard then pressed[input.KeyCode.Name] = nil end
+		end))
+		NAlib.connect(CONN_KEY, Services.LogService.MessageOut:Connect(function(m,t)
+			pushLog(m,t)
+			if activeTab=="Logs" then
+				counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
+				logText.Text = (#logs>0) and Concat(logs,"\n") or ""
+				const h2 = logText.TextBounds.Y
+				logScroll.CanvasSize = UDim2.fromOffset(0, h2)
+				logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
+			end
+		end))
+
+		const function updateOverview(h, r)
+			const c = char()
+			if not c then
+				setVal("CharacterStatus","No character")
+			else
+				const rr = root(c)
+				const hh = hum()
+				setVal("CharacterStatus",Format("Char OK | Humanoid:%s | Root:%s", hh and "Yes" or "No", rr and "Yes" or "No"))
+			end
+			setVal("Platform",platformStr.." | Mobile:"..tostring(IsOnMobile).." | PC:"..tostring(IsOnPC))
+			setVal("Username", LocalPlayer and LocalPlayer.Name or "N/A")
+			setVal("UserId", LocalPlayer and tostring(LocalPlayer.UserId) or "N/A")
+			if r then
+				const p = r.Position
+				setVal("Position", Format("X: %.2f  Y: %.2f  Z: %.2f", p.X, p.Y, p.Z))
+				const v = velOf(r)
+				setVal("Velocity", Format("X: %.2f  Y: %.2f  Z: %.2f", v.X, v.Y, v.Z))
+				setVal("Speed", Format("%.2f", v.Magnitude))
+				const av = angVelOf(r)
+				setVal("AngularVel", Format("X: %.2f  Y: %.2f  Z: %.2f", av.X, av.Y, av.Z))
+			end
+			if h then
+				setVal("Health", Format("%.1f / %.1f", h.Health, h.MaxHealth))
+				setVal("State", tostring(h:GetState()))
+				const md = h.MoveDirection
+				setVal("MoveDirection", Format("X: %.2f  Y: %.2f  Z: %.2f", md.X, md.Y, md.Z))
+				setVal("FloorMaterial", tostring(h.FloorMaterial))
+			end
+			const t = getTool()
+			setVal("Tool", t and t.Name or "None")
+			const cc = Services.Workspace.CurrentCamera
+			if cc then setVal("FOV", Format("%.1f", cc.FieldOfView)) end
+		end
+		const function updateMovement(h, r)
+			if h then
+				setVal("WalkSpeed", Format("%.2f", h.WalkSpeed))
+				setVal("JumpPower", Format("%.2f", h.JumpPower))
+				local okJH, jh = pcall(function() return h.JumpHeight end)
+				setVal("JumpHeight", okJH and Format("%.2f", jh) or "N/A")
+				setVal("HipHeight", Format("%.2f", h.HipHeight))
+				setVal("AutoRotate", tostring(h.AutoRotate))
+				setVal("PlatformStand", tostring(h.PlatformStand))
+				setVal("Sit", tostring(h.Sit))
+				const st = h:GetState()
+				const airborne = st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping
+				setVal("Airborne", tostring(airborne))
+			end
+			if r then setVal("AssemblyMass", Format("%.2f", r.AssemblyMass)) end
+		end
+		const function updateHumanoid(h)
+			if not h then return end
+			setVal("RigType", tostring(h.RigType))
+			setVal("MaxHealth", Format("%.1f", h.MaxHealth))
+			setVal("HealthDisplayType", tostring(h.HealthDisplayType))
+			const states = {"Running","RunningNoPhysics","Jumping","Freefall","Landed","Seated","Climbing","Swimming","FallingDown","Ragdoll","GettingUp","Flying"}
+			const list = {}
+			for _,s in states do local ok,val=pcall(function() return h:GetStateEnabled(Enum.HumanoidStateType[s]) end) Insert(list, Format("%s:%s", s, ok and tostring(val) or "N/A")) end
+			setVal("StatesEnabled", Concat(list,"  "))
+			const seat = h.SeatPart
+			setVal("SeatPart", seat and seat.Name or "None")
+			const mpos = h.WalkToPoint
+			setVal("MoveTo", Format("X: %.1f  Y: %.1f  Z: %.1f", mpos.X, mpos.Y, mpos.Z))
+		end
+		const function updateCamera(_, r)
+			const cc = Services.Workspace.CurrentCamera
+			if not cc then return end
+			setVal("CameraType", tostring(cc.CameraType))
+			const subj = cc.CameraSubject
+			setVal("Subject", subj and subj.Name or "None")
+			if r then setVal("SubjectDistance", Format("%.2f", (cc.CFrame.Position - r.Position).Magnitude)) else setVal("SubjectDistance", "N/A") end
+			const cf = cc.CFrame
+			local rx,ry,rz = cf:ToOrientation()
+			setVal("CameraCFrame", Format("P(%.1f,%.1f,%.1f)  R(%.2f,%.2f,%.2f)", cf.X, cf.Y, cf.Z, rx, ry, rz))
+			setVal("FOV", Format("%.1f", cc.FieldOfView))
+		end
+		const function updateWorld()
+			setVal("Gravity", Format("%.1f", Services.Workspace.Gravity))
+			setVal("ClockTime", Format("%.2f", Services.Lighting.ClockTime))
+			setVal("Brightness", Format("%.2f", Services.Lighting.Brightness))
+			local okE, _na_env = pcall(function() return Services.Lighting.EnvironmentSpecularScale end)
+			setVal("EnvSpecular", okE and Format("%.2f", _na_env) or "N/A")
+			setVal("CurrentZone", "N/A")
+		end
+		const function updateNetwork()
+			const ping = getPingMs()
+			setVal("Ping", ping and Format("%.0f ms", ping) or "N/A")
+			local inK, outK = statsNetKbps()
+			setVal("DataInKbps", inK and Format("%.1f", inK) or "N/A")
+			setVal("DataOutKbps", outK and Format("%.1f", outK) or "N/A")
+		end
+		const function updateMemory()
+			const m = getMem()
+			setVal("TotalMB", m.Total and Format("%.1f", m.Total) or "N/A")
+			setVal("LuaHeapMB", m.LuaHeap and Format("%.1f", m.LuaHeap) or "N/A")
+			setVal("InstancesMB", m.Instances and Format("%.1f", m.Instances) or "N/A")
+			setVal("GraphicsTextureMB", m.GraphicsTexture and Format("%.1f", m.GraphicsTexture) or "N/A")
+			setVal("PhysicsMB", m.Physics and Format("%.1f", m.Physics) or "N/A")
+			setVal("TerrainMB", m.Terrain and Format("%.1f", m.Terrain) or "N/A")
+			setVal("PathfindingMB", m.Pathfinding and Format("%.1f", m.Pathfinding) or "N/A")
+		end
+		const function updateAnim(h)
+			if not h then setVal("PlayingTracks","None"); return end
+			const animator = h:FindFirstChildOfClass("Animator")
+			if not animator then setVal("PlayingTracks","None"); return end
+			const tracks = animator:GetPlayingAnimationTracks()
+			if #tracks == 0 then setVal("PlayingTracks","None"); return end
+			const lines = {}
+			for _,t in tracks do
+				const name = (t.Animation and t.Animation.Name) or t.Name or "Track"
+				Insert(lines, Format("%s  w=%.2f  s=%.2f", name, t.WeightCurrent or 0, t.Speed or 1))
+			end
+			setVal("PlayingTracks", Concat(lines,"  "))
+		end
+		const function updateTools()
+			const t = getTool()
+			setVal("EquippedTool", t and t.Name or "None")
+			local items, count = {}, 0
+			if LocalPlayer.Backpack then
+				for _,i in LocalPlayer.Backpack:GetChildren() do
+					if i:IsA("Tool") then count += 1; Insert(items, i.Name) end
+				end
+			end
+			setVal("BackpackItems", count > 0 and Concat(items, ", ") or "None")
+		end
+		const function updateInputs()
+			const keys = {} for k,_ in pressed do Insert(keys,k) end table.sort(keys)
+			setVal("KeysDown", (#keys>0) and Concat(keys,", ") or "None")
+			setVal("LastInput", lastInput or "-")
+		end
+		const function updatePhysics(_, r)
+			if not r then
+				setVal("GroundDist","N/A"); setVal("GroundNormal","N/A"); setVal("SlopeAngle","N/A"); setVal("UnderPart","N/A"); setVal("HumanoidRootCFrame","N/A"); setVal("PivotOffset","N/A")
+				return
+			end
+			const res = raycastDown(r.Position, 1000)
+			if res then
+				const d = (r.Position - res.Position).Magnitude
+				setVal("GroundDist", Format("%.2f", d))
+				setVal("GroundNormal", Format("X: %.2f Y: %.2f Z: %.2f", res.Normal.X, res.Normal.Y, res.Normal.Z))
+				const slope = math.deg(math.acos(math.clamp(res.Normal:Dot(Vector3.new(0,1,0)), -1, 1)))
+				setVal("SlopeAngle", Format("%.2f°", slope))
+				setVal("UnderPart", res.Instance and (res.Instance.Name.." ["..tostring(res.Material).."]") or "None")
+			else
+				setVal("GroundDist","--"); setVal("GroundNormal","--"); setVal("SlopeAngle","--"); setVal("UnderPart","--")
+			end
+			const cf = r.CFrame
+			local rx,ry,rz = cf:ToOrientation()
+			setVal("HumanoidRootCFrame", Format("P(%.1f,%.1f,%.1f)  R(%.2f,%.2f,%.2f)", cf.X, cf.Y, cf.Z, rx, ry, rz))
+			const pv = char() and char():GetPivot() or CFrame.identity
+			const d2 = cf.Position - pv.Position
+			setVal("PivotOffset", Format("Δ(%.2f, %.2f, %.2f)", d2.X, d2.Y, d2.Z))
+		end
+		const function updatePerf()
+			setVal("HeartbeatDt", Format("%.4f s", lastDt))
+			setVal("ServerTime", tostring(os.time()))
+			const r = root(); local n=0 if r then for _,p in r:GetTouchingParts() do n+=1 end end
+			setVal("TouchingParts", tostring(n))
+		end
+		const function updateLogs()
+			counts.Text = Format("Info:%d  Warn:%d  Error:%d", infoCount, warnCount, errCount)
+			logText.Text = (#logs>0) and Concat(logs,"\n") or ""
+			const h2 = logText.TextBounds.Y
+			logScroll.CanvasSize = UDim2.fromOffset(0, h2)
+			logScroll.CanvasPosition = Vector2.new(0, math.max(0, h2 - logScroll.AbsoluteSize.Y))
+		end
+
+		const function safeFPS(dt)
+			if not dt or dt ~= dt or dt <= 0 or dt > 1 then return end
+			const inst = 1/dt
+			if inst ~= inst or inst == math.huge then return end
+			if fpsAlpha == 0 then fps = inst; fpsAlpha = 1 else fps = fps*0.9 + inst*0.1 end
+		end
+
+		const function refresh()
+			if paused then return end
+			const h = hum()
+			const r = root()
+			if activeTab=="Overview" then updateOverview(h,r)
+			elseif activeTab=="Movement" then updateMovement(h,r)
+			elseif activeTab=="Humanoid" then updateHumanoid(h)
+			elseif activeTab=="Camera" then updateCamera(h,r)
+			elseif activeTab=="World" then updateWorld()
+			elseif activeTab=="Network" then updateNetwork()
+			elseif activeTab=="Memory" then updateMemory()
+			elseif activeTab=="Anim" then updateAnim(h)
+			elseif activeTab=="Tools" then updateTools()
+			elseif activeTab=="Inputs" then updateInputs()
+			elseif activeTab=="Physics" then updatePhysics(h,r)
+			elseif activeTab=="Perf" then updatePerf()
+			elseif activeTab=="Logs" then updateLogs()
+			end
+			const p = getPingMs()
+			const f = (fps ~= fps or fps == math.huge or fps <= 0) and "--" or tostring(math.clamp(math.floor(fps + 0.5), 1, 999))
+			const charOk = char() and "OK" or "None"
+			status.Text = Format("FPS: %s | Ping: %s | Char:%s", f, p and Format("%d ms", p) or "--", charOk)
+		end
+
+		NAlib.connect(CONN_KEY, MouseButtonFix(btnPause, function()
+			paused = not paused
 			isMinimized = false
-			dock.Visible=false
-			window.Visible=true
-			window.Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96)
-			window.BackgroundTransparency = 0.4
-			__lt.cm("TweenService", "Create", window, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y), BackgroundTransparency = 0}):Play()
-			NAmanage.centerFrame(window)
-		end
-	end))
+			btnPause.Text = paused and "Resume" or "Pause"
+			__lt.cm("TweenService", "Create", btnPause, TweenInfo.new(0.12), {BackgroundColor3 = paused and Color3.fromRGB(120,120,120) or ACCENT}):Play()
+		end))
 
-	NAlib.connect(CONN_KEY, MouseButtonFix(btnClose, function()
+		NAlib.connect(CONN_KEY, MouseButtonFix(btnMin, function()
+			if window.Visible then
+				isMinimized = true
+				const out = __lt.cm("TweenService", "Create", window, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96), BackgroundTransparency = 0.4})
+				out.Completed:Connect(function()
+					window.Visible=false
+					dock.Visible=true
+					__lt.cm("TweenService", "Create", dock, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(IsOnMobile and 80 or 70,IsOnMobile and 80 or 70)}):Play()
+				end)
+				out:Play()
+			end
+		end))
+
+		NAlib.connect(CONN_KEY, MouseButtonFix(dockLabel, function()
+			if not window.Visible then
+				isMinimized = false
+				dock.Visible=false
+				window.Visible=true
+				window.Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96)
+				window.BackgroundTransparency = 0.4
+				__lt.cm("TweenService", "Create", window, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y), BackgroundTransparency = 0}):Play()
+				NAmanage.centerFrame(window)
+			end
+		end))
+
+		NAlib.connect(CONN_KEY, MouseButtonFix(btnClose, function()
+			if debugUI then
+				debugUI:Destroy()
+				debugUI = nil
+			end
+			if debugDock then
+				debugDock:Destroy()
+				debugDock = nil
+			end
+			NAlib.disconnect(CONN_KEY)
+			__lt.cm("RunService", "UnbindFromRenderStep", RENDER_BIND)
+		end))
+
+		setTab(activeTab)
+
+		__lt.cm("RunService", "BindToRenderStep", RENDER_BIND, Enum.RenderPriority.Last.Value, function(dt)
+			lastDt = dt
+			safeFPS(dt)
+			dtAcc += dt
+			if dtAcc < UPDATE_RATE then return end
+			dtAcc = 0
+			refresh()
+		end)
+
+		window.Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96)
+		NAmanage.centerFrame(window)
+		__lt.cm("TweenService", "Create", window, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y)}):Play()
+	end,
+})
+
+cmd.register({
+	name = "unchardebug",
+	aliases = { "uncdebug" },
+	description = "disable character debug",
+	usage = "unchardebug (uncdebug)",
+	callback = function()
 		if debugUI then
 			debugUI:Destroy()
 			debugUI = nil
@@ -4736,146 +5029,137 @@ cmd.add({"chardebug","cdebug"},{"chardebug (cdebug)","debug your character"},fun
 			debugDock:Destroy()
 			debugDock = nil
 		end
-		NAlib.disconnect(CONN_KEY)
-		__lt.cm("RunService", "UnbindFromRenderStep", RENDER_BIND)
-	end))
+		isMinimized = false
+		NAlib.disconnect("CharDebug")
+		__lt.cm("RunService", "UnbindFromRenderStep", "CharDebug")
+	end,
+})
 
-	setTab(activeTab)
-
-	__lt.cm("RunService", "BindToRenderStep", RENDER_BIND, Enum.RenderPriority.Last.Value, function(dt)
-		lastDt = dt
-		safeFPS(dt)
-		dtAcc += dt
-		if dtAcc < UPDATE_RATE then return end
-		dtAcc = 0
-		refresh()
-	end)
-
-	window.Size = UDim2.fromOffset(UI_SIZE.X*0.96, UI_SIZE.Y*0.96)
-	NAmanage.centerFrame(window)
-	__lt.cm("TweenService", "Create", window, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y)}):Play()
-end)
-
-cmd.add({"unchardebug","uncdebug"},{"unchardebug (uncdebug)","disable character debug"},function()
-	if debugUI then
-		debugUI:Destroy()
-		debugUI = nil
-	end
-	if debugDock then
-		debugDock:Destroy()
-		debugDock = nil
-	end
-	isMinimized = false
-	NAlib.disconnect("CharDebug")
-	__lt.cm("RunService", "UnbindFromRenderStep", "CharDebug")
-end)
-
-cmd.addRestricted({"naked"}, {"naked", "no clothing gang"}, function()
-	for _,clothes in LocalPlayer.Character:GetChildren() do
-		if clothes:IsA("Shirt") or clothes:IsA("Pants") or clothes:IsA("ShirtGraphic") then
-			clothes:Destroy()
+cmd.register({
+	name = "naked",
+	description = "no clothing gang",
+	sfwRestricted = true,
+	callback = function()
+		for _,clothes in LocalPlayer.Character:GetChildren() do
+			if clothes:IsA("Shirt") or clothes:IsA("Pants") or clothes:IsA("ShirtGraphic") then
+				clothes:Destroy()
+			end
 		end
-	end
-end)
+	end,
+})
 
 Somersault = {btn=nil, key="x", twopi=math.pi*2, flipping=false}
 
-cmd.add({"somersault", "frontflip"}, {"somersault (frontflip)", "Makes you do a clean front flip"}, function(...)
-	const function somersaulter()
-		if Somersault.flipping then return end
-		const c = getChar() or LocalPlayer.CharacterAdded:Wait()
-		const hrp = getRoot(c)
-		const hum = getHum()
-		if not hrp or not hum then return end
-		if hum:GetState() ~= Enum.HumanoidStateType.Freefall and hum.FloorMaterial ~= Enum.Material.Air then
-			Somersault.flipping = true
-			hum.PlatformStand = true
-			const axis = -hrp.CFrame.RightVector
-			const angSpeed = 20
-			local rotated = 0
-			hrp.AssemblyLinearVelocity = hrp.CFrame.LookVector * 30 + Vector3.new(0, 30, 0)
-			local conn
-			conn = Services.RunService.Heartbeat:Connect(function(dt)
-				if not hrp.Parent or hum.Health <= 0 then
-					if conn then conn:Disconnect() end
-					Somersault.flipping = false
-					hum.PlatformStand = false
-					return
-				end
-				rotated = rotated + angSpeed * dt
-				if rotated >= Somersault.twopi then
-					hrp.AssemblyAngularVelocity = Vector3.zero
-					hum.PlatformStand = false
-					hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-					conn:Disconnect()
-					Somersault.flipping = false
-				else
-					hrp.AssemblyAngularVelocity = axis * angSpeed
-				end
-			end)
+cmd.register({
+	name = "somersault",
+	aliases = { "frontflip" },
+	description = "Makes you do a clean front flip",
+	usage = "somersault (frontflip)",
+	requiresArguments = false,
+	callback = function(...)
+		const function somersaulter()
+			if Somersault.flipping then return end
+			const c = getChar() or LocalPlayer.CharacterAdded:Wait()
+			const hrp = getRoot(c)
+			const hum = getHum()
+			if not hrp or not hum then return end
+			if hum:GetState() ~= Enum.HumanoidStateType.Freefall and hum.FloorMaterial ~= Enum.Material.Air then
+				Somersault.flipping = true
+				hum.PlatformStand = true
+				const axis = -hrp.CFrame.RightVector
+				const angSpeed = 20
+				local rotated = 0
+				hrp.AssemblyLinearVelocity = hrp.CFrame.LookVector * 30 + Vector3.new(0, 30, 0)
+				local conn
+				conn = Services.RunService.Heartbeat:Connect(function(dt)
+					if not hrp.Parent or hum.Health <= 0 then
+						if conn then conn:Disconnect() end
+						Somersault.flipping = false
+						hum.PlatformStand = false
+						return
+					end
+					rotated = rotated + angSpeed * dt
+					if rotated >= Somersault.twopi then
+						hrp.AssemblyAngularVelocity = Vector3.zero
+						hum.PlatformStand = false
+						hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+						conn:Disconnect()
+						Somersault.flipping = false
+					else
+						hrp.AssemblyAngularVelocity = axis * angSpeed
+					end
+				end)
+			end
 		end
-	end
 
-	if IsOnMobile then
+		if IsOnMobile then
+			if Somersault.btn then
+				Somersault.btn:Destroy()
+				Somersault.btn = nil
+			end
+
+			Somersault.btn = InstanceNew("ScreenGui")
+			const flipBtn = InstanceNew("TextButton")
+			const corner = InstanceNew("UICorner")
+			corner.CornerRadius = UDim.new(0, 6)
+			const aspect = InstanceNew("UIAspectRatioConstraint")
+
+			NAgui.NaProtectUI(Somersault.btn)
+			Somersault.btn.ResetOnSpawn = false
+
+			flipBtn.Parent = Somersault.btn
+			flipBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+			flipBtn.BackgroundTransparency = 0.1
+			flipBtn.Position = UDim2.new(0.85, 0, 0.5, 0)
+			flipBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
+			flipBtn.Font = Enum.Font.GothamBold
+			flipBtn.Text = "Flip"
+			flipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			flipBtn.TextSize = 18
+			flipBtn.TextWrapped = true
+			flipBtn.Active = true
+			flipBtn.TextScaled = true
+
+			corner.CornerRadius = UDim.new(0, 6)
+			corner.Parent = flipBtn
+
+			aspect.Parent = flipBtn
+			aspect.AspectRatio = 1.0
+
+			NAmanage.Wrap(function()
+				MouseButtonFix(flipBtn, function()
+					somersaulter()
+				end)
+			end)()
+
+			NAgui.draggerV2(flipBtn)
+		else
+			NAlib.disconnect("somersault_key")
+			NAlib.connect("somersault_key", mouse.KeyDown:Connect(function(KEY)
+				if KEY:lower() == Somersault.key then
+					somersaulter()
+				end
+			end))
+
+			DoNotif("Press '"..Somersault.key:upper().."' to flip!", 3)
+		end
+	end,
+})
+
+cmd.register({
+	name = "unsomersault",
+	aliases = { "unfrontflip" },
+	description = "Disable somersault button and keybind",
+	usage = "unsomersault (unfrontflip)",
+	requiresArguments = false,
+	callback = function(...)
 		if Somersault.btn then
 			Somersault.btn:Destroy()
 			Somersault.btn = nil
 		end
-
-		Somersault.btn = InstanceNew("ScreenGui")
-		const flipBtn = InstanceNew("TextButton")
-		const corner = InstanceNew("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		const aspect = InstanceNew("UIAspectRatioConstraint")
-
-		NAgui.NaProtectUI(Somersault.btn)
-		Somersault.btn.ResetOnSpawn = false
-
-		flipBtn.Parent = Somersault.btn
-		flipBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-		flipBtn.BackgroundTransparency = 0.1
-		flipBtn.Position = UDim2.new(0.85, 0, 0.5, 0)
-		flipBtn.Size = UDim2.new(0.08, 0, 0.1, 0)
-		flipBtn.Font = Enum.Font.GothamBold
-		flipBtn.Text = "Flip"
-		flipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-		flipBtn.TextSize = 18
-		flipBtn.TextWrapped = true
-		flipBtn.Active = true
-		flipBtn.TextScaled = true
-
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = flipBtn
-
-		aspect.Parent = flipBtn
-		aspect.AspectRatio = 1.0
-
-		NAmanage.Wrap(function()
-			MouseButtonFix(flipBtn, function()
-				somersaulter()
-			end)
-		end)()
-
-		NAgui.draggerV2(flipBtn)
-	else
 		NAlib.disconnect("somersault_key")
-		NAlib.connect("somersault_key", mouse.KeyDown:Connect(function(KEY)
-			if KEY:lower() == Somersault.key then
-				somersaulter()
-			end
-		end))
-
-		DoNotif("Press '"..Somersault.key:upper().."' to flip!", 3)
-	end
-end, false)
-
-cmd.add({"unsomersault", "unfrontflip"}, {"unsomersault (unfrontflip)", "Disable somersault button and keybind"}, function(...)
-	if Somersault.btn then
-		Somersault.btn:Destroy()
-		Somersault.btn = nil
-	end
-	NAlib.disconnect("somersault_key")
-end, false)
+	end,
+})
 
 StaffRoles = {"owner", "admin", "staff", "mod", "founder", "manager", "dev", "president", "leader", "supervis", "chairman", "executive", "director", "management", "chairwoman", "chairperson"}
 
@@ -5345,119 +5629,153 @@ end
 
 NAmanage.ensureRolewatchListener()
 
-cmd.add({"rolewatch"}, {"rolewatch <groupId> <role name>", "Notify if someone from a watched group joins with a specific role"}, function(groupIdArg, ...)
-	const groupId = tonumber(groupIdArg)
-	const roleName = NAmanage.joinRolewatchName(...)
-	if not groupId or not roleName then
-		DoNotif("Usage: rolewatch <groupId> <role name>", 4, "Rolewatch")
-		return
-	end
-	const data = NAStuff.RolewatchData
-	data.Group = groupId
-	data.Role = roleName
-	data.RoleLower = roleName:lower()
-	DoNotif(Format("Watching group %d for role \"%s\".", groupId, roleName), 3, "Rolewatch")
-end, true)
-
-cmd.add({"rolewatchstop"}, {"rolewatchstop", "Disable Rolewatch monitoring"}, function()
-	const data = NAStuff.RolewatchData
-	data.Group = 0
-	data.Role = ""
-	data.RoleLower = ""
-	data.Leave = false
-	DoNotif("Rolewatch disabled.", 3, "Rolewatch")
-end)
-
-cmd.add({"rolewatchleave", "unrolewatch"}, {"rolewatchleave (unrolewatch)", "Toggle leaving the server if the watched role joins"}, function()
-	const data = NAStuff.RolewatchData
-	data.Leave = not data.Leave
-	const stateText = data.Leave and "Leave enabled. You will leave if the watched role joins." or "Leave disabled."
-	DoNotif(stateText, 3, "Rolewatch")
-end)
-
-cmd.add({"joingroup", "groupjoin"}, {"joingroup [groupId] (groupjoin)", "Open the Pedoblox join prompt for a group"}, function(groupIdArg)
-	const supplied = tostring(groupIdArg or "")
-	const hasInput = supplied ~= ""
-	local targetId = tonumber(groupIdArg)
-
-	if hasInput and (not targetId or targetId <= 0) then
-		DoNotif("Please provide a valid numeric group id.", 4)
-		return
-	end
-
-	if not targetId or targetId <= 0 then
-		if game.CreatorType == Enum.CreatorType.Group and tonumber(game.CreatorId) then
-			targetId = tonumber(game.CreatorId)
-		else
-			DoNotif("Provide a group id; this game is not owned by a group.", 4)
+cmd.register({
+	name = "rolewatch",
+	description = "Notify if someone from a watched group joins with a specific role",
+	usage = "rolewatch <groupId> <role name>",
+	requiresArguments = true,
+	callback = function(groupIdArg, ...)
+		const groupId = tonumber(groupIdArg)
+		const roleName = NAmanage.joinRolewatchName(...)
+		if not groupId or not roleName then
+			DoNotif("Usage: rolewatch <groupId> <role name>", 4, "Rolewatch")
 			return
 		end
-	end
+		const data = NAStuff.RolewatchData
+		data.Group = groupId
+		data.Role = roleName
+		data.RoleLower = roleName:lower()
+		DoNotif(Format("Watching group %d for role \"%s\".", groupId, roleName), 3, "Rolewatch")
+	end,
+})
 
-	const groupService = SafeGetService("GroupService",false)
-	if not groupService or type(groupService.PromptJoinAsync) ~= "function" then
-		DoNotif("GroupService.PromptJoinAsync is unavailable.", 4)
-		return
-	end
+cmd.register({
+	name = "rolewatchstop",
+	description = "Disable Rolewatch monitoring",
+	callback = function()
+		const data = NAStuff.RolewatchData
+		data.Group = 0
+		data.Role = ""
+		data.RoleLower = ""
+		data.Leave = false
+		DoNotif("Rolewatch disabled.", 3, "Rolewatch")
+	end,
+})
 
-	local ok, res = pcall(function()
-		return groupService:PromptJoinAsync(targetId)
-	end)
+cmd.register({
+	name = "rolewatchleave",
+	aliases = { "unrolewatch" },
+	description = "Toggle leaving the server if the watched role joins",
+	usage = "rolewatchleave (unrolewatch)",
+	callback = function()
+		const data = NAStuff.RolewatchData
+		data.Leave = not data.Leave
+		const stateText = data.Leave and "Leave enabled. You will leave if the watched role joins." or "Leave disabled."
+		DoNotif(stateText, 3, "Rolewatch")
+	end,
+})
 
-	if ok then
-		const groupName = res and res.Name or ("group "..tostring(targetId))
-		DebugNotif("Join prompt opened for "..groupName, 3)
-	else
-		DebugNotif("Failed to open join prompt: "..tostring(res), 4)
-	end
-end)
+cmd.register({
+	name = "joingroup",
+	aliases = { "groupjoin" },
+	description = "Open the Pedoblox join prompt for a group",
+	usage = "joingroup [groupId] (groupjoin)",
+	callback = function(groupIdArg)
+		const supplied = tostring(groupIdArg or "")
+		const hasInput = supplied ~= ""
+		local targetId = tonumber(groupIdArg)
 
-cmd.add({"trackstaff", "staffwatch"}, {"trackstaff (staffwatch)", "Track, highlight, and notify when a staff member joins the server"}, function()
-	NAmanage.StaffwatchClearAll()
+		if hasInput and (not targetId or targetId <= 0) then
+			DoNotif("Please provide a valid numeric group id.", 4)
+			return
+		end
 
-	if game.CreatorType == Enum.CreatorType.Group then
-		NAStuff.StaffwatchState.active = true
-		NAlib.connect("staffNotifier", Services.Players.PlayerAdded:Connect(function(player)
-			NAmanage.StaffwatchHandlePlayer(player, true)
-		end))
-		NAlib.connect("staffNotifierRemoving", Services.Players.PlayerRemoving:Connect(function(player)
-			NAmanage.StaffwatchClearPlayer(player)
-		end))
-		Spawn(function()
-			local staffCount = 0
-			const scanStart = os.clock()
-			const players = Services.Players:GetPlayers()
-			for i, player in players do
-				if not (NAStuff.StaffwatchState and NAStuff.StaffwatchState.active) then
-					return
-				end
-				local okInfo, info = pcall(NAmanage.StaffwatchHandlePlayer, player, true)
-				if okInfo and type(info) == "table" and info.IsStaff then
-					staffCount += 1
-				end
-				if i % 2 == 0 or IsOnMobile == true then
-					Wait()
-				end
+		if not targetId or targetId <= 0 then
+			if game.CreatorType == Enum.CreatorType.Group and tonumber(game.CreatorId) then
+				targetId = tonumber(game.CreatorId)
+			else
+				DoNotif("Provide a group id; this game is not owned by a group.", 4)
+				return
 			end
-			const perf = NAStuff and NAStuff.StartupPerformance
-			if type(perf) == "table" and perf.finished ~= true then
-				perf.staffwatchScanElapsed = os.clock() - scanStart
-				perf.staffwatchScanPlayers = #players
-			end
-			if NAStuff.StaffwatchState and NAStuff.StaffwatchState.active then
-				const status = staffCount == 0 and "Tracking enabled - no staff detected" or ("Tracking enabled - "..staffCount.." staff detected")
-				DoNotif(status, 4, "Staffwatch")
-			end
+		end
+
+		const groupService = SafeGetService("GroupService",false)
+		if not groupService or type(groupService.PromptJoinAsync) ~= "function" then
+			DoNotif("GroupService.PromptJoinAsync is unavailable.", 4)
+			return
+		end
+
+		local ok, res = pcall(function()
+			return groupService:PromptJoinAsync(targetId)
 		end)
-	else
-		DoNotif("Game is not owned by a Group", 4, "Staffwatch")
-	end
-end)
 
-cmd.add({"stoptrackstaff", "untrackstaff", "unstaffwatch"}, {"stoptrackstaff (untrackstaff, unstaffwatch)", "Stop tracking staff members"}, function()
-	NAmanage.StaffwatchClearAll()
-	DoNotif("Tracking disabled", 3, "Staffwatch")
-end)
+		if ok then
+			const groupName = res and res.Name or ("group "..tostring(targetId))
+			DebugNotif("Join prompt opened for "..groupName, 3)
+		else
+			DebugNotif("Failed to open join prompt: "..tostring(res), 4)
+		end
+	end,
+})
+
+cmd.register({
+	name = "trackstaff",
+	aliases = { "staffwatch" },
+	description = "Track, highlight, and notify when a staff member joins the server",
+	usage = "trackstaff (staffwatch)",
+	callback = function()
+		NAmanage.StaffwatchClearAll()
+
+		if game.CreatorType == Enum.CreatorType.Group then
+			NAStuff.StaffwatchState.active = true
+			NAlib.connect("staffNotifier", Services.Players.PlayerAdded:Connect(function(player)
+				NAmanage.StaffwatchHandlePlayer(player, true)
+			end))
+			NAlib.connect("staffNotifierRemoving", Services.Players.PlayerRemoving:Connect(function(player)
+				NAmanage.StaffwatchClearPlayer(player)
+			end))
+			Spawn(function()
+				local staffCount = 0
+				const scanStart = os.clock()
+				const players = Services.Players:GetPlayers()
+				for i, player in players do
+					if not (NAStuff.StaffwatchState and NAStuff.StaffwatchState.active) then
+						return
+					end
+					local okInfo, info = pcall(NAmanage.StaffwatchHandlePlayer, player, true)
+					if okInfo and type(info) == "table" and info.IsStaff then
+						staffCount += 1
+					end
+					if i % 2 == 0 or IsOnMobile == true then
+						Wait()
+					end
+				end
+				const perf = NAStuff and NAStuff.StartupPerformance
+				if type(perf) == "table" and perf.finished ~= true then
+					perf.staffwatchScanElapsed = os.clock() - scanStart
+					perf.staffwatchScanPlayers = #players
+				end
+				if NAStuff.StaffwatchState and NAStuff.StaffwatchState.active then
+					const status = staffCount == 0 and "Tracking enabled - no staff detected" or ("Tracking enabled - "..staffCount.." staff detected")
+					DoNotif(status, 4, "Staffwatch")
+				end
+			end)
+		else
+			DoNotif("Game is not owned by a Group", 4, "Staffwatch")
+		end
+	end,
+})
+
+cmd.register({
+	name = "stoptrackstaff",
+	aliases = { "untrackstaff", "unstaffwatch" },
+	description = "Stop tracking staff members",
+	usage = "stoptrackstaff (untrackstaff, unstaffwatch)",
+	callback = function()
+		NAmanage.StaffwatchClearAll()
+		DoNotif("Tracking disabled", 3, "Staffwatch")
+	end,
+})
 
 NAStuff.AntiStaffState = NAStuff.AntiStaffState or {
 	active = false;
@@ -5607,14 +5925,26 @@ NAmanage.AntiStaffStart = function(mode)
 	return true
 end
 
-cmd.add({"antistaff", "staffescape", "staffavoid"}, {"antistaff [leave/serverhop] (staffescape, staffavoid)", "Automatically leave or advanced-serverhop when staff is detected"}, function(mode)
-	NAmanage.AntiStaffStart(mode)
-end)
+cmd.register({
+	name = "antistaff",
+	aliases = { "staffescape", "staffavoid" },
+	description = "Automatically leave or advanced-serverhop when staff is detected",
+	usage = "antistaff [leave/serverhop] (staffescape, staffavoid)",
+	callback = function(mode)
+		NAmanage.AntiStaffStart(mode)
+	end,
+})
 
-cmd.add({"unantistaff", "unstaffescape", "unstaffavoid"}, {"unantistaff (unstaffescape, unstaffavoid)", "Disable automatic staff avoidance"}, function()
-	NAmanage.AntiStaffStop()
-	DoNotif("Disabled", 3, "Anti Staff")
-end)
+cmd.register({
+	name = "unantistaff",
+	aliases = { "unstaffescape", "unstaffavoid" },
+	description = "Disable automatic staff avoidance",
+	usage = "unantistaff (unstaffescape, unstaffavoid)",
+	callback = function()
+		NAmanage.AntiStaffStop()
+		DoNotif("Disabled", 3, "Anti Staff")
+	end,
+})
 
 NAStuff.Rewind = NAStuff.Rewind or {
 	Enabled = false;

@@ -330,7 +330,66 @@ def loader_digest() -> str:
     return "loader-" + digest.hexdigest()[:16]
 
 
+def render_command_register(source: str) -> bytes:
+    if not source.startswith("cmd.register = function("):
+        raise ValueError("expected the cmd.register implementation")
+    lines = source.splitlines()
+    tokens = tokenize(lines)
+    locals_ = (
+        "def name aliases info callback needsArgs keys seen autoSuffix primary "
+        "renamed i alias final changed key meta data target"
+    ).split()
+    glyphs = str.maketrans("01", "lI")
+    names = {name: "l" + f"{i:05b}".translate(glyphs) for i, name in enumerate(locals_, 1)}
+    record_keys = {"patched", "sfwRestricted", "argumentHint", "category"}
+    plain_string = re.compile(r'"([^"\\]*)"')
+
+    def encode(value: str) -> str:
+        return '"' + "".join(f"\\x{byte:02X}" for byte in value.encode("utf-8")) + '"'
+
+    for i in range(len(tokens) - 1, 3, -1):
+        token, prev = tokens[i], tokens[i - 1]
+        line = lines[token.line - 1]
+        start = token.column - 1
+        end = start + len(token.value)
+        replacement = names.get(token.value)
+        if prev.value in (".", ":"):
+            if prev.value == ":" or prev.line != token.line or not IDENTIFIER_RE.fullmatch(token.value):
+                continue
+            start = prev.column - 1
+            replacement = "[" + encode(token.value) + "]"
+        elif prev.value in ("{", ",", ";") and token.value in record_keys and tokens[i + 1].value == "=":
+            replacement = "[" + encode(token.value) + "]"
+        elif token.value == "<string>":
+            match = plain_string.match(line, start)
+            if match and match[1]:
+                end = match.end()
+                replacement = encode(match[1])
+        if replacement is not None:
+            lines[token.line - 1] = line[:start] + replacement + line[end:]
+    return ("\r\n".join(lines) + "\r\n").encode("utf-8")
+
+
+def sync_command_register(check: bool) -> bool:
+    path = COMMON / "part-005.lua"
+    source = (ROOT / "tools" / "command_register.luau").read_text(encoding="utf-8")
+    begin = b"-- BEGIN GENERATED COMMAND REGISTER\r\n"
+    end = b"-- END GENERATED COMMAND REGISTER\r\n"
+    before, marker, rest = path.read_bytes().partition(begin)
+    current, closing, after = rest.partition(end)
+    if not marker or not closing:
+        raise ValueError("missing generated cmd.register markers")
+    expected = render_command_register(source)
+    if check:
+        return current == expected
+    if current != expected:
+        path.write_bytes(before + begin + expected + end + after)
+    return True
+
+
 def refresh_metadata(check: bool = False) -> bool:
+    if not sync_command_register(check):
+        return False
     paths = sorted(COMMON.glob("part-*.lua"))
     if not paths or [path.name for path in paths] != [f"part-{i:03d}.lua" for i in range(1, len(paths) + 1)]:
         raise ValueError("split chunks must be nonempty and numbered consecutively")
