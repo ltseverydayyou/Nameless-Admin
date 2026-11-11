@@ -3017,11 +3017,16 @@ NAStuff.ManagementAutoRefresh = NAmanage.NASettingsGet("managementAutoRefresh") 
 NAStuff.ManagementRefreshInterval = math.clamp(tonumber(NAmanage.NASettingsGet("managementRefreshInterval")) or 2, 0.5, 10)
 NAStuff.ManagementLogLines = math.clamp(math.floor(tonumber(NAmanage.NASettingsGet("managementLogLines")) or 100), 10, 1000)
 NAStuff.ManagementLogFilter = tostring(NAmanage.NASettingsGet("managementLogFilter") or "All")
+NAmanage.MCPOptionFields = {
+	{"notifyCommands", "mcpNotifyActivity", "MCP Activity Notifications"},
+	{"notifyReads", "mcpNotifyReads", "MCP Read Notifications"},
+	{"allowUIAccess", "mcpAllowUIAccess", "MCP UI Access"},
+	{"commandPrediction", "mcpCommandPrediction", "MCP Command Prediction"},
+}
 NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-NAStuff.MCP.notifyCommands = NAmanage.NASettingsGet("mcpNotifyActivity") ~= false
-NAStuff.MCP.notifyReads = NAmanage.NASettingsGet("mcpNotifyReads") ~= false
-NAStuff.MCP.allowUIAccess = NAmanage.NASettingsGet("mcpAllowUIAccess") == true
-NAStuff.MCP.commandPrediction = NAmanage.NASettingsGet("mcpCommandPrediction") == true
+for _, spec in NAmanage.MCPOptionFields do
+	NAStuff.MCP[spec[1]] = NAmanage.NASettingsGet(spec[2]) ~= false
+end
 NAStuff.AutoInteractMethod = NAmanage.NASettingsGet("autoInteractMethod") or NAStuff.AutoInteractMethod or "PostSimulation"
 NAStuff.AutoFireRemoteMethod = NAmanage.NASettingsGet("autoFireRemoteMethod") or NAStuff.AutoFireRemoteMethod or "PostSimulation"
 NAStuff.NetworkPauseDisabled = NAmanage.NASettingsGet("networkPauseDisabled")

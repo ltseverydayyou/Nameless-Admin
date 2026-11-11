@@ -146,25 +146,19 @@ function naAlreadyLoaded()
 end
 
 _na_boot.installExistingMCPBridge = function()
-	local existing
+	local existing, options
 	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
 		if type(target) == "table" then
-			existing = existing or rawget(target, "NA_MCP") or rawget(target, "NamelessAdminMCP")
+			const found = rawget(target, "NA_MCP") or rawget(target, "NamelessAdminMCP")
+			const saved = rawget(target, "NA_MCP_OPTIONS")
+			if type(saved) == "table" and (not options or (found and not existing)) then options = saved end
+			existing = existing or found
 		end
 	end
 
-	const options = type(rawget(_na_env, "NA_MCP_OPTIONS")) == "table" and rawget(_na_env, "NA_MCP_OPTIONS") or {}
-	if options.allowUIAccess == nil then
-		options.allowUIAccess = false
-	end
-	if options.commandPrediction == nil then
-		options.commandPrediction = false
-	end
-	if options.notifyCommands == nil then
-		options.notifyCommands = true
-	end
-	if options.notifyReads == nil then
-		options.notifyReads = true
+	options = options or {}
+	for _, key in {"allowUIAccess", "commandPrediction", "notifyCommands", "notifyReads"} do
+		if type(options[key]) ~= "boolean" then options[key] = true end
 	end
 	options.requireIdentity = true
 
@@ -258,10 +252,7 @@ _na_boot.installExistingMCPBridge = function()
 	end
 
 	const function notifyExistingBridge(action, detail, isRead, force)
-		if options.notifyCommands ~= true and force ~= true then
-			return
-		end
-		if isRead and options.notifyReads ~= true and force ~= true then
+		if force ~= true and ((isRead and options.notifyReads ~= true) or (not isRead and options.notifyCommands ~= true)) then
 			return
 		end
 		local notifier = rawget(_na_env, "DoNotif") or rawget(_na_shared, "DoNotif") or rawget(_na_boot.runtimeEnv, "DoNotif") or rawget(_na_boot.hostEnv, "DoNotif")

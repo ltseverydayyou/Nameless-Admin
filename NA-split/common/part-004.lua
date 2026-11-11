@@ -1400,6 +1400,7 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 	const currentUI = not NAAssetsLoading.uiModuleUrls[key]
 		or type(cached) == "string" and cached:find('G2L["commands_category_filter"]', 1, true) ~= nil
 			and cached:find('"RigViewport"', 1, true) ~= nil
+			and cached:find('G2L["nachat_settings"]', 1, true) ~= nil
 	if cached and (cfg.offline == true or cfg.fastStart == true and currentUI) and force ~= true then
 		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
 			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
@@ -3473,15 +3474,15 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		mcpAllowUIAccess = {
-			default = false;
+			default = true;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		mcpCommandPrediction = {
-			default = false;
+			default = true;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		safeSpeedMethod = {

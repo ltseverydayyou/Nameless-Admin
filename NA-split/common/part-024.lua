@@ -5342,8 +5342,9 @@ NAStartupUI("Menu:ServerList", 0.105, function() if NAUIMANAGER.ServerListFrame 
 
 NAStartupUI("Resize:ChatLogs", 0.1, function() if NAUIMANAGER.chatLogsFrame then NAgui.resizeable(NAUIMANAGER.chatLogsFrame) end end)
 NAStartupUI("Resize:NAChat", 0.105, function()
-	if NAUIMANAGER.NAchatFrame then
-		NAgui.resizeable(NAUIMANAGER.NAchatFrame, Vector2.new(520, 360), Vector2.new(1400, 920))
+	const frame = NAUIMANAGER.NAchatFrame
+	if frame then
+		NAgui.resizeable(frame, NAmanage.NAChat_GetResizeBounds)
 	end
 end)
 NAStartupUI("Resize:Console", 0.11, function() if NAUIMANAGER.NAconsoleFrame then NAgui.resizeable(NAUIMANAGER.NAconsoleFrame) end end)

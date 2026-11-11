@@ -3348,7 +3348,9 @@ NAgui.resizeable = function(ui, min, max)
 			if not ui or not ui.Parent or not rgui or not rgui.Parent then
 				return
 			end
-			rgui.Visible = ui.Visible
+			const visible = ui.Visible and NAmanage.GetAttr(ui, "NAMenuMinimized") ~= true
+				and NAmanage.GetAttr(ui, "NAMenuTransition") ~= true and NAmanage.GetAttr(ui, "NAMenuMaximized") ~= true
+			if rgui.Visible ~= visible then rgui.Visible = visible end
 		end)
 		if not ok then end
 	end
@@ -3365,6 +3367,9 @@ NAgui.resizeable = function(ui, min, max)
 	end)
 	pcall(function()
 		Insert(overlayConns, ui:GetPropertyChangedSignal("Visible"):Connect(updateVisibility))
+		for _, attr in {"NAMenuMinimized", "NAMenuTransition", "NAMenuMaximized"} do
+			Insert(overlayConns, ui:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey(attr)):Connect(updateVisibility))
+		end
 	end)
 	pcall(function()
 		if NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.GetPropertyChangedSignal then
@@ -3385,8 +3390,9 @@ NAgui.resizeable = function(ui, min, max)
 	local lastResizeUpdate = 0
 	local updateResize
 
-	const function isMenuMinimized()
-		return ui and ui.GetAttribute and NAmanage.GetAttr(ui, "NAMenuMinimized") == true
+	const function resizeBlocked()
+		return NAmanage.GetAttr(ui, "NAMenuMinimized") == true or NAmanage.GetAttr(ui, "NAMenuTransition") == true
+			or NAmanage.GetAttr(ui, "NAMenuMaximized") == true
 	end
 
 	const function ensureMouse()
@@ -3453,7 +3459,7 @@ NAgui.resizeable = function(ui, min, max)
 			lastResizeUpdate = now
 		end
 		local ok, err = pcall(function()
-			if isMenuMinimized() then return end
+			if resizeBlocked() then return end
 			if not dragging or not mode or not screenGui or not screenGui.AbsoluteSize then return end
 			const map = resizeXY and resizeXY[mode.Name]
 			if not map then return end
@@ -3462,9 +3468,11 @@ NAgui.resizeable = function(ui, min, max)
 			const delta = (currentPos - lastPos) / s
 
 			const resizeDelta = Vector2.new(delta.X * map[1].X, delta.Y * map[1].Y)
+			local low, high = min, max
+			if type(min) == "function" then low, high = min() end
 			const newSize = Vector2.new(
-				math.clamp(lastSize.X + resizeDelta.X, min.X, max.X),
-				math.clamp(lastSize.Y + resizeDelta.Y, min.Y, max.Y)
+				math.clamp(lastSize.X + resizeDelta.X, low.X, high.X),
+				math.clamp(lastSize.Y + resizeDelta.Y, low.Y, high.Y)
 			)
 
 			ui.Size = UDim2.new(0, newSize.X, 0, newSize.Y)
@@ -3517,6 +3525,7 @@ NAgui.resizeable = function(ui, min, max)
 				Insert(overlayConns, button.InputBegan:Connect(function(input)
 					pcall(function()
 						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+							if resizeBlocked() then return end
 							if input.UserInputType == Enum.UserInputType.Touch then
 								if not (NAgui.tryLockTouchGesture and NAgui.tryLockTouchGesture(ui, "resize", input)) then
 									return

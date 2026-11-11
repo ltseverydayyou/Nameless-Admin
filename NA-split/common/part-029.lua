@@ -974,223 +974,38 @@ originalIO.runNACHAT=function()
 	local settingsBtn = NAUIMANAGER and NAUIMANAGER.NAchatSettingsButton
 	local disconnectBtn = NAUIMANAGER and NAUIMANAGER.NAchatDisconnectButton
 
-	if chatFrame then
-		local topbar = chatFrame:FindFirstChild("Topbar")
-		local oldSettingsBtn = settingsBtn
-		if oldSettingsBtn then
-			oldSettingsBtn.Visible = false
-		end
-		if topbar then
-			settingsBtn = topbar:FindFirstChild("ChatSettings")
-			if not settingsBtn then
-				settingsBtn = InstanceNew("TextButton", topbar)
-				settingsBtn.Name = "ChatSettings"
-				settingsBtn.AnchorPoint = Vector2.new(1, 0.5)
-				settingsBtn.Position = UDim2.new(1, -112, 0, 19)
-				settingsBtn.Size = UDim2.new(0, 28, 0, 28)
-				settingsBtn.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
-				settingsBtn.BackgroundTransparency = 0.12
-				settingsBtn.BorderSizePixel = 0
-				NAmanage.SetIcon(settingsBtn, "settings")
-				settingsBtn.TextSize = 16
-				settingsBtn.TextColor3 = Color3.fromRGB(232, 234, 242)
-				settingsBtn.AutoButtonColor = false
-				settingsBtn.ZIndex = 290
-				local c = InstanceNew("UICorner", settingsBtn)
-				c.CornerRadius = UDim.new(0, 5)
-				local st = InstanceNew("UIStroke", settingsBtn)
-				st.Name = "UIStroker"
-				st.Thickness = 1
-				st.Color = Color3.fromRGB(155, 100, 255)
-				st.Transparency = 0.38
-				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			end
-		end
-	end
-
-	local function syncAdminFrameLayout()
-		if not (adminFrame and chatScroll) then
-			return
-		end
-		adminFrame.AnchorPoint = chatScroll.AnchorPoint or Vector2.new(0.5, 0)
-		adminFrame.Size = chatScroll.Size
-		adminFrame.Position = chatScroll.Position
-
-		local logicalWidth = tonumber(adminFrame.AbsoluteSize.X) or 0
-		local logicalHeight = tonumber(adminFrame.AbsoluteSize.Y) or 0
-		if NAmanage and type(NAmanage.GetLogicalWindowSize) == "function" then
-			local okLogical, logicalSize = pcall(NAmanage.GetLogicalWindowSize, adminFrame)
-			if okLogical and logicalSize then
-				logicalWidth = tonumber(logicalSize.X) or logicalWidth
-				logicalHeight = tonumber(logicalSize.Y) or logicalHeight
-			end
-		end
-
-		local title = adminFrame:FindFirstChild("AdminTitle")
-		local subtitle = adminFrame:FindFirstChild("AdminSubtitle")
-		local userBox = adminFrame:FindFirstChild("AdminUserInput")
-		local durBox = adminFrame:FindFirstChild("AdminMuteDurationInput")
-		local reasonBox = adminFrame:FindFirstChild("AdminMuteReasonInput")
-		local muteBtn = adminFrame:FindFirstChild("AdminMuteButton")
-		local banBtn = adminFrame:FindFirstChild("AdminBanButton")
-		local unmuteBtn = adminFrame:FindFirstChild("AdminUnmuteButton")
-		local unbanBtn = adminFrame:FindFirstChild("AdminUnbanButton")
-		local hwidBanBtn = adminFrame:FindFirstChild("AdminHWIDBanButton")
-		local hwidUnbanBtn = adminFrame:FindFirstChild("AdminHWIDUnbanButton")
-		local purgeCountBox = adminFrame:FindFirstChild("AdminPurgeCountInput")
-		local purgeBtn = adminFrame:FindFirstChild("AdminPurgeButton")
-		local tagToggleBtn = adminFrame:FindFirstChild("AdminTagToggleButton")
-		local rainbowToggleBtn = adminFrame:FindFirstChild("AdminRainbowToggleButton")
-		local accessLabel = adminFrame:FindFirstChild("AdminAccessLabel")
-		local banScroll = adminFrame:FindFirstChild("AdminBanList")
-
-		if not (userBox and durBox and reasonBox and muteBtn and banBtn and unmuteBtn and unbanBtn
-			and hwidBanBtn and hwidUnbanBtn and purgeCountBox and purgeBtn and tagToggleBtn and rainbowToggleBtn and accessLabel and banScroll) then
-			return
-		end
-
-		local compactHeight = logicalHeight > 0 and logicalHeight < 340
-		local wideEnough = logicalWidth <= 0 or logicalWidth >= 620
-		if compactHeight and wideEnough then
-			if title then
-				title.Position = UDim2.new(0, 12, 0, 6)
-				title.Size = UDim2.new(1, -24, 0, 20)
-				title.TextSize = 14
-			end
-			local showSubtitle = logicalHeight >= 285
-			if subtitle then
-				subtitle.Visible = showSubtitle
-				subtitle.Position = UDim2.new(0, 12, 0, 25)
-				subtitle.Size = UDim2.new(1, -24, 0, 15)
-				subtitle.TextSize = 11
-			end
-			local row1Y = showSubtitle and 43 or 30
-			local row2Y = row1Y + 36
-			local rowHeight = 30
-
-			userBox.Position = UDim2.new(0, 10, 0, row1Y)
-			userBox.Size = UDim2.new(0.34, -12, 0, rowHeight)
-			durBox.Position = UDim2.new(0.34, 0, 0, row1Y)
-			durBox.Size = UDim2.new(0.16, -4, 0, rowHeight)
-			muteBtn.Position = UDim2.new(0.50, 4, 0, row1Y)
-			muteBtn.Size = UDim2.new(0.125, -5, 0, rowHeight)
-			banBtn.Position = UDim2.new(0.625, 3, 0, row1Y)
-			banBtn.Size = UDim2.new(0.125, -5, 0, rowHeight)
-			unmuteBtn.Position = UDim2.new(0.75, 2, 0, row1Y)
-			unmuteBtn.Size = UDim2.new(0.125, -5, 0, rowHeight)
-			unbanBtn.Position = UDim2.new(0.875, 1, 0, row1Y)
-			unbanBtn.Size = UDim2.new(0.125, -11, 0, rowHeight)
-
-			reasonBox.Position = UDim2.new(0, 10, 0, row2Y)
-			reasonBox.Size = UDim2.new(0.36, -8, 0, rowHeight)
-			hwidBanBtn.Position = UDim2.new(0.36, 6, 0, row2Y)
-			hwidBanBtn.Size = UDim2.new(0.15, -4, 0, rowHeight)
-			hwidUnbanBtn.Position = UDim2.new(0.51, 4, 0, row2Y)
-			hwidUnbanBtn.Size = UDim2.new(0.17, -4, 0, rowHeight)
-			purgeCountBox.Position = UDim2.new(0.68, 2, 0, row2Y)
-			purgeCountBox.Size = UDim2.new(0.14, -4, 0, rowHeight)
-			purgeBtn.Position = UDim2.new(0.82, 0, 0, row2Y)
-			purgeBtn.Size = UDim2.new(0.18, -10, 0, rowHeight)
-
-			local toggleY = row2Y + 35
-			tagToggleBtn.Position = UDim2.new(0, 10, 0, toggleY)
-			tagToggleBtn.Size = UDim2.new(0.5, -15, 0, rowHeight)
-			rainbowToggleBtn.Position = UDim2.new(0.5, 5, 0, toggleY)
-			rainbowToggleBtn.Size = UDim2.new(0.5, -15, 0, rowHeight)
-			local labelY = toggleY + 35
-			accessLabel.Position = UDim2.new(0, 12, 0, labelY)
-			accessLabel.Size = UDim2.new(1, -24, 0, 18)
-			local listY = labelY + 21
-			banScroll.Position = UDim2.new(0, 10, 0, listY)
-			banScroll.Size = UDim2.new(1, -20, 1, -(listY + 6))
-		else
-			if title then
-				title.Position = UDim2.new(0, 12, 0, 10)
-				title.Size = UDim2.new(1, -24, 0, 24)
-				title.TextSize = 16
-			end
-			if subtitle then
-				subtitle.Visible = true
-				subtitle.Position = UDim2.new(0, 12, 0, 34)
-				subtitle.Size = UDim2.new(1, -24, 0, 18)
-				subtitle.TextSize = 12
-			end
-			userBox.Position = UDim2.new(0, 10, 0, 58)
-			userBox.Size = UDim2.new(0.36, -12, 0, 32)
-			durBox.Position = UDim2.new(0.36, 0, 0, 58)
-			durBox.Size = UDim2.new(0.18, -6, 0, 32)
-			muteBtn.Position = UDim2.new(0.54, 6, 0, 58)
-			muteBtn.Size = UDim2.new(0.11, -4, 0, 32)
-			banBtn.Position = UDim2.new(0.65, 2, 0, 58)
-			banBtn.Size = UDim2.new(0.11, -4, 0, 32)
-			unmuteBtn.Position = UDim2.new(0.76, -2, 0, 58)
-			unmuteBtn.Size = UDim2.new(0.11, -4, 0, 32)
-			unbanBtn.Position = UDim2.new(0.87, -2, 0, 58)
-			unbanBtn.Size = UDim2.new(0.11, -4, 0, 32)
-			reasonBox.Position = UDim2.new(0, 10, 0, 96)
-			reasonBox.Size = UDim2.new(1, -20, 0, 32)
-			hwidBanBtn.Position = UDim2.new(0, 10, 0, 134)
-			hwidBanBtn.Size = UDim2.new(0.2, -4, 0, 32)
-			hwidUnbanBtn.Position = UDim2.new(0.2, 8, 0, 134)
-			hwidUnbanBtn.Size = UDim2.new(0.22, -4, 0, 32)
-			purgeCountBox.Position = UDim2.new(0.42, 6, 0, 134)
-			purgeCountBox.Size = UDim2.new(0.22, -4, 0, 32)
-			purgeBtn.Position = UDim2.new(0.64, 4, 0, 134)
-			purgeBtn.Size = UDim2.new(0.36, -14, 0, 32)
-			tagToggleBtn.Position = UDim2.new(0, 10, 0, 172)
-			tagToggleBtn.Size = UDim2.new(0.5, -15, 0, 32)
-			rainbowToggleBtn.Position = UDim2.new(0.5, 5, 0, 172)
-			rainbowToggleBtn.Size = UDim2.new(0.5, -15, 0, 32)
-			accessLabel.Position = UDim2.new(0, 12, 0, 210)
-			accessLabel.Size = UDim2.new(1, -24, 0, 20)
-			banScroll.Position = UDim2.new(0, 10, 0, 236)
-			banScroll.Size = UDim2.new(1, -20, 1, -242)
-		end
-	end
-
-	local function refreshChatResponsive(center)
-		Defer(function()
-			if chatFrame and chatFrame.Parent and NAmanage and type(NAmanage.NAChat_ApplyResponsive) == "function" then
-				pcall(NAmanage.NAChat_ApplyResponsive, center == true)
-			end
-			syncAdminFrameLayout()
-		end)
-	end
-
-	refreshChatResponsive(false)
 	NAlib.disconnect("NAChatResponsive")
-	if Services.Workspace and Services.Workspace.CurrentCamera then
-		NAlib.connect("NAChatResponsive", Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-			refreshChatResponsive(true)
-		end))
-	end
-	if NAStuff and NAStuff.NASCREENGUI then
-		NAlib.connect("NAChatResponsive", NAStuff.NASCREENGUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			refreshChatResponsive(true)
-		end))
-	end
-	if NAUIMANAGER and NAUIMANAGER.AUTOSCALER then
-		NAlib.connect("NAChatResponsive", NAUIMANAGER.AUTOSCALER:GetPropertyChangedSignal("Scale"):Connect(function()
-			refreshChatResponsive(true)
-		end))
-	end
-
 	NAlib.disconnect("NAChatWindowState")
-	if chatFrame and NAmanage and NAmanage.ExecutorWindowSizing and type(NAmanage.ExecutorWindowSizing.Save) == "function" then
-		NAlib.connect("NAChatWindowState", chatFrame:GetPropertyChangedSignal("Size"):Connect(function()
+	if chatFrame then
+		local pending = false
+		local queued = false
+		local function refreshChatResponsive()
+			pending = true
+			if queued then return end
+			queued = true
 			Defer(function()
-				if chatFrame and chatFrame.Parent then
-					if NAmanage.GetAttr and NAmanage.GetAttr(chatFrame, "NAMenuMinimized") == true then
-						return
-					end
-					NAmanage.ExecutorWindowSizing.Save(chatFrame, "NANAChatSavedSizeX", "NANAChatSavedSizeY")
-				end
+				queued = false
+				if chatFrame.Parent then pending = not NAmanage.NAChat_ApplyResponsive(true) end
 			end)
+		end
+		NAmanage.NAChat_ApplyResponsive(false)
+		if NAStuff.NASCREENGUI then
+			NAlib.connect("NAChatResponsive", NAStuff.NASCREENGUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshChatResponsive))
+		end
+		if NAUIMANAGER.AUTOSCALER then
+			NAlib.connect("NAChatResponsive", NAUIMANAGER.AUTOSCALER:GetPropertyChangedSignal("Scale"):Connect(refreshChatResponsive))
+		end
+		NAlib.connect("NAChatWindowState", chatFrame:GetPropertyChangedSignal("Size"):Connect(function()
+			if NAmanage.GetAttr(chatFrame, "NAMenuTransition") == true or NAmanage.GetAttr(chatFrame, "NAMenuMinimized") == true then return end
+			if NAmanage.GetAttr(chatFrame, "NAMenuMaximized") ~= true then
+				NAmanage.ExecutorWindowSizing.Save(chatFrame, "NANAChatSavedSizeX", "NANAChatSavedSizeY")
+			end
 		end))
-	end
-
-	if NAmanage and type(NAmanage.NAChatNormalizeZIndex) == "function" then
-		pcall(NAmanage.NAChatNormalizeZIndex)
+		NAlib.connect("NAChatWindowState", chatFrame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuTransition")):Connect(function()
+			if NAmanage.GetAttr(chatFrame, "NAMenuTransition") == true or NAmanage.GetAttr(chatFrame, "NAMenuMinimized") == true then return end
+			if pending then refreshChatResponsive() end
+		end))
+		NAmanage.NAChatNormalizeZIndex()
 	end
 
 	local CHAT_ACCENT = NAUISTROKER or Color3.fromRGB(155, 100, 255)
@@ -1252,25 +1067,15 @@ originalIO.runNACHAT=function()
 	end
 
 	if not disconnectBtn and reconnectBtn and reconnectBtn.Parent then
-		local ok, clone = pcall(function() return reconnectBtn:Clone() end)
-		if ok and clone then
-			disconnectBtn = clone
-			disconnectBtn.Name = "DisconnectButton"
-			disconnectBtn.Size = UDim2.new(0, 104, 0, 18)
-			disconnectBtn.Position = UDim2.new(1, -82, 0, 6)
-			disconnectBtn.TextSize = 11
-			disconnectBtn.Parent = reconnectBtn.Parent
-			if statusLabel then
-				statusLabel.Size = UDim2.new(1, -196, 0, 14)
-			end
-			if NAUIMANAGER then
-				NAUIMANAGER.NAchatDisconnectButton = disconnectBtn
-			end
-		end
+		disconnectBtn = reconnectBtn:Clone()
+		disconnectBtn.Name = "DisconnectButton"
+		disconnectBtn.Visible = false
+		disconnectBtn.Parent = reconnectBtn.Parent
+		NAUIMANAGER.NAchatDisconnectButton = disconnectBtn
 	end
 
 	local function refreshDisconnectButton()
-		styleChatToggle(disconnectBtn, isChatDisconnectedPreference(), "Disconnect • On", "Disconnect • Off")
+		styleChatToggle(disconnectBtn, isChatDisconnectedPreference(), "Connect", "Disconnect")
 	end
 
 	if chatFrame then
@@ -1826,6 +1631,11 @@ originalIO.runNACHAT=function()
 
 			statusLabel.Text = text
 			statusLabel.TextColor3 = baseStatusColor or statusLabel.TextColor3
+			const settingsStatus = NAStuff.NAChatRuntime and NAStuff.NAChatRuntime.SettingsStatus
+			if settingsStatus then
+				settingsStatus.Text = baseStatusText or ""
+				settingsStatus.TextColor3 = statusLabel.TextColor3
+			end
 		end
 
 		local function normalizeRichTextEntities(text)
@@ -1963,7 +1773,7 @@ originalIO.runNACHAT=function()
 		end
 
 		NAStuff.NAChatRuntime = type(NAStuff.NAChatRuntime) == "table" and NAStuff.NAChatRuntime or {}
-		NAStuff.NAChatRuntime.SettingsColor2Input = nil
+		NAStuff.NAChatRuntime.SettingsStatus = NAUIMANAGER.NAchatSettingsPage and NAUIMANAGER.NAchatSettingsPage:FindFirstChild("ChatStatus")
 		NAStuff.NAChatRuntime.VirtualQueued = false
 		NAStuff.NAChatRuntime.VirtualRendering = false
 		NAStuff.NAChatRuntime.VirtualPending = false
@@ -2019,8 +1829,7 @@ originalIO.runNACHAT=function()
 		local messageMenuOutsideConn = nil
 		local composeReplyEntry = nil
 		local composeEditEntry = nil
-		local settingsPopup = nil
-		local settingsColorInput = nil
+		local settingsPage = nil
 		local refreshRegularMessageColors
 		local refreshGameActivityButton
 		local pushAdminPresentation
@@ -2604,10 +2413,13 @@ originalIO.runNACHAT=function()
 				end
 			end, false}
 
-			local menu = InstanceNew("Frame", chatFrame)
+			local menu = InstanceNew("ScrollingFrame", chatFrame)
 			messageContextMenu = menu
 			menu.Name = "NAChatMessageMenu"
-			menu.Size = UDim2.new(0, 156, 0, (#actions * 31) + 8)
+			const menuHeight = #actions * 31 + 8
+			menu.CanvasSize = UDim2.fromOffset(0, menuHeight)
+			menu.ScrollingDirection = Enum.ScrollingDirection.Y
+			menu.ScrollBarThickness = 3
 			menu.BackgroundColor3 = CHAT_SURFACE
 			menu.BackgroundTransparency = 0.02
 			menu.BorderSizePixel = 0
@@ -2616,13 +2428,17 @@ originalIO.runNACHAT=function()
 			corner.CornerRadius = UDim.new(0, 8)
 			ensureChatStroke(menu, CHAT_ACCENT, 0.28)
 
-			local framePos = chatFrame.AbsolutePosition
-			local frameSize = chatFrame.AbsoluteSize
-			local px = tonumber(inputPosition and inputPosition.X) or (framePos.X + 20)
-			local py = tonumber(inputPosition and inputPosition.Y) or (framePos.Y + 80)
-			local x = math.clamp(px - framePos.X, 6, math.max(6, frameSize.X - 162))
-			local y = math.clamp(py - framePos.Y, 6, math.max(6, frameSize.Y - ((#actions * 31) + 14)))
-			menu.Position = UDim2.new(0, x, 0, y)
+			const framePos = chatFrame.AbsolutePosition
+			const scale = math.max(NAmanage.GetUIScaleFactor(chatFrame), 0.01)
+			const frameSize = chatFrame.AbsoluteSize / scale
+			const height = math.clamp(frameSize.Y - 50, 1, menuHeight)
+			const width = math.clamp(frameSize.X - 12, 1, 156)
+			const px = inputPosition and (inputPosition.X - framePos.X) / scale or 20
+			const py = inputPosition and (inputPosition.Y - framePos.Y) / scale or 80
+			const x = math.clamp(px, 6, math.max(6, frameSize.X - width - 6))
+			const y = math.clamp(py, 44, math.max(44, frameSize.Y - height - 6))
+			menu.Size = UDim2.fromOffset(width, height)
+			menu.Position = UDim2.fromOffset(x, y)
 
 			for index, action in actions do
 				makeMessageMenuButton(menu, action[1], index, action[2], action[3])
@@ -3333,57 +3149,18 @@ originalIO.runNACHAT=function()
 		end
 
 
-		local function hideChatSettingsPopup()
-			if settingsPopup then
-				settingsPopup.Visible = false
-			end
-		end
-
-		local function ensureChatSettingsPopup()
-			if settingsPopup and settingsPopup.Parent then
-				return settingsPopup
-			end
-			if not chatFrame then
-				return nil
-			end
-			local popup = InstanceNew("Frame", chatFrame)
-			settingsPopup = popup
-			popup.Name = "NAChatSettingsPopup"
-			popup.AnchorPoint = Vector2.new(1, 0)
-			popup.Position = UDim2.new(1, -10, 0, 42)
-			popup.Size = UDim2.new(1, -20, 0, 366)
-			popup.BackgroundColor3 = CHAT_SURFACE
-			popup.BackgroundTransparency = 0.02
-			popup.BorderSizePixel = 0
-			popup.ZIndex = 280
-			popup.Visible = false
-			local corner = InstanceNew("UICorner", popup)
-			corner.CornerRadius = UDim.new(0, 8)
-			ensureChatStroke(popup, CHAT_ACCENT, 0.28)
-
-			local title = InstanceNew("TextLabel", popup)
-			title.BackgroundTransparency = 1
-			title.Position = UDim2.new(0, 10, 0, 8)
-			title.Size = UDim2.new(1, -20, 0, 20)
-			title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			title.TextSize = 13
-			title.TextXAlignment = Enum.TextXAlignment.Left
-			title.TextColor3 = Color3.fromRGB(238, 239, 250)
-			title.Text = "Message appearance"
-			title.ZIndex = 281
-
-			local hint = InstanceNew("TextLabel", popup)
-			hint.BackgroundTransparency = 1
-			hint.Position = UDim2.new(0, 10, 0, 29)
-			hint.Size = UDim2.new(1, -20, 0, 30)
-			hint.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			hint.TextSize = 11
-			hint.TextXAlignment = Enum.TextXAlignment.Left
-			hint.TextColor3 = Color3.fromRGB(165, 169, 188)
-			hint.TextWrapped = true
-			hint.TextYAlignment = Enum.TextYAlignment.Top
-			hint.Text = "Choose a solid color or optional gradient. Admin/owner RGB stays unchanged."
-			hint.ZIndex = 281
+		local function ensureChatSettingsPage()
+			if settingsPage and settingsPage.Parent then return settingsPage end
+			const page = NAUIMANAGER.NAchatSettingsPage
+			const appearance = page and page:FindFirstChild("Appearance")
+			if not appearance then return nil end
+			settingsPage = page
+			const input, input2 = appearance.PrimaryColor, appearance.GradientColor
+			const preview, previewText = appearance.ColorPreview, appearance.ColorPreviewText
+			const apply, reset = appearance.Apply, appearance.Reset
+			input.Text = "#"..getSavedChatColorHex()
+			const saved2 = NAmanage.NAChat_GetSavedColor2Hex()
+			input2.Text = saved2 and ("#"..saved2) or ""
 
 			local function parseColor(value)
 				local text = tostring(value or ""):gsub("%s+", "")
@@ -3403,108 +3180,7 @@ originalIO.runNACHAT=function()
 				return hex, colorFromHex(hex)
 			end
 
-			local input = InstanceNew("TextBox", popup)
-			settingsColorInput = input
-			input.Position = UDim2.new(0, 10, 0, 65)
-			input.Size = UDim2.new(1, -20, 0, 28)
-			input.BackgroundColor3 = CHAT_OFF
-			input.BackgroundTransparency = 0.02
-			input.BorderSizePixel = 0
-			input.TextColor3 = Color3.fromRGB(235, 236, 246)
-			input.PlaceholderColor3 = Color3.fromRGB(145, 149, 168)
-			input.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			input.TextSize = 13
-			input.ClearTextOnFocus = false
-			input.PlaceholderText = "Primary: #RRGGBB or 0,255,0"
-			input.Text = "#"..getSavedChatColorHex()
-			input.ZIndex = 281
-			local inputCorner = InstanceNew("UICorner", input)
-			inputCorner.CornerRadius = UDim.new(0, 6)
-			ensureChatStroke(input, Color3.fromRGB(83, 85, 105), 0.45)
-
-			local input2 = InstanceNew("TextBox", popup)
-			NAStuff.NAChatRuntime.SettingsColor2Input = input2
-			input2.Position = UDim2.new(0, 10, 0, 99)
-			input2.Size = UDim2.new(1, -20, 0, 28)
-			input2.BackgroundColor3 = CHAT_OFF
-			input2.BackgroundTransparency = 0.02
-			input2.BorderSizePixel = 0
-			input2.TextColor3 = Color3.fromRGB(235, 236, 246)
-			input2.PlaceholderColor3 = Color3.fromRGB(145, 149, 168)
-			input2.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			input2.TextSize = 13
-			input2.ClearTextOnFocus = false
-			input2.PlaceholderText = "Gradient end (blank = solid)"
-			local saved2 = NAmanage.NAChat_GetSavedColor2Hex()
-			input2.Text = saved2 and ("#"..saved2) or ""
-			input2.ZIndex = 281
-			local input2Corner = InstanceNew("UICorner", input2)
-			input2Corner.CornerRadius = UDim.new(0, 6)
-			ensureChatStroke(input2, Color3.fromRGB(83, 85, 105), 0.45)
-
-			local preview = InstanceNew("Frame", popup)
-			preview.Name = "ColorPreview"
-			preview.Position = UDim2.new(0, 10, 0, 135)
-			preview.Size = UDim2.new(0, 28, 0, 28)
-			preview.BorderSizePixel = 0
-			preview.BackgroundColor3 = getSavedChatColor()
-			preview.ZIndex = 281
-			local previewCorner = InstanceNew("UICorner", preview)
-			previewCorner.CornerRadius = UDim.new(0, 6)
-			ensureChatStroke(preview, Color3.fromRGB(105, 108, 128), 0.22)
-
-			local previewText = InstanceNew("TextLabel", popup)
-			previewText.Name = "ColorPreviewText"
-			previewText.BackgroundTransparency = 1
-			previewText.Position = UDim2.new(0, 47, 0, 135)
-			previewText.Size = UDim2.new(1, -57, 0, 28)
-			previewText.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-			previewText.TextSize = 12
-			previewText.TextXAlignment = Enum.TextXAlignment.Left
-			previewText.TextColor3 = Color3.fromRGB(205, 208, 223)
-			previewText.ZIndex = 281
-
-			local apply = InstanceNew("TextButton", popup)
-			apply.Position = UDim2.new(0, 10, 0, 176)
-			apply.Size = UDim2.new(0.5, -15, 0, 28)
-			apply.BackgroundColor3 = CHAT_ON
-			apply.BorderSizePixel = 0
-			apply.TextColor3 = Color3.fromRGB(220, 255, 238)
-			apply.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			apply.TextSize = 12
-			apply.Text = "Apply"
-			apply.ZIndex = 281
-			local applyCorner = InstanceNew("UICorner", apply)
-			applyCorner.CornerRadius = UDim.new(0, 6)
-
-			local reset = InstanceNew("TextButton", popup)
-			reset.AnchorPoint = Vector2.new(1, 0)
-			reset.Position = UDim2.new(1, -10, 0, 176)
-			reset.Size = UDim2.new(0.5, -15, 0, 28)
-			reset.BackgroundColor3 = CHAT_OFF
-			reset.BorderSizePixel = 0
-			reset.TextColor3 = Color3.fromRGB(220, 222, 235)
-			reset.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			reset.TextSize = 12
-			reset.Text = "Reset"
-			reset.ZIndex = 281
-			local resetCorner = InstanceNew("UICorner", reset)
-			resetCorner.CornerRadius = UDim.new(0, 6)
-
-			local function makeSettingToggle(name, y, key, defaultValue, onChanged)
-				local button = InstanceNew("TextButton", popup)
-				button.Name = name:gsub("%s+", "")
-				button.Position = UDim2.new(0, 10, 0, y)
-				button.Size = UDim2.new(1, -20, 0, 30)
-				button.BorderSizePixel = 0
-				button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				button.TextSize = 12
-				button.TextXAlignment = Enum.TextXAlignment.Left
-				button.ZIndex = 281
-				local pad = InstanceNew("UIPadding", button)
-				pad.PaddingLeft = UDim.new(0, 10)
-				local corner = InstanceNew("UICorner", button)
-				corner.CornerRadius = UDim.new(0, 6)
+			local function bindSettingToggle(button, name, key, defaultValue, onChanged)
 				local function refresh()
 					local enabled = NAmanage.NAChat_GetSetting(key, defaultValue) == true
 					button.Text = name..(enabled and "  •  On" or "  •  Off")
@@ -3521,32 +3197,19 @@ originalIO.runNACHAT=function()
 				return button
 			end
 
-			makeSettingToggle("Timestamps", 214, "naChatShowTimestamps", false, function()
+			bindSettingToggle(appearance.Timestamps, "Timestamps", "naChatShowTimestamps", false, function()
 				NAmanage.NAChat_InvalidateVirtualHeights()
 				renderConversation(false)
 			end)
-			makeSettingToggle("Compact messages", 250, "naChatCompactMessages", false, function()
+			bindSettingToggle(appearance.CompactMessages, "Compact messages", "naChatCompactMessages", false, function()
 				NAmanage.NAChat_InvalidateVirtualHeights()
 				renderConversation(false)
 			end)
-			makeSettingToggle("System messages", 286, "naChatShowSystemMessages", true)
+			bindSettingToggle(appearance.SystemMessages, "System messages", "naChatShowSystemMessages", true)
 
-			local fontButton = InstanceNew("TextButton", popup)
-			fontButton.Position = UDim2.new(0, 10, 0, 322)
-			fontButton.Size = UDim2.new(1, -20, 0, 30)
-			fontButton.BackgroundColor3 = CHAT_OFF
-			fontButton.BorderSizePixel = 0
-			fontButton.TextColor3 = Color3.fromRGB(220, 222, 235)
-			fontButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-			fontButton.TextSize = 12
-			fontButton.TextXAlignment = Enum.TextXAlignment.Left
-			fontButton.ZIndex = 281
-			local fontPad = InstanceNew("UIPadding", fontButton)
-			fontPad.PaddingLeft = UDim.new(0, 10)
-			local fontCorner = InstanceNew("UICorner", fontButton)
-			fontCorner.CornerRadius = UDim.new(0, 6)
+			const fontButton = appearance.MessageSize
 			local function refreshFontButton()
-				fontButton.Text = "Message size  •  "..tostring(NAmanage.NAChat_GetMessageTextSize()).."  (tap to increase)"
+				fontButton.Text = "Message size  •  "..tostring(NAmanage.NAChat_GetMessageTextSize())
 			end
 			MouseButtonFix(fontButton, function()
 				local size = NAmanage.NAChat_GetMessageTextSize() + 1
@@ -3632,22 +3295,7 @@ originalIO.runNACHAT=function()
 				saveColors("78AAFF", "")
 			end)
 			refreshPreview()
-			return popup
-		end
-
-		local function toggleChatSettingsPopup()
-			local popup = ensureChatSettingsPopup()
-			if not popup then
-				return
-			end
-			popup.Visible = not popup.Visible
-			if popup.Visible and settingsColorInput then
-				settingsColorInput.Text = "#"..getSavedChatColorHex()
-				if NAStuff.NAChatRuntime.SettingsColor2Input then
-					local saved2 = NAmanage.NAChat_GetSavedColor2Hex()
-					NAStuff.NAChatRuntime.SettingsColor2Input.Text = saved2 and ("#"..saved2) or ""
-				end
-			end
+			return page
 		end
 
 		local function makeConversationButton(parent, text, selected)
@@ -3718,34 +3366,6 @@ originalIO.runNACHAT=function()
 				end)
 			end
 
-			local buttonCount = 1 + #ids
-			local listHeight = math.min(112, math.max(30, (buttonCount * 30) + (math.max(0, buttonCount - 1) * 5)))
-			NAChat.groupListFrame.Size = UDim2.new(1, -20, 0, listHeight)
-			local createY = 36 + listHeight + 6
-			if NAChat.groupNameInput then
-				NAChat.groupNameInput.Position = UDim2.new(0, 10, 0, createY)
-			end
-			local createButton = NAChat.groupPopup and NAChat.groupPopup:FindFirstChild("CreateGroup")
-			if createButton then
-				createButton.Position = UDim2.new(1, -76, 0, createY)
-			end
-			local inviteY = createY + 40
-			if NAChat.groupInviteInput then
-				NAChat.groupInviteInput.Position = UDim2.new(0, 10, 0, inviteY)
-			end
-			if NAChat.groupInviteButton then
-				NAChat.groupInviteButton.Position = UDim2.new(1, -76, 0, inviteY)
-			end
-			local leaveY = inviteY + 40
-			if NAChat.groupLeaveButton then
-				NAChat.groupLeaveButton.Position = UDim2.new(0, 10, 0, leaveY)
-				NAChat.groupLeaveButton.Size = UDim2.new(1, -20, 0, 30)
-				NAChat.groupLeaveButton.Text = "Leave group"
-			end
-			if NAChat.groupPopup then
-				local bottomY = NAChat.activeGroupId and (leaveY + 40) or (createY + 40)
-				NAChat.groupPopup.Size = UDim2.new(1, -16, 0, bottomY)
-			end
 			updateGroupButton()
 		end
 
@@ -3756,7 +3376,6 @@ originalIO.runNACHAT=function()
 			end
 			clearComposeMode()
 			hideMessageContextMenu()
-			hideChatSettingsPopup()
 			NAChat.activeGroupId = normalized
 			NAChat.activeConversation = conversationKey(normalized)
 			NAChat.currentDMTarget = nil
@@ -3768,10 +3387,7 @@ originalIO.runNACHAT=function()
 				end
 			end
 			if NAChat.groupInviteInput then
-				NAChat.groupInviteInput.Visible = normalized ~= nil
-			end
-			if NAChat.groupInviteButton then
-				NAChat.groupInviteButton.Visible = normalized ~= nil
+				NAChat.groupInviteInput.Parent.Visible = normalized ~= nil
 			end
 			if NAChat.groupLeaveButton then
 				NAChat.groupLeaveButton.Visible = normalized ~= nil
@@ -3781,22 +3397,10 @@ originalIO.runNACHAT=function()
 				NAChat.groupPopup.Visible = false
 			end
 			if NAChat.activeTab ~= "chat" then
-				NAChat.activeTab = "chat"
-				if chatTab then
-					styleChatTab(chatTab, true)
-				end
-				if usersTab then
-					styleChatTab(usersTab, false)
-				end
-				if adminTab then
-					styleChatTab(adminTab, false)
-				end
-					if chatScroll then chatScroll.Visible = true end
-				if usersScroll then usersScroll.Visible = false end
-				if adminFrame then adminFrame.Visible = false end
-				if usersSearchBox then usersSearchBox.Visible = false end
+				NAChat.switchTab("chat")
+			else
+				renderConversation()
 			end
-			renderConversation()
 			if NAChat.refreshGroupPicker then
 				NAChat.refreshGroupPicker()
 			end
@@ -3847,242 +3451,93 @@ originalIO.runNACHAT=function()
 			end
 		end
 
-		local function buildGroupUi()
-			if type(MouseButtonFix) ~= "function" then
-				return
-			end
-			local parent = NAChatToolsBar or NAChatTabs or chatFrame
-			if not parent then
-				return
-			end
-			NAChat.groupButton = parent:FindFirstChild("NAChatGroups")
-			if not NAChat.groupButton then
-				NAChat.groupButton = InstanceNew("TextButton", parent)
-				NAChat.groupButton.Name = "NAChatGroups"
-				NAChat.groupButton.Size = UDim2.new(0, 88, 0, 30)
-				NAChat.groupButton.BackgroundColor3 = CHAT_OFF
-				NAChat.groupButton.BackgroundTransparency = 0.04
-				NAChat.groupButton.TextColor3 = Color3.fromRGB(224, 226, 238)
-				NAChat.groupButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				NAChat.groupButton.TextSize = 12
-				NAChat.groupButton.Text = "Public Chat"
-				NAChat.groupButton.AutoButtonColor = false
-				local corner = InstanceNew("UICorner", NAChat.groupButton)
-				corner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(NAChat.groupButton, CHAT_ACCENT, 0.22)
-			end
-
-			NAChat.groupPopup = chatFrame:FindFirstChild("NAChatGroupPopup")
-			if not NAChat.groupPopup then
-				NAChat.groupPopup = InstanceNew("Frame", chatFrame)
-				NAChat.groupPopup.Name = "NAChatGroupPopup"
-				NAChat.groupPopup.Size = UDim2.new(1, -16, 0, 194)
-				NAChat.groupPopup.Position = UDim2.new(0, 8, 0, 82)
-				NAChat.groupPopup.BackgroundColor3 = CHAT_SURFACE
-				NAChat.groupPopup.BackgroundTransparency = 0.02
-				NAChat.groupPopup.Visible = false
-				NAChat.groupPopup.ZIndex = 200
-				local popupCorner = InstanceNew("UICorner", NAChat.groupPopup)
-				popupCorner.CornerRadius = UDim.new(0, 9)
-				ensureChatStroke(NAChat.groupPopup, CHAT_ACCENT, 0.08)
-
-				local title = InstanceNew("TextLabel", NAChat.groupPopup)
-				title.Size = UDim2.new(1, -20, 0, 24)
-				title.Position = UDim2.new(0, 10, 0, 8)
-				title.BackgroundTransparency = 1
-				title.Text = "Conversations"
-				title.TextColor3 = Color3.fromRGB(238, 239, 250)
-				title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				title.TextSize = 14
-				title.TextXAlignment = Enum.TextXAlignment.Left
-				title.ZIndex = 201
-
-				NAChat.groupListFrame = InstanceNew("ScrollingFrame", NAChat.groupPopup)
-				NAChat.groupListFrame.Name = "GroupList"
-				NAChat.groupListFrame.Size = UDim2.new(1, -20, 0, 112)
-				NAChat.groupListFrame.Position = UDim2.new(0, 10, 0, 36)
-				NAChat.groupListFrame.BackgroundTransparency = 1
-				NAChat.groupListFrame.BorderSizePixel = 0
-				NAChat.groupListFrame.ScrollBarThickness = 4
-				NAChat.groupListFrame.ScrollBarImageColor3 = CHAT_ACCENT
-				NAChat.groupListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
-				NAChat.groupListFrame.ZIndex = 201
-				local groupLayout = InstanceNew("UIListLayout", NAChat.groupListFrame)
-				groupLayout.Padding = UDim.new(0, 5)
-				groupLayout.SortOrder = Enum.SortOrder.LayoutOrder
-				groupLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-					NAChat.groupListFrame.CanvasSize = UDim2.new(0, 0, 0, groupLayout.AbsoluteContentSize.Y + 4)
-				end)
-
-				NAChat.groupNameInput = InstanceNew("TextBox", NAChat.groupPopup)
-				NAChat.groupNameInput.Name = "GroupNameInput"
-				NAChat.groupNameInput.Size = UDim2.new(1, -86, 0, 30)
-				NAChat.groupNameInput.Position = UDim2.new(0, 10, 0, 154)
-				NAChat.groupNameInput.BackgroundColor3 = CHAT_OFF
-				NAChat.groupNameInput.BackgroundTransparency = 0.04
-				NAChat.groupNameInput.TextColor3 = Color3.fromRGB(232, 234, 244)
-				NAChat.groupNameInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
-				NAChat.groupNameInput.PlaceholderText = "New group name"
-				NAChat.groupNameInput.Text = ""
-				NAChat.groupNameInput.TextSize = 12
-				NAChat.groupNameInput.ClearTextOnFocus = false
-				NAChat.groupNameInput.ZIndex = 201
-				local nameCorner = InstanceNew("UICorner", NAChat.groupNameInput)
-				nameCorner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(NAChat.groupNameInput, Color3.fromRGB(83, 85, 105), 0.45)
-
-				local createButton = makeConversationButton(NAChat.groupPopup, "Create", false)
-				createButton.Name = "CreateGroup"
-				createButton.Size = UDim2.new(0, 66, 0, 30)
-				createButton.Position = UDim2.new(1, -76, 0, 154)
-				createButton.ZIndex = 202
-				MouseButtonFix(createButton, function()
-					local name = tostring(NAChat.groupNameInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-					local svc = NAChat.service
-					if name == "" then
-						return
-					end
-					if svc and svc.CreateGroup then
-						local ok, result = pcall(svc.CreateGroup, name, {})
-						if ok and result ~= false then
-							NAChat.groupNameInput.Text = ""
-						else
-							originalIO.setStatus("NA Chat: group creation failed", STATUS_COLORS.err)
-						end
-					else
-						originalIO.setStatus("NA Chat: group support unavailable", STATUS_COLORS.err)
-					end
-				end)
-
-				NAChat.groupInviteInput = InstanceNew("TextBox", NAChat.groupPopup)
-				NAChat.groupInviteInput.Name = "GroupInviteInput"
-				NAChat.groupInviteInput.Size = UDim2.new(1, -86, 0, 30)
-				NAChat.groupInviteInput.Position = UDim2.new(0, 10, 0, 194)
-				NAChat.groupInviteInput.BackgroundColor3 = CHAT_OFF
-				NAChat.groupInviteInput.BackgroundTransparency = 0.04
-				NAChat.groupInviteInput.TextColor3 = Color3.fromRGB(232, 234, 244)
-				NAChat.groupInviteInput.PlaceholderColor3 = Color3.fromRGB(150, 153, 173)
-				NAChat.groupInviteInput.PlaceholderText = "Invite username"
-				NAChat.groupInviteInput.Text = ""
-				NAChat.groupInviteInput.TextSize = 12
-				NAChat.groupInviteInput.ClearTextOnFocus = false
-				NAChat.groupInviteInput.Visible = false
-				NAChat.groupInviteInput.ZIndex = 201
-				local inviteCorner = InstanceNew("UICorner", NAChat.groupInviteInput)
-				inviteCorner.CornerRadius = UDim.new(0, 7)
-				ensureChatStroke(NAChat.groupInviteInput, Color3.fromRGB(83, 85, 105), 0.45)
-
-				NAChat.groupInviteButton = makeConversationButton(NAChat.groupPopup, "Invite", false)
-				NAChat.groupInviteButton.Name = "InviteGroup"
-				NAChat.groupInviteButton.Size = UDim2.new(0, 66, 0, 30)
-				NAChat.groupInviteButton.Position = UDim2.new(1, -76, 0, 194)
-				NAChat.groupInviteButton.Visible = false
-				NAChat.groupInviteButton.ZIndex = 202
-				MouseButtonFix(NAChat.groupInviteButton, function()
-					local svc = NAChat.service
-					local target = tostring(NAChat.groupInviteInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-					if svc and svc.InviteToGroup and NAChat.activeGroupId and target ~= "" then
-						local ok, result = pcall(svc.InviteToGroup, NAChat.activeGroupId, target)
-						if ok and result ~= false then
-							NAChat.groupInviteInput.Text = ""
-						else
-							originalIO.setStatus("NA Chat: invite failed", STATUS_COLORS.err)
-						end
-					end
-				end)
-
-				NAChat.groupLeaveButton = makeConversationButton(NAChat.groupPopup, "Leave", false)
-				NAChat.groupLeaveButton.Name = "LeaveGroup"
-				NAChat.groupLeaveButton.Size = UDim2.new(0, 66, 0, 30)
-				NAChat.groupLeaveButton.Position = UDim2.new(1, -76, 0, 234)
-				NAChat.groupLeaveButton.Visible = false
-				NAChat.groupLeaveButton.ZIndex = 202
-				MouseButtonFix(NAChat.groupLeaveButton, function()
-					local svc = NAChat.service
-					if svc and svc.LeaveGroup and NAChat.activeGroupId then
-						local ok, result = pcall(svc.LeaveGroup, NAChat.activeGroupId)
-						if not ok or result == false then
-							originalIO.setStatus("NA Chat: leave failed", STATUS_COLORS.err)
-						end
-					end
-				end)
-			end
-
-			if not NAChat.groupInvitePrompt then
-				NAChat.groupInvitePrompt = InstanceNew("Frame", chatFrame)
-				NAChat.groupInvitePrompt.Name = "NAChatInvitePrompt"
-				NAChat.groupInvitePrompt.Size = UDim2.new(0, 280, 0, 126)
-				NAChat.groupInvitePrompt.Position = UDim2.new(1, -288, 0, 82)
-				NAChat.groupInvitePrompt.BackgroundColor3 = CHAT_SURFACE
-				NAChat.groupInvitePrompt.BackgroundTransparency = 0.02
-				NAChat.groupInvitePrompt.Visible = false
-				NAChat.groupInvitePrompt.ZIndex = 210
-				local promptCorner = InstanceNew("UICorner", NAChat.groupInvitePrompt)
-				promptCorner.CornerRadius = UDim.new(0, 9)
-				ensureChatStroke(NAChat.groupInvitePrompt, CHAT_ACCENT, 0.08)
-
-				NAChat.groupInvitePromptTitle = InstanceNew("TextLabel", NAChat.groupInvitePrompt)
-				NAChat.groupInvitePromptTitle.Size = UDim2.new(1, -20, 0, 22)
-				NAChat.groupInvitePromptTitle.Position = UDim2.new(0, 10, 0, 8)
-				NAChat.groupInvitePromptTitle.BackgroundTransparency = 1
-				NAChat.groupInvitePromptTitle.TextColor3 = Color3.fromRGB(238, 239, 250)
-				NAChat.groupInvitePromptTitle.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-				NAChat.groupInvitePromptTitle.TextSize = 14
-				NAChat.groupInvitePromptTitle.TextXAlignment = Enum.TextXAlignment.Left
-				NAChat.groupInvitePromptTitle.ZIndex = 211
-
-				NAChat.groupInvitePromptText = InstanceNew("TextLabel", NAChat.groupInvitePrompt)
-				NAChat.groupInvitePromptText.Size = UDim2.new(1, -20, 0, 48)
-				NAChat.groupInvitePromptText.Position = UDim2.new(0, 10, 0, 34)
-				NAChat.groupInvitePromptText.BackgroundTransparency = 1
-				NAChat.groupInvitePromptText.TextColor3 = Color3.fromRGB(205, 208, 224)
-				NAChat.groupInvitePromptText.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				NAChat.groupInvitePromptText.TextSize = 12
-				NAChat.groupInvitePromptText.TextWrapped = true
-				NAChat.groupInvitePromptText.TextXAlignment = Enum.TextXAlignment.Left
-				NAChat.groupInvitePromptText.TextYAlignment = Enum.TextYAlignment.Top
-				NAChat.groupInvitePromptText.ZIndex = 211
-
-				NAChat.groupInviteDeclineButton = makeConversationButton(NAChat.groupInvitePrompt, "Decline", false)
-				NAChat.groupInviteDeclineButton.Name = "DeclineGroupInvite"
-				NAChat.groupInviteDeclineButton.Size = UDim2.new(0, 112, 0, 28)
-				NAChat.groupInviteDeclineButton.Position = UDim2.new(1, -122, 1, -38)
-				NAChat.groupInviteDeclineButton.TextXAlignment = Enum.TextXAlignment.Center
-				NAChat.groupInviteDeclineButton.ZIndex = 212
-				MouseButtonFix(NAChat.groupInviteDeclineButton, function()
-					local id = NAChat.activeGroupInviteId
-					local svc = NAChat.service
-					if not id or not svc or not svc.DeclineGroupInvite then
-						return
-					end
-					local ok, result = pcall(svc.DeclineGroupInvite, id)
+		local function bindGroupUi()
+			const bar, body = NAUIMANAGER.NAchatToolsBar, NAUIMANAGER.NAchatContent
+			const button = bar and bar:FindFirstChild("NAChatGroups")
+			const popup = body and body:FindFirstChild("NAChatGroupPopup")
+			const prompt = chatFrame:FindFirstChild("NAChatInvitePrompt")
+			if not (button and popup and prompt) then return end
+			NAChat.groupButton = button
+			NAChat.groupPopup = popup
+			NAChat.groupListFrame = popup.GroupList
+			NAChat.groupNameInput = popup.CreateRow.GroupNameInput
+			NAChat.groupInviteInput = popup.InviteRow.GroupInviteInput
+			NAChat.groupInviteButton = popup.InviteRow.InviteGroup
+			NAChat.groupLeaveButton = popup.LeaveGroup
+			NAChat.groupInvitePrompt = prompt
+			NAChat.groupInvitePromptTitle = prompt.Title
+			NAChat.groupInvitePromptText = prompt.Message
+			NAChat.groupInviteAcceptButton = prompt.AcceptGroupInvite
+			NAChat.groupInviteDeclineButton = prompt.DeclineGroupInvite
+			const createButton = popup.CreateRow.CreateGroup
+			MouseButtonFix(createButton, function()
+				local name = tostring(NAChat.groupNameInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+				local svc = NAChat.service
+				if name == "" then
+					return
+				end
+				if svc and svc.CreateGroup then
+					local ok, result = pcall(svc.CreateGroup, name, {})
 					if ok and result ~= false then
-						removePendingGroupInvite(id)
+						NAChat.groupNameInput.Text = ""
 					else
-						originalIO.setStatus("NA Chat: invite decline failed", STATUS_COLORS.err)
+						originalIO.setStatus("NA Chat: group creation failed", STATUS_COLORS.err)
 					end
-				end)
+				else
+					originalIO.setStatus("NA Chat: group support unavailable", STATUS_COLORS.err)
+				end
+			end)
 
-				NAChat.groupInviteAcceptButton = makeConversationButton(NAChat.groupInvitePrompt, "Accept", true)
-				NAChat.groupInviteAcceptButton.Name = "AcceptGroupInvite"
-				NAChat.groupInviteAcceptButton.Size = UDim2.new(0, 112, 0, 28)
-				NAChat.groupInviteAcceptButton.Position = UDim2.new(0, 10, 1, -38)
-				NAChat.groupInviteAcceptButton.TextXAlignment = Enum.TextXAlignment.Center
-				NAChat.groupInviteAcceptButton.ZIndex = 212
-				MouseButtonFix(NAChat.groupInviteAcceptButton, function()
-					local id = NAChat.activeGroupInviteId
-					local svc = NAChat.service
-					if not id or not svc or not svc.AcceptGroupInvite then
-						return
-					end
-					local ok, result = pcall(svc.AcceptGroupInvite, id)
+			MouseButtonFix(NAChat.groupInviteButton, function()
+				local svc = NAChat.service
+				local target = tostring(NAChat.groupInviteInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+				if svc and svc.InviteToGroup and NAChat.activeGroupId and target ~= "" then
+					local ok, result = pcall(svc.InviteToGroup, NAChat.activeGroupId, target)
 					if ok and result ~= false then
-						removePendingGroupInvite(id)
+						NAChat.groupInviteInput.Text = ""
 					else
-						originalIO.setStatus("NA Chat: invite accept failed", STATUS_COLORS.err)
+						originalIO.setStatus("NA Chat: invite failed", STATUS_COLORS.err)
 					end
-				end)
-			end
+				end
+			end)
+
+			MouseButtonFix(NAChat.groupLeaveButton, function()
+				local svc = NAChat.service
+				if svc and svc.LeaveGroup and NAChat.activeGroupId then
+					local ok, result = pcall(svc.LeaveGroup, NAChat.activeGroupId)
+					if not ok or result == false then
+						originalIO.setStatus("NA Chat: leave failed", STATUS_COLORS.err)
+					end
+				end
+			end)
+
+			MouseButtonFix(NAChat.groupInviteDeclineButton, function()
+				local id = NAChat.activeGroupInviteId
+				local svc = NAChat.service
+				if not id or not svc or not svc.DeclineGroupInvite then
+					return
+				end
+				local ok, result = pcall(svc.DeclineGroupInvite, id)
+				if ok and result ~= false then
+					removePendingGroupInvite(id)
+				else
+					originalIO.setStatus("NA Chat: invite decline failed", STATUS_COLORS.err)
+				end
+			end)
+
+			MouseButtonFix(NAChat.groupInviteAcceptButton, function()
+				local id = NAChat.activeGroupInviteId
+				local svc = NAChat.service
+				if not id or not svc or not svc.AcceptGroupInvite then
+					return
+				end
+				local ok, result = pcall(svc.AcceptGroupInvite, id)
+				if ok and result ~= false then
+					removePendingGroupInvite(id)
+				else
+					originalIO.setStatus("NA Chat: invite accept failed", STATUS_COLORS.err)
+				end
+			end)
 
 			updateGroupButton()
 			NAChat.refreshGroupInvitePrompt()
@@ -4097,7 +3552,7 @@ originalIO.runNACHAT=function()
 			end)
 		end
 
-		buildGroupUi()
+		bindGroupUi()
 
 		local function buildServerSet(list)
 			local set = {}
@@ -4337,6 +3792,7 @@ originalIO.runNACHAT=function()
 			local presentKeys = NAChat.usersViewCache.present
 			local filteredTotal = #filteredRows
 
+			const compact = NAmanage.GetLogicalWindowSize(usersScroll).X < 320
 			local rowHeight = 64
 			local viewportHeight = math.max(1, usersScroll.AbsoluteSize.Y)
 			if NAmanage and type(NAmanage.GetLogicalWindowSize) == "function" then
@@ -4430,6 +3886,7 @@ originalIO.runNACHAT=function()
 					tostring(isHiddenUser),
 					tostring(activityHidden),
 					tostring(canJoin and not isSelf),
+					tostring(compact),
 				}, "\0")
 
 				local fr = NAChat.userFrames[uidKey]
@@ -4456,8 +3913,8 @@ originalIO.runNACHAT=function()
 					local avatar = InstanceNew("ImageLabel", fr)
 					avatar.Name = "Avatar"
 					avatar.BackgroundTransparency = 1
-					avatar.Size = UDim2.new(0, 38, 0, 38)
-					avatar.Position = UDim2.new(0, 8, 0.5, -19)
+					avatar.AnchorPoint = Vector2.new(0, 0.5)
+					avatar.Position = UDim2.new(0, 6, 0.5, 0)
 					avatar.Image = ""
 					local avatarCorner = InstanceNew("UICorner", avatar)
 					avatarCorner.CornerRadius = UDim.new(1, 0)
@@ -4465,8 +3922,6 @@ originalIO.runNACHAT=function()
 					local nameLbl = InstanceNew("TextLabel", fr)
 					nameLbl.Name = "NameLabel"
 					nameLbl.BackgroundTransparency = 1
-					nameLbl.Size = UDim2.new(1, -190, 0, 18)
-					nameLbl.Position = UDim2.new(0, 58, 0, 5)
 					nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 					nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 					nameLbl.AutoLocalize = false
@@ -4475,8 +3930,6 @@ originalIO.runNACHAT=function()
 					local gameLbl = InstanceNew("TextLabel", fr)
 					gameLbl.Name = "GameLabel"
 					gameLbl.BackgroundTransparency = 1
-					gameLbl.Size = UDim2.new(1, -190, 0, 16)
-					gameLbl.Position = UDim2.new(0, 58, 0, 24)
 					gameLbl.TextXAlignment = Enum.TextXAlignment.Left
 					gameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 					gameLbl.AutoLocalize = false
@@ -4485,8 +3938,6 @@ originalIO.runNACHAT=function()
 					local execLbl = InstanceNew("TextLabel", fr)
 					execLbl.Name = "ExecutorLabel"
 					execLbl.BackgroundTransparency = 1
-					execLbl.Size = UDim2.new(1, -190, 0, 15)
-					execLbl.Position = UDim2.new(0, 58, 0, 42)
 					execLbl.TextXAlignment = Enum.TextXAlignment.Left
 					execLbl.TextTruncate = Enum.TextTruncate.AtEnd
 					execLbl.AutoLocalize = false
@@ -4627,12 +4078,11 @@ originalIO.runNACHAT=function()
 					joinBtn:SetAttribute("NAChatTargetName", tostring(canonicalUsername or "user"))
 				end
 
-				local hasJoin = joinBtn ~= nil
-
 				local dmBtn = fr:FindFirstChild("DMButton")
 				if isSelf then
 					if dmBtn then
 						dmBtn:Destroy()
+						dmBtn = nil
 					end
 				else
 					if not dmBtn then
@@ -4665,14 +4115,39 @@ originalIO.runNACHAT=function()
 								end
 								originalIO.setStatus(("NA Chat: DM -> %s"):format(uname), STATUS_COLORS.blue)
 							end
+							NAChat.switchTab("chat")
 						end)
 					end
 					dmBtn:SetAttribute("NAChatTargetName", tostring(canonicalUsername or ""))
-					if hasJoin then
-						dmBtn.Position = UDim2.new(1, -148, 0.5, -13)
-					else
-						dmBtn.Position = UDim2.new(1, -64, 0.5, -13)
-					end
+				end
+				const avatarSize = compact and 26 or 38
+				if avatar then avatar.Size = UDim2.fromOffset(avatarSize, avatarSize) end
+				const left = avatarSize + 12
+				const stacked = compact and joinBtn ~= nil and dmBtn ~= nil
+				local right = 6
+				if joinBtn then
+					const width = compact and 48 or 76
+					joinBtn.Size = UDim2.fromOffset(width, 26)
+					joinBtn.Position = UDim2.new(1, -right - width, 0.5, stacked and 2 or -13)
+					right += width + 6
+				end
+				if dmBtn then
+					const width = compact and 48 or 58
+					dmBtn.Size = UDim2.fromOffset(width, 26)
+					dmBtn.Position = UDim2.new(1, -(stacked and 6 or right) - width, 0.5, stacked and -28 or -13)
+					if not stacked then right += width + 6 end
+				end
+				if nameLbl then
+					nameLbl.Position = UDim2.fromOffset(left, 5)
+					nameLbl.Size = UDim2.new(1, -left - right, 0, 18)
+				end
+				if gameLbl then
+					gameLbl.Position = UDim2.fromOffset(left, 24)
+					gameLbl.Size = UDim2.new(1, -left - right, 0, 16)
+				end
+				if execLbl then
+					execLbl.Position = UDim2.fromOffset(left, 42)
+					execLbl.Size = UDim2.new(1, -left - right, 0, 15)
 				end
 
 				if NAChat.usersUpdateGeneration ~= myGeneration then return end
@@ -4771,15 +4246,20 @@ originalIO.runNACHAT=function()
 			refreshStatus()
 		end
 
-		local function switchTab(tab)
+		NAChat.switchTab = function(tab)
+			const page = tab == "settings" and ensureChatSettingsPage() or settingsPage
+			if tab == "settings" and not page then
+				DoNotif("NA Chat settings need the current UI.", 3)
+				return
+			end
 			NAChat.activeTab = tab
 			hideMessageContextMenu()
-			hideChatSettingsPopup()
+			if page then page.Visible = tab == "settings" end
 
 			styleChatTab(chatTab, tab == "chat")
 			styleChatTab(usersTab, tab == "users")
 			styleChatTab(adminTab, tab == "admin")
-			styleChatTab(settingsBtn, false)
+			styleChatTab(settingsBtn, tab == "settings")
 			styleChatToggle(dmNotifBtn, isDmNotifyEnabled(), "DM Notifications  •  On", "DM Notifications  •  Off")
 			local activityEnabled = true
 			if type(_G.NAChatGameActivityEnabled) == "function" then
@@ -4800,9 +4280,9 @@ originalIO.runNACHAT=function()
 			if adminFrame then
 				adminFrame.Visible = (tab == "admin")
 			end
-			if NAChat.groupButton then
-				NAChat.groupButton.Visible = (tab == "chat")
-			end
+			if NAUIMANAGER.NAchatToolsBar then NAUIMANAGER.NAchatToolsBar.Visible = tab == "chat" end
+			if NAUIMANAGER.NAchatMessageBar then NAUIMANAGER.NAchatMessageBar.Visible = tab == "chat" end
+			if tab ~= "chat" and inputBox and inputBox:IsFocused() then inputBox:ReleaseFocus() end
 			if NAChat.groupPopup and tab ~= "chat" then
 				NAChat.groupPopup.Visible = false
 			end
@@ -5445,7 +4925,7 @@ originalIO.runNACHAT=function()
 						if not chatVisible and isDmNotifyEnabled() then
 							local function openChatView()
 								if chatTab then
-									switchTab("chat")
+									NAChat.switchTab("chat")
 								end
 								if type(NAgui) == "table" and type(NAgui.nachat) == "function" then
 									pcall(NAgui.nachat)
@@ -6323,23 +5803,20 @@ originalIO.runNACHAT=function()
 
 		if chatTab and MouseButtonFix then
 			MouseButtonFix(chatTab, function()
-				switchTab("chat")
+				NAChat.switchTab("chat")
 			end)
 		end
 
 		if usersTab and MouseButtonFix then
 			MouseButtonFix(usersTab, function()
-				switchTab("users")
+				NAChat.switchTab("users")
 			end)
 		end
 
 		if settingsBtn and MouseButtonFix then
 			styleChatTab(settingsBtn, false)
 			MouseButtonFix(settingsBtn, function()
-				if NAChat.activeTab ~= "chat" then
-					switchTab("chat")
-				end
-				toggleChatSettingsPopup()
+				NAChat.switchTab("settings")
 			end)
 		end
 
@@ -6499,209 +5976,23 @@ originalIO.runNACHAT=function()
 			end
 
 			if not adminFrame then
-				local container = NAUIMANAGER and NAUIMANAGER.NAchatContent
-				if container and usersScroll then
-					adminFrame = container:FindFirstChild("AdminFrame")
-					if not adminFrame then
-						adminFrame = InstanceNew("Frame", container)
-						adminFrame.Name = "AdminFrame"
-						adminFrame.BackgroundColor3 = Color3.fromRGB(24, 26, 36)
-						adminFrame.BackgroundTransparency = 0.02
-						local adminCorner = InstanceNew("UICorner", adminFrame)
-						adminCorner.CornerRadius = UDim.new(0, 10)
-						ensureChatStroke(adminFrame, CHAT_ACCENT, 0.42)
-					end
-
-					syncAdminFrameLayout()
-
-					for _, child in adminFrame:GetChildren() do
-						child:Destroy()
-					end
-
-					local title = InstanceNew("TextLabel", adminFrame)
-					title.Name = "AdminTitle"
-					title.BackgroundTransparency = 1
-					title.Size = UDim2.new(1, -12, 0, 24)
-					title.Position = UDim2.new(0, 12, 0, 10)
-					title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-					title.TextSize = 16
-					title.TextXAlignment = Enum.TextXAlignment.Left
-					title.TextColor3 = Color3.fromRGB(220, 220, 230)
-					title.Text = "Moderation console"
-
-					local subtitle = InstanceNew("TextLabel", adminFrame)
-					subtitle.Name = "AdminSubtitle"
-					subtitle.BackgroundTransparency = 1
-					subtitle.Size = UDim2.new(1, -20, 0, 18)
-					subtitle.Position = UDim2.new(0, 12, 0, 34)
-					subtitle.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-					subtitle.TextSize = 12
-					subtitle.TextXAlignment = Enum.TextXAlignment.Left
-					subtitle.TextColor3 = Color3.fromRGB(151, 155, 177)
-					subtitle.Text = "Manage mutes, bans, device bans, purge, and DM audit"
-
-					local function makeInputBox(parent, placeholder, size, pos)
-						local box = InstanceNew("TextBox", parent)
-						box.BorderSizePixel = 0
-						box.BackgroundColor3 = Color3.fromRGB(34, 36, 49)
-						box.BackgroundTransparency = 0.02
-						box.TextColor3 = Color3.fromRGB(234, 234, 244)
-						box.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-						box.TextSize = 14
-						box.PlaceholderColor3 = Color3.fromRGB(142, 146, 167)
-						box.TextXAlignment = Enum.TextXAlignment.Left
-						box.TextWrapped = false
-						box.ClearTextOnFocus = false
-						box.Text = ""
-						box.Size = size
-						box.Position = pos
-						box.PlaceholderText = placeholder or ""
-						local corner = InstanceNew("UICorner", box)
-						corner.CornerRadius = UDim.new(0, 8)
-						local stroke = InstanceNew("UIStroke", box)
-						stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-						stroke.Thickness = 1.5
-						stroke.Color = NAUISTROKER or DEFAULT_UI_STROKE_COLOR or Color3.fromRGB(154, 99, 255)
-						NAgui.RegisterColoredStroke(stroke)
-						NAgui.RegisterStrokesFrom(box)
-						return box
-					end
-
-					local function makeActionButton(parent, text, pos, size, color)
-						local btn = InstanceNew("TextButton", parent)
-						btn.BorderSizePixel = 0
-						btn.BackgroundTransparency = 0.04
-						btn.BackgroundColor3 = color or Color3.fromRGB(54, 54, 64)
-						btn.TextColor3 = Color3.fromRGB(234, 234, 244)
-						btn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-						btn.TextSize = 14
-						btn.AutoButtonColor = false
-						btn.Text = text
-						btn.Position = pos
-						btn.Size = size
-						local c = InstanceNew("UICorner", btn)
-						c.CornerRadius = UDim.new(0, 8)
-						local s = InstanceNew("UIStroke", btn)
-						s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-						s.Thickness = 1.5
-						s.Color = NAUISTROKER or DEFAULT_UI_STROKE_COLOR or Color3.fromRGB(154, 99, 255)
-						NAgui.RegisterColoredStroke(s)
-						NAgui.RegisterStrokesFrom(btn)
-						return btn
-					end
-
-					local userBox = makeInputBox(
-						adminFrame,
-						"Username or display name",
-						UDim2.new(0.36, -12, 0, 32),
-						UDim2.new(0, 10, 0, 58)
-					)
-					userBox.Name = "AdminUserInput"
-
-					local durBox = makeInputBox(
-						adminFrame,
-						"Duration (sec)",
-						UDim2.new(0.18, -6, 0, 32),
-						UDim2.new(0.36, 0, 0, 58)
-					)
-					durBox.Name = "AdminMuteDurationInput"
-
-					local reasonBox = makeInputBox(
-						adminFrame,
-						"Reason (optional)",
-						UDim2.new(1, -20, 0, 32),
-						UDim2.new(0, 10, 0, 96)
-					)
-					reasonBox.Name = "AdminMuteReasonInput"
-
-					local muteBtn = makeActionButton(
-						adminFrame,
-						"Mute",
-						UDim2.new(0.54, 6, 0, 58),
-						UDim2.new(0.11, -4, 0, 32),
-						CHAT_ON
-					)
-					muteBtn.Name = "AdminMuteButton"
-
-					local banBtn = makeActionButton(
-						adminFrame,
-						"Ban",
-						UDim2.new(0.65, 2, 0, 58),
-						UDim2.new(0.11, -4, 0, 32),
-						CHAT_WARN
-					)
-					banBtn.Name = "AdminBanButton"
-
-					local unmuteBtn = makeActionButton(
-						adminFrame,
-						"Unmute",
-						UDim2.new(0.76, -2, 0, 58),
-						UDim2.new(0.11, -4, 0, 32),
-						Color3.fromRGB(57, 76, 113)
-					)
-					unmuteBtn.Name = "AdminUnmuteButton"
-
-					local unbanBtn = makeActionButton(
-						adminFrame,
-						"Unban",
-						UDim2.new(0.87, -2, 0, 58),
-						UDim2.new(0.11, -4, 0, 32),
-						CHAT_DANGER
-					)
-					unbanBtn.Name = "AdminUnbanButton"
-
-					local hwidBanBtn = makeActionButton(
-						adminFrame,
-						"HWID Ban",
-						UDim2.new(0, 10, 0, 134),
-						UDim2.new(0.2, -4, 0, 32),
-						CHAT_WARN
-					)
-					hwidBanBtn.Name = "AdminHWIDBanButton"
-
-					local hwidUnbanBtn = makeActionButton(
-						adminFrame,
-						"HWID Unban",
-						UDim2.new(0.2, 8, 0, 134),
-						UDim2.new(0.22, -4, 0, 32),
-						Color3.fromRGB(57, 76, 113)
-					)
-					hwidUnbanBtn.Name = "AdminHWIDUnbanButton"
-
-					local purgeCountBox = makeInputBox(
-						adminFrame,
-						"Purge count",
-						UDim2.new(0.22, -4, 0, 32),
-						UDim2.new(0.42, 6, 0, 134)
-					)
-					purgeCountBox.Name = "AdminPurgeCountInput"
-
-					local purgeBtn = makeActionButton(
-						adminFrame,
-						"Purge",
-						UDim2.new(0.64, 4, 0, 134),
-						UDim2.new(0.36, -14, 0, 32),
-						CHAT_DANGER
-					)
-					purgeBtn.Name = "AdminPurgeButton"
-
-					local adminTagToggleBtn = makeActionButton(
-						adminFrame,
-						"Admin tag: On",
-						UDim2.new(0, 10, 0, 172),
-						UDim2.new(0.5, -15, 0, 32),
-						CHAT_ON
-					)
-					adminTagToggleBtn.Name = "AdminTagToggleButton"
-
-					local adminRainbowToggleBtn = makeActionButton(
-						adminFrame,
-						"Rainbow messages: On",
-						UDim2.new(0.5, 5, 0, 172),
-						UDim2.new(0.5, -15, 0, 32),
-						CHAT_ON
-					)
-					adminRainbowToggleBtn.Name = "AdminRainbowToggleButton"
+				const container = NAUIMANAGER and NAUIMANAGER.NAchatContent
+				const page = container and container:FindFirstChild("AdminFrame")
+				if page and usersScroll then
+					adminFrame = page
+					const userBox = page.AdminUserInput
+					const durBox = page.AdminMuteDurationInput
+					const reasonBox = page.AdminMuteReasonInput
+					const muteBtn = page.AdminMuteButton
+					const banBtn = page.AdminBanButton
+					const unmuteBtn = page.AdminUnmuteButton
+					const unbanBtn = page.AdminUnbanButton
+					const hwidBanBtn = page.AdminHWIDBanButton
+					const hwidUnbanBtn = page.AdminHWIDUnbanButton
+					const purgeCountBox = page.AdminPurgeCountInput
+					const purgeBtn = page.AdminPurgeButton
+					const adminTagToggleBtn = page.AdminTagToggleButton
+					const adminRainbowToggleBtn = page.AdminRainbowToggleButton
 
 					refreshAdminAppearanceSettingsUI = function()
 						local tagEnabled = NAmanage.NAChat_GetShowAdminTag()
@@ -6713,31 +6004,7 @@ originalIO.runNACHAT=function()
 					end
 					refreshAdminAppearanceSettingsUI()
 
-					local bannedLabel = InstanceNew("TextLabel", adminFrame)
-					bannedLabel.Name = "AdminAccessLabel"
-					bannedLabel.BackgroundTransparency = 1
-					bannedLabel.Size = UDim2.new(1, -20, 0, 20)
-					bannedLabel.Position = UDim2.new(0, 12, 0, 210)
-					bannedLabel.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-					bannedLabel.TextSize = 14
-					bannedLabel.TextXAlignment = Enum.TextXAlignment.Left
-					bannedLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
-					bannedLabel.Text = "Access list"
-
-					local banScroll = InstanceNew("ScrollingFrame", adminFrame)
-					banScroll.Name = "AdminBanList"
-					banScroll.BackgroundTransparency = 1
-					banScroll.BorderSizePixel = 0
-					banScroll.Size = UDim2.new(1, -20, 1, -242)
-					banScroll.Position = UDim2.new(0, 10, 0, 236)
-					banScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-					banScroll.ScrollBarThickness = 3
-					banScroll.ScrollBarImageColor3 = Color3.fromRGB(104, 104, 114)
-
-					local layout = InstanceNew("UIListLayout", banScroll)
-					layout.FillDirection = Enum.FillDirection.Vertical
-					layout.SortOrder = Enum.SortOrder.LayoutOrder
-					layout.Padding = UDim.new(0, 4)
+					const banScroll = page.AdminBanList
 
 					local function normalizeName(name)
 						return Lower(tostring(name or ""))
@@ -6784,6 +6051,7 @@ originalIO.runNACHAT=function()
 						end
 					end
 
+					const muteRows = {}
 					local function updateBanList()
 						if not banScroll then
 							return
@@ -6794,6 +6062,7 @@ originalIO.runNACHAT=function()
 							end
 						end
 
+						table.clear(muteRows)
 						local order = 0
 
 						local function addHeader(text)
@@ -6835,7 +6104,7 @@ originalIO.runNACHAT=function()
 						end
 
 						addHeader("Muted users")
-						local nowEpoch = os.time()
+						const nowEpoch = os.time()
 						local muted = {}
 						for _, entry in adminState.muted or {} do
 							if type(entry) == "table" then
@@ -6889,10 +6158,13 @@ originalIO.runNACHAT=function()
 								lbl.TextColor3 = Color3.fromRGB(230, 230, 240)
 								lbl.TextWrapped = true
 								lbl.Text = labelText
+								if untilEpoch then muteRows[lbl] = entry end
 
 								local unmuteBtnRow = InstanceNew("TextButton", row)
-								unmuteBtnRow.Size = UDim2.new(0.22, 0, 0, 24)
-								unmuteBtnRow.Position = UDim2.new(0.78, -6, 0.5, -12)
+								lbl.Size = UDim2.new(1, -76, 1, 0)
+								unmuteBtnRow.Size = UDim2.fromOffset(62, 26)
+								unmuteBtnRow.AnchorPoint = Vector2.new(1, 0.5)
+								unmuteBtnRow.Position = UDim2.new(1, -6, 0.5, 0)
 								unmuteBtnRow.BackgroundColor3 = Color3.fromRGB(57, 76, 113)
 								unmuteBtnRow.BackgroundTransparency = 0.04
 								unmuteBtnRow.AutoButtonColor = false
@@ -7077,22 +6349,27 @@ originalIO.runNACHAT=function()
 							end
 						end
 
-						banScroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 4)
 					end
 
 					adminFrameUpdateBanList = updateBanList
-					syncAdminFrameLayout()
-					adminFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-						syncAdminFrameLayout()
-					end)
 
 					if not adminListTickerActive then
 						adminListTickerActive = true
 						Spawn(function()
 							while adminFrame and adminFrame.Parent do
 								Wait(1)
-								if adminFrameUpdateBanList and adminFrame and adminFrame.Parent and adminFrame.Visible and adminState and type(adminState.muted) == "table" and #adminState.muted > 0 then
-									adminFrameUpdateBanList()
+								if adminFrame and adminFrame.Visible and chatFrame.Visible and NAmanage.GetAttr(chatFrame, "NAMenuMinimized") ~= true then
+									const now = os.time()
+									for label, entry in muteRows do
+										const remaining = entry.untilEpoch - now
+										if remaining <= 0 then
+											updateBanList()
+											break
+										end
+										const reason = entry.reason
+										const text = entry.username.." - "..formatDurationSeconds(remaining).." left"..(reason ~= "" and (" - "..reason) or "")
+										if label.Text ~= text then label.Text = text end
+									end
 								end
 							end
 							adminListTickerActive = false
@@ -7288,18 +6565,18 @@ originalIO.runNACHAT=function()
 		refreshAdminTabUI = function()
 			if isLocalAdmin() then
 				ensureAdminTabUI()
-				if adminTab then
+				if adminTab and adminFrame then
 					adminTab.Visible = true
 					if not adminTabBound and MouseButtonFix then
 						adminTabBound = true
 						MouseButtonFix(adminTab, function()
-							switchTab("admin")
+							NAChat.switchTab("admin")
 						end)
 					end
 				end
 			else
 				if NAChat.activeTab == "admin" then
-					switchTab("chat")
+					NAChat.switchTab("chat")
 				end
 				local tabsContainer = chatFrame and chatFrame:FindFirstChild("Tabs")
 				local tab = tabsContainer and tabsContainer:FindFirstChild("AdminTab")
@@ -7309,10 +6586,6 @@ originalIO.runNACHAT=function()
 				if adminFrame then
 					adminFrame.Visible = false
 				end
-				adminTab = nil
-				adminFrame = nil
-				adminTabBound = false
-				refreshAdminAppearanceSettingsUI = nil
 			end
 		end
 		refreshAdminTabUI()
@@ -7507,7 +6780,7 @@ originalIO.runNACHAT=function()
 		})
 		end
 
-		switchTab("chat")
+		NAChat.switchTab("chat")
 		originalIO.setHiddenState(initialHidden, true)
 		resetReconnectBackoff()
 		refreshDisconnectButton()

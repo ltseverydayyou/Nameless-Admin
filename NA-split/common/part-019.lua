@@ -5463,8 +5463,9 @@ if not NAmanage.hasUIRefs(NAStuff.NASCREENGUI) then
 	local NAChatContainer = NAChatUIRoot and NAChatUIRoot:FindFirstChild("Container")
 	local NAChatTabs = NAChatUIRoot and NAChatUIRoot:FindFirstChild("Tabs")
 	local NAChatTopbar = NAChatUIRoot and NAChatUIRoot:FindFirstChild("Topbar")
-	local NAChatToolsBar = NAChatTopbar and NAChatTopbar:FindFirstChild("ToolsBar")
-	local NAChatMessageBar = NAChatUIRoot and NAChatUIRoot:FindFirstChild("MessageBar")
+	local NAChatToolsBar = (NAChatContainer and NAChatContainer:FindFirstChild("ToolsBar")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("ToolsBar"))
+	local NAChatMessageBar = (NAChatContainer and NAChatContainer:FindFirstChild("MessageBar")) or (NAChatUIRoot and NAChatUIRoot:FindFirstChild("MessageBar"))
+	local NAChatSettings = NAChatContainer and NAChatContainer:FindFirstChild("NAChatSettings")
 	NAUIMANAGER = {
 		description = NAStuff.NASCREENGUI:FindFirstChild("Description"),
 		AUTOSCALER = NAStuff.NASCREENGUI:FindFirstChild("AutoScale"),
@@ -5480,6 +5481,10 @@ if not NAmanage.hasUIRefs(NAStuff.NASCREENGUI) then
 		chatExample = NAStuff.NASCREENGUI:FindFirstChild("ChatLogs") and (NAStuff.NASCREENGUI:FindFirstChild("ChatLogs")):FindFirstChild("Container") and ((NAStuff.NASCREENGUI:FindFirstChild("ChatLogs")):FindFirstChild("Container")):FindFirstChild("Logs") and (((NAStuff.NASCREENGUI:FindFirstChild("ChatLogs")):FindFirstChild("Container")):FindFirstChild("Logs")):FindFirstChildWhichIsA("TextLabel"),
 		NAchatFrame = NAChatUIRoot,
 		NAchatContent = NAChatContainer,
+		NAchatTabs = NAChatTabs,
+		NAchatToolsBar = NAChatToolsBar,
+		NAchatMessageBar = NAChatMessageBar,
+		NAchatSettingsPage = NAChatSettings,
 		NAchatChatScroll = NAChatContainer and NAChatContainer:FindFirstChild("ChatScroll"),
 		NAchatUsersScroll = NAChatContainer and NAChatContainer:FindFirstChild("UsersScroll"),
 		NAchatUsersSearch = NAChatContainer and NAChatContainer:FindFirstChild("UsersSearch"),
@@ -5487,17 +5492,17 @@ if not NAmanage.hasUIRefs(NAStuff.NASCREENGUI) then
 		NAchatUserListLayout = NAChatContainer and NAChatContainer:FindFirstChild("UsersScroll") and NAChatContainer:FindFirstChild("UsersScroll"):FindFirstChildWhichIsA("UIListLayout"),
 		NAchatInput = NAChatMessageBar and NAChatMessageBar:FindFirstChild("ChatInput"),
 		NAchatSendButton = NAChatMessageBar and NAChatMessageBar:FindFirstChild("SendButton"),
-		NAchatTranslateButton = (NAChatToolsBar and NAChatToolsBar:FindFirstChild("NAChatTranslate")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("NAChatTranslate")),
-		NAchatTranslateInput = (NAChatToolsBar and NAChatToolsBar:FindFirstChild("NAChatTranslateInput")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("NAChatTranslateInput")),
+		NAchatTranslateButton = (NAChatToolsBar and NAChatToolsBar:FindFirstChild("NAChatTranslate")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("NAChatTranslate", true)),
+		NAchatTranslateInput = (NAChatToolsBar and NAChatToolsBar:FindFirstChild("NAChatTranslateInput")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("NAChatTranslateInput", true)),
 		NAchatClearButton = (NAChatToolsBar and NAChatToolsBar:FindFirstChild("ClearChat")) or (NAChatTopbar and NAChatTopbar:FindFirstChild("ClearChat")),
 		NAchatStatusLabel = NAChatMessageBar and NAChatMessageBar:FindFirstChild("ChatStatus"),
-		NAchatReconnectButton = NAChatMessageBar and NAChatMessageBar:FindFirstChild("ReconnectButton"),
-		NAchatDisconnectButton = NAChatMessageBar and NAChatMessageBar:FindFirstChild("DisconnectButton"),
+		NAchatReconnectButton = (NAChatSettings and NAChatSettings:FindFirstChild("ReconnectButton")) or (NAChatMessageBar and NAChatMessageBar:FindFirstChild("ReconnectButton")),
+		NAchatDisconnectButton = (NAChatSettings and NAChatSettings:FindFirstChild("DisconnectButton")) or (NAChatMessageBar and NAChatMessageBar:FindFirstChild("DisconnectButton")),
 		NAchatChatTab = NAChatTabs and NAChatTabs:FindFirstChild("ChatTab"),
 		NAchatUsersTab = NAChatTabs and NAChatTabs:FindFirstChild("UsersTab"),
-		NAchatVisibility = NAChatTabs and NAChatTabs:FindFirstChild("Visibility"),
-		NAchatGameActivity = NAChatTabs and NAChatTabs:FindFirstChild("GameActivity"),
-		NAchatDmNotifyButton = NAChatTabs and NAChatTabs:FindFirstChild("DMNotifs"),
+		NAchatVisibility = (NAChatSettings and NAChatSettings:FindFirstChild("Visibility")) or (NAChatTabs and NAChatTabs:FindFirstChild("Visibility")),
+		NAchatGameActivity = (NAChatSettings and NAChatSettings:FindFirstChild("GameActivity")) or (NAChatTabs and NAChatTabs:FindFirstChild("GameActivity")),
+		NAchatDmNotifyButton = (NAChatSettings and NAChatSettings:FindFirstChild("DMNotifs")) or (NAChatTabs and NAChatTabs:FindFirstChild("DMNotifs")),
 		NAchatSettingsButton = NAChatTabs and NAChatTabs:FindFirstChild("Settings"),
 		NAconsoleFrame = NAStuff.NASCREENGUI:FindFirstChild("soRealConsole"),
 		NAconsoleLogs = NAStuff.NASCREENGUI:FindFirstChild("soRealConsole") and (NAStuff.NASCREENGUI:FindFirstChild("soRealConsole")):FindFirstChild("Container") and ((NAStuff.NASCREENGUI:FindFirstChild("soRealConsole")):FindFirstChild("Container")):FindFirstChild("Logs"),
@@ -5608,18 +5613,15 @@ NAmanage.NAChatNormalizeZIndex = function(added)
 	const topbar = frame:FindFirstChild("Topbar")
 	const tabs = frame:FindFirstChild("Tabs")
 	const container = frame:FindFirstChild("Container")
-	const messageBar = frame:FindFirstChild("MessageBar")
-	const groupPopup = frame:FindFirstChild("NAChatGroupPopup")
+	const messageBar = NAUIMANAGER.NAchatMessageBar
+	const groupPopup = container and container:FindFirstChild("NAChatGroupPopup")
 	const invitePrompt = frame:FindFirstChild("NAChatInvitePrompt")
-	const settingsPopup = frame:FindFirstChild("NAChatSettingsPopup")
 	const messageMenu = frame:FindFirstChild("NAChatMessageMenu")
 	const function apply(item)
 		if not (item and item:IsA("GuiObject") and item:IsDescendantOf(frame)) then return end
 		local layer = 10
 		if messageMenu and (item == messageMenu or item:IsDescendantOf(messageMenu)) then
 			layer = 90
-		elseif settingsPopup and (item == settingsPopup or item:IsDescendantOf(settingsPopup)) then
-			layer = 80
 		elseif (groupPopup and (item == groupPopup or item:IsDescendantOf(groupPopup))) or (invitePrompt and (item == invitePrompt or item:IsDescendantOf(invitePrompt))) then
 			layer = 70
 		elseif (topbar and item:IsDescendantOf(topbar)) or (messageBar and item:IsDescendantOf(messageBar)) then
@@ -5760,23 +5762,28 @@ end
 NAmanage.ExecutorWindowSizing.GetSize = function(baseWidth, baseHeight, config)
 	config = type(config) == "table" and config or {}
 	const vp = NAmanage.ExecutorWindowSizing.GetLogicalViewport()
-	local padX, padY = NAmanage.ExecutorWindowSizing.GetSafePad()
+	const pad = tonumber(config.screenPadding)
+	local padX, padY = pad, pad
+	if not pad then padX, padY = NAmanage.ExecutorWindowSizing.GetSafePad() end
 	const maxW = math.max(1, math.floor(vp.X - padX * 2 + 0.5))
 	const maxH = math.max(1, math.floor(vp.Y - padY * 2 + 0.5))
 	const mobile = NAmanage.ExecutorWindowSizing.IsTouchCompact(vp)
 	const baseW = math.max(1, tonumber(baseWidth) or 920)
 	const baseH = math.max(1, tonumber(baseHeight) or 540)
 	const viewportRatio = math.clamp(tonumber(config.viewportRatio) or 0.90, 0.60, 1)
-	local capW = mobile and math.floor(maxW * viewportRatio + 0.5) or math.min(baseW, maxW)
-	local capH = mobile and math.floor(maxH * viewportRatio + 0.5) or math.min(baseH, maxH)
+	const maxWidth = tonumber(config.maxWidth)
+	const maxHeight = tonumber(config.maxHeight)
+	local capW = mobile and math.min(maxWidth or maxW, math.floor(maxW * viewportRatio + 0.5)) or math.min(maxWidth or baseW, maxW)
+	local capH = mobile and math.min(maxHeight or maxH, math.floor(maxH * viewportRatio + 0.5)) or math.min(maxHeight or baseH, maxH)
 	capW = math.max(1, capW)
 	capH = math.max(1, capH)
 	local factor = math.min(capW / baseW, capH / baseH, 1)
 	if not factor or factor <= 0 then
 		factor = 1
 	end
-	local width = math.floor(baseW * factor + 0.5)
-	local height = math.floor(baseH * factor + 0.5)
+	const fill = mobile and config.fillCompact == true
+	local width = fill and capW or math.floor(baseW * factor + 0.5)
+	local height = fill and capH or math.floor(baseH * factor + 0.5)
 	const mobileMinW = tonumber(config.mobileMinWidth) or math.min(baseW * 0.45, 340)
 	const mobileMinH = tonumber(config.mobileMinHeight) or math.min(baseH * 0.52, 280)
 	const desktopMinW = tonumber(config.minWidth) or math.min(baseW * 0.72, 680)
@@ -5801,7 +5808,9 @@ NAmanage.ExecutorWindowSizing.Save = function(frame, sizeXAttr, sizeYAttr)
 	if not (frame and frame.Parent and frame.SetAttribute) then
 		return
 	end
-	if frame.GetAttribute and NAmanage.GetAttr(frame, "NAMenuMinimized") == true then
+	if frame.GetAttribute and (NAmanage.GetAttr(frame, "NAMenuMinimized") == true
+		or NAmanage.GetAttr(frame, "NAMenuTransition") == true
+		or NAmanage.GetAttr(frame, "NAMenuMaximized") == true) then
 		return
 	end
 	const width = tonumber(frame.Size.X.Offset) or 0
@@ -5825,7 +5834,9 @@ NAmanage.ExecutorWindowSizing.Apply = function(frame, config)
 	if not (frame and frame.Parent) then
 		return false
 	end
-	if frame.GetAttribute and NAmanage.GetAttr(frame, "NAMenuMinimized") == true then
+	if frame.GetAttribute and (NAmanage.GetAttr(frame, "NAMenuMinimized") == true
+		or NAmanage.GetAttr(frame, "NAMenuTransition") == true
+		or NAmanage.GetAttr(frame, "NAMenuMaximized") == true) then
 		return false
 	end
 	config = type(config) == "table" and config or {}
@@ -5839,9 +5850,13 @@ NAmanage.ExecutorWindowSizing.Apply = function(frame, config)
 	const currentWidth = tonumber(frame.Size.X.Offset) or 0
 	const currentHeight = tonumber(frame.Size.Y.Offset) or 0
 	local savedWidth, savedHeight = NAmanage.ExecutorWindowSizing.GetSaved(frame, sizeXAttr, sizeYAttr)
-	const currentProfile = metrics.mobile and "mobile" or "desktop"
+	local currentProfile = metrics.mobile and "mobile" or "desktop"
+	if config.fillCompact == true and metrics.mobile then
+		currentProfile = metrics.viewport.X < metrics.viewport.Y and "portrait" or "landscape"
+	end
 	const previousProfile = frame.GetAttribute and tostring(NAmanage.GetAttr(frame, profileAttr) or "") or ""
-	if metrics.mobile and previousProfile ~= "mobile" then
+	const profileChanged = config.fillCompact == true and currentProfile ~= previousProfile
+	if profileChanged or (metrics.mobile and previousProfile ~= currentProfile) then
 		savedWidth, savedHeight = nil, nil
 	end
 	local targetWidth = metrics.width
@@ -5849,7 +5864,7 @@ NAmanage.ExecutorWindowSizing.Apply = function(frame, config)
 	if savedWidth and savedHeight then
 		targetWidth = math.clamp(math.floor(savedWidth + 0.5), metrics.minWidth, metrics.capWidth)
 		targetHeight = math.clamp(math.floor(savedHeight + 0.5), metrics.minHeight, metrics.capHeight)
-	elseif initialized and currentWidth > 0 and currentHeight > 0 then
+	elseif initialized and not profileChanged and currentWidth > 0 and currentHeight > 0 then
 		targetWidth = math.clamp(math.floor(currentWidth + 0.5), metrics.minWidth, metrics.capWidth)
 		targetHeight = math.clamp(math.floor(currentHeight + 0.5), metrics.minHeight, metrics.capHeight)
 		if metrics.mobile and (targetWidth >= metrics.capWidth * 0.96 or targetWidth / math.max(targetHeight, 1) > 1.95 or targetHeight < metrics.height * 0.82) then
@@ -5874,46 +5889,50 @@ NAmanage.ExecutorWindowSizing.Apply = function(frame, config)
 	return true, metrics, targetWidth, targetHeight
 end
 
-NAmanage.NAChat_ApplyResponsive = function(center)
-	const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame
-	if not (frame and frame.Parent) then
-		return false
-	end
-	if NAmanage.GetAttr and NAmanage.GetAttr(frame, "NAMenuMinimized") == true then
-		return true
-	end
-	const shouldCenter = center == true
-	const ok, metrics = NAmanage.ExecutorWindowSizing.Apply(frame, {
+do
+	const cfg = {
 		key = "NAChat";
-		baseWidth = 700;
-		baseHeight = 480;
-		minWidth = 520;
-		minHeight = 360;
-		mobileMinWidth = 300;
-		mobileMinHeight = 220;
-		viewportRatio = 0.94;
+		baseWidth = 760;
+		baseHeight = 495;
+		minWidth = 420;
+		minHeight = 230;
+		mobileMinWidth = 260;
+		mobileMinHeight = 180;
+		maxWidth = 1400;
+		maxHeight = 920;
+		viewportRatio = 0.96;
+		screenPadding = 8;
+		fillCompact = true;
 		preserveAnchor = true;
-		center = false;
-	})
-	if not ok then
-		return false
+	}
+
+	NAmanage.NAChat_GetResizeBounds = function()
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(cfg.baseWidth, cfg.baseHeight, cfg)
+		return Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(metrics.capWidth, metrics.capHeight)
 	end
 
-	const constraint = frame:FindFirstChild("WindowSizeConstraint")
-	if constraint and constraint:IsA("UISizeConstraint") and metrics then
-		constraint.MinSize = Vector2.new(
-			math.max(1, tonumber(metrics.minWidth) or 1),
-			math.max(1, tonumber(metrics.minHeight) or 1)
-		)
+	NAmanage.NAChat_ApplyResponsive = function(center)
+		const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame
+		if not (frame and frame.Parent) then return false end
+		if NAmanage.GetAttr(frame, "NAMenuMinimized") == true or NAmanage.GetAttr(frame, "NAMenuTransition") == true
+			or NAmanage.GetAttr(frame, "NAMenuMaximized") == true then
+			return false
+		end
+
+		const ok, metrics = NAmanage.ExecutorWindowSizing.Apply(frame, cfg)
+		if not ok then return false end
+		const limit = frame:FindFirstChildOfClass("UISizeConstraint") or InstanceNew("UISizeConstraint", frame)
+		const low = Vector2.new(metrics.minWidth, metrics.minHeight)
+		if limit.MinSize ~= low then limit.MinSize = low end
+		if center == true and frame.Visible then
+			Defer(function()
+				if frame.Parent and frame.Visible and NAmanage.GetAttr(frame, "NAMenuTransition") ~= true then
+					NAmanage.centerFrame(frame)
+				end
+			end)
+		end
+		return true
 	end
-	if shouldCenter and NAmanage.centerFrame then
-		Defer(function()
-			if frame and frame.Parent then
-				pcall(NAmanage.centerFrame, frame)
-			end
-		end)
-	end
-	return true
 end
 
 NAmanage.ScriptHub_UpdateResponsiveLayout = function()

@@ -1249,7 +1249,7 @@ NAmanage.Topbar_WatchButtonState = function(def)
 		end)
 	end))
 	pcall(function()
-		NAlib.connect("tb_button_active", frame:GetAttributeChangedSignal("NAMenuMinimized"):Connect(function()
+		NAlib.connect("tb_button_active", frame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")):Connect(function()
 			Defer(function()
 				if NAmanage.Topbar_UpdateButtonVisuals then
 					NAmanage.Topbar_UpdateButtonVisuals()
@@ -1316,7 +1316,7 @@ NAmanage.SideSwipe_WatchButtonState = function(def)
 		end
 	end))
 	pcall(function()
-		NAlib.connect("ss_button_active", frame:GetAttributeChangedSignal("NAMenuMinimized"):Connect(function()
+		NAlib.connect("ss_button_active", frame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")):Connect(function()
 			if NAmanage.SideSwipe_SyncButtonVisuals then
 				NAmanage.SideSwipe_SyncButtonVisuals()
 			end
@@ -2734,7 +2734,7 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 		if type(options.setBusy) == "function" then pcall(options.setBusy, busy) end
 	end
 	const function applyMaximizedGeometry()
-		if not maximized or not menu.Parent then return end
+		if not maximized or not menu.Parent or NAmanage.GetAttr(menu, "NAMenuMinimized") == true then return end
 		local position, size = getMaximizedGeometry()
 		menu.Position = position
 		menu.Size = size
@@ -2743,30 +2743,30 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 		if isBusy() then return end
 		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
 		const nextState = not maximized
-		if nextState then
-			if type(options.prepareMaximize) == "function" then pcall(options.prepareMaximize) end
-			saveRestoreGeometry()
-		end
 		local targetPosition, targetSize
-		if nextState then
-			targetPosition, targetSize = getMaximizedGeometry()
-		else
+		if not nextState then
 			targetPosition, targetSize = getRestoreGeometry()
 			if not (targetPosition and targetSize) then return end
+		end
+		if type(options.prepareMaximize) == "function" then options.prepareMaximize() end
+		if nextState then
+			saveRestoreGeometry()
+			targetPosition, targetSize = getMaximizedGeometry()
 		end
 		maximized = nextState
 		NAmanage.SetAttr(menu, "NAMenuMaximized", maximized)
 		setGlyph()
 		setBusy(true)
-		NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quint", "Out", 0.32, {
+		const tween = NAgui.motion(menu, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			Position = targetPosition;
 			Size = targetSize;
-		}), function()
+		})
+		const function finish()
 			setBusy(false)
-			if type(options.onComplete) == "function" then pcall(options.onComplete, maximized) end
-		end, function()
-			setBusy(false)
-		end)
+			if type(options.onComplete) == "function" then options.onComplete(maximized) end
+		end
+		NAgui._menuCompleted(menuConnName, tween, finish, finish)
+		tween:Play()
 	end
 
 	if maximized then
@@ -2788,425 +2788,199 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	return {
 		Toggle = toggleMaximize;
 		IsMaximized = function() return maximized end;
+		GetGeometry = getMaximizedGeometry;
 	}
 end
 
-NAgui.menu = function(menu)
+NAgui.menu = function(menu, reuse)
 	if not menu then return end
+	const key = NAgui._getMenuCleanupKey(menu)
+	if reuse and NAgui._menuCleanups[key] then return end
 	const menuConnName = NAgui._bindMenuCleanup(menu)
-	NAgui.bindWindowMotion(menu, menuConnName)
+	const motion = NAgui.bindWindowMotion(menu, menuConnName)
 	if menu:IsA("Frame") then menu.AnchorPoint = Vector2.new(0, 0) end
-	pcall(function()
-		if menu:IsA("GuiObject") then
-			menu.ClipsDescendants = true
-		end
-	end)
+	menu.ClipsDescendants = true
+	const topbar = menu:FindFirstChild("Topbar")
+	const body = menu:FindFirstChild("Container")
+	const tabs = menu == (NAUIMANAGER and NAUIMANAGER.NAchatFrame) and menu:FindFirstChild("Tabs")
+	const tr = tabs and topbar and topbar:FindFirstChild("Translation")
 	const exitButton = menu:FindFirstChild("Exit", true)
 	const minimizeButton = menu:FindFirstChild("Minimize", true)
+	const constraints = {}
 	local minimized = false
 	local isAnimating = false
-	const sizeXAttr = "NAMenuStoredSizeX"
-	const sizeYAttr = "NAMenuStoredSizeY"
-	const function setStoredSize(x, y)
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, sizeXAttr, tonumber(x) or 0)
-			NAmanage.SetAttr(menu, sizeYAttr, tonumber(y) or 0)
-		end
-	end
-	const function getStoredSize()
-		local storedX, storedY
-		if menu and menu.GetAttribute then
-			storedX = tonumber(NAmanage.GetAttr(menu, sizeXAttr))
-			storedY = tonumber(NAmanage.GetAttr(menu, sizeYAttr))
-		end
-		storedX = storedX or menu.Size.X.Offset
-		storedY = storedY or menu.Size.Y.Offset
-		return math.max(1, storedX), math.max(1, storedY)
-	end
+	local restoreSize
+	local maximize
+
 	const function getScale()
-		local s = (NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale)) or 1
-		if not s or s <= 0 then
-			s = 1
-		end
-		return s
-	end
-	const function getMenuSize()
-		local x = tonumber(menu.Size.X.Offset) or 0
-		local y = tonumber(menu.Size.Y.Offset) or 0
-		if x <= 0 or y <= 0 then
-			const s = getScale()
-			const abs = menu.AbsoluteSize
-			if x <= 0 then
-				x = math.floor(((abs and abs.X) or 1) / s + 0.5)
-			end
-			if y <= 0 then
-				y = math.floor(((abs and abs.Y) or 1) / s + 0.5)
-			end
-		end
-		return math.max(1, x), math.max(1, y)
+		const scale = NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale)
+		return scale and scale > 0 and scale or 1
 	end
 	const function getMiniHeight()
 		if menu == (NAUIMANAGER and NAUIMANAGER.ServerListFrame) then return 35 end
-		local h = 35
-		const top = menu:FindFirstChild("Topbar")
-		if top and top:IsA("GuiObject") then
-			const y = tonumber(top.Size.Y.Offset) or 0
-			if y > 0 then
-				h = y
-			elseif top.AbsoluteSize and top.AbsoluteSize.Y > 0 then
-				h = math.floor((top.AbsoluteSize.Y / getScale()) + 0.5)
-			end
-		end
-		return math.max(30, h)
-	end
-	const function setBodyVisible(value)
-		const body = menu:FindFirstChild("Container")
-		if body and body:IsA("GuiObject") then
-			body.Visible = value == true
-		end
-	end
-	const minimizedConstraintSizes = {}
-	const function setMinimizeConstraints(value)
-		for _, child in menu:GetChildren() do
-			if child:IsA("UISizeConstraint") then
-				if value == true then
-					if minimizedConstraintSizes[child] == nil then
-						minimizedConstraintSizes[child] = child.MinSize
-					end
-					const original = minimizedConstraintSizes[child]
-					child.MinSize = Vector2.new(original.X, math.min(original.Y, getMiniHeight()))
-				elseif minimizedConstraintSizes[child] ~= nil then
-					child.MinSize = minimizedConstraintSizes[child]
-					minimizedConstraintSizes[child] = nil
-				end
-			end
-		end
-	end
-	const function setMinAtt(value)
-		minimized = value
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, "NAMenuMinimized", value)
-		end
-	end
-	setMinAtt(false)
-	setBodyVisible(true)
-
-	const function toggleMinimize()
-		if isAnimating then return end
-		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
-		const nextState = not minimized
-		setMinAtt(nextState)
-		isAnimating = true
-
-		if nextState then
-			local currentX, currentY = getMenuSize()
-			setStoredSize(currentX, currentY)
-			setMinimizeConstraints(true)
-			if NAgui._setHeavyResizeSuspended then
-				NAgui._setHeavyResizeSuspended(menu, true)
-			end
-			setBodyVisible(false)
-			NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quint", "Out", 0.3, {Size = UDim2.new(0, currentX, 0, getMiniHeight())}), function()
-					isAnimating = false
-					if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
-						NAmanage.Commands_SyncHiddenState({ responsive = false; syncRows = false })
-					end
-					if NAgui._setHeavyResizeSuspended then
-						NAgui._setHeavyResizeSuspended(menu, false)
-					end
-				end)
-		else
-			local restoreX, restoreY = getStoredSize()
-			setMinimizeConstraints(false)
-			setBodyVisible(false)
-			NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quint", "Out", 0.3, {Size = UDim2.new(0, restoreX, 0, restoreY)}), function()
-					isAnimating = false
-					setBodyVisible(true)
-					if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
-						NAmanage.Commands_SyncHiddenState({ center = false; syncRows = true })
-					end
-					if menu == (NAUIMANAGER and NAUIMANAGER.SettingsFrame) and NAUIMANAGER.SettingsList then
-						Defer(function()
-							updateCanvasSize(NAUIMANAGER.SettingsList, NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
-						end)
-					end
-				end)
-		end
-	end
-	NAgui._bindMenuMaximize(menu, menuConnName, {
-		isBusy = function() return isAnimating end;
-		setBusy = function(value) isAnimating = value == true end;
-		getScale = getScale;
-		prepareMaximize = function()
-			if minimized then
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				menu.Size = UDim2.fromOffset(restoreX, restoreY)
-				setMinAtt(false)
-			end
-			setBodyVisible(true)
-		end;
-		onComplete = function()
-			setBodyVisible(true)
-		end;
-	})
-
-	NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, toggleMinimize))
-	NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
-		NAgui.closeWindow(menu)
-	end))
-	NAgui.draggerV2(menu, menu.Topbar)
-	menu.Visible = false
-end
-
-NAgui.menuv2 = function(menu)
-	if not menu then return end
-	const menuConnName = NAgui._bindMenuCleanup(menu)
-	NAgui.bindWindowMotion(menu, menuConnName)
-	NACaller(function()
-		if menu:IsA("Frame") then
-			menu.AnchorPoint = Vector2.new(0, 0)
-		end
-	end)
-
-	const exitButton = menu:FindFirstChild("Exit", true)
-	const minimizeButton = menu:FindFirstChild("Minimize", true)
-	const clearButton = menu:FindFirstChild("Clear", true)
-
-	local minimized = false
-	local isAnimating = false
-	const isNAChat = menu == (NAUIMANAGER and NAUIMANAGER.NAchatFrame) or menu.Name == "NAChatUI"
-	const compactMinimize = isNAChat or menu == (NAUIMANAGER and NAUIMANAGER.chatLogsFrame) or menu.Name == "ChatLogs"
-	const sizeXAttr = "NAMenuStoredSizeX"
-	const sizeYAttr = "NAMenuStoredSizeY"
-	const function setStoredSize(x, y)
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, sizeXAttr, tonumber(x) or 0)
-			NAmanage.SetAttr(menu, sizeYAttr, tonumber(y) or 0)
-		end
-	end
-	const function getStoredSize()
-		local storedX, storedY
-		if menu and menu.GetAttribute then
-			storedX = tonumber(NAmanage.GetAttr(menu, sizeXAttr))
-			storedY = tonumber(NAmanage.GetAttr(menu, sizeYAttr))
-		end
-		storedX = storedX or menu.Size.X.Offset
-		storedY = storedY or menu.Size.Y.Offset
-		return storedX, storedY
-	end
-	const minimizedConstraintSizes = {}
-	const compactTopbarState = {}
-	const compactBodyState = {}
-	const function getMiniHeight()
-		if isNAChat then
-			const topbar = menu:FindFirstChild("Topbar")
-			if topbar and topbar:IsA("GuiObject") then
-				const offset = tonumber(topbar.Size.Y.Offset) or 0
-				if offset > 0 then
-					return math.max(30, offset)
-				end
-			end
-			return 40
+		if topbar and topbar:IsA("GuiObject") then
+			const height = topbar.Size.Y.Offset
+			if height > 0 then return height end
+			if topbar.AbsoluteSize.Y > 0 then return math.round(topbar.AbsoluteSize.Y / getScale()) end
 		end
 		return 35
 	end
 	const function setBodyVisible(value)
-		if not compactMinimize then return end
-		if isNAChat then
-			if value == true then
-				for item, wasVisible in compactBodyState do
-					if typeof(item) == "Instance" and item:IsA("GuiObject") and item.Parent == menu then
-						item.Visible = wasVisible == true
-					end
-					compactBodyState[item] = nil
-				end
-			else
-				const topbar = menu:FindFirstChild("Topbar")
-				for _, item in menu:GetChildren() do
-					if item ~= topbar and item:IsA("GuiObject") then
-						if compactBodyState[item] == nil then
-							compactBodyState[item] = item.Visible
-						end
-						item.Visible = false
-					end
-				end
-			end
-			return
-		end
-		const body = menu:FindFirstChild("Container")
-		if body and body:IsA("GuiObject") then body.Visible = value == true end
+		if body and body:IsA("GuiObject") then body.Visible = value end
+		if tabs then tabs.Visible = value end
+		if tr then tr.Visible = value end
 	end
-	const function setCompactTopbar(value)
-		if not compactMinimize then return end
-		const topbar = menu:FindFirstChild("Topbar")
-		if not (topbar and topbar:IsA("GuiObject")) then return end
-		if value == true then
-			if compactTopbarState.size == nil then compactTopbarState.size = topbar.Size end
-			topbar.Size = UDim2.new(topbar.Size.X.Scale, topbar.Size.X.Offset, 0, getMiniHeight())
-			for _, name in {"Translate", "TranslateInput", "Clear", "ToolsBar", "HeaderAccent", "HeaderDivider"} do
-				const item = topbar:FindFirstChild(name)
-				if item and item:IsA("GuiObject") then
-					if compactTopbarState[item] == nil then compactTopbarState[item] = item.Visible end
-					item.Visible = false
-				end
-			end
-		else
-			if compactTopbarState.size ~= nil then
-				topbar.Size = compactTopbarState.size
-				compactTopbarState.size = nil
-			end
-			for item, wasVisible in compactTopbarState do
-				if typeof(item) == "Instance" and item:IsA("GuiObject") and item.Parent then item.Visible = wasVisible == true end
-				compactTopbarState[item] = nil
-			end
-		end
-	end
-	const function setMinimizeConstraints(value)
-		if not compactMinimize then return end
+	const function lowerMinHeight(height)
 		for _, child in menu:GetChildren() do
-			if child:IsA("UISizeConstraint") then
-				if value == true then
-					if minimizedConstraintSizes[child] == nil then minimizedConstraintSizes[child] = { min = child.MinSize; max = child.MaxSize } end
-					const original = minimizedConstraintSizes[child]
-					const h = getMiniHeight()
-					child.MinSize = Vector2.new(original.min.X, h)
-					child.MaxSize = Vector2.new(original.max.X, h)
-				else
-					const original = minimizedConstraintSizes[child]
-					if original then child.MinSize = original.min child.MaxSize = original.max minimizedConstraintSizes[child] = nil end
+			if child:IsA("UISizeConstraint") and child.MinSize.Y > height then
+				constraints[child] = child.MinSize
+				child.MinSize = Vector2.new(child.MinSize.X, height)
+			end
+		end
+	end
+	const function restoreConstraints()
+		for child, original in constraints do
+			if child.Parent == menu then child.MinSize = original end
+		end
+		table.clear(constraints)
+	end
+	const function setMinimized(value)
+		minimized = value
+		NAmanage.SetAttr(menu, "NAMenuMinimized", value)
+	end
+	const function setBusy(value)
+		isAnimating = value
+		NAmanage.SetAttr(menu, "NAMenuTransition", value)
+	end
+	setMinimized(false)
+	setBusy(false)
+	setBodyVisible(true)
+
+	const function syncContent()
+		if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
+			NAmanage.Commands_SyncHiddenState({ center = false; responsive = not minimized; syncRows = not minimized })
+		end
+	end
+	const function minimize(shrinking)
+		if isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true then return false end
+		if shrinking == minimized then return true end
+		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
+		setBusy(true)
+		setMinimized(shrinking)
+		local goal
+		if shrinking then
+			restoreSize = menu.Size
+			NAmanage.SetAttr(menu, "NAMenuStoredSizeX", restoreSize.X.Scale == 0 and restoreSize.X.Offset or math.round(menu.AbsoluteSize.X / getScale()))
+			NAmanage.SetAttr(menu, "NAMenuStoredSizeY", restoreSize.Y.Scale == 0 and restoreSize.Y.Offset or math.round(menu.AbsoluteSize.Y / getScale()))
+			const height = getMiniHeight()
+			lowerMinHeight(height)
+			goal = { Size = UDim2.new(restoreSize.X.Scale, restoreSize.X.Offset, 0, height) }
+			NAgui._setHeavyResizeSuspended(menu, true)
+		else
+			goal = { Size = restoreSize or menu.Size }
+			if maximize and maximize.IsMaximized() then
+				goal.Position, goal.Size = maximize.GetGeometry()
+			elseif menu.Parent then
+				const view = menu.Parent.AbsoluteSize / getScale()
+				if view.X > 0 and view.Y > 0 then
+					const size = goal.Size
+					const width = view.X * size.X.Scale + size.X.Offset
+					const height = view.Y * size.Y.Scale + size.Y.Offset
+					const pos = menu.Position
+					const x = math.clamp(pos.X.Scale * view.X + pos.X.Offset, 0, math.max(0, view.X - width))
+					const y = math.clamp(pos.Y.Scale * view.Y + pos.Y.Offset, 0, math.max(0, view.Y - height))
+					goal.Position = UDim2.fromScale(x / view.X, y / view.Y)
 				end
 			end
 		end
-	end
-	const function setMinAtt(value)
-		minimized = value
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, "NAMenuMinimized", value)
-		end
-	end
-	setMinAtt(false)
-
-	const function toggleMinimize()
-		local success, err = NACaller(function()
-			if isAnimating then return end
-			if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
-			const nextState = not minimized
-			setMinAtt(nextState)
-			isAnimating = true
-
-			if nextState then
-				const currentX = menu.Size.X.Offset
-				const currentY = menu.Size.Y.Offset
-				setStoredSize(currentX, currentY)
-				setMinimizeConstraints(true)
-				setCompactTopbar(true)
-				setBodyVisible(false)
-				menu.ClipsDescendants = true
-				NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quint", "Out", 0.3, {
-					Size = UDim2.new(0, currentX, 0, getMiniHeight())
-				}), function()
-					menu.Size = UDim2.new(0, currentX, 0, getMiniHeight())
-					setMinimizeConstraints(true)
-					setCompactTopbar(true)
-					isAnimating = false
-				end)
+		setBodyVisible(false)
+		const tween = NAgui.motion(menu, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), goal)
+		const function finish()
+			if not menu.Parent then return end
+			if shrinking then
+				NAgui._setHeavyResizeSuspended(menu, false)
 			else
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				setCompactTopbar(false)
-				setBodyVisible(false)
-				NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quint", "Out", 0.3, {
-					Size = UDim2.new(0, restoreX, 0, restoreY)
-				}), function()
-					isAnimating = false
-					setCompactTopbar(false)
-					setBodyVisible(true)
+				restoreConstraints()
+				setBodyVisible(true)
+			end
+			setBusy(false)
+			syncContent()
+			if not shrinking and menu == (NAUIMANAGER and NAUIMANAGER.SettingsFrame) and NAUIMANAGER.SettingsList then
+				Defer(function()
+					updateCanvasSize(NAUIMANAGER.SettingsList, NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
 				end)
 			end
-		end)
-		if not success then warn("menuv2 toggleMinimize error:", err) end
+		end
+		NAgui._menuCompleted(menuConnName, tween, finish, finish)
+		tween:Play()
+		return true
 	end
-
-	NAgui._bindMenuMaximize(menu, menuConnName, {
-		isBusy = function() return isAnimating end;
-		setBusy = function(value) isAnimating = value == true end;
+	maximize = NAgui._bindMenuMaximize(menu, menuConnName, {
+		isBusy = function() return isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true end;
+		setBusy = setBusy;
+		getScale = getScale;
 		prepareMaximize = function()
 			if minimized then
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				setCompactTopbar(false)
-				menu.Size = UDim2.fromOffset(restoreX, restoreY)
-				setMinAtt(false)
+				restoreConstraints()
+				if restoreSize then menu.Size = restoreSize end
+				setMinimized(false)
 			end
-			setCompactTopbar(false)
 			setBodyVisible(true)
 		end;
+		onComplete = syncContent;
 	})
-
-	NACaller(function()
-		NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, toggleMinimize))
-	end)
-
-	NACaller(function()
-		NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
-			local ok, err = NACaller(function()
-				NAgui.closeWindow(menu)
-			end)
-			if not ok then warn("menuv2 exit button error:", err) end
+	NAlib.connect(menuConnName, {
+		Connected = true;
+		Disconnect = function(self)
+			self.Connected = false
+			if motion.setMinimized == minimize then motion.setMinimized = nil end
+			if menu.Parent then restoreConstraints() end
+		end;
+	})
+	if minimizeButton then
+		motion.setMinimized = minimize
+		NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, function()
+			minimize(not minimized)
 		end))
-	end)
-
-	if clearButton then
-		NACaller(function()
-			clearButton.Visible = true
-			NAlib.connect(menuConnName, MouseButtonFix(clearButton, function()
-				local ok, err = NACaller(function()
-					const customHandlers = NAmanage and NAmanage._menuClearHandlers
-					const customClear = customHandlers and customHandlers[menu]
-					if type(customClear) == "function" then
-						customClear()
-						return
-					end
-					const container = menu:FindFirstChild("Container", true)
-					if container then
-						const scrollingFrame = container:FindFirstChildOfClass("ScrollingFrame")
-						if scrollingFrame then
-							const layout = scrollingFrame:FindFirstChildOfClass("UIListLayout", true)
-							if layout then
-								for _, v in layout.Parent:GetChildren() do
-									if v:IsA("TextLabel") then
-										v:Destroy()
-									end
-								end
-							end
-						end
-					end
-				end)
-				if not ok then warn("menuv2 clear button error:", err) end
-			end))
-		end)
 	end
-
-	const chatTranslator = NAStuff.ChatTranslator
-	if translateButton and chatTranslator and type(chatTranslator.registerButton) == "function" then
-		NACaller(function()
-			chatTranslator:registerButton(translateButton)
-		end)
+	if exitButton then
+		NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
+			NAgui.closeWindow(menu)
+		end))
 	end
+	if topbar then NAgui.draggerV2(menu, topbar) end
+	menu.Visible = false
+	return menuConnName
+end
 
-	NACaller(function()
-		NAgui.draggerV2(menu, menu.Topbar)
-	end)
-
-	NACaller(function()
-		menu.Visible = false
-	end)
+NAgui.menuv2 = function(menu)
+	const key = NAgui.menu(menu, true)
+	if not key then return end
+	const clear = menu:FindFirstChild("Clear", true)
+	if clear and clear:IsA("GuiButton") then
+		clear.Visible = true
+		NAlib.connect(key, MouseButtonFix(clear, function()
+			const handlers = NAmanage._menuClearHandlers
+			const handler = handlers and handlers[menu]
+			if type(handler) == "function" then
+				handler()
+				return
+			end
+			const body = menu:FindFirstChild("Container")
+			const scroll = body and body:FindFirstChildOfClass("ScrollingFrame")
+			if scroll and scroll:FindFirstChildOfClass("UIListLayout") then
+				for _, child in scroll:GetChildren() do
+					if child:IsA("TextLabel") then child:Destroy() end
+				end
+			end
+		end))
+	end
+	return key
 end
 
 NAgui.menuv3 = function(menu)
 	if not menu then return end
-	NAgui.menuv2(menu)
+	if not NAgui.menuv2(menu) then return end
 	const translator = NAStuff.ChatTranslator
 	const translateButton = menu:FindFirstChild("Translate", true)
 	const translateInput = menu:FindFirstChild("TranslateInput", true)

@@ -2815,44 +2815,22 @@ NAgui.addButton("Refresh Automation List", function()
 end)
 
 NAgui.addSection("MCP Bridge")
-NAgui.addToggle("MCP Activity Notifications", NAStuff.MCP and NAStuff.MCP.notifyCommands ~= false, function(v)
-	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-	NAStuff.MCP.notifyCommands = v == true
-	pcall(NAmanage.NASettingsSet, "mcpNotifyActivity", NAStuff.MCP.notifyCommands)
-	DoNotif("MCP activity notifications "..(NAStuff.MCP.notifyCommands and "enabled" or "disabled")..".", 2)
-end)
-NAmanage.RegisterToggleAutoSync("MCP Activity Notifications", function()
-	return type(NAStuff.MCP) == "table" and NAStuff.MCP.notifyCommands ~= false
-end)
+for _, spec in NAmanage.MCPOptionFields do
+	const key, title = spec[1], spec[3]
+	NAgui.addToggle(title, NAStuff.MCP[key] == true, function(value)
+		const enabled = value == true
+		NAmanage.MCPUpdateOptions({[key] = enabled})
+		DoNotif(title.." "..(enabled and "enabled" or "disabled")..".", 2)
+	end)
+	NAmanage.RegisterToggleAutoSync(title, function()
+		return NAStuff.MCP[key] == true
+	end)
+end
 
-NAgui.addToggle("MCP Read Notifications", NAStuff.MCP and NAStuff.MCP.notifyReads ~= false, function(v)
-	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-	NAStuff.MCP.notifyReads = v == true
-	pcall(NAmanage.NASettingsSet, "mcpNotifyReads", NAStuff.MCP.notifyReads)
-	DoNotif("MCP read notifications "..(NAStuff.MCP.notifyReads and "enabled" or "disabled")..".", 2)
-end)
-NAmanage.RegisterToggleAutoSync("MCP Read Notifications", function()
-	return type(NAStuff.MCP) == "table" and NAStuff.MCP.notifyReads ~= false
-end)
-
-NAgui.addToggle("MCP UI Access", NAStuff.MCP and NAStuff.MCP.allowUIAccess == true, function(v)
-	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-	NAStuff.MCP.allowUIAccess = v == true
-	pcall(NAmanage.NASettingsSet, "mcpAllowUIAccess", NAStuff.MCP.allowUIAccess)
-	DoNotif("MCP UI access "..(NAStuff.MCP.allowUIAccess and "enabled" or "disabled")..".", 2)
-end)
-NAmanage.RegisterToggleAutoSync("MCP UI Access", function()
-	return type(NAStuff.MCP) == "table" and NAStuff.MCP.allowUIAccess == true
-end)
-
-NAgui.addToggle("MCP Command Prediction", NAStuff.MCP and NAStuff.MCP.commandPrediction == true, function(v)
-	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-	NAStuff.MCP.commandPrediction = v == true
-	pcall(NAmanage.NASettingsSet, "mcpCommandPrediction", NAStuff.MCP.commandPrediction)
-	DoNotif("MCP command prediction "..(NAStuff.MCP.commandPrediction and "enabled" or "disabled")..".", 2)
-end)
-NAmanage.RegisterToggleAutoSync("MCP Command Prediction", function()
-	return type(NAStuff.MCP) == "table" and NAStuff.MCP.commandPrediction == true
+NAgui.addButton("Restore MCP Defaults", function()
+	NAmanage.MCPUpdateOptions({reset = true})
+	NAmanage.RunUIAutoSync()
+	DoNotif("MCP defaults restored.", 2)
 end)
 
 NAgui.addInfo("MCP AI Identity", "Model + AI/MCP tool handshake is mandatory before MCP commands, reads, logs, snapshots, or UI access.")

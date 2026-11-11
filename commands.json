@@ -4290,6 +4290,26 @@
       "desc": "Drop all of your hats"
     },
     {
+      "name": "serverreset",
+      "aliases": [
+        "serverreset",
+        "sreset"
+      ],
+      "usage": "serverreset (sreset)",
+      "args": "",
+      "desc": "Request a server-side reset for your character"
+    },
+    {
+      "name": "signalclick",
+      "aliases": [
+        "signalclick",
+        "clicksignal"
+      ],
+      "usage": "signalclick (clicksignal)",
+      "args": "",
+      "desc": "Click the in-range ClickDetector you are aiming at using signal replication"
+    },
+    {
       "name": "instantrespawn",
       "aliases": [
         "instantrespawn",

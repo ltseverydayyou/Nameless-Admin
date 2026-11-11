@@ -117,3 +117,32 @@ executors; updates are fetched after settings finish. `--refresh-metadata` and
 `--check-metadata` also generate or verify the deferred index. They need `luau-ast` on PATH,
 `LUAU_AST` set to its executable, or the sibling
 `Documents/luau-windows/luau-ast.exe` installation.
+
+## Nameless Admin MCP
+
+The runtime exposes `NA_MCP`. Call `manifest()` to discover its helpers.
+`status()` shows whether the bridge is ready and identified. Use `identify()`
+with the actual model and tool before running commands or accessing NA data.
+
+```luau
+local mcp = NA_MCP
+assert(mcp.identify({model = "Model name", tool = "MCP tool", client = "Client app"}).ok)
+local health = mcp.command("hp").command
+local page = mcp.commands({query = "health", limit = 10})
+local windows = mcp.windows()
+local chat = mcp.window("chat", "show")
+local sequence = mcp.runSequence({{"gethealth"}, {wait = 0.2}, {"gethealth"}}, {
+    stopOnError = true,
+})
+local recent = mcp.activity()
+local updates = mcp.activity({after = recent.nextCursor, limit = 20})
+```
+
+Use `nextOffset` for the next command page and `nextCursor` for the next
+activity poll. The activity history keeps the latest 100 entries independently
+of HUD notifications. A sequence accepts command strings, argument arrays and
+waits. Its results report each step, including command errors and suggestions.
+
+Command notifications, read notifications, UI instance access, and command
+prediction default to on. Saved choices take precedence. Use **Restore MCP
+Defaults** in NA Settings or `options({reset = true})` to turn all four on.

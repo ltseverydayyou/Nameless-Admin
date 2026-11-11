@@ -2485,14 +2485,11 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			continue
 		end
 
-		const disabled = isDisabled(keyName)
-
 		idx += 1
 		const row = InstanceNew("Frame", ui.listFrame)
 		row.Name = "Row_"..tostring(keyName)
 		row.BorderSizePixel = 0
 		row.BackgroundColor3 = Color3.fromRGB(49, 49, 54)
-		row.BackgroundTransparency = disabled and 0.35 or 0.25
 		row.Size = UDim2.new(0.98, 0, 0, 32)
 		row.LayoutOrder = idx
 		const rc = InstanceNew("UICorner", row)
@@ -2510,7 +2507,6 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		keyLbl.TextSize = 14
 		keyLbl.TextWrapped = true
 		keyLbl.TextXAlignment = Enum.TextXAlignment.Left
-		keyLbl.TextColor3 = disabled and Color3.fromRGB(184, 184, 194) or Color3.fromRGB(234, 234, 244)
 		keyLbl.Text = tostring(keyName)
 
 		const cmdLbl = InstanceNew("TextLabel", row)
@@ -2521,8 +2517,6 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		cmdLbl.TextSize = 14
 		cmdLbl.TextWrapped = true
 		cmdLbl.TextXAlignment = Enum.TextXAlignment.Left
-		cmdLbl.TextColor3 = disabled and Color3.fromRGB(170, 170, 182) or Color3.fromRGB(214, 214, 224)
-		cmdLbl.Text = buildDisplayLabel(keyName, args)
 
 		const editBtn = InstanceNew("TextButton", row)
 		editBtn.BorderSizePixel = 0
@@ -2540,11 +2534,9 @@ NAmanage.CommandKeybindsUIRefresh=function()
 
 		const disableBtn = InstanceNew("TextButton", row)
 		disableBtn.BorderSizePixel = 0
-		disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
 		disableBtn.BackgroundTransparency = 0.2
 		disableBtn.Size = UDim2.new(0, 60, 0, 24)
 		disableBtn.Position = UDim2.new(1, -130, 0.5, -12)
-		disableBtn.Text = disabled and "Enable" or "Disable"
 		disableBtn.TextColor3 = Color3.fromRGB(244, 244, 244)
 		disableBtn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
 		disableBtn.TextSize = 13
@@ -2616,6 +2608,17 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			NAmanage.CommandKeybindsUpdateToggleLayout(ui)
 		end)
 
+		const function updateRow()
+			const disabled = isDisabled(keyName)
+			row.BackgroundTransparency = disabled and 0.35 or 0.25
+			keyLbl.TextColor3 = disabled and Color3.fromRGB(184, 184, 194) or Color3.fromRGB(234, 234, 244)
+			cmdLbl.TextColor3 = disabled and Color3.fromRGB(170, 170, 182) or Color3.fromRGB(214, 214, 224)
+			cmdLbl.Text = buildDisplayLabel(keyName, args)
+			disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
+			disableBtn.Text = disabled and "Enable" or "Disable"
+		end
+		updateRow()
+
 		MouseButtonFix(disableBtn, function()
 			const k = tostring(keyName)
 			if ui.selectedKey == k then ui._saveTok = (ui._saveTok or 0) + 1 end
@@ -2631,7 +2634,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			end
 			NAmanage.SaveCommandKeybinds()
 			NAmanage.ApplyCommandKeybinds()
-			NAmanage.CommandKeybindsUIRefresh()
+			updateRow()
 			DoNotif(opt.disabled and ("Disabled keybind "..k) or ("Enabled keybind "..k), 2)
 		end)
 
