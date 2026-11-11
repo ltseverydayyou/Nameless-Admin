@@ -224,7 +224,7 @@ function createCommandListLabel(state)
 	runButton.Text = "Run"
 	runButton.TextColor3 = Color3.fromRGB(242, 243, 248)
 	runButton.TextSize = 14
-	runButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	runButton.FontFace = NAmanage.uiMedFont
 	runButton.AnchorPoint = Vector2.new(1, 0)
 	runButton.Position = UDim2.new(1, 0, 0, 7)
 	runButton.Size = UDim2.new(0, 70, 0, 28)
@@ -2481,7 +2481,7 @@ NAmanage.PluginsWindow_AddSection = NAmanage.PluginsWindow_AddSection or functio
 	label.BackgroundTransparency = 1
 	label.Position = UDim2.new(0, 8, 0, 0)
 	label.Size = UDim2.new(1, -16, 1, 0)
-	label.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	label.FontFace = NAmanage.uiMedFont
 	label.Text = tostring(text or "")
 	label.TextColor3 = Color3.fromRGB(220, 220, 235)
 	label.TextSize = 15
@@ -2530,7 +2530,7 @@ NAmanage.PluginsWindow_AddButton = NAmanage.PluginsWindow_AddButton or function(
 	button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 	button.BackgroundTransparency = 0.15
 	button.BorderSizePixel = 0
-	button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	button.FontFace = NAmanage.uiMedFont
 	button.Text = "Run"
 	button.TextColor3 = Color3.fromRGB(245, 245, 250)
 	button.TextSize = 13
@@ -2694,7 +2694,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.new(0, 14, 0, 8)
 	title.Size = UDim2.new(1, -245, 0, 20)
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	title.FontFace = NAmanage.uiMedFont
 	title.Text = displayName
 	title.TextColor3 = Color3.fromRGB(250, 250, 255)
 	title.TextSize = 15
@@ -2707,7 +2707,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	ext.BorderSizePixel = 0
 	ext.Position = UDim2.new(0, 14, 0, 32)
 	ext.Size = UDim2.new(0, 42, 0, 18)
-	ext.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	ext.FontFace = NAmanage.uiMedFont
 	ext.Text = kind ~= "" and kind or "file"
 	ext.TextColor3 = Color3.fromRGB(210, 200, 245)
 	ext.TextSize = 11
@@ -2717,7 +2717,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	status.BackgroundTransparency = 1
 	status.Position = UDim2.new(0, 62, 0, 32)
 	status.Size = UDim2.new(0, 92, 0, 18)
-	status.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	status.FontFace = NAmanage.uiMedFont
 	status.Text = statusText
 	status.TextColor3 = statusColor
 	status.TextSize = 12
@@ -2741,7 +2741,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 		button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 		button.BackgroundTransparency = 0.12
 		button.BorderSizePixel = 0
-		button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+		button.FontFace = NAmanage.uiMedFont
 		button.Text = text
 		button.TextColor3 = Color3.fromRGB(245, 245, 250)
 		button.TextSize = 12
@@ -2825,7 +2825,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.new(0, 12, 0, 7)
 	title.Size = UDim2.new(1, -150, 0, 20)
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	title.FontFace = NAmanage.uiMedFont
 	title.Text = displayName
 	title.TextColor3 = Color3.fromRGB(245, 245, 250)
 	title.TextSize = 14
@@ -2838,7 +2838,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	ext.BorderSizePixel = 0
 	ext.Position = UDim2.new(0, 12, 0, 33)
 	ext.Size = UDim2.new(0, 42, 0, 18)
-	ext.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	ext.FontFace = NAmanage.uiMedFont
 	ext.Text = kind ~= "" and kind or "file"
 	ext.TextColor3 = Color3.fromRGB(210, 200, 245)
 	ext.TextSize = 11
@@ -2862,7 +2862,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	install.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 	install.BackgroundTransparency = 0.12
 	install.BorderSizePixel = 0
-	install.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	install.FontFace = NAmanage.uiMedFont
 	install.Text = "Install"
 	install.TextColor3 = Color3.fromRGB(245, 245, 250)
 	install.TextSize = 12
@@ -3575,7 +3575,7 @@ NAgui.resizeable = function(ui, min, max)
 				Insert(overlayConns, button.MouseEnter:Connect(function()
 					pcall(function()
 						const map = resizeXY and resizeXY[button.Name]
-						if map then setCursor(map[3]) end
+						if map then setCursor(originalIO.resizeCursors(map[3])) end
 					end)
 				end))
 			end)
@@ -4858,6 +4858,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const bg = picker.CPBackground
 	const disp = bg.Display
 	const main = bg.MainCP
+	const valueShade = main:FindFirstChild("ValueShade")
 	const sl = picker.ColorSlider
 	const rgb = picker.RGB
 	const hex = picker.HexInput
@@ -5154,6 +5155,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			end)
 			pcall(function()
 				tw(main, fast, { ImageTransparency = mainTr })
+				if valueShade then tw(valueShade, fast, { ImageTransparency = mainTr }) end
 			end)
 		else
 			picker.Size = pickerSize
@@ -5168,7 +5170,10 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			hex.Position = hexPos
 			pcall(function() main.MainPoint.ImageTransparency = pointTr end)
 			pcall(function() sl.SliderPoint.ImageTransparency = sliderPointTr end)
-			pcall(function() main.ImageTransparency = mainTr end)
+			pcall(function()
+				main.ImageTransparency = mainTr
+				if valueShade then valueShade.ImageTransparency = mainTr end
+			end)
 		end
 	end
 

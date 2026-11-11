@@ -1154,7 +1154,8 @@ NAAssetsLoading.queueImageAssets=function()
 		for _, fileName in NAImageAssets do
 			if type(fileName) == "string" and fileName ~= "" then
 				const fullPath = NAmanage.getNAImageAssetPath(fileName, { preferredOnly = true })
-				if type(fullPath) == "string" and fullPath ~= "" and not NAmanage.safeIsFile(fullPath) then
+				const cached, body = NAmanage.safeReadFile(fullPath)
+				if type(fullPath) == "string" and fullPath ~= "" and (not cached or not NAmanage.isNAImageData(body)) then
 					const sourceUrl = NAmanage.getNAImageAssetSourceUrl(fileName)
 					if type(sourceUrl) == "string" and sourceUrl ~= "" then
 						local ok, data
@@ -1163,7 +1164,7 @@ NAAssetsLoading.queueImageAssets=function()
 						else
 							ok, data = NAmanage.HttpGet(sourceUrl, { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 						end
-						if ok and type(data) == "string" and data ~= "" then
+						if ok and NAmanage.isNAImageData(data) and not NAStuff._unloading then
 							NAmanage.safeWriteFile(fullPath, data)
 						end
 					end
@@ -1401,6 +1402,7 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 		or type(cached) == "string" and cached:find('G2L["commands_category_filter"]', 1, true) ~= nil
 			and cached:find('"RigViewport"', 1, true) ~= nil
 			and cached:find('G2L["nachat_settings"]', 1, true) ~= nil
+			and cached:find("local uiAssets = ...;", 1, true) ~= nil
 	if cached and (cfg.offline == true or cfg.fastStart == true and currentUI) and force ~= true then
 		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
 			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
@@ -1712,7 +1714,21 @@ end
 
 NAmanage.uiRun = NAmanage.uiRun or function(force)
 	const function run(chunk)
-		local ok, result = pcall(chunk)
+		local assets
+		if NAAssetsLoading.uiModuleKey(NAStuff.uiSrcUrl) ~= "NAUI_custom" then
+			assets = {
+				fontMed = NAmanage.uiMedFont,
+				shade = NAmanage.getNAImageAsset("ShadeGradientFlipped"),
+				dot = NAmanage.getNAImageAsset("DotCrosshair"),
+				sheet = NAmanage.getNAImageAsset("Sheet"),
+			}
+		end
+		local ok, result
+		if assets then
+			ok, result = pcall(chunk, assets)
+		else
+			ok, result = pcall(chunk)
+		end
 		if ok and type(NAmanage.uiObj) == "function" and not NAmanage.uiObj(result) then
 			return false, "UI loader did not return a ScreenGui"
 		end
@@ -1880,6 +1896,7 @@ NAAssetsLoading.startStartupFetch("nastuff", function()
 	return NAAssetsLoading.fetchNAStuffJson(NAAssetsLoading.githubTimeoutSeconds or 5)
 end)
 NAAssetsLoading.startStartupFetch("lucide", NAmanage.LoadIconAtlas)
+SpawnCall(NAmanage.loadUIMedFont)
 NAAssetsLoading.startStartupFetch("ui", function()
 	if type(opt.NAUILOADER) ~= "string" or opt.NAUILOADER == "" then
 		return false, nil, "missing UI loader url"

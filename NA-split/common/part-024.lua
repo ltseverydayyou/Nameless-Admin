@@ -4184,7 +4184,7 @@ NAmanage.SubplaceViewer_RenderServerResults = function(place, servers, token, re
 		button.TextColor3 = Color3.fromRGB(245, 246, 250)
 		button.TextTransparency = enabled and 0 or 0.45
 		button.TextSize = 12
-		button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		button.FontFace = NAmanage.uiBoldFont
 		button.Active = enabled
 		button.AutoButtonColor = enabled
 		Instance.new("UICorner", button).CornerRadius = UDim.new(0, 5)
@@ -4390,7 +4390,7 @@ NAmanage.ServerList_EnsurePager = function()
 			button.Text = text
 			button.TextColor3 = Color3.fromRGB(245, 246, 250)
 			button.TextSize = 12
-			button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+			button.FontFace = NAmanage.uiBoldFont
 			Instance.new("UICorner", button).CornerRadius = UDim.new(0, 5)
 			return button
 		end
@@ -4735,7 +4735,7 @@ NAmanage.ServerList_Render = function()
 		join.Text = server.current == true and "Current" or "Join"
 		join.TextColor3 = Color3.fromRGB(245, 245, 250)
 		join.TextSize = 13
-		join.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		join.FontFace = NAmanage.uiBoldFont
 		join.AutoButtonColor = server.current ~= true
 		Instance.new("UICorner", join).CornerRadius = UDim.new(0, 6)
 		if server.current ~= true then

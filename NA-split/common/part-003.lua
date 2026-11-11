@@ -137,18 +137,77 @@ NAmanage.getNAImageAssetPath = NAmanage.getNAImageAssetPath or function(keyOrFil
 	return candidates[1]
 end
 
-NAmanage.getNAImageAsset = NAmanage.getNAImageAsset or function(keyOrFile, fallback)
-	if type(getcustomasset) ~= "function" then
-		return fallback
+NAmanage.isNAImageData = function(data)
+	return type(data) == "string" and #data > 32
+		and data:sub(1, 8) == "\137PNG\r\n\26\n"
+		and data:sub(-12) == "\0\0\0\0IEND\174B\96\130"
+end
+
+NAmanage.getNALocalAsset = function(path)
+	if type(getcustomasset) ~= "function" then return nil end
+	const ok, asset = pcall(getcustomasset, path)
+	if ok and type(asset) == "string" and #asset > 11 and asset:sub(1, 11) == "rbxasset://" then
+		return asset
 	end
-	const candidates = NAmanage.getNAImageAssetCandidatePaths(keyOrFile)
-	for _, path in candidates do
-		local okAsset, asset = pcall(getcustomasset, path)
-		if okAsset and type(asset) == "string" and asset ~= "" then
-			return asset
+	return nil
+end
+
+NAmanage.getNAImageAsset = NAmanage.getNAImageAsset or function(keyOrFile, fallback)
+	if type(getcustomasset) ~= "function" then return fallback end
+	for _, path in NAmanage.getNAImageAssetCandidatePaths(keyOrFile) do
+		const ok, data = NAmanage.safeReadFile(path)
+		if ok and NAmanage.isNAImageData(data) then
+			const asset = NAmanage.getNALocalAsset(path)
+			if asset then return asset end
 		end
 	end
 	return fallback
+end
+
+NAmanage.uiMedFont = Font.new("rbxasset://fonts/families/Roboto.json")
+NAmanage.uiBoldFont = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold)
+NAmanage.loadUIMedFont = function()
+	if not FileSupport or isDelta or type(getcustomasset) ~= "function" or NAStuff._unloading then return end
+
+	const function valid(data)
+		if type(data) ~= "string" or #data ~= 168644 or data:sub(1, 4) ~= "\0\1\0\0" then return false end
+		const ok, hash = pcall(function()
+			return SafeGetService("EncodingService"):ComputeStringHash(data, Enum.HashAlgorithm.Sha256)
+		end)
+		return not ok or hash == "\x4a\xc8\xe0\x36\x06\xff\xa4\xc3\x7f\x61\xa6\x51\x0a\x20\x80\xf1\xf3\x7a\x70\x54\xf4\x72\x6c\x21\x48\x87\xd3\xb2\x3f\x72\xe3\x69"
+	end
+
+	const dir = NAfiles.NAASSETSFILEPATH
+	const base = dir.."/Roboto-Medium-2.137"
+	const path = base..".ttf"
+	local ok, data = false, nil
+	if NAmanage.safeIsFile(path) then ok, data = NAmanage.safeReadFile(path) end
+	if not ok or not valid(data) then
+		if _na_boot.splitConfig and _na_boot.splitConfig.offline == true then return end
+		ok, data = NAmanage.HttpGet(NAmanage.getNAImageAssetSourceUrl("Fonts/Roboto-Medium.ttf"), {
+			timeout = 5, maxAttempts = 1, Headers = { ["Accept-Encoding"] = "identity" },
+		})
+		if not ok or not valid(data) or NAStuff._unloading then return end
+		if not NAmanage.safeMakeFolder(dir) or not NAmanage.safeWriteFile(path, data) then return end
+	end
+
+	const face = NAmanage.getNALocalAsset(path)
+	if not face then return end
+	const manifest = Services.HttpService:JSONEncode({
+		name = "Roboto",
+		faces = { { name = "Medium", weight = 500, style = "normal", assetId = face } },
+	})
+	const json = base..".json"
+	local saved
+	if NAmanage.safeIsFile(json) then
+		local _, body = NAmanage.safeReadFile(json)
+		saved = body
+	end
+	if saved ~= manifest and not NAmanage.safeWriteFile(json, manifest) then return end
+	const family = NAmanage.getNALocalAsset(json)
+	if not family or NAStuff._unloading then return end
+	const okFont, font = pcall(Font.new, family, Enum.FontWeight.Medium)
+	if okFont and typeof(font) == "Font" then NAmanage.uiMedFont = font end
 end
 
 do

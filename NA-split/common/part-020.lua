@@ -406,7 +406,7 @@ NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background
 	NAmanage.ScriptHub_SetActionText(button, text, iconName)
 	button.TextColor3 = Color3.fromRGB(245, 245, 250)
 	button.TextSize = 11
-	button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+	button.FontFace = NAmanage.uiBoldFont
 	const corner = InstanceNew("UICorner", button)
 	corner.CornerRadius = UDim.new(0, 6)
 	const stroke = InstanceNew("UIStroke", button)
@@ -1515,59 +1515,55 @@ end
 
 NAmanage.EnsurePluginsWindow()
 
-originalIO.resizeCursors = function(key, fallback)
-	const asset = NAmanage.getNAImageAsset(key, nil)
-	if type(asset) == "string" and asset ~= "" then
-		return asset
-	end;
-	return fallback;
-end;
-
-NAStuff.resizeVerticalAsset = originalIO.resizeCursors("ResizeVertical", "rbxassetid://2911850935")
-NAStuff.resizeHorizontalAsset = originalIO.resizeCursors("ResizeHorizontal", "rbxassetid://2911851464")
-NAStuff.resizeDiagonal1Asset = originalIO.resizeCursors("ResizeDiagonal1", "rbxassetid://2911851859")
-NAStuff.resizeDiagonal2Asset = originalIO.resizeCursors("ResizeDiagonal2", "rbxassetid://2911852219")
+do
+	const cursors = {}
+	originalIO.resizeCursors = function(key)
+		const asset = cursors[key] or NAmanage.getNAImageAsset(key)
+		if asset then cursors[key] = asset end
+		return asset or ""
+	end
+end
 
 resizeXY = {
 	Top = {
 		Vector2.new(0, -1),
 		Vector2.new(0, -1),
-		NAStuff.resizeVerticalAsset
+		"ResizeVertical"
 	},
 	Bottom = {
 		Vector2.new(0, 1),
 		Vector2.new(0, 0),
-		NAStuff.resizeVerticalAsset
+		"ResizeVertical"
 	},
 	Left = {
 		Vector2.new(-1, 0),
 		Vector2.new(1, 0),
-		NAStuff.resizeHorizontalAsset
+		"ResizeHorizontal"
 	},
 	Right = {
 		Vector2.new(1, 0),
 		Vector2.new(0, 0),
-		NAStuff.resizeHorizontalAsset
+		"ResizeHorizontal"
 	},
 	TopLeft = {
 		Vector2.new(-1, -1),
 		Vector2.new(1, -1),
-		NAStuff.resizeDiagonal2Asset
+		"ResizeDiagonal2"
 	},
 	TopRight = {
 		Vector2.new(1, -1),
 		Vector2.new(0, -1),
-		NAStuff.resizeDiagonal1Asset
+		"ResizeDiagonal1"
 	},
 	BottomLeft = {
 		Vector2.new(-1, 1),
 		Vector2.new(1, 0),
-		NAStuff.resizeDiagonal1Asset
+		"ResizeDiagonal1"
 	},
 	BottomRight = {
 		Vector2.new(1, 1),
 		Vector2.new(0, 0),
-		NAStuff.resizeDiagonal2Asset
+		"ResizeDiagonal2"
 	}
 };
 
@@ -2265,7 +2261,7 @@ do
 			button.AutoButtonColor = false
 			button.TextColor3 = Color3.fromRGB(235, 235, 245)
 			button.TextSize = 13
-			button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+			button.FontFace = NAmanage.uiMedFont
 			button.ZIndex = 8
 			button.Parent = sidebar
 
@@ -3433,7 +3429,7 @@ do
 				obj.Text = ""
 				obj.TextColor3 = Color3.fromRGB(232, 234, 242)
 				obj.TextSize = 13
-				obj.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+				obj.FontFace = NAmanage.uiBoldFont
 			end
 			const corner = InstanceNew("UICorner", obj)
 			corner.CornerRadius = UDim.new(0, 4)
