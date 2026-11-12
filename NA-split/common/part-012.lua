@@ -2970,13 +2970,22 @@ NAmanage.ResolveHumanoidModelFromPart = NAmanage.ResolveHumanoidModelFromPart or
 	return nil, nil
 end
 
-NAmanage._tpTargetFromMouse=function(mouse, char)
-	if not mouse then
-		return nil
+NAmanage._tpTargetFromMouse = function(mouse, char)
+	const hit = NAmanage.GetMouseWorldCFrame(mouse)
+	if not hit then return nil end
+
+	const player = Services.Players.LocalPlayer
+	const ignore = { char, player and player.Character }
+	if not NAmanage._raycastIsExcluded(mouse.Target, ignore) then
+		return hit
 	end
 
-	const hit = NAmanage.GetMouseWorldCFrame(mouse, char and { char } or nil, 1024)
-	return hit
+	const params = RaycastParams.new()
+	NAmanage._raycastFilterType(params)
+	params.FilterDescendantsInstances = NAmanage._raycastFilterList({ ignore, mouse.TargetFilter })
+	const ray = mouse.UnitRay
+	const result = Services.Workspace:Raycast(ray.Origin, ray.Direction * 1024, params)
+	return result and CFrame.new(result.Position) or nil
 end
 
 NAmanage.safePivotModel = function(model, cf)
@@ -3028,6 +3037,12 @@ NAmanage.safePivotModel = function(model, cf)
 		updateUndergroundState()
 	end
 	return okRoot
+end
+
+NAmanage.PivotRigRoot = function(model, cf, root)
+	root = root or getRoot(model)
+	if not root then return false end
+	return NAmanage.safePivotModel(model, cf * root.CFrame:ToObjectSpace(model:GetPivot()))
 end
 
 NAmanage.clearAllTP = function()
@@ -3120,7 +3135,7 @@ NAmanage.makeClickTweenUI = function()
 
 	NAlib.connect("tp_up", mouse.Button1Up:Connect(function()
 		if not initialPos then return end
-		const char = player.Character
+		const char = getChar()
 		if not char then
 			initialPos = nil
 			return
@@ -3147,7 +3162,7 @@ NAmanage.makeClickTweenUI = function()
 				NAmanage.SetAttr(char, tweenAttrStart, startCF)
 				NAmanage.SetAttr(char, tweenAttrTarget, targetCF)
 				ctTweenState.conn = Services.RunService.Heartbeat:Connect(function(dt)
-					if not ctTweenState.active or not char.Parent then
+					if not ctTweenState.active or not char.Parent or getChar() ~= char then
 						stopActiveTween()
 						return
 					end
@@ -3192,7 +3207,7 @@ NAmanage.makeClickTweenTools = function()
 		tool.Parent = player.Backpack
 		tool.Activated:Connect(function()
 			const mouse = NAmanage.GetMouse(player)
-			const char = player.Character
+			const char = getChar()
 			if not (mouse and char) then
 				return
 			end
@@ -3211,7 +3226,7 @@ NAmanage.makeClickTweenTools = function()
 				NAmanage.SetAttr(char, tweenAttrTarget, targetCF)
 				local hbConn
 				hbConn = Services.RunService.Heartbeat:Connect(function(dt)
-					if not char.Parent then
+					if not char.Parent or getChar() ~= char then
 						NAmanage.SetAttr(char, tweenAttrCurrent, nil)
 						NAmanage.SetAttr(char, tweenAttrActive, false)
 						if hbConn then
@@ -5428,7 +5443,7 @@ NAmanage.ClearNpcTables = function()
 end
 
 NAmanage.AddNpcCandidate = function(inst)
-	if inst and inst:IsA("Model") and CheckIfNPC(inst) then
+	if inst and not NAStuff.npcCandidates[inst] and NAmanage.IsRigModel(inst) then
 		NAStuff.npcCandidates[inst] = true
 	end
 end
@@ -5504,17 +5519,17 @@ NAmanage.ESP_EnableNPCMode = function(useChams, ...)
 			acc = 0
 
 			const plr = Services.Players.LocalPlayer
-			const char = plr and plr.Character
+			const char = getChar()
 			const root = char and getRoot(char)
 			const pool = {}
 
 			for inst in NAStuff.npcCandidates do
-				if inst and inst.Parent and CheckIfNPC(inst) and NAmanage.IsValidESPModel(inst, true) then
+				if not inst:IsDescendantOf(Services.Workspace) then
+					NAmanage.RemoveNpcCandidate(inst)
+				elseif CheckIfNPC(inst) and NAmanage.IsValidESPModel(inst, true) then
 					Insert(pool, inst)
-				else
-					NAStuff.npcCandidates[inst] = nil
-					NAStuff.npcESPList[inst] = nil
-					NAmanage.ESP_Disconnect(inst)
+				elseif not NAmanage.IsRigModel(inst) then
+					NAmanage.RemoveNpcCandidate(inst)
 				end
 			end
 
@@ -5549,26 +5564,14 @@ NAmanage.ESP_EnableNPCMode = function(useChams, ...)
 				end
 			end
 		end))
-		NAlib.connect(NAStuff.NPC_SCAN_KEY, NAmanage.wsAdd(function(inst)
-			if inst:IsA("Model") then
-				NAmanage.AddNpcCandidate(inst)
-			elseif inst:IsA("Humanoid") then
-				const parent = inst.Parent
-				if parent and parent:IsA("Model") then
-					NAmanage.AddNpcCandidate(parent)
-				end
-			end
-		end))
-		NAlib.connect(NAStuff.NPC_SCAN_KEY, NAmanage.wsRem(function(inst)
-			if inst:IsA("Model") then
-				NAmanage.RemoveNpcCandidate(inst)
-			elseif inst:IsA("Humanoid") then
-				const parent = inst.Parent
-				if parent and parent:IsA("Model") then
-					NAmanage.RemoveNpcCandidate(parent)
-				end
-			end
-		end))
+		NAlib.connect(NAStuff.NPC_SCAN_KEY, NAmanage.wsSub({
+			classAdded = { "Model", "Humanoid", "BasePart" },
+			classRemoving = "Model",
+			added = function(inst)
+				NAmanage.AddNpcCandidate(NAmanage.RigModelOnAdd(inst))
+			end,
+			removing = NAmanage.RemoveNpcCandidate,
+		}))
 	end
 	NAmanage.ESP_StartGlobal()
 end

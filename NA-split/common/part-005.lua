@@ -2354,7 +2354,7 @@ NAmanage.ApplyCommandKeybinds=function()
 
 		const main = NAmanage.CKBKey(parts[#parts]) or parts[#parts]
 		if main == "LeftClick" then
-			return __lt.cm("UserInputService", "IsMouseButtonPressed", Enum.UserInputType.MouseButton1)
+			return true
 		end
 		if main == "RightClick" then
 			return __lt.cm("UserInputService", "IsMouseButtonPressed", Enum.UserInputType.MouseButton2)
@@ -2367,25 +2367,18 @@ NAmanage.ApplyCommandKeybinds=function()
 		return false
 	end
 
-	const function runBindOnlyClickAction(actionName)
+	const function runBindOnlyClickAction(actionName, clickMouse)
+		const char = getChar()
 		if actionName == "teleport" then
-			const player = Services.Players and Services.Players.LocalPlayer
-			const char = player and player.Character
-			if not (player and char and mouse) then
-				return
+			if not (char and char:IsDescendantOf(Services.Workspace)) then return end
+			const hit = NAmanage._tpTargetFromMouse(clickMouse, char)
+			if hit then
+				NAmanage.safePivotModel(char, CFrame.new(hit.Position + Vector3.new(0, 2.5, 0)))
 			end
-			const hit = NAmanage._tpTargetFromMouse(mouse, char)
-			if not hit then
-				return
-			end
-			const targetPosition = hit.Position + Vector3.new(0, 2.5, 0)
-			NAmanage.safePivotModel(char, CFrame.new(targetPosition))
-			return
-		end
-
-		if actionName == "delete" then
+		elseif actionName == "delete" then
 			pcall(function()
-				const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+				const player = Services.Players.LocalPlayer
+				const target = NAmanage.GetMouseTargetPart(clickMouse, { char, player and player.Character }, 1024)
 				if target and target.Parent then
 					target:Destroy()
 				end
@@ -2663,19 +2656,22 @@ NAmanage.ApplyCommandKeybinds=function()
 		end)
 	end
 
-	if mouse and mouse.Button1Down and #clkBinds > 0 then
-		NAStuff.KeybindClickConnection = mouse.Button1Down:Connect(function()
-			if NAStuff._capturingCommandKeybind then
+	const clickMouse = #clkBinds > 0 and NAmanage.GetMouse(Services.Players.LocalPlayer)
+	if clickMouse then
+		NAStuff.KeybindClickConnection = clickMouse.Button1Down:Connect(function()
+			if not NAmanage.CanUseCommandKeybinds() or NAStuff._capturingCommandKeybind then
 				return
 			end
 			if NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive() then
 				return
 			end
 
+			const ran = {}
 			for _, rec in clkBinds do
 				const opt = getBOpt(rec.key) or getBOpt(rec.rawKey)
-				if not (opt and opt.disabled) and bindComboActiveForClick(rec.key) then
-					runBindOnlyClickAction(rec.action)
+				if not ran[rec.action] and not (opt and opt.disabled) and bindComboActiveForClick(rec.key) then
+					ran[rec.action] = true
+					runBindOnlyClickAction(rec.action, clickMouse)
 				end
 			end
 		end)

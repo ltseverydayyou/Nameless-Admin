@@ -2221,7 +2221,7 @@ NAmanage.ESP_BuildLabelText = function(model, owner, dist, teamName, isNPC, root
 	const pieces, extra = {}, {}
 	const player = not isNPC and owner ~= nil
 	const needHum = NAStuff.ESP_ShowHealth ~= false or (player and (NAStuff.ESP_ShowRigType == true or NAStuff.ESP_ShowWalkSpeed == true or NAStuff.ESP_ShowJump == true))
-	const hum = needHum and getPlrHum(model) or nil
+	const hum = needHum and model:FindFirstChildOfClass("Humanoid") or nil
 	if NAStuff.ESP_ShowName ~= false then
 		const name = owner and nameChecker(owner) or model.Name
 		if name and name ~= "" then pieces[#pieces + 1] = name end

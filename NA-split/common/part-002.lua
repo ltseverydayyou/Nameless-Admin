@@ -541,24 +541,29 @@ NA_GRAB_BODY = (function()
 		__mode = "k"
 	});
 	local overrideModel = nil;
-	local overrideConn = nil;
 	local selectingOverride = false;
 	local lastOverridePickAt = 0;
 	const OVERRIDE_PICK_COOLDOWN = 1.25;
 	local setOverrideModel;
 	local pickOverrideModel;
+	const function getOverride()
+		if overrideModel and overrideModel:IsDescendantOf(Services.Workspace) then
+			return overrideModel
+		end
+		return nil
+	end
 	const function asChar(obj)
-		if not obj or typeof(obj) ~= "Instance" then
-			return nil;
-		end;
+		if typeof(obj) ~= "Instance" then
+			return nil
+		end
 		if obj:IsA("Player") then
-			return obj.Character;
-		end;
+			return (obj == Services.Players.LocalPlayer and getOverride()) or obj.Character
+		end
 		if obj:IsA("Model") then
-			return obj;
-		end;
-		return nil;
-	end;
+			return obj
+		end
+		return nil
+	end
 	const function firstPart(model)
 		if not model then
 			return nil
@@ -580,134 +585,104 @@ NA_GRAB_BODY = (function()
 		return nil
 	end
 	setOverrideModel = function(model)
-		if overrideConn then
-			overrideConn:Disconnect();
-			overrideConn = nil;
-		end;
-		overrideModel = model;
+		NAlib.disconnect("character_override")
+		overrideModel = model
 		if model then
-			overrideConn = model.AncestryChanged:Connect(function(_, parent)
-				if not parent then
-					if overrideConn then
-						overrideConn:Disconnect();
-						overrideConn = nil;
-					end;
-					overrideModel = nil;
-					selectingOverride = false;
-					if Services.Players and Services.Players.LocalPlayer and Services.Workspace then
-						const lp = Services.Players.LocalPlayer;
-						const cur = lp.Character;
-						if cur and cur.Parent and (not cur:IsDescendantOf(Services.Workspace)) then
-							Spawn(function()
-								pickOverrideModel();
-							end);
-						end;
-					end;
-				end;
-			end);
-		end;
-	end;
+			NAlib.connect("character_override", model.AncestryChanged:Connect(function()
+				if overrideModel == model and not model:IsDescendantOf(Services.Workspace) then
+					setOverrideModel(nil)
+					Spawn(pickOverrideModel)
+				end
+			end))
+		end
+	end
 	pickOverrideModel = function(force)
-		if selectingOverride then
-			return overrideModel;
-		end;
-		if not (Window and Services.Players and Services.Players.LocalPlayer and Services.Workspace) then
-			return overrideModel;
-		end;
-		const lp = Services.Players.LocalPlayer;
-		const cur = lp.Character;
-		if not cur then
-			return overrideModel;
-		end;
-		if not force and cur:IsDescendantOf(Services.Workspace) then
-			return overrideModel;
-		end;
-		selectingOverride = true;
-		const btns = {};
-		const cands = {};
-		const seen = {};
+		if selectingOverride or not (Window and Services.Players.LocalPlayer and Services.Workspace) then
+			return getOverride()
+		end
+		const lp = Services.Players.LocalPlayer
+		const cur = lp.Character
+		if not force and (not cur or not cur.Parent or cur:IsDescendantOf(Services.Workspace)) then
+			return getOverride()
+		end
+		selectingOverride = true
+		const btns = {}
+		const cands = {}
+		const seen = {}
+		const selected = getOverride()
 		for _, plr in __lt.cm("Players", "GetPlayers") do
-			const ch = plr.Character;
-			if ch and ch:IsDescendantOf(Services.Workspace) and (not seen[ch]) then
-				seen[ch] = true;
-				Insert(cands, ch);
-			end;
-		end;
-		if CheckIfNPC then
-			const q = { Services.Workspace }
-			local qi, qn = 1, 1
-			while qi <= qn do
-				const inst = q[qi]
-				qi += 1
-
-				if inst:IsA("Model") and not seen[inst] and CheckIfNPC(inst) then
-					seen[inst] = true
-					Insert(cands, inst)
-				end
-
-				const ch = inst:GetChildren()
-				for i = 1, #ch do
-					qn += 1
-					q[qn] = ch[i]
-				end
+			const ch = plr.Character
+			if ch and ch:IsDescendantOf(Services.Workspace) and not seen[ch] then
+				seen[ch] = true
+				Insert(cands, ch)
 			end
 		end
-		const nCnt = {};
-		for i = 1, #cands do
-			const m = cands[i];
-			const n = m.Name;
-			nCnt[n] = (nCnt[n] or 0) + 1;
-		end;
-		const nUse = {};
-		local done = false;
-		const function fin()
-			if done then
-				return;
-			end;
-			done = true;
-			selectingOverride = false;
-		end;
-		if #cands == 0 then
-			Insert(btns, {
-				Text = "No characters found",
-				Callback = function()
-					setOverrideModel(nil);
-					fin();
-				end
-			});
-		else
-			for i = 1, #cands do
-				const m = cands[i];
-				const n = m.Name;
-				local suffix = "";
-				if nCnt[n] and nCnt[n] > 1 then
-					nUse[n] = (nUse[n] or 0) + 1;
-					suffix = " (" .. nUse[n] .. ")";
-				end;
-				Insert(btns, {
-					Text = n .. suffix,
-					Callback = function()
-						setOverrideModel(m);
-						fin();
-					end
-				});
-			end;
-		end;
-		Insert(btns, {
-			Text = "Cancel",
-			Callback = function()
-				setOverrideModel(nil);
-				fin();
+		for _, model in NAmanage.QueryDescendants(Services.Workspace, "Model") do
+			if not seen[model] and (model == selected or NAmanage.IsRigModel(model)) then
+				Insert(cands, model)
 			end
-		});
-		Window({
-			WindowTitle = "Select Character",
+		end
+		const nCnt = {}
+		for _, model in cands do
+			const name = model.Name
+			nCnt[name] = (nCnt[name] or 0) + 1
+		end
+		const nUse = {}
+		local done = false
+		const function finish()
+			if done then return false end
+			done = true
+			selectingOverride = false
+			return true
+		end
+
+		if #cands == 0 then
+			finish()
+			DoNotif("No characters found.", 3, "Select Character")
+			return getOverride()
+		end
+
+		for _, model in cands do
+			const name = model.Name
+			local suffix = ""
+			if nCnt[name] > 1 then
+				nUse[name] = (nUse[name] or 0) + 1
+				suffix = " (" .. nUse[name] .. ")"
+			end
+			Insert(btns, {
+				Text = name .. suffix,
+				Callback = function()
+					if finish() and model:IsDescendantOf(Services.Workspace) then
+						setOverrideModel(model ~= lp.Character and model or nil)
+					end
+				end
+			})
+		end
+		if selected then
+			Insert(btns, {
+				Text = "Use Default Character",
+				Callback = function()
+					if finish() then setOverrideModel(nil) end
+				end
+			})
+		end
+		Insert(btns, { Text = "Cancel", Callback = finish })
+		local ok, card = pcall(Window, {
+			Title = "Select Character",
 			Duration = nil,
 			Text = "Choose a character or NPC model",
 			Buttons = btns
-		});
-		return overrideModel;
-	end;
+		})
+		if not ok then
+			finish()
+			error(card, 0)
+		elseif typeof(card) == "Instance" then
+			card.Destroying:Once(finish)
+		elseif not card then
+			finish()
+		end
+		return getOverride()
+	end
 	const function rebuild(model, rec)
 		rec.head = nil
 		rec.root = nil
@@ -747,20 +722,17 @@ NA_GRAB_BODY = (function()
 		return rec
 	end
 	const function ensure(obj)
-		local model = asChar(obj);
-		if obj == Services.Players.LocalPlayer then
-			if overrideModel then
-				model = overrideModel;
-			elseif model and model.Parent and (not model:IsDescendantOf(Services.Workspace)) then
-				const now = os.clock()
-				if now - lastOverridePickAt >= OVERRIDE_PICK_COOLDOWN then
-					lastOverridePickAt = now
-					model = pickOverrideModel(true) or model;
-				end
-			end;
-		elseif not model then
-			model = overrideModel;
-		end;
+		local model = asChar(obj)
+		if obj and obj == Services.Players.LocalPlayer and model and model.Parent
+			and not model:IsDescendantOf(Services.Workspace) then
+			const now = os.clock()
+			if now - lastOverridePickAt >= OVERRIDE_PICK_COOLDOWN then
+				lastOverridePickAt = now
+				model = pickOverrideModel() or model
+			end
+		elseif obj == nil then
+			model = getOverride()
+		end
 		if not model then
 			return nil;
 		end;
@@ -849,18 +821,17 @@ NA_GRAB_BODY = (function()
 	T.ensure = ensure;
 	T.firstPart = firstPart;
 	T.asChar = asChar;
+	T.getOverride = getOverride
 	T.pickOverride = function()
-		selectingOverride = false;
-		setOverrideModel(nil);
-		return pickOverrideModel(true);
-	end;
+		return pickOverrideModel(true)
+	end
 	return T;
 end)();
 
 function getRoot(char)
 	local rec, model = NA_GRAB_BODY.ensure(char)
 	if not rec then return nil end
-	return rec.root or (model and NA_GRAB_BODY.firstPart(model)) or nil
+	return NAmanage.RigPart(model, "HumanoidRootPart") or rec.root or model.PrimaryPart or rec.torso or NA_GRAB_BODY.firstPart(model)
 end
 
 function getTorso(char)
@@ -892,16 +863,7 @@ function getBp()
 end
 
 function getHum(char, waitSeconds)
-	local target
-
-	if char then
-		target = NA_GRAB_BODY.asChar(char) or char
-	else
-		const plr = Services.Players.LocalPlayer
-		if plr then
-			target = plr.Character
-		end
-	end
+	const target = if char == nil then getChar() else NA_GRAB_BODY.asChar(char)
 
 	if not target then
 		return nil
@@ -1073,35 +1035,85 @@ Foreach = function(Table, Func, Loop)
 	end
 end
 
-CheckIfNPC = function(character)
-	if not (character and character:IsA("Model")) then
-		return false
+NAmanage.RigPart = function(model, name)
+	const part = model:FindFirstChild(name)
+	return part and part:IsA("BasePart") and part or nil
+end
+
+do
+	const r6Limbs = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+	const r15Limbs = { "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
+	const rigNames = { Head = true, Torso = true, UpperTorso = true, LowerTorso = true, HumanoidRootPart = true }
+	for _, limbs in { r6Limbs, r15Limbs } do
+		for _, name in limbs do
+			rigNames[name] = true
+		end
 	end
-	const function isPlayerModel(model)
-		if not Services.Players then
+
+	NAmanage.HasRigParts = function(model)
+		if not NAmanage.RigPart(model, "Head") then
 			return false
 		end
-		local okPlr, plr = pcall(function()
-			return __lt.cm("Players", "GetPlayerFromCharacter", model)
-		end)
-		if okPlr and plr then
+		local limbs
+		if NAmanage.RigPart(model, "Torso") then
+			limbs = r6Limbs
+		elseif NAmanage.RigPart(model, "UpperTorso") or NAmanage.RigPart(model, "LowerTorso") then
+			limbs = r15Limbs
+		else
+			return false
+		end
+		if NAmanage.RigPart(model, "HumanoidRootPart") then
 			return true
 		end
-		for _, p in __lt.cm("Players", "GetPlayers") do
-			const ch = p.Character
-			if ch and (model == ch or model:IsDescendantOf(ch) or ch:IsDescendantOf(model)) then
+		for _, name in limbs do
+			if NAmanage.RigPart(model, name) then
 				return true
 			end
 		end
 		return false
 	end
 
-	const humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
+	NAmanage.RigModelOnAdd = function(inst)
+		if inst:IsA("Model") then
+			return inst
+		end
+		if inst:IsA("Humanoid") or (inst:IsA("BasePart") and rigNames[inst.Name]) then
+			const model = inst.Parent
+			return model and model:IsA("Model") and model or nil
+		end
+		return nil
+	end
+end
+
+NAmanage.IsRigModel = function(model)
+	return typeof(model) == "Instance" and model:IsA("Model")
+		and (model:FindFirstChildOfClass("Humanoid") ~= nil or NAmanage.HasRigParts(model))
+end
+
+NAmanage.RigFromPart = function(inst)
+	local cur = inst
+	while cur and cur ~= Services.Workspace do
+		if NAmanage.IsRigModel(cur) then
+			return cur
+		end
+		cur = cur.Parent
+	end
+	return nil
+end
+
+CheckIfNPC = function(model)
+	if not NAmanage.IsRigModel(model) then
 		return false
 	end
-	if isPlayerModel(character) then
+	const selected = NA_GRAB_BODY.getOverride()
+	if selected and (model == selected or model:IsDescendantOf(selected) or selected:IsDescendantOf(model)) then
 		return false
+	end
+	for _, plr in __lt.cm("Players", "GetPlayers") do
+		const char = plr.Character
+		if char and (model == char or model:IsDescendantOf(char) or char:IsDescendantOf(model)) then
+			return false
+		end
 	end
 	return true
 end
@@ -1114,7 +1126,9 @@ NAmanage.IsValidESPModel = function(model, allowNPC)
 		return false
 	end
 	const hum = model:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 or hum.Parent == nil then
+	if hum then
+		if hum.Health <= 0 then return false end
+	elseif not allowNPC or not NAmanage.HasRigParts(model) then
 		return false
 	end
 	const root = getRoot(model)

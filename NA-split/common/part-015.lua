@@ -2949,30 +2949,34 @@ cmd.register({
 		const targets = getPlr(playerName)
 		for _, plr in next, targets do
 			const char = getChar()
-			const oldCFrame = NAmanage.UG_clientCFrame(getRoot(char)) or getRoot(char).CFrame
+			const root = char and getRoot(char)
+			const hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not (root and hum) then return end
+			const oldCFrame = NAmanage.UG_clientCFrame(root) or root.CFrame
 			repeat
 				Wait(0.2)
+				if getChar() ~= char or not root.Parent or not hum.Parent then break end
 				const targetChar = NAmanage.PlayerArgChar(plr)
 				const targetRoot = targetChar and getRoot(targetChar)
 				if not targetRoot then break end
 				const targetCFrame = targetRoot.CFrame
 				const waveAnim = InstanceNew("Animation")
-				if getHum().RigType == Enum.HumanoidRigType.R15 then
+				if hum.RigType == Enum.HumanoidRigType.R15 then
 					waveAnim.AnimationId = "rbxassetid://507770239"
 				else
 					waveAnim.AnimationId = "rbxassetid://128777973"
 				end
-				NAmanage.UG_setRootCFrame(getRoot(char), targetCFrame * CFrame.new(0, 0, -3))
-				const charPos = char.PrimaryPart.Position
+				NAmanage.UG_setRootCFrame(root, targetCFrame * CFrame.new(0, 0, -3))
+				const charPos = root.Position
 				const tpos = targetRoot.Position
 				const newCFrame = CFrame.new(charPos, Vector3.new(tpos.X, charPos.Y, tpos.Z))
-				NAmanage.UG_pivotModel(Services.Players.LocalPlayer.Character, newCFrame)
-				const wave = getHum():LoadAnimation(waveAnim)
+				NAmanage.UG_pivotModel(char, newCFrame)
+				const wave = hum:LoadAnimation(waveAnim)
 				wave:Play(-1, 5, -1)
 				Wait(1.6)
 				wave:Stop()
 			until not loopwave
-			NAmanage.UG_setClientCFrame(getRoot(char), oldCFrame)
+			if root.Parent then NAmanage.UG_setClientCFrame(root, oldCFrame) end
 		end
 	end,
 })
@@ -3655,20 +3659,19 @@ cmd.register({
 		if #targets == 0 then return end
 		const plr = targets[1]
 		const char = getChar()
-		const humanoid = getHum()
-		const localRoot = getRoot(char)
+		const humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		const localRoot = char and getRoot(char)
+		if not (localRoot and humanoid) then return end
 		const oldCFrame = NAmanage.UG_clientCFrame(localRoot) or localRoot.CFrame
-		const targetRoot = getRoot(NAmanage.PlayerArgChar(plr))
+		const targetRoot = NAmanage.PlayerArgRoot(plr)
 		if targetRoot then
 			NAmanage.UG_setClientCFrame(localRoot, targetRoot.CFrame * CFrame.new(0, 0, -3))
-			const charPos = char.PrimaryPart.Position
-			const targetHRP = getRoot(NAmanage.PlayerArgChar(plr))
-			if targetHRP then
-				const newCFrame = CFrame.new(charPos, Vector3.new(targetHRP.Position.X, charPos.Y, targetHRP.Position.Z))
-				NAmanage.UG_pivotModel(Services.Players.LocalPlayer.Character, newCFrame)
-			end
+			const charPos = localRoot.Position
+			const pos = targetRoot.Position
+			const newCFrame = CFrame.new(charPos, Vector3.new(pos.X, charPos.Y, pos.Z))
+			NAmanage.UG_pivotModel(char, newCFrame)
 			const waveAnim = InstanceNew("Animation")
-			if IsR15() then
+			if humanoid.RigType == Enum.HumanoidRigType.R15 then
 				waveAnim.AnimationId = "rbxassetid://507770239"
 			else
 				waveAnim.AnimationId = "rbxassetid://128777973"

@@ -5022,7 +5022,51 @@ function stareFIXER(char, facePos)
 	const pos = root.Position
 	const flatTarget = Vector3.new(facePos.X, pos.Y, facePos.Z)
 	if (flatTarget - pos).Magnitude < 0.1 then return end
-	NAmanage.UG_setRootCFrame(root, CFrame.new(pos, flatTarget))
+	const cf = CFrame.new(pos, flatTarget)
+	if char:FindFirstChildOfClass("Humanoid") then
+		NAmanage.UG_setRootCFrame(root, cf)
+	else
+		NAmanage.PivotRigRoot(char, cf, root)
+	end
+end
+
+NAmanage.StartStare = function(key, targetRoot)
+	NAlib.disconnect("stare_direct")
+	NAlib.disconnect("stare_nearest")
+	local hum, rotate
+	const function release()
+		if hum and hum.Parent and hum.AutoRotate ~= rotate then
+			hum.AutoRotate = rotate
+		end
+		hum = nil
+	end
+
+	const conn = Services.RunService.RenderStepped:Connect(function()
+		const target = targetRoot()
+		const char = target and getChar()
+		if not (char and getRoot(char)) then
+			release()
+			return
+		end
+		const cur = char:FindFirstChildOfClass("Humanoid")
+		if cur ~= hum then
+			release()
+			hum = cur
+			if hum then
+				rotate = hum.AutoRotate
+				if rotate then hum.AutoRotate = false end
+			end
+		end
+		stareFIXER(char, target.Position)
+	end)
+	NAlib.connect(key, {
+		Connected = true,
+		Disconnect = function(self)
+			self.Connected = false
+			conn:Disconnect()
+			release()
+		end,
+	})
 end
 
 cmd.register({
@@ -5033,31 +5077,20 @@ cmd.register({
 	requiresArguments = true,
 	argumentHint = "Examples: me, nearest, npc:name, npcs",
 	callback = function(...)
-		const RawPlayers = __lt.gs("Players")
-		const Username = (...)
-		const Target = getPlr(Username)
-
-		for _, plr in next, Target do
-			NAlib.disconnect("stare_direct")
-
-			const lp = Services.Players.LocalPlayer
-			local tchar = NAmanage.PlayerArgChar(plr)
-			if not (lp.Character and getRoot(lp.Character)) then return end
-			if not (tchar and tchar.Parent and getRoot(tchar)) then return end
-
-			getHum().AutoRotate = false
-
-			const function Stare()
-				tchar = NAmanage.PlayerArgChar(plr)
-				const root = tchar and getRoot(tchar)
-				if lp.Character and root then
-					stareFIXER(lp.Character, root.Position)
-				elseif typeof(plr) ~= "Instance" or not plr.Parent or (plr:IsA("Player") and plr.Parent ~= RawPlayers) then
-					NAlib.disconnect("stare_direct")
-				end
+		const raw = __lt.gs("Players")
+		const list = getPlr((...))
+		for i = #list, 1, -1 do
+			const target = list[i]
+			if NAmanage.PlayerArgRoot(target) then
+				NAmanage.StartStare("stare_direct", function()
+					if not target.Parent or (target:IsA("Player") and target.Parent ~= raw) then
+						NAlib.disconnect("stare_direct")
+						return nil
+					end
+					return NAmanage.PlayerArgRoot(target)
+				end)
+				return
 			end
-
-			NAlib.connect("stare_direct", Services.RunService.RenderStepped:Connect(Stare))
 		end
 	end,
 })
@@ -5068,9 +5101,6 @@ cmd.register({
 	description = "Stops staring",
 	callback = function()
 		NAlib.disconnect("stare_direct")
-		if getHum() then
-			getHum().AutoRotate = true
-		end
 	end,
 })
 
@@ -5080,29 +5110,9 @@ cmd.register({
 	description = "Stare at the closest player",
 	usage = "starenear (stareclosest)",
 	callback = function()
-		NAlib.disconnect("stare_nearest")
-
-		const function getClosest()
-			const targets = getPlr("nearest")
-			return targets[1]
-		end
-
-		const lp = Services.Players.LocalPlayer
-		if getHum() then
-			getHum().AutoRotate = false
-		end
-
-		const function stare()
-			const lp = Services.Players.LocalPlayer
-			const char = lp.Character
-			if not (char and getRoot(char)) then return end
-			const target = getClosest()
-			if target and target.Character and getRoot(target.Character) then
-				stareFIXER(char, getRoot(target.Character).Position)
-			end
-		end
-
-		NAlib.connect("stare_nearest", Services.RunService.RenderStepped:Connect(stare))
+		NAmanage.StartStare("stare_nearest", function()
+			return NAmanage.PlayerArgRoot(getPlr("nearest")[1])
+		end)
 	end,
 })
 
@@ -5113,9 +5123,6 @@ cmd.register({
 	usage = "unstarenear (unstareclosest)",
 	callback = function()
 		NAlib.disconnect("stare_nearest")
-		if getHum() then
-			getHum().AutoRotate = true
-		end
 	end,
 })
 

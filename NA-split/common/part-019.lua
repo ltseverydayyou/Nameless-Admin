@@ -4367,24 +4367,22 @@ cmd.register({
 	end,
 })
 
+NAmanage.NPCFollowStep = function()
+	const char = getChar()
+	const root = char and getRoot(char)
+	if not root then return end
+	const pos = root.Position
+	for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
+		if CheckIfNPC(hum.Parent) then
+			hum:MoveTo(pos)
+		end
+	end
+end
+
 cmd.register({
 	name = "npcfollow",
 	description = "Makes NPCS follow you",
-	callback = function()
-		const npcs = {}
-
-		const function disappear(hum)
-			if CheckIfNPC(hum.Parent) then
-				Insert(npcs,{hum,hum.HipHeight})
-				const rootPart = getRoot(hum.Parent)
-				const targetPos = getRoot(LocalPlayer.Character).Position
-				hum:MoveTo(targetPos)
-			end
-		end
-		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-			disappear(hum)
-		end
-	end,
+	callback = NAmanage.NPCFollowStep,
 })
 
 npcfollowloop = false
@@ -4393,22 +4391,10 @@ cmd.register({
 	description = "Makes NPCS follow you in a loop",
 	callback = function()
 		npcfollowloop = true
-
-		repeat Wait(0.1)
-			const npcs = {}
-
-			const function disappear(hum)
-				if CheckIfNPC(hum.Parent) then
-					Insert(npcs,{hum,hum.HipHeight})
-					const rootPart = getRoot(hum.Parent)
-					const targetPos = getRoot(LocalPlayer.Character).Position
-					hum:MoveTo(targetPos)
-				end
-			end
-			for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-				disappear(hum)
-			end
-		until npcfollowloop == false
+		repeat
+			Wait(0.1)
+			NAmanage.NPCFollowStep()
+		until not npcfollowloop
 	end,
 })
 
@@ -4522,22 +4508,13 @@ cmd.register({
 	description = "Brings NPCs",
 	usage = "bringnpcs [distance]",
 	callback = function(...)
-		const args = {...}
-		const distance = NAmanage.parseBringDistance(args, 0)
-		const npcs = {}
-
-		const function disappear(hum)
-			if CheckIfNPC(hum.Parent) then
-				Insert(npcs,{hum,hum.HipHeight})
-				const rootPart = getRoot(hum.Parent)
-				const localRoot = LocalPlayer.Character and getRoot(LocalPlayer.Character)
-				if rootPart and localRoot then
-					rootPart.CFrame = NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
-				end
-			end
-		end
-		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-			disappear(hum)
+		const char = getChar()
+		const root = char and getRoot(char)
+		if not root then return end
+		const dist = NAmanage.parseBringDistance({...}, 0)
+		const cf = NAmanage.bringOffsetCFrame(root.CFrame, dist)
+		for _, model in NAmanage.NPCArgAll() do
+			NAmanage.PivotRigRoot(model, cf)
 		end
 	end,
 })
@@ -4546,9 +4523,9 @@ npcCache = {}
 NAStuff._npcBringParts = {}
 NAmanage.NPCBringStop = function()
 	NAlib.disconnect("loopbringnpcs")
-	for hum, cache in NAStuff._npcBringParts do
+	for model, cache in NAStuff._npcBringParts do
 		cache:Disconnect()
-		NAStuff._npcBringParts[hum] = nil
+		NAStuff._npcBringParts[model] = nil
 	end
 	table.clear(npcCache)
 end
@@ -4563,39 +4540,38 @@ cmd.register({
 		const args = {...}
 		const distance = NAmanage.parseBringDistance(args, 0)
 		NAmanage.NPCBringStop()
-		for _, hum in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-			if CheckIfNPC(hum.Parent) then
-				Insert(npcCache, hum)
-				NAStuff._npcBringParts[hum] = NAmanage.CreatePartCache(hum.Parent)
-			end
+		for _, model in NAmanage.NPCArgAll() do
+			Insert(npcCache, model)
+			NAStuff._npcBringParts[model] = NAmanage.CreatePartCache(model)
 		end
 		NAlib.connect("loopbringnpcs", Services.RunService.PreSimulation:Connect(function()
 			const char = getChar()
 			const localRoot = char and getRoot(char)
 			const cf = localRoot and NAmanage.bringOffsetCFrame(localRoot.CFrame, distance)
 			local w = 1
-			for i = 1, #npcCache do
-				const hum = npcCache[i]
-				const cache = NAStuff._npcBringParts[hum]
-				if hum and hum.Parent and hum.Health > 0 and cache and cache.root == hum.Parent
-					and hum:IsDescendantOf(Services.Workspace) then
-					npcCache[w] = hum
+			for _, model in npcCache do
+				const cache = NAStuff._npcBringParts[model]
+				const hum = model:FindFirstChildOfClass("Humanoid")
+				if cache and cache.Connected and model:IsDescendantOf(Services.Workspace)
+					and ((hum and hum.Health > 0) or (not hum and NAmanage.HasRigParts(model))) then
+					npcCache[w] = model
 					w += 1
-					const root = getRoot(hum.Parent)
-					if root and cf then root.CFrame = cf end
-					for part in cache.parts do
-						if part.Parent and part.CanCollide then part.CanCollide = false end
+					if model ~= char then
+						if cf then NAmanage.PivotRigRoot(model, cf) end
+						for part in cache.parts do
+							if part.Parent and part.CanCollide then part.CanCollide = false end
+						end
 					end
 				elseif cache then
 					cache:Disconnect()
-					NAStuff._npcBringParts[hum] = nil
+					NAStuff._npcBringParts[model] = nil
 				end
 			end
 			for i = w, #npcCache do npcCache[i] = nil end
-			for hum, cache in NAStuff._npcBringParts do
-				if not hum.Parent or hum.Health <= 0 or not cache.Connected then
+			for model, cache in NAStuff._npcBringParts do
+				if not model:IsDescendantOf(Services.Workspace) or not cache.Connected then
 					cache:Disconnect()
-					NAStuff._npcBringParts[hum] = nil
+					NAStuff._npcBringParts[model] = nil
 				end
 			end
 		end))
@@ -4614,21 +4590,14 @@ cmd.register({
 	name = "gotonpcs",
 	description = "Teleports to each NPC",
 	callback = function()
-		const LocalPlayer = Services.Players.LocalPlayer
-		const npcs = {}
-		for _, d in NAmanage.QueryDescendants(Services.Workspace, "Humanoid") do
-			if CheckIfNPC(d.Parent) then
-				const root = getRoot(d.Parent)
-				if root then
-					Insert(npcs, root)
-				end
-			end
-		end
+		const npcs = NAmanage.NPCArgAll()
 		SpawnCall(function()
-			for _, npcRoot in npcs do
-				const char = LocalPlayer.Character
-				if char and getRoot(char) then
-					getRoot(char).CFrame = npcRoot.CFrame + Vector3.new(0, 3, 0)
+			const char = getChar()
+			if not char then return end
+			for _, model in npcs do
+				const root = model.Parent and getRoot(model)
+				if root then
+					NAmanage.PivotRigRoot(char, root.CFrame + Vector3.new(0, 3, 0))
 				end
 			end
 		end)

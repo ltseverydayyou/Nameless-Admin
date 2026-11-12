@@ -1247,6 +1247,7 @@ cmd.register({
 	end,
 })
 
+NAmanage._recCmdThreads = setmetatable({}, { __mode = "k" })
 cmd.run = function(args, opts)
 	const rawArgs = {}
 	for i, v in args do
@@ -1269,7 +1270,11 @@ cmd.run = function(args, opts)
 		end
 	end
 
-	if type(NAmanage.ToolsCommand) == "function" then pcall(NAmanage.ToolsCommand, rawArgs) end
+	const thread = coroutine.running()
+	const active = NAmanage._recCmdThreads
+	if not active[thread] and type(NAmanage.ToolsCommand) == "function" then
+		pcall(NAmanage.ToolsCommand, rawArgs)
+	end
 
 	const caller, arguments = args[1], args
 	table.remove(args, 1)
@@ -1321,7 +1326,10 @@ cmd.run = function(args, opts)
 		if command then
 			route = "na"
 			NAmanage._cmdRunDepth = (tonumber(NAmanage._cmdRunDepth) or 0) + 1
+			const nested = active[thread]
+			active[thread] = true
 			const okCmd, errCmd = pcall(command[1], unpack(arguments))
+			active[thread] = nested
 			NAmanage._cmdRunDepth = math.max(0, (tonumber(NAmanage._cmdRunDepth) or 1) - 1)
 			if not okCmd then
 				error(errCmd, 0)
@@ -3623,33 +3631,16 @@ end
 --[[ FUNCTION TO GET A PLAYER ]]--
 NAmanage.NPCArgAll = NAmanage.NPCArgAll or function()
 	const out = {}
-	const seen = {}
-	const function add(m)
-		if typeof(m) ~= "Instance" or not m:IsA("Model") then
-			return
-		end
-		if seen[m] then
-			return
-		end
-		if CheckIfNPC(m) then
-			seen[m] = true
-			Insert(out, m)
-		end
-	end
-	if Services.Workspace then
-		for _, m in Services.Workspace:QueryDescendants("Model") do
-			add(m)
+	for _, model in NAmanage.QueryDescendants(Services.Workspace, "Model") do
+		if CheckIfNPC(model) then
+			Insert(out, model)
 		end
 	end
 	return out
 end
 
 NAmanage.NPCArgRoot = NAmanage.NPCArgRoot or function(speaker)
-	local char = getPlrChar(speaker or LocalPlayer)
-	if not char and typeof(speaker) == "Instance" and speaker:IsA("Model") then
-		char = speaker
-	end
-	char = char or getPlrChar(LocalPlayer) or (LocalPlayer and LocalPlayer.Character)
+	const char = getPlrChar(speaker or LocalPlayer) or getChar()
 	return char and getRoot(char) or nil
 end
 
@@ -3684,7 +3675,7 @@ NAmanage.NPCArgName = NAmanage.NPCArgName or function(pool, raw)
 	end
 	const function matches(m, loose)
 		const n = Lower(m.Name or "")
-		const hum = getPlrHum(m)
+		const hum = m:FindFirstChildOfClass("Humanoid")
 		const d = hum and Lower(tostring(hum.DisplayName or "")) or ""
 		if Sub(n, 1, #raw) == raw or Sub(d, 1, #raw) == raw then
 			return true
@@ -3762,7 +3753,7 @@ NAmanage.NPCArgFilter = NAmanage.NPCArgFilter or function(pool, speaker, tok)
 	if tok == "alive" or tok == "dead" then
 		const out = {}
 		for _, m in pool do
-			const hum = getPlrHum(m)
+			const hum = m:FindFirstChildOfClass("Humanoid")
 			if hum and ((tok == "alive" and hum.Health > 0) or (tok == "dead" and hum.Health <= 0)) then
 				Insert(out, m)
 			end
@@ -3772,7 +3763,7 @@ NAmanage.NPCArgFilter = NAmanage.NPCArgFilter or function(pool, speaker, tok)
 	if tok == "seated" or tok == "sat" or tok == "stood" then
 		const out = {}
 		for _, m in pool do
-			const hum = getPlrHum(m)
+			const hum = m:FindFirstChildOfClass("Humanoid")
 			if hum and ((tok ~= "stood" and hum.Sit) or (tok == "stood" and not hum.Sit)) then
 				Insert(out, m)
 			end
@@ -3843,15 +3834,6 @@ NAmanage.ResolveNPCPlayerArg = NAmanage.ResolveNPCPlayerArg or function(speaker,
 end
 
 NAmanage.PlayerArgChar = NAmanage.PlayerArgChar or function(target)
-	if typeof(target) ~= "Instance" then
-		return nil
-	end
-	if target:IsA("Player") then
-		return target.Character or getPlrChar(target)
-	end
-	if target:IsA("Model") then
-		return target
-	end
 	return getPlrChar(target)
 end
 
@@ -4313,7 +4295,7 @@ PlayerArgs = {
 	["rad(%d+)"] = function(speaker, args)
 		const returns = {}
 		const radius = tonumber(args[1])
-		const origin = getRoot(speaker.Character)
+		const origin = NAmanage.PlayerArgRoot(speaker)
 		if not origin then return returns end
 		for _, plr in __lt.cm("Players", "GetPlayers") do
 			const root = getRoot(plr.Character)

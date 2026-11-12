@@ -13100,7 +13100,7 @@ NAgui.addSlider("Range",      0,  120, settingsLight.range,      0.1,   "", func
 NAgui.addSlider("Brightness", 0,   100, settingsLight.brightness, 0.5,   "", function(val) settingsLight.brightness = val end)
 NAgui.addColorPicker("Color",  settingsLight.color, function(col) settingsLight.color = col end)
 NAgui.addButton("Apply Light", function()
-	const root = getRoot(Player.Character)
+	const root = getRoot(getChar())
 	if not root then return end
 	local light = settingsLight.LIGHTER
 	if not light or not light.Parent then

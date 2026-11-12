@@ -2920,7 +2920,6 @@ cmd.register({
 	usage = "npcaura [distance]",
 	requiresArguments = true,
 	callback = function(dist)
-		const RawWorkspace = __lt.gs("Workspace")
 		dist = tonumber(dist) or 20
 		if not firetouchinterest then return DoNotif("firetouchinterest unsupported",2) end
 		NAmanage.StopNPCAura()
@@ -2961,15 +2960,9 @@ cmd.register({
 		end
 
 		const function getTargetPart(model)
-			local part = getRoot(model)
-			if not part then
-				const humanoid = getPlrHum(model)
-				part = humanoid and humanoid.RootPart or nil
-			end
-			if not part then
-				part = model:FindFirstChildWhichIsA("BasePart", true)
-			end
-			return part
+			const hum = model:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health <= 0 then return nil end
+			return getRoot(model)
 		end
 
 		const function addTarget(out, seen, model, root)
@@ -2980,9 +2973,8 @@ cmd.register({
 			if not CheckIfNPC(model) then
 				return
 			end
-			const humanoid = getPlrHum(model)
 			const part = getTargetPart(model)
-			if not (humanoid and humanoid.Health > 0 and part and part.Parent) then
+			if not (part and part.Parent) then
 				return
 			end
 			if (part.Position - root.Position).Magnitude > dist then
@@ -3000,14 +2992,7 @@ cmd.register({
 			end)
 			if ok and type(parts) == "table" then
 				for _, part in parts do
-					local current = part.Parent
-					while current and current ~= RawWorkspace do
-						if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") then
-							addTarget(out, seen, current, root)
-							break
-						end
-						current = current.Parent
-					end
+					addTarget(out, seen, NAmanage.RigFromPart(part.Parent), root)
 				end
 			end
 			if #out == 0 then
@@ -3078,10 +3063,9 @@ cmd.register({
 				const npc = state.targets[state.cursor]
 				state.cursor += 1
 				checked += 1
-				if npc and npc.Parent then
-					const humanoid = getPlrHum(npc)
+				if npc and npc.Parent and npc ~= getPlrChar(LocalPlayer) then
 					const targetPart = getTargetPart(npc)
-					if humanoid and humanoid.Health > 0 and targetPart and targetPart.Parent and (targetPart.Position - root.Position).Magnitude <= dist then
+					if targetPart and targetPart.Parent and (targetPart.Position - root.Position).Magnitude <= dist then
 						if beginTouch(damagePart, targetPart) then
 							processed += 1
 						end
@@ -5338,46 +5322,20 @@ cmd.register({
 })
 
 NAmanage.IsPlayerOrNPCPart = NAmanage.IsPlayerOrNPCPart or function(inst)
-	const RawWorkspace = __lt.gs("Workspace")
 	if typeof(inst) ~= "Instance" then
 		return false, nil, nil
 	end
 
-	local model, humanoid
-	if type(NAmanage.ResolveHumanoidModelFromPart) == "function" then
-		model, humanoid = NAmanage.ResolveHumanoidModelFromPart(inst)
-	else
-		local current = inst
-		while current and current ~= RawWorkspace do
-			if current:IsA("Model") then
-				const hum = current:FindFirstChildOfClass("Humanoid")
-				if hum then
-					model, humanoid = current, hum
-					break
-				end
-			end
-			current = current.Parent
-		end
-	end
-
-	if not (model and model:IsA("Model") and humanoid) then
+	const model = NAmanage.RigFromPart(inst)
+	if not model then
 		return false, nil, nil
 	end
-
-	local okPlayer, plr = pcall(function()
-		return __lt.cm("Players", "GetPlayerFromCharacter", model)
-	end)
-	if okPlayer and plr then
+	if model == NA_GRAB_BODY.getOverride() or __lt.cm("Players", "GetPlayerFromCharacter", model) then
 		return true, "player", model
 	end
-
-	if type(CheckIfNPC) == "function" then
-		local okNPC, isNPC = pcall(CheckIfNPC, model)
-		if okNPC and isNPC then
-			return true, "npc", model
-		end
+	if CheckIfNPC(model) then
+		return true, "npc", model
 	end
-
 	return true, "humanoid", model
 end
 

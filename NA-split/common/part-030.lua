@@ -13,7 +13,7 @@ NAmanage.InitWindowTools = function()
 	const T = {
 		bags = {}, wins = {}, dead = false, runId = 0, scanId = {}, held = {}, wants = {},
 		data = { version = 1, records = {}, profiles = {}, favorites = {}, auto = {} },
-		rec = { steps = {}, name = "", mode = "actions", tab = "steps", all = false, index = 0, kind = "command" },
+		rec = { steps = {}, name = "", mode = "actions", tab = "steps", all = false },
 		inter = { items = {}, kind = "All", near = true, jobs = {}, signal = "Activated" },
 		assets = { items = {}, kind = "All", mode = "All loaded", angle = 0 },
 		prof = { scope = "game", all = false, picks = { Controls = true, Keys = true, Buttons = true, Plugins = false, Startup = false } },
@@ -21,7 +21,7 @@ NAmanage.InitWindowTools = function()
 		path = (NAfiles.NAFILEPATH or "Nameless-Admin").."/WindowTools.json",
 	}
 	NAStuff.WindowTools = T
-	T.trim = function(v) return tostring(v or ""):match("^%s*(.-)%s*$") end
+	T.trim = function(v) return tostring(v or ""):match("^%s*(.-)%s*$") or "" end
 	T.finite = function(n, fallback, lo, hi)
 		n = tonumber(n)
 		if not n or n ~= n or math.abs(n) == math.huge then n = fallback end
@@ -144,7 +144,7 @@ NAmanage.InitWindowTools = function()
 	T.pathOf = function(obj)
 		if typeof(obj) ~= "Instance" then return nil end
 		const pg = player:FindFirstChildOfClass("PlayerGui")
-		const char = player.Character
+		const char = getChar()
 		const segs = {}
 		local cur = obj
 		while cur and cur ~= game do
@@ -192,7 +192,7 @@ NAmanage.InitWindowTools = function()
 		if type(path) ~= "table" or type(path.root) ~= "string" or type(path.segs) ~= "table" or #path.segs > 80 then return nil end
 		local obj
 		if path.root == "PlayerGui" then obj = player:FindFirstChildOfClass("PlayerGui")
-		elseif path.root == "Character" then obj = player.Character
+		elseif path.root == "Character" then obj = getChar()
 		else pcall(function() obj = service(path.root) end) end
 		for _, seg in path.segs do
 			if not obj or type(seg) ~= "table" then return nil end
@@ -227,8 +227,8 @@ NAmanage.InitWindowTools = function()
 	T.distance = function(obj)
 		if obj:IsA("GuiButton") then return 0 end
 		const part = T.part(obj)
-		const char = player.Character
-		const root = char and char:FindFirstChild("HumanoidRootPart")
+		const char = getChar()
+		const root = char and getRoot(char)
 		return part and root and (root.Position - part.Position).Magnitude or math.huge
 	end
 	T.copy = function(text)
@@ -294,7 +294,7 @@ NAmanage.InitWindowTools = function()
 				if old.key ~= row.key or old.title ~= row.title or old.meta ~= row.meta or old.item ~= row.item then same = false break end
 			end
 		end
-		T.status(w.name, #rows.." results  |  Page "..w.page.." / "..math.max(1, math.ceil(#rows / 60)))
+		if w.name ~= "ActionRecorder" then T.status(w.name, #rows.." results  |  Page "..w.page.." / "..math.max(1, math.ceil(#rows / 60))) end
 		if same then return end
 		local pos = w.list.CanvasPosition
 		if w.drawPage ~= w.page or w.drawQuery ~= w.bar.Search.Text then pos = Vector2.zero end
@@ -317,7 +317,7 @@ NAmanage.InitWindowTools = function()
 			end)
 		end
 		w.list.CanvasPosition = pos
-		T.status(w.name, #rows.." results  |  Page "..w.page.." / "..math.max(1, math.ceil(#rows / 60)))
+		if w.name ~= "ActionRecorder" then T.status(w.name, #rows.." results  |  Page "..w.page.." / "..math.max(1, math.ceil(#rows / 60))) end
 	end
 	T.layout = function(w)
 		const narrow = w.frame.AbsoluteSize.X < 600 and (w.frame.AbsoluteSize.X < 480 or w.frame.AbsoluteSize.Y > 420)
@@ -362,6 +362,30 @@ NAmanage.InitWindowTools = function()
 			detail.Size = UDim2.new(0.55, -reserve, 1, 0)
 			empty.Size = UDim2.new(0.45, -12, 1, 0)
 		end
+		if w.recTop then
+			const height = short and 32 or 38
+			const gap = 4
+			const top = T.rec.tab == "saved" and height + gap or 2 * (height + gap)
+			for _, row in { w.recTop, w.recAlt, w.recTools } do row.Size = UDim2.new(1, 0, 0, height) end
+			w.recTop.Position = UDim2.new()
+			w.recAlt.Position = UDim2.new()
+			w.recTools.Position = UDim2.fromOffset(0, height + gap)
+			w.bar.Size = UDim2.new(1, 0, 0, top + height)
+			for _, key in { "Refresh", "Filter", "Mode" } do w.bar[key].Visible = false end
+			w.bar.Search.Position = UDim2.fromOffset(0, top)
+			w.bar.Search.Size = UDim2.new(1, -76, 0, height)
+			w.bar.Prev.Position = UDim2.new(1, -72, 0, top)
+			w.bar.Prev.Size = UDim2.fromOffset(34, height)
+			w.bar.Next.Position = UDim2.new(1, -34, 0, top)
+			w.bar.Next.Size = UDim2.fromOffset(34, height)
+			const y = top + height + 6
+			w.cols.Position = UDim2.fromOffset(0, y)
+			w.cols.Size = UDim2.new(1, 0, 1, -y - 24)
+			list.Position = UDim2.new()
+			list.Size = UDim2.fromScale(1, 1)
+			detail.Visible = false
+			empty.Size = UDim2.new(1, -12, 1, 0)
+		end
 		const transfer = w.body.Transfer
 		transfer.Title.Size = UDim2.new(1, -12, 0, short and 20 or 32)
 		transfer.Content.Position = UDim2.fromOffset(0, short and 24 or 40)
@@ -400,7 +424,7 @@ NAmanage.InitWindowTools = function()
 		const w = { name = name, frame = frame, body = body, bar = body.Toolbar, cols = body.Columns, list = body.Columns.List, detail = body.Columns.Detail, page = 1 }
 		T.wins[name] = w
 		T.scroll(w, w.list)
-		T.scroll(w, w.detail)
+		if name ~= "ActionRecorder" then T.scroll(w, w.detail) end
 		T.scroll(w, body.Transfer.Content)
 		if NAgui and type(NAgui.menu) == "function" then NAgui.menu(frame) end
 		T.fit(w)
@@ -424,8 +448,8 @@ NAmanage.InitWindowTools = function()
 		T.on(name, body.Transfer.Confirm.Activated, function()
 			if w.importing and w.import then
 				const ok, err = w.import(body.Transfer.Content.Text.Text)
-				T.status(name, err or (ok and "Imported." or "Import failed."))
 				if ok then body.Transfer.Visible = false w.render() end
+				T.status(name, err or (ok and "Imported." or "Import failed."))
 			end
 		end)
 		T.on(name, frame:GetPropertyChangedSignal("Visible"), function()
@@ -517,10 +541,22 @@ NAmanage.InitWindowTools = function()
 		end)
 	end
 	T.busy = function()
-		const stop = T.rootGui() and T.rootGui():FindFirstChild("ToolsStop")
-		if stop then
-			stop.Visible = T.recording == true or T.playing == true or next(T.inter.jobs) ~= nil
-			stop.Text = T.recording and "Stop recording" or T.playing and "Stop playback" or "Stop repeats"
+		const gui = T.rootGui()
+		const stop = gui and gui:FindFirstChild("ToolsStop")
+		if not stop then return end
+		stop.Visible = T.recording == true or T.playing == true or next(T.inter.jobs) ~= nil
+		stop.Text = T.recording and "Stop Recording" or T.playing and "Stop Playback" or "Stop Repeats"
+		if T.playing and not T.pauseBtn then
+			const pause = stop:Clone()
+			pause.Name = "ToolsPause"
+			pause.Position = stop.Position + UDim2.fromOffset(0, stop.Size.Y.Offset + 5)
+			pause.Parent = gui
+			T.pauseBtn = pause
+			T.on("Lifetime", pause.Activated, T.pauseRun)
+		end
+		if T.pauseBtn then
+			T.pauseBtn.Visible = T.playing == true
+			T.pauseBtn.Text = T.paused and "Resume Playback" or "Pause Playback"
 		end
 	end
 	T.restoreUI = function()
@@ -551,7 +587,7 @@ NAmanage.InitWindowTools = function()
 			if not key or key == Enum.KeyCode.Unknown then return false, "Unknown key: "..tostring(step.value) end
 			if VIM then ok, err = pcall(VIM.SendKeyEvent, VIM, down, key, false, game) end
 			if not ok then
-				const fn = down and keypress or keyrelease
+				const fn = if down then keypress else keyrelease
 				if type(fn) == "function" then ok, err = pcall(fn, key.Value) end
 			end
 		elseif kind == "pointer" or kind == "move" or kind == "touch" then
@@ -568,7 +604,7 @@ NAmanage.InitWindowTools = function()
 				if type(mousemoveabs) == "function" then
 					ok, err = pcall(mousemoveabs, x, y)
 					if ok and kind == "pointer" then
-						const fn = step.button == 1 and (down and mouse2press or mouse2release) or (down and mouse1press or mouse1release)
+						const fn = if step.button == 1 then (if down then mouse2press else mouse2release) else (if down then mouse1press else mouse1release)
 						if type(fn) == "function" then ok, err = pcall(fn) else ok, err = false, "Mouse button playback is unavailable." end
 					end
 				end
@@ -604,6 +640,7 @@ NAmanage.InitWindowTools = function()
 			end
 			T.wants = {}
 		end
+		T.busy()
 		T.status("ActionRecorder", T.paused and "Paused." or "Resumed.")
 	end
 	T.wait = function(seconds, ticket)
@@ -659,8 +696,8 @@ NAmanage.InitWindowTools = function()
 			if ok then return true end
 		return false, tostring(err)
 		elseif kind == "touch" then
-			const char = player.Character
-			const root = char and char:FindFirstChild("HumanoidRootPart")
+			const char = getChar()
+			const root = char and getRoot(char)
 			const part = T.part(obj)
 			if not root or not part then return false, "The character or touch part is unavailable." end
 			if type(firetouchinterest) ~= "function" then return false, "Touch playback is unavailable." end
@@ -676,7 +713,7 @@ NAmanage.InitWindowTools = function()
 	end
 	T.validate = function(data)
 		if type(data) ~= "table" or data.kind ~= "NARecording" or data.version ~= 1 or type(data.steps) ~= "table" or #data.steps > 2000 then return nil, "This is not a supported recording (maximum 2000 steps)." end
-		const kinds = { command = true, wait = true, key = true, gui = true, prompt = true, click = true, touch = true, pointer = true, move = true, waitfor = true }
+		const kinds = { command = true, wait = true, key = true, keytap = true, gui = true, prompt = true, click = true, touch = true, pointer = true, move = true, waitfor = true }
 		const out = { kind = "NARecording", version = 1, name = string.sub(T.trim(data.name), 1, 80), place = tostring(data.place or game.PlaceId), game = tostring(data.game or game.GameId), steps = {} }
 		local total = 0
 		for key, src in data.steps do
@@ -685,7 +722,7 @@ NAmanage.InitWindowTools = function()
 			if type(src) ~= "table" or not kinds[src.kind] then return nil, "The recording contains an unsupported step." end
 			const step = T.pack(src)
 			step.delay = T.finite(step.delay, 0, 0, 3600)
-			step.extra = T.finite(step.extra, 5, 0, 300)
+			step.extra = T.finite(step.extra, step.kind == "keytap" and 0.1 or 5, 0, 300)
 			step.value = string.sub(tostring(step.value or ""), 1, 16000)
 			if step.path and (type(step.path) ~= "table" or type(step.path.root) ~= "string" or type(step.path.segs) ~= "table" or #step.path.segs > 80) then return nil, "A recorded object path is invalid." end
 			if step.path then
@@ -701,7 +738,18 @@ NAmanage.InitWindowTools = function()
 		return { kind = "NARecording", version = 1, name = T.rec.name, place = T.rec.place or tostring(game.PlaceId), game = T.rec.game or tostring(game.GameId), steps = T.pack(T.rec.steps) }
 	end
 	T.addStep = function(step, timed)
-		if #T.rec.steps >= 2000 then T.stopRecord() T.status("ActionRecorder", "Recording stopped at the 2000-step limit.") return false end
+		if not step then return false end
+		if T.rec.place and T.rec.place ~= tostring(game.PlaceId) then
+			T.status("ActionRecorder", "Start a new recording to add steps in this place.")
+			return false
+		end
+		if #T.rec.steps >= 2000 then
+			T.stopRecord()
+			T.status("ActionRecorder", "Recording reached the 2000-step limit.")
+			return false
+		end
+		T.rec.place = tostring(game.PlaceId)
+		T.rec.game = tostring(game.GameId)
 		if timed then
 			const now = os.clock()
 			step.delay = math.max(0, now - (T.rec.last or now))
@@ -720,15 +768,29 @@ NAmanage.InitWindowTools = function()
 		end
 		return true
 	end
+	T.objectStep = function(obj, kind, signal)
+		const path = T.pathOf(obj)
+		if not path then return nil end
+		return { kind = kind, path = path, value = T.pathText(path), signal = signal }
+	end
 	T.stopRecord = function()
+		const was = T.recording
 		T.recording = false
 		T.scanId.Recording = (T.scanId.Recording or 0) + 1
 		T.clean("Recording")
 		T.rec.pressed = {}
+		T.rec.fingers = {}
 		if T.rec.restore then
 			T.rec.restore = false
 			const w = T.wins.ActionRecorder
-			if w and w.frame.Parent and not T.dead then w.frame.Visible = true end
+			if w and w.frame.Parent and not T.dead then
+				w.frame.Visible = true
+				if was then
+					w.page = math.max(1, math.ceil(#T.rec.steps / 60))
+					w.render()
+					T.status(w.name, #T.rec.steps.." steps. Tap a step to edit it, or choose Play.")
+				end
+			end
 		end
 		T.busy()
 	end
@@ -743,17 +805,23 @@ NAmanage.InitWindowTools = function()
 		if reason then T.status("ActionRecorder", reason) end
 	end
 	T.record = function()
-		if T.rec.place and T.rec.place ~= tostring(game.PlaceId) then T.status("ActionRecorder", "Create a new recording for this place first.") return end
+		if T.rec.place and T.rec.place ~= tostring(game.PlaceId) then T.status("ActionRecorder", "Choose More, then New Recording to record in this place.") return end
 		if T.playing then T.stopPlay() end
 		T.stopRecord()
 		T.recording = true
+		T.rec.place = tostring(game.PlaceId)
+		T.rec.game = tostring(game.GameId)
 		T.rec.last = os.clock()
 		T.rec.pressed = {}
 		T.rec.fingers = {}
 		T.rec.finger = 0
 		T.rec.moves = 0
 		const recWin = T.wins.ActionRecorder
-		if recWin and recWin.frame.Visible then T.rec.restore = true recWin.frame.Visible = false end
+		if recWin and recWin.frame.Visible then
+			T.recTab(recWin, "steps")
+			T.rec.restore = true
+			recWin.frame.Visible = false
+		end
 		const function coord(input)
 			const cam = WS.CurrentCamera
 			const size = cam and cam.ViewportSize or Vector2.new(800, 600)
@@ -762,7 +830,7 @@ NAmanage.InitWindowTools = function()
 		const function ownAt(input)
 			const pos = input.Position
 			const gui = T.rootGui()
-			for _, kid in gui:GetChildren() do
+			for _, kid in gui and gui:GetChildren() or {} do
 				if kid:IsA("GuiObject") and kid.Visible and T.visible(kid) then
 					const a, s = kid.AbsolutePosition, kid.AbsoluteSize
 					if pos.X >= a.X and pos.X <= a.X + s.X and pos.Y >= a.Y and pos.Y <= a.Y + s.Y then return true end
@@ -778,7 +846,7 @@ NAmanage.InitWindowTools = function()
 			for _, obj in list do
 				local cur = obj
 				while cur and cur ~= pg do
-					if cur:IsA("GuiButton") and not T.own(cur) then return cur end
+					if cur:IsA("GuiButton") and cur.Active and cur.Interactable and T.visible(cur) and not T.own(cur) then return cur end
 					cur = cur.Parent
 				end
 			end
@@ -789,14 +857,14 @@ NAmanage.InitWindowTools = function()
 			const mouse = typ == Enum.UserInputType.MouseButton1 or typ == Enum.UserInputType.MouseButton2
 			const touch = typ == Enum.UserInputType.Touch
 			if (mouse or touch) and ownAt(input) then return end
-			if T.rec.mode ~= "inputs" and (mouse or touch) then
+			if T.rec.mode == "actions" and (typ == Enum.UserInputType.MouseButton1 or touch) then
 				const btn = buttonAt(input)
 				if btn then
 					T.rec.pressed[input] = { button = btn }
 					return
 				end
 			end
-			if T.rec.mode == "actions" or processed then return end
+			if T.rec.mode == "actions" or processed and not (touch or mouse) then return end
 			if typ == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
 				T.rec.pressed[input.KeyCode] = { kind = "key", value = input.KeyCode.Name, down = true }
 				T.addStep(T.clone(T.rec.pressed[input.KeyCode]), true)
@@ -818,8 +886,8 @@ NAmanage.InitWindowTools = function()
 			const hit = T.rec.pressed[input]
 			if hit and hit.button then
 				T.rec.pressed[input] = nil
-				if hit.button.Parent and T.visible(hit.button) and not ownAt(input) then
-					T.addStep({ kind = "gui", path = T.pathOf(hit.button), value = T.pathText(T.pathOf(hit.button)), signal = "Activated" }, true)
+				if hit.button.Parent and not ownAt(input) and buttonAt(input) == hit.button then
+					T.addStep(T.objectStep(hit.button, "gui", "Activated"), true)
 				end
 				return
 			end
@@ -855,23 +923,44 @@ NAmanage.InitWindowTools = function()
 				T.rec.moves = os.clock()
 			end
 		end)
-		if T.rec.mode == "actions" then
+		if T.rec.mode == "actions" and PPS then
 			T.on("Recording", PPS.PromptTriggered, function(prompt, who)
-				if not who or who == player then T.addStep({ kind = "prompt", path = T.pathOf(prompt), value = T.pathText(T.pathOf(prompt)) }, true) end
+				if not who or who == player then T.addStep(T.objectStep(prompt, "prompt"), true) end
 			end)
 		end
-		T.recordWatch()
+		if T.rec.mode == "actions" then T.recordWatch() end
 		T.busy()
-		T.status("ActionRecorder", "Recording "..T.rec.mode..". Use Stop actions when finished.")
+		T.status("ActionRecorder", "Recording. Use Stop Recording when finished.")
 	end
-	T.execute = function(step, ticket)
-		if step.kind == "wait" then return T.wait(T.finite(step.value, step.extra or 1, 0, 3600), ticket) end
+	T.commandEntry = function(name)
+		name = tostring(name or ""):lower()
+		const entry = cmds.Commands[name] or cmds.Aliases[name]
+		if not entry then return nil, "Command not found: "..name end
+		for _, blocked in { "actionrecorder", "recordactions", "stopactions", "playrecord", "gameprofiles", "applyprofile", "pluginmaker" } do
+			const control = cmds.Commands[blocked]
+			if name == blocked or control and control[1] == entry[1] then
+				return nil, "Recorder, profile and plugin maker controls cannot be replayed as steps."
+			end
+		end
+		return entry
+	end
+	T.execute = function(step, ticket, rate)
+		rate = rate or 1
+		if step.kind == "wait" then return T.wait(T.finite(step.value, step.extra or 1, 0, 3600) / rate, ticket) end
 		if step.kind == "command" then
-			const argv = NAmanage.MCPNormalizeArgs(step.value)
-			if not argv or not cmds.Commands[string.lower(argv[1])] and not cmds.Aliases[string.lower(argv[1])] then return false, "Command not found: "..step.value end
-			if table.find({ "playrecord", "recordactions", "stopactions", "applyprofile", "loadprofile" }, string.lower(argv[1])) then return false, "Recorder and profile control commands cannot be replayed as steps." end
-			local ok, result, err = pcall(cmd.run, table.clone(argv))
-			return ok and result ~= false, not ok and tostring(result) or err
+			const argv, why = NAmanage.MCPNormalizeArgs(step.args or step.value)
+			if not argv then return false, why end
+			const entry, err = T.commandEntry(argv[1])
+			if not entry then return false, err end
+			return cmd.run(argv, { prediction = false })
+		end
+		if step.kind == "keytap" then
+			const press = { kind = "key", value = step.value, down = true }
+			const ok, msg = T.input(press)
+			if not ok then return false, msg end
+			if not T.wait(T.finite(step.extra, 0.1, 0.01, 300) / rate, ticket) then return false, "Stopped." end
+			press.down = false
+			return T.input(press)
 		end
 		if step.kind == "key" or step.kind == "pointer" or step.kind == "move" or step.kind == "touch" and step.finger then return T.input(step) end
 		const path = step.path or T.parsePath(step.value)
@@ -908,8 +997,8 @@ NAmanage.InitWindowTools = function()
 					for i, step in rec.steps do
 						if not T.wait(step.delay / rate, ticket) then return end
 						T.status("ActionRecorder", "Playing "..i.." / "..#rec.steps.."  |  Repeat "..turn.." / "..count)
-						const success, msg = T.execute(step, ticket)
-						if not success then reason = "Step "..i..": "..tostring(msg or "Playback failed.") return end
+						const success, msg = T.execute(step, ticket, rate)
+						if not success then reason = "Step "..i.." ("..T.recLabel(step):sub(1, 65)..") failed. "..tostring(msg or "Playback failed.") return end
 					end
 					T.release()
 					if not T.wait(0.05, ticket) then return end
@@ -919,154 +1008,383 @@ NAmanage.InitWindowTools = function()
 		end)
 		return true
 	end
+	T.recDefs = {
+		{ key = "command", label = "Run a command", command = true, help = "Enter the command and arguments as you would in the NA command bar.",
+			fields = { { "value", "Command and arguments", "Example: walkspeed 32" } } },
+		{ key = "wait", label = "Wait", fields = { { "value", "Seconds to wait", "1", "1" } } },
+		{ key = "keytap", label = "Press a key", fields = { { "value", "Roblox key name", "Example: Space or W" }, { "extra", "Hold for (seconds)", "0.1", "0.1" } } },
+		{ key = "gui", label = "Click a game button", browse = true, advanced = true, fields = { { "value", "Object path", "PlayerGui/Menu/Button" } } },
+		{ key = "prompt", label = "Use a proximity prompt", browse = true, advanced = true, fields = { { "value", "Object path", "Workspace/Door/Prompt" } } },
+		{ key = "click", label = "Click a world object", browse = true, advanced = true, fields = { { "value", "Object path", "Workspace/Part/ClickDetector" } } },
+		{ key = "touch", label = "Touch a world object", browse = true, advanced = true, fields = { { "value", "Object path", "Workspace/Part" } } },
+		{ key = "waitfor", label = "Wait for an object", advanced = true, fields = {
+			{ "value", "Object path", "PlayerGui/Menu/Button" }, { "extra", "Timeout (seconds)", "5", "5" },
+		} },
+		{ key = "key", label = "Recorded key input", editOnly = true, fields = { { "value", "Roblox key name", "Example: Space or W" } } },
+		{ key = "pointer", label = "Recorded mouse click", editOnly = true },
+		{ key = "move", label = "Recorded mouse movement", editOnly = true },
+		{ key = "screen_touch", label = "Recorded screen touch", editOnly = true },
+	}
+	for _, def in T.recDefs do
+		def.fields = def.fields or {}
+		table.insert(def.fields, { "delay", "Pause before this step (seconds)", "0", "0" })
+	end
+	T.recLabel = function(step)
+		if step.kind == "key" then return (step.down and "Hold " or "Release ")..step.value end
+		if step.kind == "pointer" then
+			return (step.down and "Press " or "Release ")..(step.button == 1 and "right click" or "left click")
+		end
+		if step.kind == "touch" and step.finger then
+			return (step.state == 2 and "End touch " or step.state == 1 and "Move touch " or "Start touch ")..step.finger
+		end
+		for _, def in T.recDefs do
+			if step.kind == def.key then
+				local val = T.trim(step.value)
+				if val == "" and step.path then val = T.pathText(step.path) end
+				if step.kind == "wait" and val ~= "" then return "Wait "..val.."s" end
+				return def.label..(val ~= "" and ("  ·  "..val:gsub("[%c]+", " ")) or "")
+			end
+		end
+		return "Recorded step"
+	end
+	T.recCanEdit = function(w)
+		if T.playing or T.recording then
+			T.status(w.name, "Stop recording or playback before editing.")
+			return false
+		end
+		return true
+	end
+	T.recTab = function(w, tab)
+		T.rec.tab = tab
+		w.sel = nil
+		w.page = 1
+		w.bar.Search.Text = ""
+		w.bar.Search.PlaceholderText = tab == "saved" and "Search recordings" or "Search steps"
+		w.recTop.Visible = tab == "steps"
+		w.recAlt.Visible = tab == "saved"
+		w.recTools.Visible = tab == "steps"
+		T.layout(w)
+		w.render()
+	end
+	T.confirmDiscard = function(w, run)
+		if not T.rec.dirty then run() return end
+		const F = NAmanage.BuilderUI
+		const list, close = F.dialog(w.frame, "Discard Unsaved Changes")
+		F.text(list, "Save your current recording first if you want to keep it.")
+		F.buttons(list, { { "Discard Changes", function() close() run() end } })
+	end
+	T.recNew = function(w)
+		if not T.recCanEdit(w) then return end
+		T.confirmDiscard(w, function()
+			T.rec.steps = {}
+			T.rec.id = nil
+			T.rec.name = ""
+			T.rec.place = nil
+			T.rec.game = nil
+			T.rec.dirty = false
+			T.recTab(w, "steps")
+			T.status(w.name, "New recording. Choose Record or Add Step.")
+		end)
+	end
+	T.recSaved = function(w, item)
+		if not T.recCanEdit(w) then return end
+		const F = NAmanage.BuilderUI
+		const data = T.data.records[item.key]
+		if not data then return end
+		const list, close, status = F.dialog(w.frame, "Saved Recording")
+		F.text(list, data.name ~= "" and data.name or "Unnamed recording", true)
+		F.text(list, #data.steps.." steps  ·  Place "..data.place)
+		F.buttons(list, { { "Open Recording", function()
+			close()
+			T.confirmDiscard(w, function()
+				const rec, err = T.validate(data)
+				if not rec then T.status(w.name, err) return end
+				T.rec.steps = rec.steps
+				T.rec.name = rec.name
+				T.rec.id = item.key
+				T.rec.place = rec.place
+				T.rec.game = rec.game
+				T.rec.dirty = false
+				T.recTab(w, "steps")
+				T.status(w.name, "Opened "..rec.name..".")
+			end)
+		end, true }, { "Play Recording", function()
+			const ok, err = T.play(data, T.rec.repeats, T.rec.rate)
+			if ok then close() else status.Text = err end
+		end } })
+		F.buttons(list, { { "Delete Recording", function()
+			const confirm, done = F.dialog(w.frame, "Delete Saved Recording")
+			F.text(confirm, "Delete "..(data.name ~= "" and data.name or "this recording").."?")
+			F.buttons(confirm, { { "Delete", function()
+				T.data.records[item.key] = nil
+				if T.rec.id == item.key then
+					T.rec.id = nil
+					T.rec.dirty = #T.rec.steps > 0
+				end
+				const ok, err = T.save()
+				done()
+				w.render()
+				T.status(w.name, ok and "Deleted recording." or err)
+			end } })
+		end } })
+	end
+	T.recStep = function(kind, fields, old)
+		const same = old and (kind == old.kind or kind == "screen_touch" and old.kind == "touch" and old.finger)
+		const step = same and T.clone(old) or {}
+		step.kind = kind == "screen_touch" and "touch" or kind
+		const delay = tonumber(T.trim(fields.delay) ~= "" and fields.delay or "0")
+		if not delay or delay ~= delay or delay < 0 or delay > 3600 then return nil, "Enter a pause between 0 and 3600 seconds." end
+		step.delay = delay
+		if fields.value ~= nil then step.value = T.trim(fields.value) end
+		if fields.extra ~= nil then
+			const sec = tonumber(fields.extra)
+			const min = kind == "keytap" and 0.01 or 0.1
+			if not sec or sec ~= sec or sec < min or sec > 300 then return nil, "Enter a duration between "..min.." and 300 seconds." end
+			step.extra = sec
+		end
+		if kind == "command" then
+			local argv, why
+			if same and old.value == step.value and type(old.args) == "table" then argv = old.args
+			else argv, why = NAmanage.MCPNormalizeArgs(step.value) end
+			if not argv then return nil, why end
+			const entry, err = T.commandEntry(argv[1])
+			if not entry then return nil, err end
+			step.args = table.clone(argv)
+		elseif kind == "wait" then
+			const sec = tonumber(step.value)
+			if not sec or sec ~= sec or sec < 0 or sec > 3600 then return nil, "Enter a wait between 0 and 3600 seconds." end
+		elseif kind == "keytap" or kind == "key" then
+			local key
+			pcall(function() key = Enum.KeyCode[step.value] end)
+			if not key then
+				for _, item in Enum.KeyCode:GetEnumItems() do
+					if item.Name:lower() == step.value:lower() then key = item break end
+				end
+			end
+			if not key or key == Enum.KeyCode.Unknown then return nil, "Enter a key name such as Space or W." end
+			step.value = key.Name
+		elseif kind == "gui" or kind == "prompt" or kind == "click" or kind == "touch" or kind == "waitfor" then
+			if step.value == "" then return nil, "Enter a path or choose the object in Game Interactions." end
+			step.path = same and old.value == step.value and old.path or T.parsePath(step.value)
+			if not step.path or #step.path.segs == 0 then return nil, "Enter an object path such as Workspace/Door/Prompt." end
+		end
+		return step
+	end
+	T.recBrowse = function(w)
+		const ok, err = T.open("InteractionBrowser", true)
+		if ok then NAgui.setWindowVisible(w.frame, false)
+		else T.status(w.name, err) end
+	end
+	T.recEdit = function(w, index)
+		if not T.recCanEdit(w) then return end
+		const F = NAmanage.BuilderUI
+		const old = index and T.rec.steps[index]
+		const edit = {}
+		local close
+		const function changed()
+			T.rec.dirty = true
+			w.render()
+			if close then close() end
+		end
+		if index then
+			if index > 1 then table.insert(edit, { "Move Up", function()
+				T.rec.steps[index], T.rec.steps[index - 1] = T.rec.steps[index - 1], old
+				w.sel = index - 1
+				changed()
+			end }) end
+			if index < #T.rec.steps then table.insert(edit, { "Move Down", function()
+				T.rec.steps[index], T.rec.steps[index + 1] = T.rec.steps[index + 1], old
+				w.sel = index + 1
+				changed()
+			end }) end
+			table.insert(edit, { "Delete Step", function()
+				table.remove(T.rec.steps, index)
+				w.sel = nil
+				changed()
+			end })
+		end
+		const start = old and T.clone(old)
+		if start and start.kind == "touch" and start.finger then start.kind = "screen_touch" end
+		if start and T.trim(start.value) == "" and start.path then start.value = T.pathText(start.path) end
+		close = F.step(w.frame, {
+			defs = T.recDefs, step = start, edit = #edit > 0 and edit or nil, advanced = true,
+			browse = function() T.recBrowse(w) end,
+			save = function(kind, fields)
+				const step, err = T.recStep(kind, fields, old)
+				if not step then return false, err end
+				if index then
+					T.rec.steps[index] = step
+				elseif not T.addStep(step) then
+					return false, "Start a new recording in this place or remove some steps."
+				else
+					w.sel = #T.rec.steps
+					w.page = math.ceil(#T.rec.steps / 60)
+				end
+				changed()
+				return true
+			end,
+			test = function(kind, fields)
+				const step, err = T.recStep(kind, fields, old)
+				if not step then return false, err end
+				step.delay = 0
+				const data = T.snapshotRec()
+				data.steps = { step }
+				return T.play(data, 1, 1)
+			end,
+		})
+	end
 	T.recRender = function()
 		const w = T.wins.ActionRecorder
 		if not w then return end
 		const rows = {}
+		local pick
 		if T.rec.tab == "saved" then
+			w.empty = w.bar.Search.Text == "" and "No recordings saved here yet. Save a recording or import one." or "No saved recordings match your search."
 			for id, data in T.data.records do
 				if type(data) == "table" and (T.rec.all or tostring(data.game) == tostring(game.GameId)) and T.matches(w, data.name or id) then
-					table.insert(rows, { key = id, title = data.name, meta = #(data.steps or {}).." steps  |  Place "..tostring(data.place) })
+					table.insert(rows, { key = id, title = data.name ~= "" and data.name or "Unnamed recording", meta = #data.steps.." steps  ·  Place "..data.place })
 				end
 			end
-			table.sort(rows, function(a, b) return tostring(a.title) < tostring(b.title) end)
+			table.sort(rows, function(a, b) if a.title == b.title then return a.key < b.key end return a.title < b.title end)
+			pick = function(item) T.recSaved(w, item) end
 		else
+			w.empty = w.bar.Search.Text == "" and "Choose Record to capture what you do, or Add Step to build a recording by hand." or "No steps match your search."
 			for i, step in T.rec.steps do
-				const value = step.value or step.path and T.pathText(step.path) or step.finger and "Touch "..step.finger or step.kind
-				if T.matches(w, step.kind.." "..tostring(value)) then table.insert(rows, { key = i, title = i..". "..step.kind.."  "..tostring(value), meta = string.format("%.2fs delay", step.delay or 0)..(step.kind == "key" and (step.down and "  |  down" or "  |  up") or "") }) end
+				const label = T.recLabel(step)
+				if T.matches(w, label) then
+					table.insert(rows, { key = i, title = i..". "..label,
+						meta = step.delay and step.delay > 0 and string.format("%.2fs before this step", step.delay) or "Runs immediately" })
+				end
 			end
+			pick = function(item) T.recEdit(w, item.key) end
 		end
-		T.rows(w, rows, function(item)
-			if T.rec.tab == "saved" then T.rec.saved = item.key T.status(w.name, "Selected "..item.title..". Choose Load to replace the step list.")
-			else
-				T.rec.index = item.key
-				const step = T.rec.steps[item.key]
-				T.rec.kind = step.kind
-				w.detail.Kind.Text = "Step: "..step.kind
-				w.detail.Value.Text = tostring(step.value or "")
-				w.detail.Delay.Text = tostring(step.delay or 0)
-				w.detail.Extra.Text = tostring(step.extra or 5)
-			end
-		end)
+		T.rows(w, rows, pick)
+		const title = T.rec.tab == "saved" and (#rows.." saved recordings") or
+			((T.rec.name ~= "" and T.rec.name or "Untitled recording").."  ·  "..#T.rec.steps.." steps"..(T.rec.dirty and "  ·  Unsaved" or ""))
+		const pages = math.ceil(#rows / 60)
+		T.status(w.name, title..(pages > 1 and ("  ·  Page "..w.page.."/"..pages) or ""))
 	end
-	T.saveRec = function()
-		const w = T.wins.ActionRecorder
-		T.rec.name = string.sub(T.trim(w.detail:FindFirstChild("Name").Text), 1, 80)
-		if T.rec.name == "" then return false, "Enter a recording name." end
-		const data, err = T.validate(T.snapshotRec())
+	T.saveRec = function(name)
+		name = string.sub(T.trim(name), 1, 80)
+		if name == "" then return false, "Enter a recording name." end
+		if #T.rec.steps == 0 then return false, "Add or record some steps first." end
+		const raw = T.snapshotRec()
+		raw.name = name
+		const data, err = T.validate(raw)
 		if not data then return false, err end
 		const id = T.rec.id or Http:GenerateGUID(false)
 		T.data.records[id] = data
 		T.rec.id = id
-		T.rec.saved = id
-		T.rec.dirty = false
+		T.rec.name = name
 		const ok, msg = T.save()
+		T.rec.dirty = not ok
 		T.recRender()
-		return ok, msg
+		return ok, ok and "Saved "..name.."." or msg
+	end
+	T.recSavePrompt = function(w)
+		if not T.recCanEdit(w) then return end
+		const F = NAmanage.BuilderUI
+		const list, close, status = F.dialog(w.frame, "Save Recording")
+		const name = F.field(list, "Recording name", "Example: Quick Setup", T.rec.name)
+		F.buttons(list, { { "Save Recording", function()
+			const ok, msg = T.saveRec(name.Text)
+			if ok then close() T.status(w.name, msg) else status.Text = msg end
+		end, true } })
+	end
+	T.recCapture = function(w)
+		if not T.recCanEdit(w) then return end
+		const F = NAmanage.BuilderUI
+		const list, close = F.dialog(w.frame, "What Do You Want to Record?")
+		for _, mode in {
+			{ "actions", "Commands & Interactions", "Run NA commands or use game buttons, prompts and objects." },
+			{ "inputs", "Controls", "Capture key presses, mouse clicks and screen touches." },
+			{ "both", "Commands & Controls", "Capture NA commands together with game controls." },
+		} do
+			F.buttons(list, { { mode[2], function()
+				close()
+				T.rec.mode = mode[1]
+				T.record()
+			end, mode[1] == T.rec.mode } })
+			F.text(list, mode[3])
+		end
+		F.text(list, "Use the Stop Recording button to return to your steps.")
+	end
+	T.recMore = function(w)
+		const F = NAmanage.BuilderUI
+		const list, close = F.dialog(w.frame, "Recording Options")
+		F.buttons(list, { { "Playback Settings", function()
+			const menu, done, status = F.dialog(w.frame, "Playback Settings")
+			const times = F.field(menu, "Repeat count", "1", T.rec.repeats or 1)
+			const speed = F.field(menu, "Playback speed", "1", T.rec.rate or 1)
+			F.buttons(menu, { { "Apply", function()
+				const count, rate = tonumber(times.Text), tonumber(speed.Text)
+				if not count or count % 1 ~= 0 or count < 1 or count > 1000 or not rate or rate ~= rate or rate < 0.1 or rate > 10 then
+					status.Text = "Use 1–1000 repeats and a speed from 0.1 to 10."
+					return
+				end
+				T.rec.repeats, T.rec.rate = count, rate
+				done()
+				T.status(w.name, "Playback set to "..count.." repeats at "..rate.."x.")
+			end, true } })
+		end } })
+		F.buttons(list, { { "Browse Game Interactions", function() close() T.recBrowse(w) end } })
+		F.buttons(list, { { "Make Plugin", function()
+			if #T.rec.steps == 0 then close() T.status(w.name, "Add or record some steps first.") return end
+			const blob, err = T.encode(T.snapshotRec())
+			if not blob then close() T.status(w.name, err) return end
+			close()
+			const ok, why = NAmanage.PluginMaker_FromRecording(blob, T.rec.name)
+			if ok then NAgui.setWindowVisible(w.frame, false) else T.status(w.name, why) end
+		end } })
+		F.buttons(list, { { "Export Recording JSON", function()
+			close()
+			local raw, err = T.encode(T.snapshotRec())
+			if raw then T.message(w.name, "Recording JSON", raw, false) else T.status(w.name, err) end
+		end }, { "Import Recording JSON", function() close() T.message(w.name, "Paste Recording JSON", "", true) end } })
+		F.buttons(list, { { "New Recording", function() close() T.recNew(w) end } })
 	end
 	T.initRec = function(w)
+		const F = NAmanage.BuilderUI
 		w.render = T.recRender
-		w.empty = "Record some actions or add a step. Use Steps to switch to saved recordings."
 		w.import = function(raw)
 			const data, err = T.validate(T.decode(raw))
 			if not data then return false, err end
 			const id = Http:GenerateGUID(false)
 			T.data.records[id] = data
-			T.rec.saved = id
-			T.rec.tab = "saved"
-			w.bar.Filter.Text = "Saved"
-			T.save()
-			return true, "Imported "..data.name
+			if tostring(data.game) ~= tostring(game.GameId) then T.rec.all = true end
+			if w.recScope then w.recScope.Text = T.rec.all and "All Games" or "This Game" end
+			T.recTab(w, "saved")
+			const ok, msg = T.save()
+			return true, ok and "Imported "..data.name.."." or msg
 		end
-		T.on(w.name, w.bar.Filter.Activated, function() T.rec.tab = T.rec.tab == "steps" and "saved" or "steps" w.sel = nil w.page = 1 w.bar.Filter.Text = T.rec.tab == "steps" and "Steps" or "Saved" w.render() end)
-		T.on(w.name, w.bar.Mode.Activated, function() T.rec.all = not T.rec.all w.bar.Mode.Text = T.rec.all and "All games" or "This game" w.render() end)
-		T.on(w.name, w.bar.Refresh.Activated, w.render)
-		T.button(w, "Record", function() if T.recording then T.stopRecord() else T.record() end end)
-		T.button(w, "Stop", function() T.stopRecord() T.stopPlay("Stopped.") end)
-		T.button(w, "Play", function()
-			const ok, err = T.play(T.snapshotRec(), w.detail.Repeats.Text, w.detail.Rate.Text)
-			if not ok then T.status(w.name, err) end
-		end)
-		T.button(w, "Pause", T.pauseRun)
-		T.button(w, "Capture", function()
-			if T.recording then T.stopRecord() end
-			T.rec.mode = T.rec.mode == "actions" and "inputs" or T.rec.mode == "inputs" and "both" or "actions"
-			w.detail.Capture.Text = "Capture: "..T.rec.mode
-		end)
-		T.button(w, "New", function()
-			T.stopRecord() T.stopPlay()
-			T.rec.steps = {} T.rec.id = nil T.rec.saved = nil T.rec.name = "" T.rec.index = 0 T.rec.dirty = false T.rec.place = nil T.rec.game = nil
-			w.detail:FindFirstChild("Name").Text = "" w.sel = nil w.render()
-		end)
-		T.button(w, "Save", function() const _, msg = T.saveRec() T.status(w.name, msg) end)
-		T.button(w, "Load", function()
-			const data, err = T.validate(T.data.records[T.rec.saved])
-			if not data then T.status(w.name, err or "Select a saved recording.") return end
-			T.stopRecord() T.stopPlay()
-			T.rec.steps = data.steps T.rec.id = T.rec.saved T.rec.name = data.name T.rec.index = 0
-			T.rec.place = data.place T.rec.game = data.game
-			w.detail:FindFirstChild("Name").Text = data.name T.rec.tab = "steps" w.bar.Filter.Text = "Steps" w.sel = nil w.render()
-		end)
-		const kinds = { "command", "wait", "waitfor", "key", "gui", "prompt", "click", "touch" }
-		T.button(w, "Kind", function()
-			const at = table.find(kinds, T.rec.kind) or 0
-			T.rec.kind = kinds[at % #kinds + 1]
-			w.detail.Kind.Text = "Step: "..T.rec.kind
-		end)
-		const function fromFields()
-			const step = { kind = T.rec.kind, value = T.trim(w.detail.Value.Text), delay = T.finite(w.detail.Delay.Text, 0, 0, 3600), extra = T.finite(w.detail.Extra.Text, 5, 0, 300) }
-			if step.kind == "gui" or step.kind == "prompt" or step.kind == "click" or step.kind == "touch" or step.kind == "waitfor" then
-				const old = T.rec.steps[T.rec.index]
-				step.path = old and old.value == step.value and T.clone(old.path) or T.parsePath(step.value)
-			end
-			return step
+		w.recTop = F.buttons(w.bar, {
+			{ "Record", function() T.recCapture(w) end, true },
+			{ "Play", function()
+				const ok, err = T.play(T.snapshotRec(), T.rec.repeats, T.rec.rate)
+				if not ok then T.status(w.name, err) end
+			end },
+			{ "Add Step", function() T.recEdit(w) end },
+		})
+		w.recAlt = F.buttons(w.bar, {
+			{ "Back to Steps", function() T.recTab(w, "steps") end, true },
+			{ "Import", function() T.message(w.name, "Paste Recording JSON", "", true) end },
+			{ "This Game", function()
+				T.rec.all = not T.rec.all
+				w.recScope.Text = T.rec.all and "All Games" or "This Game"
+				w.page = 1
+				w.render()
+			end },
+		})
+		for _, child in w.recAlt:GetChildren() do
+			if child:IsA("TextButton") and child.LayoutOrder == 3 then w.recScope = child break end
 		end
-		T.button(w, "Add", function()
-			if T.playing or T.recording then T.status(w.name, "Stop recording or playback before editing.") return end
-			const step = fromFields()
-			if step.kind == "key" then
-				step.down = true
-				T.addStep(step)
-				const up = T.clone(step) up.down = false up.delay = step.extra T.addStep(up)
-			else T.addStep(step) end
-			w.render()
-		end)
-		T.button(w, "Update", function()
-			if T.playing or T.recording then T.status(w.name, "Stop before editing.") return end
-			const old = T.rec.steps[T.rec.index]
-			if not old then T.status(w.name, "Select a step first.") return end
-			const step = fromFields()
-			for _, key in { "down", "x", "y", "button", "finger", "state", "signal" } do step[key] = old[key] end
-			T.rec.steps[T.rec.index] = step T.rec.dirty = true w.render()
-		end)
-		for _, data in { { "Up", -1 }, { "Down", 1 } } do
-			T.button(w, data[1], function()
-				if T.playing or T.recording then return end
-				const at, to = T.rec.index, T.rec.index + data[2]
-				if T.rec.steps[at] and T.rec.steps[to] then T.rec.steps[at], T.rec.steps[to] = T.rec.steps[to], T.rec.steps[at] T.rec.index = to T.rec.dirty = true w.render() end
-			end)
-		end
-		T.button(w, "Delete", function()
-			if T.playing or T.recording then return end
-			if T.rec.tab == "saved" then
-				T.data.records[T.rec.saved or ""] = nil T.rec.saved = nil T.save()
-			elseif T.rec.steps[T.rec.index] then table.remove(T.rec.steps, T.rec.index) T.rec.index = 0 T.rec.dirty = true end
-			w.render()
-		end)
-		T.button(w, "Export", function() T.rec.name = w.detail:FindFirstChild("Name").Text T.message(w.name, "Recording JSON (copied if clipboard is available)", T.encode(T.snapshotRec()), false) end)
-		T.button(w, "Import", function() T.message(w.name, "Paste recording JSON", "", true) end)
-		T.button(w, "Plugin", function()
-			T.rec.name = T.trim(w.detail:FindFirstChild("Name").Text)
-			const blob = assert(T.encode(T.snapshotRec()))
-			const name = (T.rec.name ~= "" and T.rec.name or "Recording"):gsub("[^%w_-]", "_"):sub(1, 40)
-			const src = 'local plug = Plugin.new('..string.format("%q", T.rec.name)..')\nplug:cmd('..string.format("%q", "rec_"..string.lower(name))..'):info("Play saved actions"):run(function(ctx)\n\tctx:run("playrecord", '..string.format("%q", blob)..')\nend)\nreturn plug\n'
-			T.message(w.name, "NA plugin source", src, false)
-			if type(writefile) == "function" and type(makefolder) == "function" then
-				pcall(makefolder, NAfiles.NAPLUGINFILEPATH)
-				const ok, err = pcall(writefile, NAfiles.NAPLUGINFILEPATH.."/rec_"..name..".na", src)
-				T.status(w.name, ok and "Plugin saved in Plugins. Load it from the Plugins window." or tostring(err))
-			end
-		end)
+		w.recTools = F.buttons(w.bar, {
+			{ "Saved Recordings", function() T.recTab(w, "saved") end },
+			{ "Save Recording", function() T.recSavePrompt(w) end },
+			{ "More", function() T.recMore(w) end },
+		})
+		T.recTab(w, "steps")
+		T.layout(w)
 	end
 	T.interKind = function(obj)
 		if obj:IsA("ProximityPrompt") then return "prompt" end
@@ -1235,11 +1553,27 @@ NAmanage.InitWindowTools = function()
 		T.button(w, "Stop", function() T.stopInter() w.render() T.status(w.name, "All repeats stopped.") end)
 		T.button(w, "Highlight", function() const item = selected() if item then T.highlight(item.obj) end end)
 		T.button(w, "Copy", function() const item = selected() if item then T.message(w.name, "Object path", T.pathCode(item.path), false) end end)
+		w.detail.Record.Text = "Add Step to Recorder"
 		T.button(w, "Record", function()
 			const item = selected()
 			if not item then return end
 			if T.playing then T.status(w.name, "Stop playback before adding steps.") return end
-			T.addStep({ kind = item.kind, path = T.clone(item.path), value = T.pathText(item.path), signal = T.inter.signal }, T.recording)
+			if not T.addStep(T.objectStep(item.obj, item.kind, T.inter.signal), T.recording) then
+				T.status(w.name, "Could not add this step. Check the recording place and step limit.")
+				return
+			end
+			if not T.recording then
+				local ok = T.open("ActionRecorder", true)
+				if ok then NAgui.setWindowVisible(w.frame, false) end
+				const rec = T.wins.ActionRecorder
+				if rec then
+					T.recTab(rec, "steps")
+					rec.page = math.ceil(#T.rec.steps / 60)
+					rec.sel = #T.rec.steps
+					rec.render()
+					T.status(rec.name, "Added "..item.obj.Name..". Choose Play to test the recording.")
+				end
+			end
 			T.status(w.name, "Added to the Action Recorder.")
 		end)
 	end
@@ -1453,7 +1787,7 @@ NAmanage.InitWindowTools = function()
 		T.previewCam = cam
 		local model
 		if item.kind == "Animations" then
-			const char = player.Character
+			const char = getChar()
 			if not char then T.stopPreview() return false, "Your character is unavailable for the animation preview." end
 			const old = char.Archivable
 			local ok, result = pcall(function() if not old then char.Archivable = true end return char:Clone() end)
@@ -1844,17 +2178,17 @@ NAmanage.InitWindowTools = function()
 			if obj:IsA("ClickDetector") then
 				seen[obj] = true watched += 1
 				T.on("Recording", obj.MouseClick, function(who)
-					if T.recording and (not who or who == player) then T.addStep({ kind = "click", path = T.pathOf(obj), value = T.pathText(T.pathOf(obj)) }, true) end
+					if T.recording and (not who or who == player) then T.addStep(T.objectStep(obj, "click"), true) end
 				end)
 			elseif obj:IsA("TouchTransmitter") and obj.Parent and obj.Parent:IsA("BasePart") then
 				seen[obj] = true watched += 1
 				local last = -math.huge
 				const part = obj.Parent
 				T.on("Recording", part.Touched, function(hit)
-					const char = player.Character
+					const char = getChar()
 					if T.recording and char and hit:IsDescendantOf(char) and os.clock() - last > 0.5 then
 						last = os.clock()
-						T.addStep({ kind = "touch", path = T.pathOf(obj), value = T.pathText(T.pathOf(obj)) }, true)
+						T.addStep(T.objectStep(obj, "touch"), true)
 					end
 				end)
 			end
@@ -1866,11 +2200,11 @@ NAmanage.InitWindowTools = function()
 		const w = T.bind(name)
 		if not w then return false, "Update NA's interface to open "..name.."." end
 		if not w.ready then
-			w.ready = true
 			if name == "ActionRecorder" then T.initRec(w)
 			elseif name == "InteractionBrowser" then T.initInter(w)
 			elseif name == "GameProfiles" then T.initProfiles(w)
 			elseif name == "AssetBrowser" then T.initAssets(w) end
+			w.ready = true
 		end
 		local show = force
 		if type(show) ~= "boolean" then show = not NAgui.isWindowOpen(w.frame) end
@@ -1888,7 +2222,11 @@ NAmanage.InitWindowTools = function()
 		return true
 	end
 	T.stopAll = function()
-		T.stopRecord() T.stopPlay("Stopped.") T.stopInter() T.highlight(nil)
+		const wasPlaying = T.playing
+		T.stopRecord()
+		T.stopPlay(wasPlaying and "Playback stopped." or nil)
+		T.stopInter()
+		T.highlight(nil)
 	end
 	T.destroy = function()
 		if T.dead then return end
@@ -1911,6 +2249,7 @@ NAmanage.InitWindowTools = function()
 			w.rows = nil w.draw = nil w.sel = nil
 		end
 		T.inter.items = {} T.inter.sel = nil T.assets.items = {} T.assets.index = {} T.assets.sel = nil
+		if T.pauseBtn then T.pauseBtn:Destroy() T.pauseBtn = nil end
 		if T.life then T.life.Connected = false end
 	end
 	T.load()
@@ -1951,13 +2290,15 @@ end
 
 NAmanage.ToolsCommand = function(args)
 	const T = NAStuff.WindowTools
-	if not T or T.dead or not T.recording or T.rec.mode == "inputs" or (tonumber(NAmanage._cmdRunDepth) or 0) > 0 then return end
-	const name = string.lower(tostring(args[1] or ""))
-	if name == "actionrecorder" or name == "recorder" or name == "recordactions" or name == "stopactions" or name == "playrecord" or name == "gameprofiles" or name == "profiles" or name == "applyprofile" then return end
-	if not (cmds.Commands[name] or cmds.Aliases[name]) then return end
+	if not T or T.dead or not T.recording or T.rec.mode == "inputs" then return end
+	if not T.commandEntry(args[1]) then return end
 	const parts = {}
-	for _, arg in args do table.insert(parts, string.format("%q", tostring(arg))) end
-	T.addStep({ kind = "command", value = table.concat(parts, " ") }, true)
+	for i, arg in args do
+		local text = tostring(arg)
+		if text == "" or text:find("[%s\"'\\]") then text = string.format("%q", text) end
+		parts[i] = text
+	end
+	T.addStep({ kind = "command", value = table.concat(parts, " "), args = table.clone(args) }, true)
 end
 
 cmd.register({
