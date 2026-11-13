@@ -446,18 +446,14 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const universal = NAmanage.ScriptHub_IsUniversal(data)
 	const catalogEntry = data.naCatalog == true
 	const savedEntry = data.naSaved == true
-	const gameData = type(data.game) == "table" and data.game or nil
-	local gameName = gameData and tostring(gameData.name or gameData.title or gameData.gameName or gameData.displayName or "") or ""
-	if gameName == "" then
-		gameName = tostring(data.gameName or "")
-	end
+	const gameName = NAmanage.ScriptHub_GetGameName(data)
 	const placeId = NAmanage.ScriptHub_GetPlaceId(data)
 	local imageUrl = NAmanage.ScriptHub_ResolveImageURL(data)
 	if not imageUrl and placeId then
 		imageUrl = NAmanage.ScriptHub_BuildPlaceThumbnail(placeId)
 	end
 	local status = savedEntry and "Saved" or catalogEntry and "Supported" or hub.engine == "RobloxScripts" and "Published" or (data.isPatched == true or data.patched == true or flags.patched == true) and "Patched" or "Working"
-	const paid = data.paid == true or data.scriptType == "paid" or type(data.accessType) == "string" and Lower(data.accessType) == "paid" or data.isPaid == true or flags.isPaid == true
+	const paid = NAmanage.ScriptHub_IsPaid(data)
 	const mobile = data.isMobileReady == true or data.mobileReady == true or data.mobileSupported == true or flags.mobileSupported == true
 	local authorName = ""
 	for _, value in { data.authorName, data.creatorName, data.username, creator and (creator.username or creator.name or creator.displayName), author and (author.username or author.name or author.displayName), owner and (owner.username or owner.name or owner.displayName), type(data.author) == "string" and data.author or nil, type(data.creator) == "string" and data.creator or nil } do
@@ -717,19 +713,23 @@ end
 
 NAmanage.ScriptHub_Render = function()
 	const hub = NAmanage.ScriptHub
+	if hub.searching then return end
 	hub.rendering = true
-	NAlib.disconnect("NAScriptHubCards")
 	NAmanage.ScriptHub_ClearResults()
-	local shown = 0
-	for _, data in hub.entries do
-		if type(data) == "table" and NAmanage.ScriptHub_PassesFilter(data) then
-			shown += 1
-			NAmanage.ScriptHub_CreateCard(data, shown)
-		end
+	for index, data in hub.entries do
+		NAmanage.ScriptHub_CreateCard(data, index)
 	end
-	if shown == 0 then
+	if #hub.entries == 0 then
+		const opts = hub.searchOpts
+		const filtered = opts and (hub.query ~= "" and opts.mode ~= "all" or opts.include ~= "" or opts.exclude ~= "" or hub.tabMode == "public" and opts.hidePaid)
 		local text = hub.tabMode == "supported" and "No catalog scripts found" or hub.tabMode == "saved" and (hub.query ~= "" and "No saved scripts found" or "No saved scripts yet") or "No scripts found"
-		if hub.tabMode == "public" and hub.filterMode == "keyless" then
+		if filtered then
+			if hub.tabMode == "public" then
+				text = hub.page < hub.totalPages and "No matches on this page. Try Next." or "No matches on this page"
+			else
+				text = "No matches found"
+			end
+		elseif hub.tabMode == "public" and hub.filterMode == "keyless" then
 			text = "No keyless scripts found on this page"
 		elseif hub.tabMode == "public" and hub.filterMode == "key" then
 			text = "No key-required scripts found on this page"
@@ -860,10 +860,14 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 	page = math.max(math.floor(tonumber(page) or 1), 1)
 	hub.query = query
 	hub.page = page
+	hub.totalPages = 1
+	hub.entries = {}
+	hub.loaded = false
 	NAmanage.ScriptHub_ClearImageCache()
 	hub.searching = true
 	hub.fetchToken += 1
 	const token = hub.fetchToken
+	const spec = NAmanage.ScriptHub_MakeSearch(query, hub.searchOpts)
 	NAmanage.ScriptHub_Message("Loading my scripts...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
@@ -880,6 +884,7 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 
 		const gameIcons = NAmanage.ScriptHub_FetchCatalogGameIcons(entriesOrErr)
 		const gameNames = NAmanage.ScriptHub_FetchCatalogGameNames(entriesOrErr)
+		if token ~= hub.fetchToken then return end
 		const normalizedQuery = Lower(query)
 		const currentGameId = tostring((game and game.GameId) or GameId or "")
 		const currentPlaceId = tostring((game and game.PlaceId) or PlaceId or "")
@@ -890,23 +895,25 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 				const categoryMatch = hub.catalogMode == "all" or hub.catalogMode == "games" and gameLinked or hub.catalogMode == "other" and not gameLinked
 				const placeId = type(entry.placeIds) == "table" and entry.placeIds[1]
 				const universeId = type(entry.universeIds) == "table" and entry.universeIds[1]
-				const gameName = gameLinked and (gameNames[tostring(universeId or "")] or gameNames[tostring(placeId or "")] or entry.gameName or entry.name) or ""
-				local searchable = Lower(tostring(entry.name or "").." "..tostring(entry.id or "").." "..tostring(gameName or ""))
-				if type(entry.placeIds) == "table" then
-					searchable ..= " "..Concat(entry.placeIds, " ")
+				const gameName = gameLinked and (gameNames[tostring(universeId or "")] or gameNames[tostring(placeId or "")] or NAmanage.ScriptHub_GetGameName(entry)) or ""
+				const display = gameLinked and gameName == "" and entry.name or gameName
+				local queryMatch = true
+				if spec.mode == "all" and normalizedQuery ~= "" then
+					local searchable = Lower(tostring(entry.name or "").." "..tostring(entry.id or "").." "..display)
+					if type(entry.placeIds) == "table" then searchable ..= " "..Concat(entry.placeIds, " ") end
+					if type(entry.universeIds) == "table" then searchable ..= " "..Concat(entry.universeIds, " ") end
+					queryMatch = Find(searchable, normalizedQuery, 1, true) ~= nil
 				end
-				if type(entry.universeIds) == "table" then
-					searchable ..= " "..Concat(entry.universeIds, " ")
-				end
-				if categoryMatch and (normalizedQuery == "" or Find(searchable, normalizedQuery, 1, true)) then
+				if categoryMatch and queryMatch then
 					const currentGame = gameLinked and (NAmanage.ScriptCatalogHasId(entry.universeIds, currentGameId) or NAmanage.ScriptCatalogHasId(entry.placeIds, currentPlaceId)) or false
-					Insert(matches, {
+					const row = {
 						naCatalog = true;
 						catalogGameLinked = gameLinked;
 						id = entry.id;
 						name = entry.name;
 						title = entry.name;
 						gameName = gameName;
+						description = entry.description;
 						scriptUrl = entry.scriptUrl;
 						imageUrl = entry.imageUrl or gameLinked and (gameIcons[tostring(placeId or "")] or NAmanage.ScriptHub_BuildGameIcon(universeId, placeId)) or nil;
 						placeIds = entry.placeIds;
@@ -914,7 +921,11 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 						isUniversal = not gameLinked;
 						featured = entry.featured == true;
 						currentGame = currentGame;
-					})
+					}
+					if NAmanage.ScriptHub_PassesSearch(row, spec) then
+						row.gameName = display
+						Insert(matches, row)
+					end
 				end
 			end
 		end
@@ -942,6 +953,7 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 		hub.entries = pageEntries
 		hub.totalPages = totalPages
 		hub.page = page
+		hub.loaded = true
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
 	end)
@@ -1086,7 +1098,7 @@ NAmanage.ScriptHub_NormalizeEntry = function(value, engine)
 	if data.title == "" then data.title = "Untitled Script" end
 	data.description = NAmanage.ScriptHub_CleanText(data.description)
 	const game = type(data.game) == "table" and table.clone(data.game) or {}
-	game.name = NAmanage.ScriptHub_CleanText(game.name or game.title or game.gameName or data.gameName)
+	game.name = NAmanage.ScriptHub_CleanText(NAmanage.ScriptHub_GetGameName(data))
 	data.game = game
 	local author = data.author or data.creator or data.owner or data.user
 	if type(author) == "table" then
@@ -1102,7 +1114,7 @@ NAmanage.ScriptHub_NormalizeEntry = function(value, engine)
 	if data.mobileReady == nil then data.mobileReady = flags.mobileSupported end
 	if data.keySystem == nil then data.keySystem = data.isKeySystem end
 	if data.isPatched == nil then data.isPatched = data.patched == true or flags.patched == true end
-	if data.paid == nil then data.paid = data.isPaid == true or flags.isPaid == true or data.scriptType == "paid" or data.accessType == "paid" end
+	if data.paid == nil then data.paid = NAmanage.ScriptHub_IsPaid(data) end
 	data.updatedAt = data.updatedAt or data.lastUpdatedAt or data.lastUpdated or data.lastUpdate or data.lastBump
 	const links = type(data.links) == "table" and data.links or {}
 	data.pageUrl = data.scriptPageUrl or data.pageUrl or links.webpage
@@ -1220,6 +1232,7 @@ NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage, engine)
 						copy.id = tostring(row.id or row.slug or row.title)..":variant:"..tostring(index)
 						copy._id = nil
 						copy.naVariant = index
+						copy.naListingTitle = row.title
 						copy.title = row.title.." · "..NAmanage.ScriptHub_CleanText(variant.name or tostring(index))
 						copy.script = variant.script
 						copy.rawScriptUrl = variant.rawScriptUrl
@@ -1246,19 +1259,27 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 	end
 	query = tostring(query or "")
 	query = GSub(GSub(query, "^%s+", ""), "%s+$", "")
+	page = math.max(math.floor(tonumber(page) or 1), 1)
+	if hub.query ~= query or page == 1 then
+		hub.totalPages = 1
+		hub.pagesKnown = true
+	end
+	hub.query = query
+	hub.page = page
+	hub.entries = {}
+	hub.loaded = false
 	if hub.engine == "HaxHell" and query ~= "" and #query < 2 then
 		NAmanage.ScriptHub_Message("HaxHell search requires at least 2 characters.", Color3.fromRGB(120, 85, 45))
 		NAmanage.ScriptHub_UpdateControls()
 		return false
 	end
-	page = math.max(math.floor(tonumber(page) or 1), 1)
-	hub.query = query
-	hub.page = page
 	NAmanage.ScriptHub_ClearImageCache()
 	hub.searching = true
 	hub.fetchToken += 1
 	const token = hub.fetchToken
 	const requestEngine = hub.engine
+	const filterMode = hub.filterMode
+	const spec = NAmanage.ScriptHub_MakeSearch(query, hub.searchOpts)
 	NAmanage.ScriptHub_Message("Searching "..hub.engine.."...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
@@ -1291,7 +1312,13 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end
-		local entries, totalPages, currentPage, pagesKnown = NAmanage.ScriptHub_ParseResponse(decoded, page, requestEngine)
+		const rows, totalPages, currentPage, pagesKnown = NAmanage.ScriptHub_ParseResponse(decoded, page, requestEngine)
+		const entries = {}
+		for _, row in rows do
+			if NAmanage.ScriptHub_PassesFilter(row, filterMode, spec.hidePaid) and NAmanage.ScriptHub_PassesSearch(row, spec) then
+				Insert(entries, row)
+			end
+		end
 		if not NAmanage.ScriptHub_HydratePlaceIds(entries, requestEngine, token) or token ~= hub.fetchToken then
 			return
 		end
@@ -1299,6 +1326,7 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 		hub.totalPages = totalPages
 		hub.pagesKnown = pagesKnown
 		hub.page = math.clamp(currentPage, 1, totalPages)
+		hub.loaded = true
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
 	end)
@@ -1309,17 +1337,166 @@ NAmanage.ScriptHub_SearchInput = function()
 	const hub = NAmanage.ScriptHub
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
 	const query = ui and ui.searchBox and ui.searchBox.Text or ""
-	if hub.tabMode == "supported" then
-		return NAmanage.ScriptHub_LoadSupported(query, 1)
-	elseif hub.tabMode == "saved" then
+	NAmanage.ScriptHub_CloseSearchOptions()
+	NAmanage.ScriptHub_CloseEngineDropdown()
+	if hub.tabMode == "saved" then
 		return NAmanage.ScriptHub_LoadSaved(query, 1)
 	end
 	return NAmanage.ScriptHub_Fetch(query, 1)
 end
 
+NAmanage.ScriptHub_AddSearchOptions = function(ui)
+	if ui.options or not ui.searchRow or ui.search.Parent ~= ui.searchRow or ui.searchBox.Parent ~= ui.searchRow then
+		return
+	end
+	const width = 62
+	const gap = 5
+	const pos = ui.search.Position
+	const button = NAmanage.ScriptHub_CreateActionButton(ui.searchRow, "Options", width, Color3.fromRGB(31, 32, 42))
+	button.Name = "SearchOptions"
+	button.Size = UDim2.new(0, width, ui.search.Size.Y.Scale, ui.search.Size.Y.Offset)
+	button.AnchorPoint = Vector2.new(1, ui.search.AnchorPoint.Y)
+	button.Position = UDim2.new(pos.X.Scale, pos.X.Offset - gap - ui.search.Size.X.Offset * ui.search.AnchorPoint.X, pos.Y.Scale, pos.Y.Offset)
+	const size = ui.searchBox.Size
+	ui.searchBox.Size = UDim2.new(size.X.Scale, size.X.Offset - width - gap, size.Y.Scale, size.Y.Offset)
+	ui.searchBox.TextTruncate = Enum.TextTruncate.AtEnd
+	ui.options = button
+end
+
+NAmanage.ScriptHub_ToggleSearchOptions = function()
+	const hub = NAmanage.ScriptHub
+	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
+	if hub.searchMenu then
+		NAmanage.ScriptHub_CloseSearchOptions()
+		return
+	end
+	if hub.searching or not (ui and ui.options and ui.frame) then return end
+	NAmanage.ScriptHub_CloseEngineDropdown()
+	const draft = table.clone(hub.searchOpts)
+	const layer = InstanceNew("TextButton", ui.frame)
+	layer.Name = "SearchOptionsDismiss"
+	layer.Size = UDim2.fromScale(1, 1)
+	layer.BackgroundTransparency = 1
+	layer.Text = ""
+	layer.AutoButtonColor = false
+	layer.Selectable = false
+	layer.ZIndex = 209
+	layer.MouseButton1Click:Connect(NAmanage.ScriptHub_CloseSearchOptions)
+	hub.searchMenu = layer
+	const menu = InstanceNew("Frame", layer)
+	menu.Name = "SearchOptionsMenu"
+	menu.Active = true
+	menu.AnchorPoint = Vector2.new(1, 0)
+	menu.Position = UDim2.new(1, -14, 0, 120)
+	menu.Size = UDim2.new(1, -28, 0, hub.tabMode == "public" and 170 or 138)
+	menu.BorderSizePixel = 0
+	menu.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
+	menu.ZIndex = 210
+	InstanceNew("UICorner", menu).CornerRadius = UDim.new(0, 6)
+	const stroke = InstanceNew("UIStroke", menu)
+	stroke.Name = "UIStroker"
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.Transparency = 0.22
+	InstanceNew("UISizeConstraint", menu).MaxSize = Vector2.new(350, 170)
+	const modes = { "all", "game", "script" }
+	const picks = {}
+	const function updateMode()
+		for index, button in picks do
+			NAmanage.ScriptHub_UpdateTabButton(button, draft.mode == modes[index])
+		end
+	end
+	for index, label in { "Any Match", "Exact Game", "Exact Script" } do
+		const button = NAmanage.ScriptHub_CreateActionButton(menu, label, nil, Color3.fromRGB(31, 32, 42))
+		button.Name = "Mode_"..modes[index]
+		button.Size = UDim2.new(1 / 3, -10, 0, 26)
+		button.Position = UDim2.new((index - 1) / 3, 8, 0, 8)
+		button.ZIndex = 211
+		picks[index] = button
+		button.MouseButton1Click:Connect(function()
+			draft.mode = modes[index]
+			updateMode()
+		end)
+	end
+	updateMode()
+	const function input(name, labelText, value, y)
+		const label = InstanceNew("TextLabel", menu)
+		label.Name = name.."Label"
+		label.Position = UDim2.fromOffset(8, y)
+		label.Size = UDim2.fromOffset(70, 26)
+		label.BackgroundTransparency = 1
+		label.FontFace = ui.searchBox.FontFace
+		label.TextSize = 12
+		label.TextColor3 = Color3.fromRGB(206, 209, 220)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Text = labelText
+		label.ZIndex = 211
+		const box = InstanceNew("TextBox", menu)
+		box.Name = name
+		box.Position = UDim2.fromOffset(78, y)
+		box.Size = UDim2.new(1, -86, 0, 26)
+		box.BorderSizePixel = 0
+		box.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
+		box.ClearTextOnFocus = false
+		box.FontFace = ui.searchBox.FontFace
+		box.TextSize = 12
+		box.TextColor3 = Color3.fromRGB(232, 234, 242)
+		box.PlaceholderColor3 = Color3.fromRGB(161, 165, 181)
+		box.TextXAlignment = Enum.TextXAlignment.Left
+		box.TextTruncate = Enum.TextTruncate.AtEnd
+		box.PlaceholderText = "Comma-separated terms"
+		box.Text = value
+		box.ZIndex = 211
+		const pad = InstanceNew("UIPadding", box)
+		pad.PaddingLeft = UDim.new(0, 7)
+		pad.PaddingRight = UDim.new(0, 7)
+		InstanceNew("UICorner", box).CornerRadius = UDim.new(0, 5)
+		return box
+	end
+	const include = input("IncludeKeywords", "Include any", draft.include, 40)
+	const exclude = input("ExcludeKeywords", "Exclude any", draft.exclude, 72)
+	if hub.tabMode == "public" then
+		const paid = NAmanage.ScriptHub_CreateActionButton(menu, "Hide Paid", nil, Color3.fromRGB(31, 32, 42))
+		paid.Name = "HidePaid"
+		paid.Size = UDim2.new(1, -16, 0, 26)
+		paid.Position = UDim2.fromOffset(8, 104)
+		paid.ZIndex = 211
+		const function updatePaid()
+			paid.Text = draft.hidePaid and "Hide paid: On" or "Hide paid: Off"
+			NAmanage.ScriptHub_UpdateTabButton(paid, draft.hidePaid)
+		end
+		paid.MouseButton1Click:Connect(function()
+			draft.hidePaid = not draft.hidePaid
+			updatePaid()
+		end)
+		updatePaid()
+	end
+	const reset = NAmanage.ScriptHub_CreateActionButton(menu, "Reset", 76, Color3.fromRGB(31, 32, 42))
+	reset.Position = UDim2.new(0, 8, 1, -34)
+	reset.Size = UDim2.fromOffset(76, 26)
+	reset.ZIndex = 211
+	const apply = NAmanage.ScriptHub_CreateActionButton(menu, "Apply", 76, Color3.fromRGB(72, 54, 104))
+	apply.Position = UDim2.new(1, -84, 1, -34)
+	apply.Size = UDim2.fromOffset(76, 26)
+	apply.ZIndex = 211
+	const function save(opts)
+		NAmanage.ScriptHub_CloseSearchOptions()
+		hub.searchOpts = NAmanage.NASettingsSet("scriptHubSearch", opts) or opts
+		NAmanage.ScriptHub_UpdateHeader()
+		NAmanage.ScriptHub_SearchInput()
+	end
+	reset.MouseButton1Click:Connect(function()
+		save({ mode = "all", include = "", exclude = "", hidePaid = hub.tabMode ~= "public" and draft.hidePaid })
+	end)
+	apply.MouseButton1Click:Connect(function()
+		draft.include = include.Text
+		draft.exclude = exclude.Text
+		save(draft)
+	end)
+end
+
 NAmanage.ScriptHub_RequestPage = function(page)
 	const hub = NAmanage.ScriptHub
-	if hub.searching or #hub.entries == 0 then
+	if hub.searching then
 		return
 	end
 	page = math.clamp(math.floor(tonumber(page) or hub.page), 1, math.max(hub.totalPages, 1))
@@ -1345,7 +1522,16 @@ NAmanage.ScriptHub_Init = function()
 	end
 	hub.boundFrame = ui.frame
 	hub.ready = true
+	hub.searchOpts = hub.searchOpts or NAmanage.NASettingsGet("scriptHubSearch")
+	NAmanage.ScriptHub_CloseSearchOptions()
+	NAmanage.ScriptHub_AddSearchOptions(ui)
 	NAlib.disconnect("NAScriptHub")
+	if ui.options then
+		NAlib.connect("NAScriptHub", ui.options.MouseButton1Click:Connect(NAmanage.ScriptHub_ToggleSearchOptions))
+		NAlib.connect("NAScriptHub", ui.frame:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not ui.frame.Visible then NAmanage.ScriptHub_CloseSearchOptions() end
+		end))
+	end
 	NAlib.connect("NAScriptHub", ui.publicTab.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_SetTab("public")
 	end))
@@ -1391,11 +1577,9 @@ NAmanage.ScriptHub_Init = function()
 			if hub.tabMode == "saved" then
 				return
 			end
-			if #hub.entries == 0 then
-				return
-			end
 			const index = table.find(hub.filterModes, hub.filterMode) or 1
 			hub.filterMode = hub.filterModes[index % #hub.filterModes + 1]
+			NAmanage.ScriptHub_CloseEngineDropdown()
 			NAmanage.ScriptHub_Fetch(hub.query, 1)
 		end))
 	end
@@ -1440,7 +1624,7 @@ NAmanage.ScriptHub_Init = function()
 			end)
 		end))
 	end
-	if #hub.entries > 0 then
+	if hub.loaded then
 		NAmanage.ScriptHub_Render()
 	else
 		NAmanage.ScriptHub_Message(hub.tabMode == "supported" and "Open this tab to load the NA script catalog." or hub.tabMode == "saved" and "Save a public-hub result to keep it here." or "Search or open the hub to load the latest scripts.", Color3.fromRGB(65, 62, 82))
@@ -1459,6 +1643,7 @@ NAmanage.ScriptHub_Toggle = function()
 		return false
 	end
 	if NAgui.isWindowOpen(frame) then
+		NAmanage.ScriptHub_CloseSearchOptions()
 		NAgui.closeWindow(frame)
 		return true
 	end
@@ -1466,7 +1651,7 @@ NAmanage.ScriptHub_Toggle = function()
 	if NAmanage.OnUIWindowShown then
 		pcall(NAmanage.OnUIWindowShown, frame)
 	end
-	if #NAmanage.ScriptHub.entries == 0 and not NAmanage.ScriptHub.searching then
+	if not NAmanage.ScriptHub.loaded and not NAmanage.ScriptHub.searching then
 		if NAmanage.ScriptHub.tabMode == "supported" then
 			NAmanage.ScriptHub_LoadSupported(NAmanage.ScriptHub.query, 1)
 		elseif NAmanage.ScriptHub.tabMode == "saved" then

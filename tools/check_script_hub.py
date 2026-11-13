@@ -39,16 +39,17 @@ NAmanage = { ScriptHub = { engine = 'ScriptBlox', filterMode = 'all' } }
 Services = { HttpService = { UrlEncode = function(_, value)
     return (value:gsub('[^%w%-_%.~]', function(c) return string.format('%%%02X', string.byte(c)) end))
 end } }
-Format, Sub, Lower, GSub, Match, Find = string.format, string.sub, string.lower, string.gsub, string.match, string.find
+Format, Sub, Lower, GSub, Match, Find, Insert = string.format, string.sub, string.lower, string.gsub, string.match, string.find, table.insert
 '''
     for start, end in [
-        ('NAmanage.ScriptHub_RequiresKey =', 'NAmanage.ScriptHub_PassesFilter ='),
+        ('NAmanage.ScriptHub_RequiresKey =', 'NAmanage.ScriptHub_GetSourceInfo ='),
         ('NAmanage.ScriptHub_GetSourceInfo =', 'NAmanage.ScriptHub_ResolveSource ='),
         ('NAmanage.ScriptHub_IsUniversal =', 'NAmanage.ScriptHub_NormalizeGameName ='),
         ('NAmanage.ScriptHub_NormalizeImageURL =', 'NAmanage.ScriptHub_BuildPlaceThumbnail ='),
     ]:
         code += section(first, start, end)
-    code += section(second, 'NAmanage.ScriptHub_CleanText =', 'NAmanage.ScriptHub_Fetch =')
+    code += section(second, 'NAmanage.ScriptHub_CleanText =', 'NAmanage.ScriptHub_AddSearchOptions =')
+    code += section(second, 'NAmanage.ScriptHub_RequestPage =', 'NAmanage.ScriptHub_Init =')
     code += '''
 local count = 0
 local function check(value, message)
@@ -96,6 +97,55 @@ hub.filterMode = 'all'
 check(NAmanage.ScriptHub_CleanText('<p>Hello&nbsp;&amp; world</p>') == 'Hello & world', 'HTML descriptions')
 local row = NAmanage.ScriptHub_NormalizeEntry({title='Test',universal=true,owner={username='owner',verified=true}}, 'RoScripts')
 check(NAmanage.ScriptHub_IsUniversal(row) and row.author.verified, 'RoScripts scope and creator')
+local search = NAmanage.ScriptHub_MakeSearch
+local passes = NAmanage.ScriptHub_PassesSearch
+local exactGame = search('  natural   disaster SURVIVAL  ', {mode='game'})
+check(passes(NAmanage.ScriptHub_NormalizeEntry({title='Hub',game={title='Natural Disaster Survival'}}, 'RScripts'), exactGame), 'Exact game uses the full game name')
+check(not passes({title='Natural Disaster Survival',gameName='Another Game'}, exactGame), 'Exact game ignores script titles')
+check(not passes({gameName='Natural Disaster Survival 2'}, exactGame), 'Exact game excludes similar names')
+check(not passes({isUniversal=true,gameName='Natural Disaster Survival'}, exactGame), 'Exact game excludes universal listings')
+check(passes({game={name='DOORS 👁',slug='doors'}}, search('Doors', {mode='game'})), 'Exact game accepts the game slug')
+check(passes({title='Night-Mode!'}, search(' night-mode! ', {mode='script'})), 'Exact script normalizes casing and whitespace')
+check(not passes({title='Night-Mode'}, search('Night-Mode!', {mode='script'})), 'Exact script preserves punctuation')
+check(not passes({title='Different',game={displayName='Night-Mode!'}}, search('Night-Mode!', {mode='script'})), 'Exact script ignores game titles')
+check(passes({title='Bundle · Terrain',naListingTitle='Bundle'}, search('Bundle', {mode='script'})), 'Exact script matches the original listing title for variants')
+local terms = search('', {include='  auto farm, C++ ,',exclude='paid access, KEY REQUIRED'})
+check(passes({title='Auto  Farm'}, terms), 'Include accepts a phrase with normalized spaces')
+check(passes({description='Written in C++'}, terms), 'Include accepts any literal term in the description')
+check(not passes({title='C++ Hub',description='PAID ACCESS'}, terms), 'Exclude wins when both lists match')
+check(not passes({title='Simple Hub'}, terms), 'Include requires at least one term')
+check(NAmanage.ScriptHub_PassesFilter({title='Free'}, 'keyless', true), 'Free keyless rows remain visible')
+check(not NAmanage.ScriptHub_PassesFilter({accessType='PAID'}, 'all', true), 'Paid access metadata is filtered')
+check(not NAmanage.ScriptHub_PassesFilter({naProvider='HaxHell',flags={keySystem=true}}, 'keyless', true), 'Keyless filter combines with Hide paid')
+check(passes({}, search('', {mode='script',include=' , '})), 'Blank search keeps browsing available')
+
+local pagesByUrl = {
+    ['1']={result={scripts={{title='Disaster',game={name='Other Game'}}},totalPages=2}},
+    ['2']={result={scripts={{title='Local Test',game={name='Disaster'}}},totalPages=2}},
+}
+local requests = 0
+local hydrated = {}
+hub.tabMode, hub.engine, hub.filterMode, hub.fetchToken = 'public', 'ScriptBlox', 'all', 0
+hub.searchOpts = {mode='game',include='',exclude='',hidePaid=false}
+Color3 = {fromRGB=function() end}
+SpawnCall = function(fn) fn() end
+Services.HttpService.JSONDecode = function(_, body) return pagesByUrl[body] end
+NAmanage.HttpGet = function(url)
+    requests += 1
+    return true, url:match('[?&]page=(%d+)')
+end
+NAmanage.ScriptHub_ClearImageCache = function() end
+NAmanage.ScriptHub_Message = function() end
+NAmanage.ScriptHub_UpdateControls = function() end
+NAmanage.ScriptHub_Render = function() end
+NAmanage.ScriptHub_HydratePlaceIds = function(entries)
+    hydrated = entries
+    return true
+end
+check(NAmanage.ScriptHub_Fetch('Disaster', 1) and #hub.entries == 0 and hub.totalPages == 2 and hub.loaded, 'Filtered first page keeps provider pagination')
+check(#hydrated == 0, 'Hidden results do not trigger place lookups')
+NAmanage.ScriptHub_RequestPage(2)
+check(requests == 2 and hub.page == 2 and #hub.entries == 1 and #hydrated == 1, 'Next works after an empty filtered page')
 '''
     if args.live:
         urls = {

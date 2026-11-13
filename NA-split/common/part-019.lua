@@ -5679,6 +5679,7 @@ NAmanage.ScriptHub.tabStates.saved = type(NAmanage.ScriptHub.tabStates.saved) ==
 NAmanage.ScriptHub.supportedPageSize = 16
 NAmanage.ScriptHub.savedPageSize = 16
 NAmanage.ScriptHub.engineDropdown = nil
+NAmanage.ScriptHub.searchMenu = nil
 
 NAmanage.ExecutorWindowSizing = type(NAmanage.ExecutorWindowSizing) == "table" and NAmanage.ExecutorWindowSizing or {}
 NAmanage.ExecutorWindowSizing.GetScale = function()
@@ -5951,6 +5952,7 @@ NAmanage.ScriptHub_GetUI = function()
 	const container = frame and frame:FindFirstChild("Container")
 	const controls = container and container:FindFirstChild("Controls")
 	const topbar = frame and frame:FindFirstChild("Topbar")
+	const searchRow = container and container:FindFirstChild("SearchRow")
 	hub.ui = {
 		frame = frame;
 		container = container;
@@ -5960,7 +5962,8 @@ NAmanage.ScriptHub_GetUI = function()
 		supportedTab = topbar and topbar:FindFirstChild("SupportedTab");
 		savedTab = topbar and topbar:FindFirstChild("SavedTab");
 		engine = topbar and topbar:FindFirstChild("Engine");
-		searchRow = container and container:FindFirstChild("SearchRow");
+		searchRow = searchRow;
+		options = searchRow and searchRow:FindFirstChild("SearchOptions");
 		searchBox = container and container:FindFirstChild("SearchBox", true);
 		search = container and container:FindFirstChild("Search", true);
 		controls = controls;
@@ -6025,9 +6028,15 @@ NAmanage.ScriptHub_UpdateControls = function()
 	NAmanage.ScriptHub_SetButtonEnabled(ui.prev, ready and page > 1)
 	NAmanage.ScriptHub_SetButtonEnabled(ui.next, ready and page < total)
 	NAmanage.ScriptHub_SetButtonEnabled(ui.last, ready and page < total and (hub.tabMode ~= "public" or hub.pagesKnown ~= false))
-	NAmanage.ScriptHub_SetButtonEnabled(ui.filter, ready and (hub.tabMode == "supported" or hub.tabMode == "public" and #hub.entries > 0))
+	NAmanage.ScriptHub_SetButtonEnabled(ui.filter, ready and hub.tabMode ~= "saved")
 	NAmanage.ScriptHub_SetButtonEnabled(ui.engine, ready and hub.tabMode == "public")
 	NAmanage.ScriptHub_SetButtonEnabled(ui.search, ready)
+	if ui.options then
+		const opts = hub.searchOpts
+		const active = opts and (opts.mode ~= "all" or opts.include ~= "" or opts.exclude ~= "" or hub.tabMode == "public" and opts.hidePaid)
+		NAmanage.ScriptHub_SetButtonEnabled(ui.options, ready)
+		ui.options.BackgroundColor3 = active and Color3.fromRGB(72, 54, 104) or Color3.fromRGB(31, 32, 42)
+	end
 	NAmanage.ScriptHub_UpdateTabButton(ui.publicTab, hub.tabMode == "public")
 	NAmanage.ScriptHub_UpdateTabButton(ui.supportedTab, hub.tabMode == "supported")
 	NAmanage.ScriptHub_UpdateTabButton(ui.savedTab, hub.tabMode == "saved")
@@ -6061,7 +6070,12 @@ NAmanage.ScriptHub_UpdateHeader = function()
 		ui.savedTab.Text = hub.phone and "Saved" or "Saved Scripts"
 	end
 	if ui.searchBox then
-		if hub.tabMode == "supported" then
+		const mode = hub.searchOpts and hub.searchOpts.mode
+		if mode == "game" then
+			ui.searchBox.PlaceholderText = "Full game name"
+		elseif mode == "script" then
+			ui.searchBox.PlaceholderText = "Full script title"
+		elseif hub.tabMode == "supported" then
 			ui.searchBox.PlaceholderText = "Search NA scripts"
 		elseif hub.tabMode == "saved" then
 			ui.searchBox.PlaceholderText = "Search saved scripts"
@@ -6078,6 +6092,14 @@ NAmanage.ScriptHub_UpdateHeader = function()
 		end
 	end
 	NAmanage.ScriptHub_UpdateControls()
+end
+
+NAmanage.ScriptHub_CloseSearchOptions = function()
+	const hub = NAmanage.ScriptHub
+	if hub.searchMenu then
+		hub.searchMenu:Destroy()
+		hub.searchMenu = nil
+	end
 end
 
 NAmanage.ScriptHub_CloseEngineDropdown = function()
@@ -6106,6 +6128,7 @@ NAmanage.ScriptHub_SelectEngine = function(engine)
 	hub.page = 1
 	hub.totalPages = 1
 	hub.entries = {}
+	hub.loaded = false
 	hub.query = ""
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
 	if ui and ui.searchBox then ui.searchBox.Text = "" end
@@ -6117,6 +6140,7 @@ end
 NAmanage.ScriptHub_ToggleEngineDropdown = function()
 	const hub = NAmanage.ScriptHub
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
+	NAmanage.ScriptHub_CloseSearchOptions()
 	if hub.searching or hub.tabMode ~= "public" or not (ui and ui.frame and ui.engine) then
 		NAmanage.ScriptHub_CloseEngineDropdown()
 		return false
@@ -6247,17 +6271,21 @@ NAmanage.ScriptHub_SaveTabState = function()
 	state.page = hub.page
 	state.totalPages = hub.totalPages
 	state.pagesKnown = hub.pagesKnown
+	state.loaded = hub.loaded
+	state.searchOpts = hub.searchOpts
 	hub.tabStates[hub.tabMode] = state
 end
 
 NAmanage.ScriptHub_RestoreTabState = function(tabMode)
 	const hub = NAmanage.ScriptHub
 	const state = type(hub.tabStates[tabMode]) == "table" and hub.tabStates[tabMode] or {}
-	hub.entries = type(state.entries) == "table" and state.entries or {}
+	const sameOpts = state.searchOpts == hub.searchOpts
+	hub.loaded = sameOpts and state.loaded == true
+	hub.entries = hub.loaded and state.entries or {}
 	hub.query = tostring(state.query or "")
-	hub.page = math.max(math.floor(tonumber(state.page) or 1), 1)
-	hub.totalPages = math.max(math.floor(tonumber(state.totalPages) or 1), 1)
-	hub.pagesKnown = state.pagesKnown ~= false
+	hub.page = sameOpts and math.max(math.floor(tonumber(state.page) or 1), 1) or 1
+	hub.totalPages = hub.loaded and math.max(math.floor(tonumber(state.totalPages) or 1), 1) or 1
+	hub.pagesKnown = not hub.loaded or state.pagesKnown ~= false
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
 	if ui and ui.searchBox then
 		ui.searchBox.Text = hub.query
@@ -6267,6 +6295,7 @@ end
 NAmanage.ScriptHub_SetTab = function(tabMode)
 	const hub = NAmanage.ScriptHub
 	NAmanage.ScriptHub_CloseEngineDropdown()
+	NAmanage.ScriptHub_CloseSearchOptions()
 	if not table.find(hub.tabModes, tabMode) or tabMode == hub.tabMode then
 		return false
 	end
@@ -6277,7 +6306,7 @@ NAmanage.ScriptHub_SetTab = function(tabMode)
 	NAmanage.ScriptHub_RestoreTabState(tabMode)
 	NAmanage.ScriptHub_ClearImageCache()
 	NAmanage.ScriptHub_UpdateHeader()
-	if #hub.entries > 0 then
+	if hub.loaded then
 		NAmanage.ScriptHub_Render()
 	elseif tabMode == "supported" then
 		NAmanage.ScriptHub_LoadSupported(hub.query, hub.page)
@@ -6372,18 +6401,87 @@ NAmanage.ScriptHub_RequiresKey = function(data)
 	return value ~= nil and value ~= false
 end
 
-NAmanage.ScriptHub_PassesFilter = function(data)
+NAmanage.ScriptHub_IsPaid = function(data)
+	const flags = type(data.flags) == "table" and data.flags or {}
+	return data.paid == true or data.isPaid == true or flags.isPaid == true or Lower(tostring(data.scriptType or "")) == "paid" or Lower(tostring(data.accessType or "")) == "paid"
+end
+
+NAmanage.ScriptHub_PassesFilter = function(data, mode, hidePaid)
 	if type(data) == "table" and (data.naCatalog == true or data.naSaved == true) then
 		return true
 	end
-	const mode = NAmanage.ScriptHub.filterMode
-	const requiresKey = NAmanage.ScriptHub_RequiresKey(data)
+	if hidePaid and NAmanage.ScriptHub_IsPaid(data) then return false end
 	if mode == "keyless" then
-		return not requiresKey
+		return not NAmanage.ScriptHub_RequiresKey(data)
 	elseif mode == "key" then
-		return requiresKey
+		return NAmanage.ScriptHub_RequiresKey(data)
 	end
 	return true
+end
+
+NAmanage.ScriptHub_GetGameName = function(data)
+	const gameData = type(data.game) == "table" and data.game or {}
+	const names = table.pack(gameData.name, gameData.title, gameData.gameName, gameData.displayName, data.gameName, data.game)
+	for index = 1, names.n do
+		const name = names[index]
+		if type(name) == "string" and Find(name, "%S") then
+			return name
+		end
+	end
+	return ""
+end
+
+NAmanage.ScriptHub_SearchText = function(value)
+	if type(value) ~= "string" then return "" end
+	return Lower(value:gsub("%s+", " "):match("^%s*(.-)%s*$"))
+end
+
+NAmanage.ScriptHub_MakeSearch = function(query, opts)
+	opts = opts or {}
+	const function split(value)
+		const terms = {}
+		for term in tostring(value or ""):gmatch("[^,\r\n]+") do
+			term = NAmanage.ScriptHub_SearchText(term)
+			if term ~= "" then Insert(terms, term) end
+		end
+		return terms
+	end
+	return {
+		mode = opts.mode or "all";
+		query = NAmanage.ScriptHub_SearchText(query);
+		include = split(opts.include);
+		exclude = split(opts.exclude);
+		hidePaid = opts.hidePaid == true;
+	}
+end
+
+NAmanage.ScriptHub_PassesSearch = function(data, spec)
+	const exact = spec.query ~= "" and spec.mode ~= "all"
+	const keywords = #spec.include > 0 or #spec.exclude > 0
+	if not exact and not keywords then return true end
+	const searchText = NAmanage.ScriptHub_SearchText
+	const title = searchText(data.title or data.name)
+	const gameName = searchText(NAmanage.ScriptHub_GetGameName(data))
+	const query = spec.query
+	if exact and spec.mode == "game" then
+		if NAmanage.ScriptHub_IsUniversal(data) then return false end
+		const slug = type(data.game) == "table" and searchText(data.game.slug) or ""
+		if gameName ~= query and slug ~= GSub(query, " ", "-") then return false end
+	elseif exact and spec.mode == "script" then
+		if title ~= query and searchText(data.naListingTitle) ~= query then return false end
+	end
+	if not keywords then return true end
+	const desc = searchText(data.description)
+	const function has(term)
+		return Find(title, term, 1, true) or Find(gameName, term, 1, true) or Find(desc, term, 1, true)
+	end
+	for _, term in spec.exclude do
+		if has(term) then return false end
+	end
+	for _, term in spec.include do
+		if has(term) then return true end
+	end
+	return #spec.include == 0
 end
 
 NAmanage.ScriptHub_GetSourceInfo = function(data)
@@ -6849,6 +6947,7 @@ NAmanage.ScriptHub_DeleteSavedEntry = function(data, button)
 	end
 	if not target then
 		DoNotif("This saved script no longer exists.", 3, "Script Hub")
+		hub.tabStates.saved.loaded = false
 		hub.tabStates.saved.entries = {}
 		NAmanage.ScriptHub_LoadSaved(hub.query, hub.page)
 		return false
@@ -6880,6 +6979,7 @@ NAmanage.ScriptHub_DeleteSavedEntry = function(data, button)
 	else
 		DoNotif("Deleted "..tostring(target.title or data.name or "saved script")..".", 3, "Script Hub")
 	end
+	hub.tabStates.saved.loaded = false
 	hub.tabStates.saved.entries = {}
 	NAmanage.ScriptHub_LoadSaved(hub.query, hub.page)
 	return okIndex == true
@@ -6979,6 +7079,7 @@ NAmanage.ScriptHub_SaveEntry = function(data, button)
 			DoNotif("Saved the script file, but could not update Saved Scripts: "..tostring(indexErr or "index write failed"), 5, "Script Hub")
 			return
 		end
+		hub.tabStates.saved.loaded = false
 		hub.tabStates.saved.entries = {}
 		if button and button.Parent then
 			NAmanage.ScriptHub_SetActionText(button, "Saved", "floppy-disk")
@@ -6997,15 +7098,23 @@ NAmanage.ScriptHub_LoadSaved = function(query, page)
 	page = math.max(math.floor(tonumber(page) or 1), 1)
 	hub.query = query
 	hub.page = page
+	hub.totalPages = 1
+	hub.entries = {}
+	hub.loaded = false
 	hub.searching = true
+	hub.fetchToken += 1
+	const token = hub.fetchToken
+	const spec = NAmanage.ScriptHub_MakeSearch(query, hub.searchOpts)
 	NAmanage.ScriptHub_Message("Loading saved scripts...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
+		const records = NAmanage.ScriptHub_ReadSavedRecords()
+		if token ~= hub.fetchToken then return end
 		const normalizedQuery = Lower(query)
 		const matches = {}
-		for _, record in NAmanage.ScriptHub_ReadSavedRecords() do
+		for _, record in records do
 			const searchable = Lower(tostring(record.title or "").." "..tostring(record.gameName or "").." "..tostring(record.engine or ""))
-			if normalizedQuery == "" or Find(searchable, normalizedQuery, 1, true) then
+			if (spec.mode ~= "all" or normalizedQuery == "" or Find(searchable, normalizedQuery, 1, true)) and NAmanage.ScriptHub_PassesSearch(record, spec) then
 				Insert(matches, {
 					naSaved = true;
 					savedId = record.savedId;
@@ -7042,6 +7151,7 @@ NAmanage.ScriptHub_LoadSaved = function(query, page)
 		hub.entries = pageEntries
 		hub.totalPages = totalPages
 		hub.page = page
+		hub.loaded = true
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
 	end)

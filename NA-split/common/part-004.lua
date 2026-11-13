@@ -3637,6 +3637,18 @@ NAmanage.NASettingsGetSchema=function()
 				return n
 			end;
 		};
+		scriptHubSearch = {
+			default = { mode = "all"; include = ""; exclude = ""; hidePaid = false };
+			coerce = function(value)
+				const opts = type(value) == "table" and value or {}
+				return {
+					mode = (opts.mode == "game" or opts.mode == "script") and opts.mode or "all";
+					include = type(opts.include) == "string" and opts.include:match("^%s*(.-)%s*$") or "";
+					exclude = type(opts.exclude) == "string" and opts.exclude:match("^%s*(.-)%s*$") or "";
+					hidePaid = opts.hidePaid == true;
+				}
+			end;
+		};
 		integrationWebhookOptions = {
 			default = {};
 			coerce = function(value)
