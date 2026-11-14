@@ -4332,7 +4332,7 @@ originalIO.runNACHAT=function()
 			end
 			local errors = {}
 			for _, url in urls do
-				local ok, body, err = NAAssetsLoading.fetchCachedScript("NAChatIntegration", url)
+				local ok, body, err = NAAssetsLoading.fetchCachedScript("NAChatIntegration", url, true)
 				if ok and type(body) == "string" and body ~= "" then
 					return true, body, url
 				end
@@ -4487,8 +4487,8 @@ originalIO.runNACHAT=function()
 			reconnectAttempts = reconnectAttempts + 1
 			local token = reconnectToken
 			local delaySeconds = reconnectBackoff[math.min(reconnectAttempts, #reconnectBackoff)]
-			if tostring(reason or "") == "registration_timeout" then
-				delaySeconds = math.max(delaySeconds, 30)
+			if reconnectAttempts == 1 and tostring(reason or "") == "registration_timeout" then
+				delaySeconds = 3
 			end
 			reconnectScheduled = true
 
@@ -5421,6 +5421,33 @@ originalIO.runNACHAT=function()
 			end)
 		end
 
+		NAChat.resolveEndpoint = function()
+			local override = type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatServerUrl")
+			if type(override) == "string" and override ~= "" then
+				return override
+			end
+			local url = type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")
+			if type(url) ~= "string" or url == "" then
+				url = "https://gitlab.com/ltseverydayyou/Open-Cheating-Network/-/raw/main/Client/endpoint.txt"
+			end
+			local suffix = url:find("?", 1, true) and "&" or "?"
+			local ok, body = NAAssetsLoading.httpGetNoSkipWithTimeout(url..suffix.."na_endpoint="..tostring(os.time()).."-"..tostring(os.clock()), 8)
+			if not ok or type(body) ~= "string" then
+				return nil
+			end
+			for line in body:gmatch("[^\r\n]+") do
+				line = line:gsub("^%s+", ""):gsub("%s+$", "")
+				if line ~= "" and line:sub(1, 1) ~= "#" then
+					line = line:gsub("^https://", "wss://"):gsub("^http://", "ws://"):gsub("/healthz/?$", ""):gsub("/+$", "")
+					if not line:match("^wss?://[%w%.%-]+:?%d*/?[%w%-]*$") then
+						return nil
+					end
+					return line:match("/axxum$") and line or line.."/axxum"
+				end
+			end
+			return nil
+		end
+
 		connect = function()
 			if not NAChat.runtimeActive() then
 				return
@@ -5471,10 +5498,19 @@ originalIO.runNACHAT=function()
 
 				local okInit, initErr = true, nil
 				if NAChat.service and NAChat.service.Init then
+					NAChat.resolvedEndpoint = NAChat.resolveEndpoint()
+					if not NAChat.runtimeActive() then
+						return
+					end
+					if not NAChat.resolvedEndpoint then
+						NAChat.setStatus("NA Chat: endpoint unavailable", STATUS_COLORS.err)
+						NAChat.connecting = false
+						queueReconnect("endpoint_unavailable")
+						return
+					end
 					local initCallOk, initResult, initMessage = pcall(NAChat.service.Init, {
-						serverUrl = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatServerUrl")) or "wss://sydney-nextel-heath-thriller.trycloudflare.com/axxum",
-						endpointConfigUrl = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")) or "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/endpoint.txt",
-						endpointDiscovery = not (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatServerUrl")),
+						serverUrl = NAChat.resolvedEndpoint,
+						endpointDiscovery = false,
 						endpointRefreshInterval = 15,
 						heartbeatInterval = 10,
 						reconnectDelay = 6,
