@@ -3760,7 +3760,7 @@ cmd.register({
 			end
 		end
 
-		const Dex=game:GetObjects("rbxassetid://9553291002")[1]
+		const Dex=NAmanage.TrackOwnedInstance(game:GetObjects("rbxassetid://9553291002")[1])
 		Dex.Name=RandomCharacters(rng:NextInteger(5,20))
 		NAgui.NaProtectUI(Dex)
 

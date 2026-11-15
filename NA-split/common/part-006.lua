@@ -253,7 +253,7 @@ NAmanage.RemovePlexityGradients = function()
 			pcall(function()
 				tagged = object:GetAttribute("NamelessAdminPlexity") == true
 			end)
-			if object.Name == "PlexityGradient" or tagged then
+			if tagged then
 				const ok = pcall(function()
 					object:Destroy()
 				end)
@@ -726,11 +726,6 @@ NAmanage.Unload = function(opts)
 	const oldBridge = NAmanage.MCP
 	if type(oldBridge) == "table" then oldBridge.ready = false end
 	const oldBridgeRun = type(oldBridge) == "table" and oldBridge.run or nil
-	local oldUI
-	if type(NAmanage.getUI) == "function" then
-		local ok, ui = pcall(NAmanage.getUI)
-		if ok then oldUI = ui end
-	end
 	const deadToken = {}
 	pcall(function()
 		_na_env._NARunToken = deadToken
@@ -754,6 +749,11 @@ NAmanage.Unload = function(opts)
 		end
 		return ok
 	end
+	if NAStuff.LastInputPatched and type(originalIO.RevertLastInputPatch) == "function" then
+		pcall(originalIO.RevertLastInputPatch)
+	end
+	NAStuff.LastInputConns = nil
+	NAStuff.PreferredInputConns = nil
 	NAlib.disconnect("NAEmotePicker")
 	NAlib.disconnect("NAAnimationPicker")
 	invoke("RemoteBlockUnload")
@@ -915,72 +915,27 @@ NAmanage.Unload = function(opts)
 		NAmanage.UnloadDisconnectTree(root, summary)
 	end
 	NAmanage.UnloadDisconnectTree(_na_boot.runtimeEnv, summary, true)
-	const roots = {}
-	const rootSet = setmetatable({}, { __mode = "k" })
-	const function addRoot(instance)
-		if typeof(instance) == "Instance" and not rootSet[instance] then
-			rootSet[instance] = true
-			roots[#roots + 1] = instance
-		end
+	invoke("RestoreCoreChat")
+	const owned = {}
+	const function collectOwned(manage)
+		const instances = type(manage) == "table" and manage._ownedInstances
+		if type(instances) ~= "table" then return end
+		for inst in instances do owned[inst] = true end
+		table.clear(instances)
 	end
-	const function collectInstanceRoots(root)
-		const seen = {}
-		const function walk(value)
-			if type(value) ~= "table" or seen[value] then
-				return
-			end
-			seen[value] = true
-			for _, child in value do
-				if typeof(child) == "Instance" then
-					local ok, ownedUi = pcall(function()
-						return child:IsA("LayerCollector") or child:IsA("GuiObject")
-					end)
-					if ok and ownedUi then
-						addRoot(child)
-					end
-				elseif type(child) == "table" then
-					walk(child)
-				end
-			end
-		end
-		walk(root)
-	end
-	addRoot(oldUI)
-	addRoot(NAStuff.NASCREENGUI)
-	addRoot(NAAssetsLoading and NAAssetsLoading.ui)
-	addRoot(rawget(_na_env, "NA_UI_INSTANCE"))
-	addRoot(rawget(_na_env, "NA_RAW_UI"))
-	addRoot(rawget(_na_shared, "NA_UI_INSTANCE"))
-	addRoot(rawget(_na_shared, "NA_RAW_UI"))
-	if type(NAmanage.ProtectedInstances) == "table" then
-		for instance in NAmanage.ProtectedInstances do
-			addRoot(instance)
-		end
-	end
-	for _, root in { NAStuff, NAjobs, NAgui, NAUIMANAGER, TopBarApp, SideSwipeApp, NAindex } do
-		collectInstanceRoots(root)
-	end
+	collectOwned(NAmanage)
 	if type(knownRuns) == "table" then
 		for _, record in knownRuns do
-			if type(record) == "table" and type(record.stuff) == "table" then
-				addRoot(record.stuff.NASCREENGUI)
-				collectInstanceRoots(record.stuff)
-			end
+			if type(record) == "table" then collectOwned(record.manage) end
 		end
 	end
-	const protector = rawget(_na_env, "__NAUIProtector") or rawget(_na_shared, "__NAUIProtector")
-	for i = 1, #roots do
-		const instance = roots[i]
-		pcall(function()
-			if instance:IsA("ScreenGui") then
-				instance.Enabled = false
-			end
-		end)
-		if type(protector) == "table" and type(protector.cleanup) == "function" then
-			pcall(protector.cleanup, instance)
-		end
+	const protector = __NAUIProtector
+	if type(protector) == "table" and type(protector.cleanup) == "function" then
+		pcall(protector.cleanup)
+	end
+	for inst in owned do
 		const ok = pcall(function()
-			instance:Destroy()
+			inst:Destroy()
 		end)
 		if ok then
 			summary.instances += 1
@@ -988,13 +943,8 @@ NAmanage.Unload = function(opts)
 			summary.errors += 1
 		end
 	end
-	if type(protector) == "table" then
-		if type(protector.restore) == "function" then
-			pcall(protector.restore)
-		end
-		if type(protector.destroy) == "function" then
-			pcall(protector.destroy)
-		end
+	if type(protector) == "table" and type(protector.restore) == "function" then
+		pcall(protector.restore)
 	end
 	invoke("RemovePlexityGradients")
 	const rawDelay = NAmanage._rawTaskDelay or task.delay

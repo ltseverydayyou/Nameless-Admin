@@ -5369,6 +5369,9 @@ function InstanceNew(c,p)
 		NAmanage.StartupInstanceBudgetStep()
 	end
 	const inst = Instance.new(c)
+	if c == "ScreenGui" or c == "BillboardGui" or c == "SurfaceGui" then
+		NAmanage.TrackOwnedInstance(inst)
+	end
 	const nameStart = os.clock()
 	inst.Name = NAmanage.GetDefaultInstanceName()
 	const perf = NAStuff and NAStuff.StartupPerformance

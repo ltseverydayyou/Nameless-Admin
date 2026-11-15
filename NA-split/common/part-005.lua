@@ -3714,15 +3714,40 @@ if FileSupport then
 		NAStuff.ChatSettingsDirty = true
 	end
 
-	originalIO.isCoreChatStateSynced = function()
-		const desired = (NAStuff and NAStuff.ChatSettings and NAStuff.ChatSettings.coreGuiChat == true)
-		local okRead, current = pcall(function()
-			return __lt.cm("StarterGui", "GetCoreGuiEnabled", Enum.CoreGuiType.Chat)
-		end)
-		if okRead and type(current) == "boolean" then
-			return current == desired
+	do
+		const kind = Enum.CoreGuiType.Chat
+		local before, applied
+
+		const function readCoreChat()
+			const ok, value = pcall(__lt.cm, "StarterGui", "GetCoreGuiEnabled", kind)
+			if ok and type(value) == "boolean" then return value end
+			return nil
 		end
-		return nil
+
+		originalIO.isCoreChatStateSynced = function()
+			const current = readCoreChat()
+			if current == nil then return nil end
+			return current == (NAStuff.ChatSettings.coreGuiChat == true)
+		end
+
+		originalIO.setCoreChatState = function(desired)
+			const current = readCoreChat()
+			if current == desired then return true end
+			const ok = pcall(__lt.cm, "StarterGui", "SetCoreGuiEnabled", kind, desired)
+			if not ok then return false end
+			const updated = readCoreChat()
+			if updated ~= nil and updated ~= desired then return false end
+			if current ~= nil and current ~= applied then before = current end
+			applied = desired
+			return true
+		end
+
+		NAmanage.RestoreCoreChat = function()
+			if before ~= nil and before ~= applied and readCoreChat() == applied then
+				__lt.cm("StarterGui", "SetCoreGuiEnabled", kind, before)
+			end
+			before, applied = nil, nil
+		end
 	end
 	NAStuff.ChatSettingsDirty = true
 
@@ -3962,20 +3987,7 @@ if FileSupport then
 		end
 		const loopCoreChat = (NAStuff.ChatSettings.coreGuiChatLoop == true)
 		const desiredCoreChat = (NAStuff.ChatSettings.coreGuiChat == true)
-		local coreChatApplied = false
-		const okCore = pcall(function()
-			__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, desiredCoreChat)
-		end)
-		if okCore then
-			local okRead, currentCore = pcall(function()
-				return __lt.cm("StarterGui", "GetCoreGuiEnabled", Enum.CoreGuiType.Chat)
-			end)
-			if okRead and type(currentCore) == "boolean" then
-				coreChatApplied = (currentCore == desiredCoreChat)
-			else
-				coreChatApplied = true
-			end
-		end
+		const coreChatApplied = originalIO.setCoreChatState(desiredCoreChat)
 		if not coreChatApplied and loopCoreChat then
 			originalIO.markChatSettingsDirty()
 		end
@@ -4199,15 +4211,9 @@ if FileSupport then
 					const desiredCoreChat = chatSettings.coreGuiChat == true
 					const synced = originalIO.isCoreChatStateSynced()
 					if synced == false then
-						pcall(function()
-							__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, desiredCoreChat)
-						end)
 						originalIO.markChatSettingsDirty()
-						didWork = true
 					elseif synced == nil and desiredCoreChat then
-						pcall(function()
-							__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, true)
-						end)
+						originalIO.setCoreChatState(true)
 					end
 				end
 				if NAStuff.ChatSettingsDirty then

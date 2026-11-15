@@ -2698,7 +2698,7 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	const destinationThumbnail = NAmanage.TeleportGui_GetBackdrop(destinationId)
 	const destinationIconImage = NAmanage.TeleportGui_GetIcon(destinationId)
 
-	ui.gui = Instance.new("ScreenGui")
+	ui.gui = NAmanage.TrackOwnedInstance(Instance.new("ScreenGui"))
 	ui.gui.Name = "NATeleportGui"
 	ui.gui.IgnoreGuiInset = true
 	ui.gui.ResetOnSpawn = false

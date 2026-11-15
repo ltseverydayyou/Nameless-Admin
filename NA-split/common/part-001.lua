@@ -1010,6 +1010,18 @@ NAbegin=tick()
 CMDAUTOFILL={}
 
 NAmanage={}
+NAmanage._ownedInstances = {}
+NAmanage.TrackOwnedInstance = function(inst)
+	if typeof(inst) ~= "Instance" then return inst end
+	const owned = NAmanage._ownedInstances
+	if not owned[inst] then
+		owned[inst] = true
+		inst.Destroying:Once(function()
+			owned[inst] = nil
+		end)
+	end
+	return inst
+end
 
 NAindex = {}
 NAmanage._runtimeState = type(_na_env._NARuntimeState) == "table" and _na_env._NARuntimeState or {}
@@ -3216,6 +3228,7 @@ NAmanage.NARegisterUI=function(gui)
 	if not NAmanage.isUIComplete(gui) then
 		return false
 	end
+	NAmanage.TrackOwnedInstance(gui)
 	if not gui.Parent then
 		local parent
 		pcall(function()

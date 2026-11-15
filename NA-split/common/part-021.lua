@@ -3273,6 +3273,7 @@ NAgui.resizeable = function(ui, min, max)
 
 	const rgui = NAUIMANAGER.resizeFrame and NAUIMANAGER.resizeFrame:Clone()
 	if not rgui then return function() end end
+	NAmanage.TrackOwnedInstance(rgui)
 	rgui.Parent = screenGui
 	rgui.BackgroundTransparency = 1
 	rgui.ClipsDescendants = false

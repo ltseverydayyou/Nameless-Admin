@@ -466,7 +466,7 @@ cmd.register({
 		hoverNameLabel.ZIndex = 10
 		hoverNameLabel.Parent = hoverNameGui
 
-		hoverNameSelection = InstanceNew("SelectionBox")
+		hoverNameSelection = NAmanage.TrackOwnedInstance(InstanceNew("SelectionBox"))
 		NAgui.NAProtection(hoverNameSelection)
 		hoverNameSelection.LineThickness = 0.03
 		hoverNameSelection.Color3 = Color3.new(1,1,1)
@@ -659,7 +659,7 @@ cmd.register({
 		hoverInventoryLabel.ZIndex = 11
 		hoverInventoryLabel.Parent = hoverInventoryFrame
 
-		hoverInventorySelection = InstanceNew("SelectionBox")
+		hoverInventorySelection = NAmanage.TrackOwnedInstance(InstanceNew("SelectionBox"))
 		NAgui.NAProtection(hoverInventorySelection)
 		hoverInventorySelection.LineThickness = 0.03
 		hoverInventorySelection.Color3 = NAUISTROKER or colors.Accent or Color3.fromRGB(90, 190, 255)
@@ -4527,7 +4527,7 @@ cmd.register({
 		const function new(class, props) const inst = NewI(class) for k,v in props do inst[k] = v end return inst end
 
 		debugUI = new("ScreenGui",{Name="CharDebugUI",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1000})
-		pcall(function() NAgui.NaProtectUI(debugUI) end)
+		pcall(function() NAgui.NaProtectUI(NAmanage.TrackOwnedInstance(debugUI)) end)
 
 		const window = new("Frame",{Name="Window", Size=UDim2.fromOffset(UI_SIZE.X, UI_SIZE.Y), Position=UDim2.new(0.5,-UI_SIZE.X/2,0.5,-UI_SIZE.Y/2), BackgroundColor3=BG_COLOR, BorderSizePixel=0, ClipsDescendants=true, Parent=debugUI, ZIndex=10})
 		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=window})
@@ -4586,7 +4586,7 @@ cmd.register({
 		end
 
 		debugDock = new("ScreenGui",{Name="CharDebugDock",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=1100})
-		pcall(function() NAgui.NaProtectUI(debugDock) end)
+		pcall(function() NAgui.NaProtectUI(NAmanage.TrackOwnedInstance(debugDock)) end)
 		const dock = new("Frame",{Name="Dock", Size=UDim2.fromOffset(IsOnMobile and 76 or 64,IsOnMobile and 76 or 64), AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,16,1,-16), BackgroundColor3=ACCENT, Visible=false, Parent=debugDock, ZIndex=100})
 		new("UICorner",{CornerRadius=UDim.new(0, 6),Parent=dock})
 		const dockLabel = new("TextButton",{Name="Btn", BackgroundTransparency=1, Size=UDim2.fromScale(1,1), Text="CD", Font=Enum.Font.Code, TextSize=20, TextColor3=Color3.new(1,1,1), Parent=dock, ZIndex=101})
