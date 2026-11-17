@@ -5212,9 +5212,10 @@ NAmanage.Notepad_Toggle = function(forceState)
 	if frame.Visible and nextState == false and type(NAmanage.Notepad_SaveFrameSize) == "function" then
 		pcall(NAmanage.Notepad_SaveFrameSize)
 	end
+	const restoring = NAmanage.GetAttr(frame, "NAMenuMinimized") == true
 	NAgui.setWindowVisible(frame, nextState)
 	if nextState then
-		if NAmanage.centerFrame then
+		if NAmanage.centerFrame and not restoring then
 			pcall(NAmanage.centerFrame, frame)
 		end
 		if type(NAStuff.NotepadRefresh) == "function" then

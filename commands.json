@@ -300,20 +300,22 @@
     {
       "name": "ibtools",
       "aliases": [
-        "ibtools"
+        "ibtools",
+        "btools"
       ],
-      "usage": "ibtools",
-      "args": "",
-      "desc": "Load the iBuild Tools helper tool"
+      "usage": "ibtools [ui|tools]",
+      "args": "[ui|tools]",
+      "desc": "Delete, anchor, or change collision on parts using a GUI or backpack tool"
     },
     {
       "name": "unibtools",
       "aliases": [
-        "unibtools"
+        "unibtools",
+        "unbtools"
       ],
       "usage": "unibtools",
       "args": "",
-      "desc": "Remove the iBuild Tools helper tool"
+      "desc": "Close iBuild Tools and remove its tool"
     },
     {
       "name": "setfflag",
@@ -2757,11 +2759,12 @@
     {
       "name": "telekinesis",
       "aliases": [
-        "telekinesis"
+        "telekinesis",
+        "tk"
       ],
-      "usage": "telekinesis",
-      "args": "",
-      "desc": "tool that controls unanchored parts (depending if you have ownership of that part)"
+      "usage": "telekinesis [ui|tools]",
+      "args": "[ui|tools]",
+      "desc": "Move unanchored parts using on-screen controls or a backpack tool"
     },
     {
       "name": "triggerbot",
@@ -3445,6 +3448,24 @@
       "usage": "npcchams [npc:name|filter] (chamsnpc)",
       "args": "[npc:name|filter]",
       "desc": "Highlight NPCs without labels; independent of player chams"
+    },
+    {
+      "name": "npca",
+      "aliases": [
+        "npca"
+      ],
+      "usage": "npca <npc name|filter>",
+      "args": "<npc name|filter>",
+      "desc": "Add NPCs to the current NPC ESP or Chams filter"
+    },
+    {
+      "name": "npcr",
+      "aliases": [
+        "npcr"
+      ],
+      "usage": "npcr <npc name|filter>",
+      "args": "<npc name|filter>",
+      "desc": "Remove NPCs from the current NPC ESP or Chams filter"
     },
     {
       "name": "unnpcesp",
@@ -8800,11 +8821,22 @@
     {
       "name": "fpscap",
       "aliases": [
-        "fpscap"
+        "fpscap",
+        "fpslimit"
       ],
       "usage": "fpscap <number>",
       "args": "<number>",
-      "desc": "Sets the fps cap to whatever you want"
+      "desc": "Set the FPS cap. Use 0 for unlimited"
+    },
+    {
+      "name": "unfpscap",
+      "aliases": [
+        "unfpscap",
+        "unfpslimit"
+      ],
+      "usage": "unfpscap",
+      "args": "",
+      "desc": "Release Nameless Admin's FPS override on Arceus V5"
     },
     {
       "name": "toolinvisible",

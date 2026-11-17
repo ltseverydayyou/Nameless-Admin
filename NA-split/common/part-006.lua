@@ -2275,14 +2275,14 @@ NAmanage.InstallMCPBridge = function()
 		end
 		const called, done, reason = pcall(function()
 			if verb == "minimize" or verb == "restore" then
-				if not info.open then return false, "Open the window first." end
+				if not info.open and not (verb == "restore" and info.minimized) then return false, "Open the window first." end
 				if not info.canMinimize then return false, "This window has no minimize control." end
 				if not motion.setMinimized(verb == "minimize") then return false, "Window is busy." end
 				return true
 			end
 			if verb ~= "show" and verb ~= "hide" and verb ~= "toggle" then return false, "Unknown window action." end
 			const visible = verb == "show" or (verb == "toggle" and not info.open)
-			if visible == info.open then return true end
+			if visible == info.open and not (not visible and info.minimized) then return true end
 			if not NAgui.setWindowVisible then return false, "Window controls are not ready." end
 			if visible then NAgui.cancelWindowClose(frame) end
 			const toggle = spec[5] and NAmanage[spec[5]]
@@ -2537,7 +2537,7 @@ NAmanage.RunSourceInEnv = function(src, chunkName, env, onReturn, ...)
 	return true
 end
 
-NAmanage.RunURL = function(url, noCache, chunkName)
+NAmanage.RunURL = function(url, noCache, chunkName, ...)
 	if type(url) ~= "string" or url == "" then
 		return false, "empty url"
 	end
@@ -2550,6 +2550,8 @@ NAmanage.RunURL = function(url, noCache, chunkName)
 		url = url,
 		noCache = noCache,
 		chunkName = chunkName,
+		args = {...},
+		n = select("#", ...),
 		delay = delayTime,
 	})
 	NAmanage._safeLoadStart()

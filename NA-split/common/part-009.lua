@@ -3738,11 +3738,12 @@ end
 NAmanage.NAibtoolsCreateUI=function(state, actions)
 	const gui = InstanceNew("ScreenGui")
 	gui.Name = "iBToolsUI"
+	gui.ResetOnSpawn = false
 	NAgui.NaProtectUI(gui)
 
 	const frame = InstanceNew("Frame", gui)
 	frame.Name = "Panel"
-	frame.Size = UDim2.new(0, 240, 0, 260)
+	frame.Size = UDim2.fromOffset(240, 278)
 	frame.Position = UDim2.new(0.05, 0, 0.4, 0)
 	frame.BackgroundColor3 = Color3.fromRGB(26, 26, 26)
 	frame.BorderSizePixel = 0
@@ -3764,7 +3765,7 @@ NAmanage.NAibtoolsCreateUI=function(state, actions)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.fromRGB(255, 255, 255)
 	title.Text = "iBuild Tools"
-	title.Size = UDim2.new(1, -40, 1, 0)
+	title.Size = UDim2.new(1, -126, 1, 0)
 	title.Position = UDim2.new(0, 10, 0, 0)
 
 	const statusLabel = InstanceNew("TextLabel", frame)
@@ -3777,6 +3778,7 @@ NAmanage.NAibtoolsCreateUI=function(state, actions)
 	statusLabel.Position = UDim2.new(0, 12, 0, 46)
 	statusLabel.Size = UDim2.new(1, -24, 0, 20)
 	statusLabel.Text = "Target: none"
+	statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 
 	const buttonHolder = InstanceNew("Frame", frame)
 	buttonHolder.BackgroundTransparency = 1
@@ -3861,7 +3863,32 @@ NAmanage.NAibtoolsCreateUI=function(state, actions)
 		end
 	end)
 
-	NAgui.dragger(frame, header)
+	const function headerBtn(name, text, x, width, callback)
+		const btn = InstanceNew("TextButton", header)
+		btn.Name = name
+		btn.Text = text
+		btn.Position = UDim2.new(1, x, 0, 4)
+		btn.Size = UDim2.fromOffset(width, 28)
+		btn.Font = Enum.Font.GothamSemibold
+		btn.TextSize = 14
+		btn.TextColor3 = Color3.new(1, 1, 1)
+		btn.BackgroundColor3 = DEFAULT_COLOR
+		btn.BorderSizePixel = 0
+		InstanceNew("UICorner", btn).CornerRadius = UDim.new(0, 6)
+		if callback then btn.Activated:Connect(callback) end
+		return btn
+	end
+	state.toggle = headerBtn("Toggle", "OFF", -107, 39, actions.toggle)
+	const mini = headerBtn("Minimize", "−", -62, 26)
+	headerBtn("Close", "×", -30, 26, actions.close)
+	const bubble = NAgui.makeWindowBubble(frame, "BT", 3, function()
+		frame.Visible = true
+	end)
+	mini.Activated:Connect(function() frame.Visible = false end)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		bubble.Visible = not frame.Visible
+	end)
+	NAgui.draggerV2(frame, header)
 
 	state.statusLabel = statusLabel
 	state.frame = frame
@@ -3871,335 +3898,322 @@ NAmanage.NAibtoolsCreateUI=function(state, actions)
 	return gui
 end
 
-NAmanage.NAibtoolsCleanup=function(state)
-	if not state then
-		return
+NAmanage.NAibtoolsStart = function(uiOnly)
+	const previous = NAmanage._ibtools
+	if previous and (previous.tool == nil) == uiOnly then
+		if previous.gui and uiOnly then previous.frame.Visible = true end
+		return DoNotif("iBTools is already loaded.", 3)
 	end
-	if state.connections then
-		for _, conn in state.connections do
-			if conn and conn.Disconnect then
-				conn:Disconnect()
+	if not LocalPlayer then return DoNotif("Local player not ready.", 3) end
+	const backpack = not uiOnly and (getBp() or LocalPlayer:WaitForChild("Backpack", 3))
+	if not uiOnly and not backpack then return DoNotif("Backpack not available. Use ibtools ui.", 3) end
+	NAlib.disconnect("ibtools")
+	const input = Services.UserInputService
+	const mouse = LocalPlayer:GetMouse()
+	const state = { history = {}, saveHistory = {}, currentMode = "delete", active = false }
+	NAmanage._ibtools = state
+	const highlight = InstanceNew("SelectionBox")
+	highlight.Name = "iBToolsSelection"
+	highlight.LineThickness = 0.04
+	highlight.Color3 = Color3.fromRGB(0, 170, 255)
+	highlight.Parent = Services.Workspace
+
+	const function modeLabel()
+		const mode = state.currentMode
+		if not mode then
+			return "none"
+		end
+		return mode
+	end
+
+	const function updateStatus(part)
+		if not state.statusLabel then
+			return
+		end
+		local targetText = "none"
+		if part then
+			if not part.Parent then
+				targetText = part.Name.." (stored)"
+			else
+				local ok, fullName = pcall(part.GetFullName, part)
+				targetText = ok and fullName or part.Name
 			end
 		end
-		table.clear(state.connections)
+		state.toggle.Visible = state.tool == nil
+		state.toggle.Text = state.active and "ON" or "OFF"
+		state.statusLabel.Text = state.active and Format("%s | %s", modeLabel():upper(), targetText) or "Controls off"
 	end
-	if state.highlight then
-		pcall(function()
-			state.highlight:Destroy()
-		end)
-		state.highlight = nil
+
+	const function setTarget(part)
+		if part and not part:IsA("BasePart") then
+			part = nil
+		end
+		state.currentPart = part
+		highlight.Adornee = part
+		updateStatus(part)
 	end
-	if state.gui then
-		pcall(function()
-			state.gui:Destroy()
-		end)
-		state.gui = nil
+
+	const function undoLast()
+		const record = table.remove(state.history)
+		if not record then
+			DoNotif("Nothing to undo.", 2)
+			return
+		end
+		const part = record.part
+		if part then
+			part.Parent = record.parent
+			if record.cframe then
+				pcall(function()
+					part.CFrame = record.cframe
+				end)
+			end
+			setTarget(part)
+			const saved = record.data
+			if saved then
+				for i = #state.saveHistory, 1, -1 do
+					if state.saveHistory[i] == saved then
+						table.remove(state.saveHistory, i)
+						break
+					end
+				end
+			end
+			DoNotif("Restored '"..part.Name.."'", 2)
+		end
 	end
-	state.statusLabel = nil
-	state.frame = nil
-	state.currentPart = nil
-	state.refreshModeButtons = nil
+
+	const function copyScript()
+		if #state.saveHistory == 0 then
+			DoNotif("No deleted parts to export.", 3)
+			return
+		end
+		const lines = { NAmanage.ResolverCode, 'local Workspace = SR.cs("Workspace", cloneref or SR.cr)' }
+		for _, data in state.saveHistory do
+			const pos = data.position
+			const vec = NAmanage.NAibtoolsVectorString(pos)
+			lines[#lines + 1] = Format(
+				"for _,v in Workspace:FindPartsInRegion3(Region3.new(%s, %s), nil, math.huge) do if v.Name == %q then v:Destroy() end end",
+				vec,
+				vec,
+				data.name
+			)
+		end
+		const scriptText = Concat(lines, "\n")
+		if setclipboard then
+			setclipboard(scriptText)
+			DoNotif("Copied delete script to clipboard.", 3)
+		else
+			DoWindow("Copy this script:\n\n"..scriptText)
+		end
+	end
+
+	const function applyDelete(part)
+		if not part or not part.Parent then
+			DoNotif("Selected part is no longer available.", 3)
+			setTarget(nil)
+			return
+		end
+		const record = {
+			part = part,
+			parent = part.Parent,
+			cframe = part.CFrame,
+		}
+		const data = {
+			name = part.Name,
+			position = part.Position,
+		}
+		record.data = data
+		Insert(state.history, record)
+		Insert(state.saveHistory, data)
+		part.Parent = nil
+		setTarget(nil)
+		DoNotif("Deleted '"..part.Name.."'", 2)
+	end
+
+	const function applyAnchor(part)
+		if not part or not part.Parent then
+			DoNotif("Selected part is no longer available.", 3)
+			setTarget(nil)
+			return
+		end
+		part.Anchored = not part.Anchored
+		updateStatus(part)
+		DoNotif(Format("%s anchored %s", part.Name, part.Anchored and "enabled" or "disabled"), 2)
+	end
+
+	const function applyCollide(part)
+		if not part or not part.Parent then
+			DoNotif("Selected part is no longer available.", 3)
+			setTarget(nil)
+			return
+		end
+		part.CanCollide = not part.CanCollide
+		updateStatus(part)
+		DoNotif(Format("%s CanCollide %s", part.Name, part.CanCollide and "enabled" or "disabled"), 2)
+	end
+
+	const modeHandlers = {
+		delete = applyDelete,
+		anchor = applyAnchor,
+		collide = applyCollide,
+	}
+
+	const function setMode(mode)
+		if not modeHandlers[mode] then
+			return
+		end
+		state.currentMode = mode
+		if state.refreshModeButtons then
+			state.refreshModeButtons()
+		end
+		updateStatus(state.currentPart)
+	end
+
+	const function applyMode(part)
+		if not part or not part:IsA("BasePart") then
+			DoNotif("Aim at a part first.", 3)
+			return
+		end
+		setTarget(part)
+		const handler = modeHandlers[state.currentMode or ""]
+		if not handler then
+			DoNotif("Select a mode first.", 3)
+			return
+		end
+		handler(part)
+	end
+
+	local cursor
+	const function refreshTarget()
+		const part = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
+		if part ~= state.currentPart then setTarget(part) end
+	end
+	const function setActive(active)
+		state.active = active
+		if cursor then cursor:Disconnect(); cursor = nil end
+		if active and IsOnPC then
+			refreshTarget()
+			cursor = NAmanage.mouseMoveSub(mouse, { fn = refreshTarget, minInterval = 0.03, minDelta = 1 })
+		else
+			setTarget(nil)
+		end
+		updateStatus(state.currentPart)
+	end
+	const function toggle()
+		if not state.tool then setActive(not state.active) end
+	end
+	const function close()
+		if NAmanage._ibtools == state then NAlib.disconnect("ibtools") end
+	end
+	const function showPanel()
+		if not state.gui then
+			state.gui = NAmanage.NAibtoolsCreateUI(state, {
+				setMode = setMode,
+				getMode = function() return state.currentMode end,
+				undo = undoLast,
+				copy = copyScript,
+				toggle = toggle,
+				close = close,
+			})
+			NAlib.connect("ibtools", state.gui.Destroying:Connect(close))
+		end
+		state.gui.Enabled = true
+		updateStatus(state.currentPart)
+	end
+
+	const life = { Connected = true }
+	function life:Disconnect()
+		if not self.Connected then return end
+		self.Connected = false
+		NAmanage._ibtools = nil
+		if cursor then cursor:Disconnect(); cursor = nil end
+		highlight:Destroy()
+		if state.tool then state.tool:Destroy(); state.tool = nil end
+		if state.gui then state.gui:Destroy(); state.gui = nil end
+		table.clear(state.history)
+		table.clear(state.saveHistory)
+	end
+
+	NAlib.connect("ibtools", input.InputBegan:Connect(function(key, processed)
+		if processed or input:GetFocusedTextBox() then return end
+		if key.KeyCode == Enum.KeyCode.B then
+			toggle()
+		elseif IsOnPC and state.active and key.UserInputType == Enum.UserInputType.MouseButton1 then
+			const part = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
+			if part then applyMode(part) end
+		end
+	end))
+	NAlib.connect("ibtools", input.TouchTapInWorld:Connect(function(point, processed)
+		if processed or not state.active then return end
+		const cam = Services.Workspace.CurrentCamera
+		if not cam then return end
+		const ray = cam:ViewportPointToRay(point.X, point.Y)
+		const params = RaycastParams.new()
+		params.FilterDescendantsInstances = { getChar() }
+		params.IgnoreWater = true
+		const hit = Services.Workspace:Raycast(ray.Origin, ray.Direction * 2048, params)
+		if hit and hit.Instance:IsA("BasePart") then applyMode(hit.Instance) end
+	end))
+
+	if backpack then
+		const tool = InstanceNew("Tool")
+		tool.Name = "iBTools"
+		tool.RequiresHandle = false
+		tool.CanBeDropped = false
+		state.tool = tool
+		const function removed()
+			if not life.Connected or state.tool ~= tool then return end
+			state.tool = nil
+			NAlib.disconnect("ibtools_tool")
+			setActive(false)
+			showPanel()
+		end
+		NAlib.connect("ibtools_tool", tool.Equipped:Connect(function()
+			showPanel()
+			setActive(true)
+		end))
+		NAlib.connect("ibtools_tool", tool.Unequipped:Connect(function()
+			setActive(false)
+			if state.gui then state.gui.Enabled = false end
+		end))
+		NAlib.connect("ibtools_tool", tool.Destroying:Connect(removed))
+		NAlib.connect("ibtools_tool", tool.AncestryChanged:Connect(function()
+			if not tool.Parent then removed() end
+		end))
+		NAlib.connect("ibtools", { Connected = true, Disconnect = function(self)
+			self.Connected = false
+			NAlib.disconnect("ibtools_tool")
+		end })
+		tool.Parent = backpack
+		DoNotif("iBTools loaded. Equip the tool to use it.", 3)
+	else
+		showPanel()
+	end
+	NAlib.connect("ibtools", life)
 end
 
 cmd.register({
 	name = "ibtools",
-	description = "Load the iBuild Tools helper tool",
-	callback = function()
-		if not LocalPlayer then
-			DoNotif("Local player not ready.", 3)
-			return
-		end
-
-		local backpack = getBp()
-		if not backpack then
-			backpack = LocalPlayer:FindFirstChild("Backpack") or LocalPlayer:WaitForChild("Backpack", 3)
-		end
-		if not backpack then
-			DoNotif("Backpack not available.", 3)
-			return
-		end
-
-		local state = NAmanage._ibtools
-		if state and state.tool and state.tool.Parent then
-			DoNotif("iBTools is already loaded.", 3)
-			return
-		end
-
-		const tool = InstanceNew("Tool", backpack)
-		tool.Name = "iBTools"
-		tool.RequiresHandle = false
-
-		state = {
-			tool = tool,
-			history = {},
-			saveHistory = {},
-			connections = {},
-			toolConnections = {},
-			currentPart = nil,
-			currentMode = "delete",
-		}
-		NAmanage._ibtools = state
-
-		const function modeLabel()
-			const mode = state.currentMode
-			if not mode then
-				return "none"
-			end
-			return mode
-		end
-
-		const function updateStatus(part)
-			if not state.statusLabel then
-				return
-			end
-			local targetText = "none"
-			if part then
-				if not part.Parent then
-					targetText = part.Name.." (stored)"
-				else
-					local ok, fullName = pcall(part.GetFullName, part)
-					targetText = ok and fullName or part.Name
-				end
-			end
-			state.statusLabel.Text = Format("Mode: %s | Target: %s", modeLabel():upper(), targetText)
-		end
-
-		const function setTarget(part)
-			if part and not part:IsA("BasePart") then
-				part = nil
-			end
-			state.currentPart = part
-			if state.highlight then
-				state.highlight.Adornee = part
-			end
-			updateStatus(part)
-		end
-
-		const function onEquipped(mouse)
-			NAmanage.NAibtoolsCleanup(state)
-
-			const highlight = InstanceNew("SelectionBox")
-			highlight.Name = "iBToolsSelection"
-			highlight.LineThickness = 0.04
-			highlight.Color3 = Color3.fromRGB(0, 170, 255)
-			highlight.Adornee = nil
-			highlight.Parent = Services.Workspace.CurrentCamera or Services.Workspace
-			state.highlight = highlight
-
-			const function undoLast()
-				const record = table.remove(state.history)
-				if not record then
-					DoNotif("Nothing to undo.", 2)
-					return
-				end
-				const part = record.part
-				if part then
-					part.Parent = record.parent
-					if record.cframe then
-						pcall(function()
-							part.CFrame = record.cframe
-						end)
-					end
-					setTarget(part)
-					const saved = record.data
-					if saved then
-						for i = #state.saveHistory, 1, -1 do
-							if state.saveHistory[i] == saved then
-								table.remove(state.saveHistory, i)
-								break
-							end
-						end
-					end
-					DoNotif("Restored '"..part.Name.."'", 2)
-				end
-			end
-
-			const function copyScript()
-				if #state.saveHistory == 0 then
-					DoNotif("No deleted parts to export.", 3)
-					return
-				end
-				const lines = { NAmanage.ResolverCode, 'local Workspace = SR.cs("Workspace", cloneref or SR.cr)' }
-				for _, data in state.saveHistory do
-					const pos = data.position
-					const vec = NAmanage.NAibtoolsVectorString(pos)
-					lines[#lines + 1] = Format(
-						"for _,v in Workspace:FindPartsInRegion3(Region3.new(%s, %s), nil, math.huge) do if v.Name == %q then v:Destroy() end end",
-						vec,
-						vec,
-						data.name
-					)
-				end
-				const scriptText = Concat(lines, "\n")
-				if setclipboard then
-					setclipboard(scriptText)
-					DoNotif("Copied delete script to clipboard.", 3)
-				else
-					DoWindow("Copy this script:\n\n"..scriptText)
-				end
-			end
-
-			const function applyDelete(part)
-				if not part or not part.Parent then
-					DoNotif("Selected part is no longer available.", 3)
-					setTarget(nil)
-					return
-				end
-				const record = {
-					part = part,
-					parent = part.Parent,
-					cframe = part.CFrame,
-				}
-				const data = {
-					name = part.Name,
-					position = part.Position,
-				}
-				record.data = data
-				Insert(state.history, record)
-				Insert(state.saveHistory, data)
-				part.Parent = nil
-				setTarget(nil)
-				DoNotif("Deleted '"..part.Name.."'", 2)
-			end
-
-			const function applyAnchor(part)
-				if not part or not part.Parent then
-					DoNotif("Selected part is no longer available.", 3)
-					setTarget(nil)
-					return
-				end
-				part.Anchored = not part.Anchored
-				updateStatus(part)
-				DoNotif(Format("%s anchored %s", part.Name, part.Anchored and "enabled" or "disabled"), 2)
-			end
-
-			const function applyCollide(part)
-				if not part or not part.Parent then
-					DoNotif("Selected part is no longer available.", 3)
-					setTarget(nil)
-					return
-				end
-				part.CanCollide = not part.CanCollide
-				updateStatus(part)
-				DoNotif(Format("%s CanCollide %s", part.Name, part.CanCollide and "enabled" or "disabled"), 2)
-			end
-
-			const modeHandlers = {
-				delete = applyDelete,
-				anchor = applyAnchor,
-				collide = applyCollide,
+	aliases = { "btools" },
+	description = "Delete, anchor, or change collision on parts using a GUI or backpack tool",
+	usage = "ibtools [ui|tools]",
+	callback = function(mode)
+		NAmanage.RunPicker({
+			Title = "Choose iBTools Mode",
+			Buttons = {
+				{ Text = "UI Only", Value = "ui", Callback = function() NAmanage.NAibtoolsStart(true) end },
+				{ Text = "Backpack Tool", Value = "tools", Callback = function() NAmanage.NAibtoolsStart(false) end },
 			}
-
-			const function setMode(mode)
-				if not modeHandlers[mode] then
-					return
-				end
-				state.currentMode = mode
-				if state.refreshModeButtons then
-					state.refreshModeButtons()
-				end
-				updateStatus(state.currentPart)
-			end
-
-			const function applyMode(part)
-				if not part or not part:IsA("BasePart") then
-					DoNotif("Aim at a part first.", 3)
-					return
-				end
-				setTarget(part)
-				const handler = modeHandlers[state.currentMode or ""]
-				if not handler then
-					DoNotif("Select a mode first.", 3)
-					return
-				end
-				handler(part)
-			end
-
-			const uiActions = {
-				setMode = setMode,
-				getMode = function()
-					return state.currentMode
-				end,
-				undo = undoLast,
-				copy = copyScript,
-			}
-
-			state.gui = NAmanage.NAibtoolsCreateUI(state, uiActions)
-			if not modeHandlers[state.currentMode or ""] then
-				state.currentMode = "delete"
-			end
-			setMode(state.currentMode)
-			updateStatus(state.currentPart)
-
-			const function refreshTarget()
-				const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
-				if not (target and target:IsA("BasePart")) then
-					if state.currentPart ~= nil then
-						setTarget(nil)
-					end
-					return
-				end
-				if target ~= state.currentPart then
-					setTarget(target)
-				end
-			end
-
-			refreshTarget()
-
-			Insert(state.connections, NAmanage.mouseMoveSub(mouse, {
-				fn = refreshTarget,
-				minInterval = 0.03,
-				minDelta = 1,
-			}))
-			Insert(state.connections, mouse.Button1Down:Connect(function()
-				const target = NAmanage.GetMouseTargetPart(mouse, nil, 2048)
-				if target and target:IsA("BasePart") then
-					applyMode(target)
-				end
-			end))
-		end
-
-		Insert(state.toolConnections, tool.Equipped:Connect(onEquipped))
-		Insert(state.toolConnections, tool.Unequipped:Connect(function()
-			NAmanage.NAibtoolsCleanup(state)
-		end))
-		Insert(state.toolConnections, tool.AncestryChanged:Connect(function(_, parent)
-			if not parent then
-				NAmanage.NAibtoolsCleanup(state)
-				if NAmanage._ibtools == state then
-					NAmanage._ibtools = nil
-				end
-			end
-		end))
-
-		DoNotif("iBTools loaded. Equip the tool to use it.", 3)
+		}, mode)
 	end,
 })
 
 cmd.register({
 	name = "unibtools",
-	description = "Remove the iBuild Tools helper tool",
+	aliases = { "unbtools" },
+	description = "Close iBuild Tools and remove its tool",
 	callback = function()
-		const state = NAmanage._ibtools
-		if not state then
-			DoNotif("iBTools is not active.", 3)
-			return
-		end
-		if state.tool then
-			pcall(function()
-				state.tool:Destroy()
-			end)
-		end
-		NAmanage.NAibtoolsCleanup(state)
-		if state.toolConnections then
-			for _, conn in state.toolConnections do
-				if conn and conn.Disconnect then
-					conn:Disconnect()
-				end
-			end
-			state.toolConnections = nil
-		end
-		NAmanage._ibtools = nil
+		if not NAmanage._ibtools then return DoNotif("iBTools is not active.", 3) end
+		NAlib.disconnect("ibtools")
 		DoNotif("iBTools removed.", 3)
 	end,
 })

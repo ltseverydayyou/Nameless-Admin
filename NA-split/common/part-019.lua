@@ -1274,18 +1274,71 @@ cmd.register({
 	end,
 })
 
+NAmanage.GetArceusFPS = function()
+	const cached = type(shared) == "table" and rawget(shared, "__lt_arceus_fps")
+	if type(cached) == "table" and type(cached.set) == "function" then return cached end
+	const ok, src = NAmanage.HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusFPS.luau", { timeout = 5 })
+	if not ok then return nil end
+	const compiled, fn = pcall(NAmanage.RawCompile, src, "@ArceusFPS.luau")
+	if not compiled or type(fn) ~= "function" then return nil end
+	const loaded, ctl = pcall(fn)
+	if loaded and type(ctl) == "table" and type(ctl.set) == "function" then return ctl end
+end
+
+NAmanage.RegisterUnloadCleanup("fps_cap", function()
+	NAStuff.fpsReq = (NAStuff.fpsReq or 0) + 1
+	const ctl = NAStuff.fpsCtl
+	NAStuff.fpsCtl = nil
+	if ctl then ctl.set("NA", nil) end
+end)
+
 cmd.register({
 	name = "fpscap",
-	description = "Sets the fps cap to whatever you want",
+	aliases = { "fpslimit" },
+	description = "Set the FPS cap. Use 0 for unlimited",
 	usage = "fpscap <number>",
 	requiresArguments = true,
 	callback = function(arg)
 		const cap = tonumber(arg)
-		if cap then
-			setfpscap(math.clamp(cap, 1, 999))
-		else
-			DoNotif("invalid input",1.3)
+		if not cap or cap ~= cap or math.abs(cap) == math.huge then
+			return DoNotif("Enter a valid FPS cap.", 3)
 		end
+		if type(setfpscap) ~= "function" then
+			return DoNotif("FPS control is unavailable in this executor.", 3)
+		end
+		const limit = cap == 0 and 0 or math.clamp(math.floor(cap + 0.5), 1, 999)
+		const req = (NAStuff.fpsReq or 0) + 1
+		NAStuff.fpsReq = req
+		const id = identifyexecutor or getexecutorname
+		local okID, name = false, nil
+		if type(id) == "function" then okID, name = pcall(id) end
+		const v5 = okID and Lower(tostring(name)) == "arceus x v5"
+		if v5 then
+			const ctl = NAStuff.fpsCtl or NAmanage.GetArceusFPS()
+			if NAStuff.fpsReq ~= req then return end
+			if ctl then
+				const ok, err = ctl.set("NA", limit)
+				if ok then NAStuff.fpsCtl = ctl else DoNotif(tostring(err), 3) end
+				return
+			end
+		end
+		const ok, err = pcall(setfpscap, limit)
+		if not ok then DoNotif(tostring(err), 3)
+		elseif v5 then DoNotif("FPS cap applied once. Arceus V5 FPS control could not load.", 4) end
+	end,
+})
+
+cmd.register({
+	name = "unfpscap",
+	aliases = { "unfpslimit" },
+	description = "Release Nameless Admin's FPS override on Arceus V5",
+	callback = function()
+		NAStuff.fpsReq = (NAStuff.fpsReq or 0) + 1
+		const ctl = NAStuff.fpsCtl
+		NAStuff.fpsCtl = nil
+		if not ctl then return DoNotif("No Arceus V5 FPS override is active.", 3) end
+		const ok, err = ctl.set("NA", nil)
+		if not ok then DoNotif(tostring(err), 3) end
 	end,
 })
 

@@ -2792,6 +2792,40 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	}
 end
 
+NAgui.makeWindowBubble = function(frame, label, slot, restore)
+	const bubble = InstanceNew("TextButton", frame.Parent)
+	bubble.Name = label.."Restore"
+	bubble.AnchorPoint = Vector2.new(1, 1)
+	bubble.Position = UDim2.new(1, -14 - slot * 48, 1, -66)
+	bubble.Size = UDim2.fromOffset(42, 42)
+	bubble.BackgroundColor3 = Color3.fromRGB(35, 32, 47)
+	bubble.TextColor3 = Color3.fromRGB(245, 245, 250)
+	bubble.Font = Enum.Font.GothamBold
+	bubble.TextSize = 13
+	bubble.Text = label
+	bubble.BorderSizePixel = 0
+	bubble.ZIndex = 50
+	bubble.Visible = false
+	InstanceNew("UICorner", bubble).CornerRadius = UDim.new(0.5, 0)
+	const stroke = InstanceNew("UIStroke", bubble)
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Transparency = 0.25
+	local start
+	bubble.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			start = bubble.AbsolutePosition
+		end
+	end)
+	bubble.Activated:Connect(function()
+		const moved = start and (bubble.AbsolutePosition - start).Magnitude >= 5
+		start = nil
+		if not moved and bubble.Visible then restore() end
+	end)
+	NAgui.draggerV2(bubble)
+	return bubble
+end
+
 NAgui.menu = function(menu, reuse)
 	if not menu then return end
 	const key = NAgui._getMenuCleanupKey(menu)
@@ -2811,6 +2845,7 @@ NAgui.menu = function(menu, reuse)
 	local isAnimating = false
 	local restoreSize
 	local maximize
+	local bubble
 
 	const function getScale()
 		const scale = NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale)
@@ -2865,6 +2900,18 @@ NAgui.menu = function(menu, reuse)
 		if isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true then return false end
 		if shrinking == minimized then return true end
 		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
+		if bubble then
+			if shrinking then
+				setMinimized(true)
+				menu.Visible = false
+				bubble.Visible = true
+			else
+				motion.restoringBubble = true
+				menu.Visible = true
+				motion.clearBubble()
+			end
+			return true
+		end
 		setBusy(true)
 		setMinimized(shrinking)
 		local goal
@@ -2915,6 +2962,21 @@ NAgui.menu = function(menu, reuse)
 		tween:Play()
 		return true
 	end
+	const mini = NAUIMANAGER and (
+		menu == NAUIMANAGER.EmotePickerFrame and { "EM", 0 }
+		or menu == NAUIMANAGER.AnimationPickerFrame and { "AN", 1 }
+		or menu == NAUIMANAGER.NotepadFrame and { "NP", 2 }
+	)
+	if minimizeButton and mini then
+		bubble = NAgui.makeWindowBubble(menu, mini[1], mini[2], function() minimize(false) end)
+		motion.clearBubble = function()
+			bubble.Visible = false
+			if minimized then setMinimized(false) end
+		end
+		NAlib.connect(menuConnName, menu:GetPropertyChangedSignal("Visible"):Connect(function()
+			if menu.Visible and minimized then motion.clearBubble() end
+		end))
+	end
 	maximize = NAgui._bindMenuMaximize(menu, menuConnName, {
 		isBusy = function() return isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true end;
 		setBusy = setBusy;
@@ -2934,6 +2996,11 @@ NAgui.menu = function(menu, reuse)
 		Disconnect = function(self)
 			self.Connected = false
 			if motion.setMinimized == minimize then motion.setMinimized = nil end
+			if bubble then
+				motion.clearBubble = nil
+				motion.restoringBubble = nil
+				bubble:Destroy()
+			end
 			if menu.Parent then restoreConstraints() end
 		end;
 	})

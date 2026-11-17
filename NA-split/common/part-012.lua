@@ -2045,9 +2045,18 @@ cmd.register({
 
 cmd.register({
 	name = "telekinesis",
-	description = "tool that controls unanchored parts (depending if you have ownership of that part)",
-	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Telekinesis.luau", true, "@Telekinesis.luau")
+	aliases = { "tk" },
+	description = "Move unanchored parts using on-screen controls or a backpack tool",
+	usage = "telekinesis [ui|tools]",
+	callback = function(mode)
+		const url = "https://ltseverydayyou.gitlab.io/uuuuuuu/Telekinesis.luau"
+		NAmanage.RunPicker({
+			Title = "Choose Telekinesis Mode",
+			Buttons = {
+				{ Text = "UI Only", Value = "ui", Callback = function() NAmanage.RunURL(url, true, "@Telekinesis.luau", "ui") end },
+				{ Text = "Backpack Tool", Value = "tools", Callback = function() NAmanage.RunURL(url, true, "@Telekinesis.luau") end },
+			}
+		}, mode)
 	end,
 })
 
@@ -5468,35 +5477,54 @@ NAmanage.SeedNpcCandidates = function()
 	end
 end
 
-NAStuff.NPC_ESP_Filter = tostring(NAStuff.NPC_ESP_Filter or "")
-
-NAmanage.ResolveNPCESPFilter = function(pool, speaker, raw)
+NAmanage.NPCESPTokens = function(raw)
 	raw = Lower(NAmanage.NPCArgTrim(raw))
-	const parsed = NAmanage.ParseNPCPlayerArg(raw)
-	if parsed ~= nil then
-		raw = parsed
+	return NAmanage.NPCArgSplit(NAmanage.ParseNPCPlayerArg(raw) or raw)
+end
+
+NAmanage.ResolveNPCESPFilter = function(pool, speaker, rules)
+	if #rules == 1 and rules[1].show then
+		return NAmanage.NPCArgFilter(pool, speaker, rules[1].token)
 	end
-	const tokens = NAmanage.NPCArgSplit(raw)
-	if #tokens == 0 then
-		return pool
-	end
-	const out = {}
-	const seen = {}
-	for _, token in tokens do
-		for _, npc in NAmanage.NPCArgFilter(pool, speaker, token) do
-			if not seen[npc] then
-				seen[npc] = true
-				Insert(out, npc)
+	const order, picked = {}, {}
+	for _, rule in rules do
+		for _, npc in NAmanage.NPCArgFilter(pool, speaker, rule.token) do
+			if not rule.show then
+				picked[npc] = nil
+			elseif not picked[npc] then
+				Insert(order, npc)
+				picked[npc] = #order
 			end
 		end
+	end
+	const out = {}
+	for i, npc in order do
+		if picked[npc] == i then Insert(out, npc) end
 	end
 	return out
 end
 
+NAmanage.EditNPCESPFilter = function(show, ...)
+	if not NPCESPenabled then return DoNotif("Enable NPC ESP or NPC Chams first.", 3) end
+	const tokens = NAmanage.NPCESPTokens(Concat({...}, " "))
+	if #tokens == 0 then return DoNotif("Enter an NPC name or filter.", 3) end
+	const rules = NAStuff.NPC_ESP_Rules
+	for _, token in tokens do
+		for i = #rules, 1, -1 do
+			if rules[i].token == token then table.remove(rules, i) end
+		end
+		Insert(rules, { token = token, show = show })
+	end
+	DoNotif((show and "Added " or "Removed ")..Concat(tokens, ", ")..(show and " to the NPC filter." or " from the NPC filter."), 3)
+end
+
 NAmanage.ESP_EnableNPCMode = function(useChams, ...)
-	const filter = Concat({...}, " "):match("^%s*(.-)%s*$") or ""
+	const tokens = NAmanage.NPCESPTokens(Concat({...}, " "))
+	if #tokens == 0 then tokens[1] = "all" end
+	const rules = {}
+	for _, token in tokens do Insert(rules, { token = token, show = true }) end
+	NAStuff.NPC_ESP_Rules = rules
 	const wasEnabled = NPCESPenabled == true
-	NAStuff.NPC_ESP_Filter = filter
 	NAStuff.NPC_ESP_Chams = useChams == true
 	NPCESPenabled = true
 	NAmanage.ESP_RecomputeEnabled()
@@ -5533,7 +5561,7 @@ NAmanage.ESP_EnableNPCMode = function(useChams, ...)
 				end
 			end
 
-			const selected = NAmanage.ResolveNPCESPFilter(pool, plr, NAStuff.NPC_ESP_Filter)
+			const selected = NAmanage.ResolveNPCESPFilter(pool, plr, NAStuff.NPC_ESP_Rules)
 			const found = {}
 			local cnt = 0
 			const maxCnt = NAStuff.NPC_ESP_MaxCount or 200
@@ -5599,6 +5627,22 @@ cmd.register({
 })
 
 cmd.register({
+	name = "npca",
+	description = "Add NPCs to the current NPC ESP or Chams filter",
+	usage = "npca <npc name|filter>",
+	requiresArguments = true,
+	callback = function(...) NAmanage.EditNPCESPFilter(true, ...) end,
+})
+
+cmd.register({
+	name = "npcr",
+	description = "Remove NPCs from the current NPC ESP or Chams filter",
+	usage = "npcr <npc name|filter>",
+	requiresArguments = true,
+	callback = function(...) NAmanage.EditNPCESPFilter(false, ...) end,
+})
+
+cmd.register({
 	name = "unnpcesp",
 	aliases = { "unespnpc", "unnpcchams", "unchamsnpc" },
 	description = "Disable NPC ESP or NPC Chams without changing player ESP",
@@ -5614,7 +5658,7 @@ cmd.register({
 		NAStuff.npcESPList = {}
 		_na_env.npcESPList = NAStuff.npcESPList
 		NAStuff.npcCandidates = {}
-		NAStuff.NPC_ESP_Filter = ""
+		NAStuff.NPC_ESP_Rules = nil
 		if not (ESPPlayersEnabled or chamsEnabled or NPCESPenabled) then
 			NAmanage.ESP_StopGlobal()
 		end

@@ -2209,6 +2209,7 @@ do
 		rec.closePending = false
 		rec.shown = nil
 		rec.pos = nil
+		rec.restoringBubble = nil
 		windows[menu] = rec
 		NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
 		NAlib.connect(key, menu.Destroying:Connect(function()
@@ -2267,6 +2268,8 @@ do
 		end
 		NAlib.connect(key, menu:GetPropertyChangedSignal("Visible"):Connect(function()
 			const shown = menu.Visible
+			const restore = shown and rec.restoringBubble
+			if shown then rec.restoringBubble = nil end
 			if rec.shown == shown then return end
 			rec.shown = shown
 			rec.epoch += 1
@@ -2290,7 +2293,7 @@ do
 			end
 			rec.opening = false
 			rec.pos = nil
-			NAmanage.centerFrame(menu)
+			if not restore then NAmanage.centerFrame(menu) end
 			if NAgui.UIMotion.isReduced() then return end
 			rec.opening = true
 			openWindow(menu, rec, menu.Position, true)
@@ -2371,8 +2374,10 @@ do
 	end
 
 	NAgui.closeWindow = function(menu)
-		if not (menu and menu.Parent and menu.Visible) then return end
+		if not (menu and menu.Parent) then return end
 		const rec = windows[menu]
+		if rec and rec.clearBubble then rec.clearBubble() end
+		if not menu.Visible then return end
 		if not rec or NAgui.UIMotion.isReduced() then menu.Visible = false return end
 		if rec.closing or rec.closePending then return end
 		const slots = active[menu]
@@ -2419,6 +2424,10 @@ do
 	NAgui.setWindowVisible = function(menu, visible)
 		if not (menu and menu.Parent) then return false end
 		if visible then
+			const rec = windows[menu]
+			if rec and rec.clearBubble and rec.setMinimized and NAmanage.GetAttr(menu, "NAMenuMinimized") == true then
+				return rec.setMinimized(false)
+			end
 			NAgui.cancelWindowClose(menu)
 			NAmanage.centerFrame(menu)
 			if not menu.Visible then menu.Visible = true end

@@ -1030,11 +1030,18 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 			E.run("SearchDelay", function() task.wait(0.45) if not E.dead then E.fetch(false) end end)
 		end)
 		E.on("UI", frame:GetPropertyChangedSignal("AbsoluteSize"), E.layout)
+		const function stopPlayback()
+			E.cancel("Play")
+			E.stop()
+		end
+		E.on("UI", frame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")), function()
+			if not frame.Visible and not NAmanage.GetAttr(frame, "NAMenuMinimized") then stopPlayback() end
+		end)
 		E.on("UI", frame:GetPropertyChangedSignal("Visible"), function()
 			if not frame.Visible then
 				E.scroll[E.page] = E.list.CanvasPosition
-				E.cancel("SearchDelay") E.cancel("Play")
-				E.stop()
+				E.cancel("SearchDelay")
+				if not NAmanage.GetAttr(frame, "NAMenuMinimized") then stopPlayback() end
 				if E.peek then E.peek.hide() end
 				if E.jobs.Draw then E.draw += 1 E.cancel("Draw") E.dirty = true end
 			else
@@ -1065,7 +1072,7 @@ NAmanage.BindAvatarPickerUI = function(E, spec)
 			E.activated = true
 			if spec.bind then spec.bind() end
 			if not E.fitted then E.fit() end
-			if NAmanage.centerFrame then NAmanage.centerFrame(E.frame) end
+			if NAmanage.centerFrame and not NAmanage.GetAttr(E.frame, "NAMenuMinimized") then NAmanage.centerFrame(E.frame) end
 			E.style()
 		end
 		NAgui.setWindowVisible(E.frame, show)
