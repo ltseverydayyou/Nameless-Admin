@@ -2003,7 +2003,7 @@ do
 		"BoostFPS", "Object", "IsModel", "ShowStatus", "ReadMe", "Decompile", "SaveBytecode", "DecompileTimeout",
 		"BytecodeTimeout", "DecompileIgnore", "SourceCache", "DecompileJobless", "scriptcache", "RecoverScriptsFromAssets",
 		"IsolatePlayers", "IsolateLocalPlayer", "IsolateLocalPlayerCharacter", "IsolateStarterPlayer", "SavePlayerCharacters",
-		"NilInstances", "ExtraInstances", "IgnoreList", "IgnoreSpecialProperties", "AlternativeWritefile", "Anonymous",
+		"NilInstances", "ExtraInstances", "IgnoreList", "MaxDepth", "IgnoreSpecialProperties", "AlternativeWritefile", "Anonymous",
 		"RiskyServicesDisabled", "AvoidFileOverwrite", "AntiIdle", "CopyToClipboard", "Callback", "IgnoreProperties",
 		"IgnoreNotArchivable", "SaveNotCreatable", "NotCreatableFixes", "NilInstancesFixes", "IgnoreDefaultProperties",
 		"IgnorePropertiesOfNotScriptsOnScriptsMode", "IgnoreDefaultPlayerScripts", "SaveCacheInterval", "SharedBinaryStrings",
@@ -2113,7 +2113,7 @@ end
 
 NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_synsaveinstance_v4"
+	const cacheKey = "__na_synsaveinstance_v5"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -2124,7 +2124,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		error("SynSaveInstance loader unavailable")
 	end
 
-	const repoUrl = "https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/"
+	const repoUrl = "https://ltseverydayyou.gitlab.io/UniversalSynSaveInstance/"
 	const scriptName = "saveinstance"
 	const url = repoUrl..scriptName..".luau"
 	const chunkName = "@UniversalSynSaveInstance/"..scriptName..".luau"
@@ -2349,7 +2349,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		saving = false
 		restoreClientState(state)
 		if not ok then error(result, 0) end
-		if result ~= true then error("Saving stopped before completion. Check F9 for the save error.", 0) end
+		if result ~= true and (type(result) ~= "string" or result == "") then error("Saving stopped before completion. Check F9 for the save error.", 0) end
 		return true
 	end
 
@@ -2374,7 +2374,7 @@ NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v4")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v5")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
