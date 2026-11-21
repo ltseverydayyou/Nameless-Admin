@@ -2114,7 +2114,7 @@ end
 
 NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_synsaveinstance_v6"
+	const cacheKey = "__na_synsaveinstance_v7"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -2127,7 +2127,7 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 
 	const repoUrl = "https://ltseverydayyou.gitlab.io/UniversalSynSaveInstance/"
 	const scriptName = "saveinstance"
-	const url = repoUrl..scriptName..".luau"
+	const url = repoUrl..scriptName..".luau?rev=service-roots"
 	const chunkName = "@UniversalSynSaveInstance/"..scriptName..".luau"
 	local loadErr
 	const function compile(text)
@@ -2374,7 +2374,7 @@ NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v6")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v7")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
