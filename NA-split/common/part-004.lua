@@ -4796,9 +4796,9 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		saveInstanceBinary = {
-			default = true;
+			default = false;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
 		saveInstanceSharedBinaryStrings = {

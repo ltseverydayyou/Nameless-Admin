@@ -3101,7 +3101,7 @@ NAStuff.SaveInstanceConfig = {
 	alternativeWritefile = NAmanage.NASettingsGet("saveInstanceAlternativeWritefile") ~= false;
 	ignoreDefaultPlayerScripts = NAmanage.NASettingsGet("saveInstanceIgnoreDefaultPlayerScripts") == true;
 	treatUnionsAsParts = NAmanage.NASettingsGet("saveInstanceTreatUnionsAsParts") == true;
-	binary = NAmanage.NASettingsGet("saveInstanceBinary") ~= false;
+	binary = NAmanage.NASettingsGet("saveInstanceBinary") == true;
 	compressionMode = tostring(NAmanage.NASettingsGet("saveInstanceCompressionMode") or "zstd");
 	compressionLevel = math.clamp(tonumber(NAmanage.NASettingsGet("saveInstanceCompressionLevel")) or 9, -7, 22);
 	sharedBinaryStrings = NAmanage.NASettingsGet("saveInstanceSharedBinaryStrings") == true;

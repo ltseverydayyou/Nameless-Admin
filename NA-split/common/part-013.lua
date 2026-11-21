@@ -2003,7 +2003,7 @@ do
 		"BoostFPS", "Object", "IsModel", "ShowStatus", "ReadMe", "Decompile", "SaveBytecode", "DecompileTimeout",
 		"BytecodeTimeout", "DecompileIgnore", "SourceCache", "DecompileJobless", "scriptcache", "RecoverScriptsFromAssets",
 		"IsolatePlayers", "IsolateLocalPlayer", "IsolateLocalPlayerCharacter", "IsolateStarterPlayer", "SavePlayerCharacters",
-		"NilInstances", "ExtraInstances", "IgnoreList", "MaxDepth", "IgnoreSpecialProperties", "AlternativeWritefile", "Anonymous",
+		"NilInstances", "ExtraInstances", "IgnoreList", "MaxDepth", "IgnoreSpecialProperties", "SpecialProperties", "AlternativeWritefile", "ResumeWrite", "Anonymous",
 		"RiskyServicesDisabled", "AvoidFileOverwrite", "AntiIdle", "CopyToClipboard", "Callback", "IgnoreProperties",
 		"IgnoreNotArchivable", "SaveNotCreatable", "NotCreatableFixes", "NilInstancesFixes", "IgnoreDefaultProperties",
 		"IgnorePropertiesOfNotScriptsOnScriptsMode", "IgnoreDefaultPlayerScripts", "SaveCacheInterval", "SharedBinaryStrings",
@@ -2075,7 +2075,7 @@ do
 			"NilInstances", "IgnoreSpecialProperties", "AlternativeWritefile", "AvoidFileOverwrite", "AntiIdle",
 			"CopyToClipboard", "IgnoreNotArchivable", "SaveNotCreatable", "IgnoreDefaultProperties",
 			"IgnorePropertiesOfNotScriptsOnScriptsMode", "IgnoreDefaultPlayerScripts", "SharedBinaryStrings",
-			"TreatUnionsAsParts", "ShutdownWhenDone"
+			"TreatUnionsAsParts", "ShutdownWhenDone", "ResumeWrite"
 		} do if opts[key] ~= nil then opts[key] = asBool(opts[key], key) end end
 		for _, key in { "DecompileTimeout", "BytecodeTimeout", "CompressionLevel", "SaveCacheInterval" } do
 			if opts[key] ~= nil then
@@ -2106,6 +2106,7 @@ do
 		if opts.Object ~= nil and opts.Object ~= false and typeof(opts.Object) ~= "Instance" then error("Object must be an Instance or false", 0) end
 		if opts.Callback ~= nil and opts.Callback ~= false and type(opts.Callback) ~= "function" then error("Callback must be a function or false", 0) end
 		if opts.SourceCache ~= nil and opts.SourceCache ~= false and type(opts.SourceCache) ~= "table" then error("SourceCache must be a table or false", 0) end
+		if opts.SpecialProperties ~= nil and opts.SpecialProperties ~= false and type(opts.SpecialProperties) ~= "table" then error("SpecialProperties must be a table or false", 0) end
 		if opts.DecompileJobless then opts.scriptcache = true end
 		return opts
 	end
@@ -2113,7 +2114,7 @@ end
 
 NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 	const cacheHost = _na_env or _G
-	const cacheKey = "__na_synsaveinstance_v5"
+	const cacheKey = "__na_synsaveinstance_v6"
 	const cached = type(cacheHost) == "table" and rawget(cacheHost, cacheKey)
 	if type(cached) == "function" then
 		return cached
@@ -2342,7 +2343,6 @@ NAmanage.LoadSynSaveInstance = NAmanage.LoadSynSaveInstance or function()
 		NAmanage.FixSaveOptions(opts)
 		if opts.SafeMode == nil then opts.SafeMode = false end
 		if opts.KillAllScripts == nil then opts.KillAllScripts = false end
-		NAmanage.AvoidSaveOverwrite(opts)
 		saving = true
 		const state = captureClientState()
 		const ok, result = pcall(synSaveInstance, opts)
@@ -2374,7 +2374,7 @@ NAmanage.StartSynSaveInstance = NAmanage.StartSynSaveInstance or function()
 	end
 
 	const cacheHost = _na_env or _G
-	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v5")
+	const cached = type(cacheHost) == "table" and rawget(cacheHost, "__na_synsaveinstance_v6")
 	if type(cached) == "function" then
 		state.value = cached
 		state.error = nil
@@ -2532,31 +2532,6 @@ NAmanage.DecodeSaveInstanceExtraOptions = NAmanage.DecodeSaveInstanceExtraOption
 end
 
 
-	NAmanage.AvoidSaveOverwrite = function(options)
-		if options.CopyToClipboard or options.Callback or options.AvoidFileOverwrite ~= true or type(options.FilePath) ~= "string" or type(isfile) ~= "function" then
-			return
-		end
-		local path = options.FilePath
-		if path == "" then return end
-		local ext = path:match("(%.[^./\\]+)$")
-		local model = options.IsModel == true or (typeof(options.Object) == "Instance" and options.Object ~= game and options.IsModel ~= false)
-		if not ext then
-			ext = options.Binary == false and (model and ".rbxmx" or ".rbxlx") or (model and ".rbxm" or ".rbxl")
-		end
-		local name = path:sub(-#ext) == ext and path:sub(1, #path - #ext) or path
-		local ok, exists = pcall(isfile, name..ext)
-		if not ok or not exists then return end
-		for i = 2, 9999 do
-			local candidate = name.."_"..i..ext
-			local checked, occupied = pcall(isfile, candidate)
-			if not checked then return end
-			if not occupied then
-				options.FilePath = candidate
-				return
-			end
-		end
-		error("No unused filename was found for "..path, 0)
-	end
 
 NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or function(extra)
 	const cfg = NAStuff.SaveInstanceConfig or {}
@@ -2596,7 +2571,7 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 		AlternativeWritefile = cfg.alternativeWritefile ~= false;
 		IgnoreDefaultPlayerScripts = cfg.ignoreDefaultPlayerScripts == true;
 		TreatUnionsAsParts = cfg.treatUnionsAsParts == true;
-		Binary = cfg.binary ~= false;
+		Binary = cfg.binary == true;
 		CompressionMode = cfg.compressionMode;
 		CompressionLevel = math.clamp(math.floor((tonumber(cfg.compressionLevel) or 9) + 0.5), -7, 22);
 		SharedBinaryStrings = cfg.sharedBinaryStrings == true;
@@ -2618,7 +2593,6 @@ NAmanage.BuildSaveInstanceOptions = NAmanage.BuildSaveInstanceOptions or functio
 	NAmanage.MergeSaveOptions(options, NAmanage.DecodeSaveInstanceExtraOptions(cfg.extraOptionsJson))
 	NAmanage.MergeSaveOptions(options, extra)
 	NAmanage.FixSaveOptions(options)
-	NAmanage.AvoidSaveOverwrite(options)
 	return options
 end
 
@@ -2980,7 +2954,7 @@ NAmanage.BuildSaveInstanceTab = NAmanage.BuildSaveInstanceTab or function()
 	flag("Treat Unions As Parts", "treatUnionsAsParts", "saveInstanceTreatUnionsAsParts", false)
 
 	NAgui.addSection("Output")
-	flag("Binary Output", "binary", "saveInstanceBinary", true)
+	flag("Binary Output", "binary", "saveInstanceBinary", false)
 	NAgui.addDropdown("Compression", {"zstd", "lz4", "none"}, tostring(cfg.compressionMode or "zstd"), function(selected)
 		local value = choose(selected, "zstd"):lower()
 		if value ~= "lz4" and value ~= "none" then value = "zstd" end
