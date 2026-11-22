@@ -100,9 +100,9 @@ Open these from the topbar, Settings > General > Window Tools, or the command ba
 | Action Recorder | `actionrecorder` | Record actions or inputs, edit steps, save per-place recordings, and replay with pause, repeats, and a floating stop button. |
 | Interaction Browser | `interactionbrowser` | Find loaded prompts, click detectors, touch parts, and game buttons. Activate, highlight, repeat, copy paths, or add them to a recording. |
 | Game Profiles | `gameprofiles` | Save settings, command keybinds, mobile buttons, installed plugin states, and optional startup commands. Assign profiles to a game, place, or all games. |
-| Asset Browser | `assetbrowser` | Search loaded sounds, animations, images, and meshes. Preview assets, filter currently playing assets, save favorites, and export results. |
+| Asset Browser | `assetbrowser` | Browse and preview loaded sounds, animations, images, meshes, and videos. Look up Roblox asset IDs or URLs, save favorites, and export results. |
 
-`recordactions` starts capture, `playrecord <name|id> [repeats]` plays a saved recording, and `stopactions` stops capture, playback, and interaction repeats. Use quotes around names containing spaces. `applyprofile <name|id>` applies a saved profile.
+`recordactions` starts capture, `playrecord <name|id> [repeats]` plays a saved recording, and `stopactions` stops capture, playback, and interaction repeats. Use quotes around names containing spaces. `applyprofile <name|id>` applies a saved profile. `morse <text>` sends Morse code through Roblox chat.
 
 Recordings and profiles support JSON import/export. Recordings can also be exported as .na plugins. Profile automatic use and startup commands are opt-in. Preview changes before applying a profile; settings without a mounted control use their saved values on the next load. Credentials and webhook values are excluded from profiles.
 

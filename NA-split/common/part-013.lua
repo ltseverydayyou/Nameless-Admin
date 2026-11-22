@@ -3095,7 +3095,7 @@ cmd.register({
 				if plr and plr.Parent and not Admin[plr.UserId] then
 					Admin[plr.UserId]={plr=plr}
 					if tellUser then
-						NAlib.LocalPlayerChat("["..adminName.."] You've got admin. Prefix: ';'. Your commands will control my client.",plr.Name)
+						NAlib.LocalPlayerChat(("[%s] You've got admin. Use prefix %q. Your commands will control my client."):format(adminName, opt.prefix),plr.Name)
 						Wait(0.2)
 					end
 					DoNotif(nameChecker(plr).." has now been whitelisted to use commands"..(tellUser and " and was notified" or " silently"),15)
@@ -3106,7 +3106,7 @@ cmd.register({
 		if type(show)=="function" then
 			show({
 				Title="Admin Access",
-				Description="Whitelist "..Concat(names, ", ").."?\n\nChoose whether they should be privately told that their ';' commands will control your client.",
+				Description=("Whitelist %s?\n\nTheir commands will use your current prefix %q. Choose whether to tell them privately."):format(Concat(names, ", "), opt.prefix),
 				Buttons={
 					{Text="Tell User",Callback=function() grantAdmin(true) end},
 					{Text="Silent",Callback=function() grantAdmin(false) end},

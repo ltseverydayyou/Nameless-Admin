@@ -1135,13 +1135,13 @@ else
 				end
 			end
 
-			const okSend = pcall(function()
-				sendto:SendAsync(message or "")
-			end)
-			if not okSend and sendto ~= general then
-				pcall(function()
-					general:SendAsync(message or "")
-				end)
+			const ok, result = pcall(sendto.SendAsync, sendto, message)
+			if ok then
+				return result
+			end
+			if sendto ~= general then
+				const sent, fallback = pcall(general.SendAsync, general, message)
+				if sent then return fallback end
 			end
 
 		end
@@ -1220,25 +1220,17 @@ NAlib.parseText = function(text, watch, rPlr)
 	text = stripRichText(text)
 	if text == "" then return nil end
 
-	local prefix
-	if rPlr then
-		if isRelAdmin(rPlr) and isRelAdmin(Services.Players.LocalPlayer) then
-			return nil
-		elseif not isRelAdmin(rPlr) then
-			prefix = ";"
-		else
-			prefix = watch
-		end
-		watch = prefix
-	else
-		prefix = watch
+	local prefix = watch
+	if rPlr and isRelAdmin(rPlr) then
+		if isRelAdmin(Services.Players.LocalPlayer) then return nil end
+		if not Admin[rPlr.UserId] then prefix = ";" end
 	end
-
-	text = FIIIX(text)
-	if text == "" then return nil end
+	if type(prefix) ~= "string" or prefix == "" then return nil end
+	if not rPlr and (prefix == "." or prefix == "-") and text:match("^[. /%-]+$") then return nil end
 
 	if text:sub(1, #prefix) ~= prefix then
-		return nil
+		text = FIIIX(text)
+		if text:sub(1, #prefix) ~= prefix then return nil end
 	end
 
 	text = text:sub(#prefix + 1)
@@ -1282,9 +1274,7 @@ end
 
 NAlib.parseCommand = function(text, rPlr)
 	wrap(function()
-		const prefix = rPlr and (isRelAdmin(rPlr) and not isRelAdmin(Services.Players.LocalPlayer) and ";" or nil) or opt.prefix
-		if not prefix then return end
-		const commands = NAlib.parseText(text, prefix, rPlr)
+		const commands = NAlib.parseText(text, opt.prefix, rPlr)
 		if not commands then return end
 		for _, parsed in commands do
 			const args = {}

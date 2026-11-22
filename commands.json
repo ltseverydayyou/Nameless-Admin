@@ -4781,6 +4781,16 @@
       "desc": "Chats for you, useful if you're muted"
     },
     {
+      "name": "morse",
+      "aliases": [
+        "morse",
+        "morsecode"
+      ],
+      "usage": "morse <text>",
+      "args": "<text>",
+      "desc": "Encode text as Morse code and send it in Roblox chat"
+    },
+    {
       "name": "uwuify",
       "aliases": [
         "uwuify",
@@ -9824,7 +9834,7 @@
       ],
       "usage": "assetbrowser",
       "args": "",
-      "desc": "Browse, preview, and favorite loaded assets"
+      "desc": "Browse loaded assets, look up Roblox asset IDs, and preview media including videos"
     },
     {
       "name": "recordactions",

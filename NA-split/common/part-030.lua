@@ -11,11 +11,11 @@ NAmanage.InitWindowTools = function()
 	local VIM
 	pcall(function() VIM = service("VirtualInputManager") end)
 	const T = {
-		bags = {}, wins = {}, dead = false, runId = 0, scanId = {}, held = {}, wants = {},
+		bags = {}, wins = {}, dead = false, runId = 0, scanId = {}, held = {}, wants = {}, holds = {},
 		data = { version = 1, records = {}, profiles = {}, favorites = {}, auto = {} },
 		rec = { steps = {}, name = "", mode = "actions", tab = "steps", all = false },
 		inter = { items = {}, kind = "All", near = true, jobs = {}, signal = "Activated" },
-		assets = { items = {}, kind = "All", mode = "All loaded", angle = 0 },
+		assets = { items = {}, lookups = {}, kind = "All", mode = "All loaded", angle = 0 },
 		prof = { scope = "game", all = false, picks = { Controls = true, Keys = true, Buttons = true, Plugins = false, Startup = false } },
 		regs = { "input", "keybind", "slider", "dropdown", "colorPicker", "toggle" },
 		path = (NAfiles.NAFILEPATH or "Nameless-Admin").."/WindowTools.json",
@@ -124,8 +124,11 @@ NAmanage.InitWindowTools = function()
 					if type(id) == "string" then T.data.profiles[id] = T.profile(value) end
 				end
 				for key, value in type(data.favorites) == "table" and data.favorites or {} do
-					if type(key) == "string" and type(value) == "table" and type(value.id) == "string" and table.find({ "Sounds", "Animations", "Meshes", "Images" }, value.kind) then
-						T.data.favorites[key] = { id = value.id, kind = value.kind, name = tostring(value.name or value.id) }
+					if type(key) == "string" and type(value) == "table" and type(value.id) == "string" and table.find({ "Sounds", "Animations", "Meshes", "Images", "Videos" }, value.kind) then
+						const id = T.assetId(value.id)
+						if id then
+							T.data.favorites[T.assetKey(value.kind, id)] = { id = id, kind = value.kind, name = tostring(value.name or value.id), decal = value.decal == true or nil }
+						end
 					end
 				end
 				for key, id in type(data.auto) == "table" and data.auto or {} do
@@ -459,7 +462,10 @@ NAmanage.InitWindowTools = function()
 				w.watchId = (w.watchId or 0) + 1
 				T.clean(name.."Watch")
 				if name == "InteractionBrowser" then T.stopInter() T.highlight(nil) end
-				if name == "AssetBrowser" then T.stopPreview() end
+				if name == "AssetBrowser" then
+					w.lookup = nil
+					T.stopPreview()
+				end
 				if name == "InteractionBrowser" or name == "AssetBrowser" then
 					T.clean(name.."Rows")
 					for _, row in w.list:GetChildren() do if row:IsA("GuiObject") then row:Destroy() end end
@@ -469,7 +475,10 @@ NAmanage.InitWindowTools = function()
 				end
 			end
 		end)
-		T.on(name, body:GetPropertyChangedSignal("Visible"), function() T.refreshScroll(w) end)
+		T.on(name, body:GetPropertyChangedSignal("Visible"), function()
+			T.refreshScroll(w)
+			if name == "AssetBrowser" and not body.Visible then T.stopPreview() end
+		end)
 		T.on(name, body.Transfer:GetPropertyChangedSignal("Visible"), function() T.refreshScroll(w) T.measureTransfer(w) end)
 		T.on(name, body.Transfer.Content:GetPropertyChangedSignal("AbsoluteSize"), function() T.measureTransfer(w) end)
 		for _, prop in { "Text", "TextSize", "FontFace" } do T.on(name, body.Transfer.Content.Text:GetPropertyChangedSignal(prop), function() T.measureTransfer(w) end) end
@@ -653,6 +662,11 @@ NAmanage.InitWindowTools = function()
 		while T.paused and not T.dead and T.runId == ticket do task.wait(0.04) end
 		return not T.dead and T.runId == ticket
 	end
+	T.endHold = function(obj, token)
+		if T.holds[obj] ~= token then return false, "Prompt hold ended early." end
+		T.holds[obj] = nil
+		return pcall(obj.InputHoldEnd, obj)
+	end
 	T.action = function(obj, kind, signal)
 		if not obj or not obj.Parent then return false, "The object is no longer loaded. Refresh the list." end
 		if T.own(obj) then return false, "NA controls are excluded." end
@@ -681,13 +695,17 @@ NAmanage.InitWindowTools = function()
 				if ok then return true end
 		return false, tostring(err)
 			end
-			const ok, err = pcall(function()
-				obj:InputHoldBegin()
-				task.wait(math.min(obj.HoldDuration + 0.05, 30))
-				obj:InputHoldEnd()
-			end)
-			if ok then return true end
-		return false, tostring(err)
+			if T.holds[obj] then return false, "This prompt is already being held." end
+			const token = {}
+			T.holds[obj] = token
+			const ok, err = pcall(obj.InputHoldBegin, obj)
+			if not ok then
+				T.holds[obj] = nil
+				return false, tostring(err)
+			end
+			task.wait(math.min(obj.HoldDuration + 0.05, 30))
+			const ended, why = T.endHold(obj, token)
+			return ended, not ended and tostring(why) or nil
 		elseif kind == "click" then
 			if not obj:IsA("ClickDetector") then return false, "This object is not a click detector." end
 			if T.distance(obj) > obj.MaxActivationDistance + 1 then return false, "Move within the click detector's activation range." end
@@ -1479,7 +1497,11 @@ NAmanage.InitWindowTools = function()
 				if not w.frame.Visible or w.watchId ~= ticket or T.dead then break end
 				if w.changed or w.name == "InteractionBrowser" or w.name == "AssetBrowser" and T.assets.mode == "Playing" then
 					w.changed = false
-					w.render()
+					if w.name == "AssetBrowser" and T.assets.mode == "Lookups" then
+						T.assetInfo()
+					else
+						w.render()
+					end
 				end
 			end
 		end)
@@ -1577,14 +1599,35 @@ NAmanage.InitWindowTools = function()
 			T.status(w.name, "Added to the Action Recorder.")
 		end)
 	end
+	T.assetNum = function(raw)
+		local id = raw:match("^(%d+)$") or raw:match("^rbxassetid://(%d+)$")
+		if not id then
+			const host, path = raw:match("^https?://([%w.]+)(/[^%s]*)$")
+			if host == "roblox.com" or host and host:match("%.roblox%.com$") then
+				const route = path:match("^[^?#]+") or ""
+				id = route:match("^/library/(%d+)/") or route:match("^/library/(%d+)$")
+					or route:match("^/catalog/(%d+)/") or route:match("^/catalog/(%d+)$")
+					or route:match("^/store/asset/(%d+)/") or route:match("^/store/asset/(%d+)$")
+				if not id and (route == "/asset/" or route == "/asset" or route == "/v1/asset/" or route == "/v1/asset") then
+					id = path:match("[?&]id=(%d+)[&#]") or path:match("[?&]id=(%d+)$")
+				end
+			end
+		end
+		if id then
+			id = id:gsub("^0+", "")
+			if #id > 0 and #id <= 16 and tonumber(id) <= 9007199254740991 then return id end
+		end
+	end
 	T.assetId = function(value)
-		value = tostring(value or "")
-		if value == "" or value == "rbxassetid://0" then return nil end
-		if value:match("^%d+$") then return "rbxassetid://"..value end
-		return value
+		const raw = T.trim(value)
+		if raw == "" or raw:match("^0+$") or raw:match("^rbxassetid://0+$") then return nil end
+		const id = T.assetNum(raw)
+		return id and "rbxassetid://"..id or raw
 	end
 	T.stopPreview = function()
 		T.previewId = (T.previewId or 0) + 1
+		T.clean("AssetVideo")
+		if T.video then T.video:Destroy() T.video = nil end
 		if T.track then pcall(T.track.Stop, T.track, 0) pcall(T.track.Destroy, T.track) T.track = nil end
 		if T.sound then T.sound:Destroy() T.sound = nil end
 		const w = T.wins.AssetBrowser
@@ -1617,11 +1660,20 @@ NAmanage.InitWindowTools = function()
 		if #item.refs < 32 then table.insert(item.refs, { obj = obj, prop = property, path = T.pathOf(obj), playing = playing }) end
 		return added
 	end
+	T.assetUses = function(item)
+		return T.assets.index and T.assets.index[item.key] or item
+	end
 	T.isPlaying = function(item)
-		for _, ref in item.refs or {} do
-			if ref.obj and ref.obj.Parent and (ref.obj:IsA("Sound") or ref.obj:IsA("AudioPlayer")) then
-				const ok, yes = pcall(function() return ref.obj.IsPlaying end)
-				if ok and yes then return true end
+		for _, ref in T.assetUses(item).refs or {} do
+			const obj = ref.obj
+			if obj and obj.Parent then
+				local ok, playing
+				if obj:IsA("Sound") or obj:IsA("AudioPlayer") then
+					ok, playing = pcall(function() return obj.IsPlaying and T.assetId(obj[ref.prop]) == item.id end)
+				elseif item.kind == "Videos" and obj:IsA("VideoFrame") then
+					ok, playing = pcall(function() return obj.Playing and T.assetId(obj.Video) == item.id end)
+				end
+				if ok and playing then return true end
 			end
 			if ref.playing then
 				const ok, yes = pcall(function() return ref.playing.IsPlaying end)
@@ -1632,7 +1684,7 @@ NAmanage.InitWindowTools = function()
 	end
 	T.assetRefs = function(item)
 		const paths = {}
-		for _, ref in item.refs or {} do
+		for _, ref in T.assetUses(item).refs or {} do
 			if ref.path then table.insert(paths, T.pathText(ref.path).."  ["..tostring(ref.prop).."]") end
 		end
 		return table.concat(paths, "\n")
@@ -1644,13 +1696,13 @@ NAmanage.InitWindowTools = function()
 		w.detail.Title.Text = item.name or item.id
 		w.detail.ID.Text = item.id
 		w.detail.Paths.Text = T.assetRefs(item)
-		w.detail.Info.Text = item.kind.."\n"..tostring(item.total or 0).." loaded uses"..(T.isPlaying(item) and "  |  Playing" or "")
+		w.detail.Info.Text = item.kind.."\n"..tostring(T.assetUses(item).total or 0).." loaded uses"..(T.isPlaying(item) and "  |  Playing" or "")
 		w.detail.Favorite.Text = T.data.favorites[item.key] and "Remove from favorites" or "Add to favorites"
 	end
 	T.assetRender = function()
 		const w = T.wins.AssetBrowser
 		if not w then return end
-		const items = {}
+		local items = {}
 		const seen = {}
 		const live = {}
 		for _, item in T.assets.items do
@@ -1665,9 +1717,11 @@ NAmanage.InitWindowTools = function()
 			elseif T.assets.index then T.assets.index[item.key] = nil end
 		end
 		T.assets.items = live
-		if T.assets.mode == "Favorites" then
+		if T.assets.mode == "Lookups" then
+			items = T.assets.lookups
+		elseif T.assets.mode == "Favorites" then
 			for key, saved in T.data.favorites do
-				if not seen[key] and type(saved) == "table" then table.insert(items, { key = key, kind = saved.kind, id = saved.id, name = saved.name, total = 0, refs = {} }) end
+				if not seen[key] then table.insert(items, { key = key, kind = saved.kind, id = saved.id, name = saved.name, decal = saved.decal }) end
 			end
 		end
 		const rows = {}
@@ -1676,7 +1730,7 @@ NAmanage.InitWindowTools = function()
 				table.insert(rows, { key = item.key, title = (T.data.favorites[item.key] and "* " or "")..(item.name or item.id), meta = item.kind.."  |  "..item.id, item = item })
 			end
 		end
-		table.sort(rows, function(a, b) return a.title < b.title end)
+		if T.assets.mode ~= "Lookups" then table.sort(rows, function(a, b) return a.title < b.title end) end
 		T.rows(w, rows, function(row) T.stopPreview() T.assets.sel = row.item T.assetInfo() end)
 		T.assetInfo()
 	end
@@ -1708,6 +1762,7 @@ NAmanage.InitWindowTools = function()
 			if obj:IsA("Sound") then add("Sounds", "SoundId")
 			elseif obj:IsA("AudioPlayer") then add("Sounds", "Asset")
 			elseif obj:IsA("Animation") then add("Animations", "AnimationId")
+			elseif obj:IsA("VideoFrame") then add("Videos", "Video")
 			elseif obj:IsA("ImageLabel") or obj:IsA("ImageButton") then add("Images", "Image")
 			elseif obj:IsA("Decal") or obj:IsA("Texture") then add("Images", "Texture")
 			elseif obj:IsA("MeshPart") then add("Meshes", "MeshId") add("Images", "TextureID")
@@ -1733,13 +1788,69 @@ NAmanage.InitWindowTools = function()
 			return added
 		end
 		const roots = T.roots(true)
-		T.status(w.name, "Looking for loaded assets...")
+		if T.assets.mode == "Lookups" then
+			w.render()
+		else
+			T.status(w.name, "Looking for loaded assets...")
+		end
 		T.watch(w, roots, visit)
 		T.scan(w.name, roots, visit, function(capped)
-			w.page = 1
-			w.render()
-			if capped then T.status(w.name, "Scan limit reached. Results cover the first 30000 loaded objects.") end
+			if T.assets.mode == "Lookups" then
+				T.assetInfo()
+			else
+				w.page = 1
+				w.render()
+				if capped then T.status(w.name, "Scan limit reached. Results cover the first 30000 loaded objects.") end
+			end
 		end)
+	end
+	T.lookupAsset = function(w, value)
+		const num = T.assetNum(T.trim(value))
+		if not num then T.status(w.name, "Enter a Roblox asset ID or asset URL.") return end
+		if w.lookup then return end
+		const id = "rbxassetid://"..num
+		const list = T.assets.lookups
+		local item
+		for i, entry in list do
+			if entry.id == id then
+				item = table.remove(list, i)
+				break
+			end
+		end
+		if not item then
+			const token = {}
+			w.lookup = token
+			T.status(w.name, "Looking up asset "..num.."...")
+			local ok, info = pcall(__lt.cm, "MarketplaceService", "GetProductInfoAsync", tonumber(num), Enum.InfoType.Asset)
+			if not ok and w.lookup == token and not T.dead and w.frame.Visible then
+				ok, info = pcall(__lt.cm, "MarketplaceService", "GetProductInfo", tonumber(num), Enum.InfoType.Asset)
+			end
+			if w.lookup ~= token then return end
+			w.lookup = nil
+			if T.dead or not w.frame.Visible then return end
+			if not ok or type(info) ~= "table" then T.status(w.name, "Asset "..num.." is unavailable.") return end
+			const asset = Enum.AssetType
+			const kinds = {
+				[asset.Image.Value] = "Images",
+				[asset.Decal.Value] = "Images",
+				[asset.Audio.Value] = "Sounds",
+				[asset.Animation.Value] = "Animations",
+				[asset.Mesh.Value] = "Meshes",
+				[asset.Video.Value] = "Videos",
+			}
+			const kind = kinds[info.AssetTypeId]
+			if not kind then T.status(w.name, "This asset type has no preview.") return end
+			item = { key = T.assetKey(kind, id), kind = kind, id = id, name = info.Name or id, decal = info.AssetTypeId == asset.Decal.Value or nil }
+		end
+		table.insert(list, 1, item)
+		if #list > 100 then table.remove(list) end
+		T.stopPreview()
+		T.assets.sel, T.assets.kind, T.assets.mode = item, "All", "Lookups"
+		w.page, w.sel = 1, item.key
+		w.bar.Filter.Text, w.bar.Mode.Text = "All", "Lookups"
+		w.bar.Search.Text = ""
+		w.detail.CanvasPosition = Vector2.zero
+		w.render()
 	end
 	T.aimPreview = function()
 		if not T.previewCam or not T.previewAt then return end
@@ -1756,8 +1867,48 @@ NAmanage.InitWindowTools = function()
 		if item.kind == "Animations" then T.assets.angle = 0 end
 		T.stopPreview()
 		const ticket = T.previewId
+		if item.kind == "Videos" then
+			const video = Instance.new("VideoFrame")
+			const style = w.detail.Image
+			video.Name = "AssetVideo"
+			video.Size = style.Size
+			video.LayoutOrder = w.detail.Stop.LayoutOrder + 1
+			video.ZIndex = style.ZIndex
+			video.BackgroundColor3 = style.BackgroundColor3
+			video.BorderSizePixel = 0
+			video.Looped = true
+			video.Volume = 0.4
+			const corner = style:FindFirstChildOfClass("UICorner")
+			if corner then corner:Clone().Parent = video end
+			T.video = video
+			video.Parent = w.detail
+			const function play()
+				if T.dead or T.previewId ~= ticket or not video.IsLoaded or video.Playing then return end
+				T.clean("AssetVideo")
+				const ok, err = pcall(video.Play, video)
+				if not ok then
+					T.stopPreview()
+					T.status(w.name, "Video playback failed: "..tostring(err))
+					return
+				end
+				T.status(w.name, "Video preview playing.")
+			end
+			T.status(w.name, "Loading video preview...")
+			T.on("AssetVideo", video.Loaded, play)
+			const ok = pcall(function() video.Video = item.id end)
+			if not ok then T.stopPreview() return false, "This video source could not be opened." end
+			play()
+			task.delay(10, function()
+				if not T.dead and T.previewId == ticket and T.video == video and not video.IsLoaded then
+					T.stopPreview()
+					T.status(w.name, "Video could not load. Check asset access and try again.")
+				end
+			end)
+			return true
+		end
 		if item.kind == "Images" then
-			w.detail.Image.Image = item.id
+			const thumb = item.decal and T.assetNum(item.id)
+			w.detail.Image.Image = thumb and ("rbxthumb://type=Asset&id="..thumb.."&w=420&h=420") or item.id
 			w.detail.Image.Visible = true
 			T.status(w.name, "Image preview requested. Restricted or unloaded images may remain blank.")
 			return true
@@ -1818,7 +1969,7 @@ NAmanage.InitWindowTools = function()
 		else
 			model = Instance.new("Model")
 			local part
-			for _, ref in item.refs or {} do
+			for _, ref in T.assetUses(item).refs or {} do
 				const obj = ref.obj
 				if obj and obj.Parent and obj:IsA("MeshPart") then
 					const old = obj.Archivable
@@ -1851,10 +2002,30 @@ NAmanage.InitWindowTools = function()
 	end
 	T.initAssets = function(w)
 		w.render = T.assetRender
-		w.empty = "No matching assets are loaded. Change the filters or refresh. Favorites remain available between games."
+		w.empty = "No matching assets. Change the filters, refresh, or look up an asset ID."
+		w.detail.Info.Text = "Browse sounds, animations, images, meshes, and videos."
+		const box = w.detail.ID:Clone()
+		box.Name = "LookupID"
+		box.Text = ""
+		box.PlaceholderText = "Asset ID or Roblox URL"
+		box.Size = w.detail.Preview.Size
+		box.LayoutOrder = 5
+		box.MultiLine = false
+		box.TextWrapped = false
+		box.TextYAlignment = Enum.TextYAlignment.Center
+		box.Parent = w.detail
+		const lookup = w.detail.Preview:Clone()
+		lookup.Name = "Lookup"
+		lookup.Text = "Look up asset"
+		lookup.LayoutOrder = 6
+		lookup.Parent = w.detail
+		T.on(w.name, box.FocusLost, function(enter)
+			if enter then T.lookupAsset(w, box.Text) end
+		end)
+		T.button(w, "Lookup", function() T.lookupAsset(w, box.Text) end)
 		T.on(w.name, w.bar.Refresh.Activated, T.scanAssets)
-		const filters = { "All", "Sounds", "Animations", "Images", "Meshes" }
-		const modes = { "All loaded", "Playing", "Favorites" }
+		const filters = { "All", "Sounds", "Animations", "Images", "Meshes", "Videos" }
+		const modes = { "All loaded", "Playing", "Favorites", "Lookups" }
 		T.on(w.name, w.bar.Filter.Activated, function() T.assets.kind = filters[(table.find(filters, T.assets.kind) or 1) % #filters + 1] w.bar.Filter.Text = T.assets.kind w.page = 1 w.render() end)
 		T.on(w.name, w.bar.Mode.Activated, function() T.assets.mode = modes[(table.find(modes, T.assets.mode) or 1) % #modes + 1] w.bar.Mode.Text = T.assets.mode w.page = 1 w.render() end)
 		T.button(w, "Preview", function() const ok, err = T.preview() if not ok then T.status(w.name, err) end end)
@@ -1862,15 +2033,16 @@ NAmanage.InitWindowTools = function()
 		T.button(w, "Rotate", function() T.assets.angle = (T.assets.angle + 45) % 360 T.aimPreview() end)
 		T.button(w, "Favorite", function()
 			const item = T.assets.sel
-			if not item then return end
-			T.data.favorites[item.key] = not T.data.favorites[item.key] and { kind = item.kind, id = item.id, name = item.name } or nil
+			if not item then T.status(w.name, "Select an asset first.") return end
+			T.data.favorites[item.key] = not T.data.favorites[item.key] and { kind = item.kind, id = item.id, name = item.name, decal = item.decal } or nil
 			T.save() w.render()
 		end)
 		T.button(w, "Copy", function() if T.assets.sel then T.message(w.name, "Asset ID", T.assets.sel.id, false) end end)
 		T.button(w, "CopyPath", function()
 			const item = T.assets.sel
-			const ref = item and item.refs[1]
-			if ref then T.message(w.name, "Instance path", T.pathCode(ref.path), false) else T.status(w.name, "This favorite has no loaded instance in the current game.") end
+			const uses = item and T.assetUses(item)
+			const ref = uses and uses.refs and uses.refs[1]
+			if ref and ref.path then T.message(w.name, "Instance path", T.pathCode(ref.path), false) else T.status(w.name, "This asset has no loaded instance in the current game.") end
 		end)
 		T.button(w, "Export", function()
 			const out = {}
@@ -2222,6 +2394,7 @@ NAmanage.InitWindowTools = function()
 		return true
 	end
 	T.stopAll = function()
+		for obj, token in T.holds do T.endHold(obj, token) end
 		const wasPlaying = T.playing
 		T.stopRecord()
 		T.stopPlay(wasPlaying and "Playback stopped." or nil)
@@ -2248,7 +2421,7 @@ NAmanage.InitWindowTools = function()
 			if w.frame.Parent then w.frame.Visible = false end
 			w.rows = nil w.draw = nil w.sel = nil
 		end
-		T.inter.items = {} T.inter.sel = nil T.assets.items = {} T.assets.index = {} T.assets.sel = nil
+		T.inter.items = {} T.inter.sel = nil T.assets.items = {} T.assets.index = {} T.assets.lookups = {} T.assets.sel = nil
 		if T.pauseBtn then T.pauseBtn:Destroy() T.pauseBtn = nil end
 		if T.life then T.life.Connected = false end
 	end
@@ -2328,7 +2501,7 @@ cmd.register({
 cmd.register({
 	name = "assetbrowser",
 	aliases = { "assets" },
-	description = "Browse, preview, and favorite loaded assets",
+	description = "Browse loaded assets, look up Roblox asset IDs, and preview media including videos",
 	requiresArguments = false,
 	category = "Utility",
 	callback = function() NAmanage.OpenWindowTool("AssetBrowser") end,

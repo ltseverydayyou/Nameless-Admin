@@ -1188,8 +1188,11 @@ end
 NAmanage.WorkBudgetStep = function(state, batch, budget, delayTime)
 	state.count = (tonumber(state.count) or 0) + 1
 	const now = os.clock()
-	if not state.lastYield then state.lastYield = now end
-	if state.count < batch and now - state.lastYield < budget then
+	const last = state.lastYield
+	if type(now) == "number" and type(last) ~= "number" then
+		state.lastYield = now
+	end
+	if state.count < batch and (type(now) ~= "number" or type(last) ~= "number" or now - last < budget) then
 		return false
 	end
 	if coroutine.isyieldable and not coroutine.isyieldable() then

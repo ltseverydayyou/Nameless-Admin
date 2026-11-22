@@ -3129,6 +3129,59 @@ cmd.register({
 	end,
 })
 
+do
+	const codes = {
+		a = ".-", b = "-...", c = "-.-.", d = "-..", e = ".", f = "..-.",
+		g = "--.", h = "....", i = "..", j = ".---", k = "-.-", l = ".-..",
+		m = "--", n = "-.", o = "---", p = ".--.", q = "--.-", r = ".-.",
+		s = "...", t = "-", u = "..-", v = "...-", w = ".--", x = "-..-",
+		y = "-.--", z = "--..",
+		["0"] = "-----", ["1"] = ".----", ["2"] = "..---", ["3"] = "...--",
+		["4"] = "....-", ["5"] = ".....", ["6"] = "-....", ["7"] = "--...",
+		["8"] = "---..", ["9"] = "----.",
+		["."] = ".-.-.-", [","] = "--..--", ["?"] = "..--..", ["!"] = "-.-.--",
+		["'"] = ".----.", ['"'] = ".-..-.", ["/"] = "-..-.", ["-"] = "-....-",
+		["("] = "-.--.", [")"] = "-.--.-", [":"] = "---...", [";"] = "-.-.-.",
+		["="] = "-...-", ["+"] = ".-.-.", ["@"] = ".--.-.", ["&"] = ".-...",
+		["_"] = "..--.-", ["$"] = "...-..-",
+	}
+	cmd.register({
+		name = "morse",
+		aliases = { "morsecode" },
+		description = "Encode text as Morse code and send it in Roblox chat",
+		usage = "morse <text>",
+		requiresArguments = true,
+		category = "Chat",
+		callback = function(...)
+			const parts = {}
+			local length = 0
+			for word in Lower(Concat({...}, " ")):gmatch("%S+") do
+				if #parts > 0 then
+					Insert(parts, "/")
+					length += 2
+				end
+				for char in word:gmatch(".") do
+					const code = codes[char]
+					if not code then
+						return DoNotif("Morse supports letters A–Z, digits, and common punctuation.", 3)
+					end
+					length += #code + (#parts > 0 and 1 or 0)
+					if length > 200 then
+						return DoNotif("Morse code exceeds 200 chat characters. Shorten the text.", 3)
+					end
+					Insert(parts, code)
+				end
+			end
+			if #parts == 0 then return DoNotif("Enter text to encode as Morse code.", 3) end
+			const result = NAlib.LocalPlayerChat(Concat(parts, " "), "All")
+			const status = result and result.Status
+			if status ~= Enum.TextChatMessageStatus.Success and status ~= Enum.TextChatMessageStatus.Sending then
+				DoNotif("Morse code could not be sent"..(status and (" ("..status.Name..")") or "")..".", 3)
+			end
+		end,
+	})
+end
+
 NA_CHAT_AFFIXES = {
 	" :3",
 	" >:3",

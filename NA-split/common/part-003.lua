@@ -288,7 +288,7 @@ do
 		if img.ZIndex ~= obj.ZIndex then img.ZIndex = obj.ZIndex end
 		const tint = rec.color or obj.TextColor3
 		if img.ImageColor3 ~= tint then img.ImageColor3 = tint end
-		const alpha = math.max(obj.TextTransparency, rec.alpha)
+		const alpha = math.max(obj.TextTransparency, rec.alpha or 0)
 		if img.ImageTransparency ~= alpha then img.ImageTransparency = alpha end
 		local x = 0.5
 		if rec.text ~= nil then
@@ -405,9 +405,13 @@ do
 			obj.Destroying:Connect(function() binds[obj] = nil end)
 		end
 		rec.name = aliases[key] or key
+		return rec, key
+	end
+
+	const function show(obj, rec)
 		const icon = icons[rec.name]
 		if icon then queuePage(icon.page) end
-		return rec, key
+		draw(obj, rec)
 	end
 
 	NAmanage.SetIcon = function(obj, name, opts)
@@ -421,10 +425,10 @@ do
 		const dim = tonumber(opts.size)
 		rec.size = dim and dim > 0 and math.clamp(math.floor(dim + 0.5), 1, 96) or nil
 		rec.color = typeof(opts.color) == "Color3" and opts.color or nil
-		rec.alpha = opts.alpha or 0
+		rec.alpha = math.clamp(tonumber(opts.alpha) or 0, 0, 1)
 		rec.bold = opts.bold == true
 		rec.fallback = opts.fallback or (key ~= "" and (legacy[key] or key) or nil)
-		draw(obj, rec)
+		show(obj, rec)
 	end
 	NAmanage.SetIconBold = function(obj, active)
 		const rec = binds[obj]
@@ -446,7 +450,7 @@ do
 	end
 	NAmanage.SetImageIcon = function(img, name)
 		const rec = bind(img, name, true)
-		draw(img, rec)
+		show(img, rec)
 	end
 
 	NAmanage.BindUIIcons = function(gui)

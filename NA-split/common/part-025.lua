@@ -5204,8 +5204,9 @@ do
 		local nextMemAt = 0
 		local nextPrefixAt = 0
 		local maintenancePhase = 0
+		const clock = time
 		while watcher.Connected and NAStuff and NAStuff._mainLoopToken == mainLoopToken do
-			const now = os.clock()
+			const now = clock()
 			const uiVisible = NAStuff and NAStuff.NASCREENGUI and NAStuff.NASCREENGUI.Parent and NAStuff.NASCREENGUI.Enabled ~= false
 			const canvasInterval = uiVisible and 0.22 or 1.2
 			const prefixInterval = uiVisible and 0.75 or 1.6
@@ -5282,15 +5283,9 @@ do
 			end
 
 			const wakeAt = math.min(nextCanvasAt, nextMemAt, nextPrefixAt)
-			local sleepFor = wakeAt - os.clock()
 			const minSleep = uiVisible and 0.08 or 0.25
 			const maxSleep = uiVisible and 0.22 or 0.75
-			if sleepFor < minSleep then
-				sleepFor = minSleep
-			elseif sleepFor > maxSleep then
-				sleepFor = maxSleep
-			end
-			Wait(sleepFor)
+			Wait(math.clamp(wakeAt - clock(), minSleep, maxSleep))
 		end
 		watcher.Connected = false
 	end)

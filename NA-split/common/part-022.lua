@@ -5745,6 +5745,15 @@ NAgui.barDeselect = function(speed)
 	end
 end
 
+NAlib.reconnect("na_cmd_input_respawn", LocalPlayer.CharacterRemoving:Connect(function()
+	if NAmanage.isCmdBarActive() then
+		NAStuff.cmdInputForceDeselect = true
+		NAgui.barDeselect(0.05)
+	elseif NAStuff.cmdInputSoftSinkBound or NAStuff.cmdInputSoftFocus then
+		NAmanage.CmdSoftInputStop()
+	end
+end))
+
 --[[ AUTOFILL SEARCHER ]]--
 function fixStupidSearchGoober(cmdName, command)
 	const dInfo = command and command[2] and command[2][1] or ""
