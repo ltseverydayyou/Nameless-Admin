@@ -722,6 +722,9 @@ NAmanage.ensureCommandListState=function()
 		commandExpansionAnimation = nil;
 	}
 	NAStuff.CommandListState = state
+	NAmanage.TrackScaledScroll(cList, function()
+		if staticMode then updateCanvasSize(cList) else requestCommandListSync(state) end
+	end)
 
 	if NAUIMANAGER.description then
 		NAUIMANAGER.description.Visible = false

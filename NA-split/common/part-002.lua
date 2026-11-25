@@ -1176,15 +1176,10 @@ updateCanvasSize = function(frame, scale)
 	end
 
 	local targetHeight = layout.AbsoluteContentSize.Y
-	if scale and scale ~= 0 then
-		targetHeight = targetHeight / scale
-	end
+	scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(frame) or scale or 1
+	targetHeight /= math.max(0.01, scale)
 	targetHeight = math.max(0, math.floor(targetHeight + 0.5))
 
-	const last = NAmanage._canvasHeightCache[frame]
-	if last ~= nil and last == targetHeight then
-		return
-	end
 	NAmanage._canvasHeightCache[frame] = targetHeight
 
 	const cs = frame.CanvasSize
@@ -1241,6 +1236,8 @@ NAmanage.GetLogicalCanvasPosition = function(sf)
 	if not sf then
 		return Vector2.new()
 	end
+	const pending = NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[sf]
+	if pending then return pending.pos end
 	const pos = sf.CanvasPosition or Vector2.new()
 	const sx = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "X") or 1
 	const sy = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "Y") or 1
@@ -1251,6 +1248,7 @@ NAmanage.SetLogicalCanvasPosition = function(sf, x, y)
 	if not sf then
 		return
 	end
+	if NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[sf] then return end
 	const sx = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "X") or 1
 	const sy = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "Y") or 1
 	const pos = Vector2.new((tonumber(x) or 0) * math.max(sx, 0.01), (tonumber(y) or 0) * math.max(sy, 0.01))
@@ -1283,6 +1281,86 @@ NAmanage.GetLogicalWindowSize = function(inst)
 	if not scaleY or scaleY <= 0 then scaleY = 1 end
 
 	return Vector2.new(math.max(1, size.X / scaleX), math.max(1, size.Y / scaleY))
+end
+
+NAmanage.TrackScaledScroll = function(sf, refresh, followBottom)
+	if not sf then return end
+	NAmanage._scaleScrolls = NAmanage._scaleScrolls or setmetatable({}, {__mode = "k"})
+	const previous = NAmanage._scaleScrolls[sf]
+	if previous then
+		previous.refresh = refresh
+		previous.followBottom = followBottom == true
+		return
+	end
+	const rec = {refresh = refresh, followBottom = followBottom == true}
+	NAmanage._scaleScrolls[sf] = rec
+	rec.destroy = sf.Destroying:Connect(function()
+		NAmanage.UntrackScaledScroll(sf)
+	end)
+end
+
+NAmanage.UntrackScaledScroll = function(sf)
+	const rec = NAmanage._scaleScrolls and NAmanage._scaleScrolls[sf]
+	if rec then
+		NAmanage._scaleScrolls[sf] = nil
+		if rec.destroy then rec.destroy:Disconnect() end
+	end
+	if NAmanage._scaleScrollPending then NAmanage._scaleScrollPending[sf] = nil end
+end
+
+NAmanage.CaptureScaleScrolls = function()
+	const pending = NAmanage._scaleScrollPending or setmetatable({}, {__mode = "k"})
+	NAmanage._scaleScrollPending = pending
+	NAmanage._scaleScrollChangedAt = os.clock()
+	for sf, rec in NAmanage._scaleScrolls or {} do
+		if sf.Parent and not pending[sf] then
+			const scale = math.max(0.01, NAmanage.GetUIScaleFactor(sf))
+			const pos = sf.CanvasPosition / scale
+			const maxY = math.max(0, (sf.AbsoluteCanvasSize.Y - sf.AbsoluteWindowSize.Y) / scale)
+			pending[sf] = {pos = pos, bottom = rec.followBottom and maxY - pos.Y <= 16 / scale}
+		end
+	end
+end
+
+NAmanage.RestoreScaleScrolls = function()
+	if NAmanage._scaleScrollQueued then return end
+	NAmanage._scaleScrollQueued = true
+	task.defer(function()
+		local function apply(pending, finished)
+			for sf, saved in pending do
+				const rec = NAmanage._scaleScrolls and NAmanage._scaleScrolls[sf]
+				if rec and sf.Parent then
+					pcall(function()
+						const scale = math.max(0.01, NAmanage.GetUIScaleFactor(sf))
+						const maxX = math.max(0, (sf.AbsoluteCanvasSize.X - sf.AbsoluteWindowSize.X) / scale)
+						const maxY = math.max(0, (sf.AbsoluteCanvasSize.Y - sf.AbsoluteWindowSize.Y) / scale)
+						const pos = Vector2.new(math.clamp(saved.pos.X, 0, maxX), saved.bottom and maxY or math.clamp(saved.pos.Y, 0, maxY)) * scale
+						if sf.CanvasPosition ~= pos then sf.CanvasPosition = pos end
+						if finished then
+							if rec.refresh then rec.refresh(saved.bottom) end
+							if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
+								NAmanage.CustomScroll.refreshByTarget(sf)
+							end
+						end
+					end)
+				end
+			end
+		end
+		while NAmanage._scaleScrollPending and not (NAStuff and NAStuff._unloading) do
+			task.wait()
+			const pending = NAmanage._scaleScrollPending
+			if not pending or (NAStuff and NAStuff._unloading) then break end
+			const finished = os.clock() - (NAmanage._scaleScrollChangedAt or 0) >= 0.15
+			if finished then
+				NAmanage._scaleScrollQueued = false
+				NAmanage._scaleScrollPending = nil
+			end
+			apply(pending, finished)
+			if finished then return end
+		end
+		NAmanage._scaleScrollQueued = false
+		NAmanage._scaleScrollPending = nil
+	end)
 end
 
 NAmanage.CreateNAFreecam=function()

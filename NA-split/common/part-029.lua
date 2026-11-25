@@ -1137,47 +1137,11 @@ originalIO.runNACHAT=function()
 		end
 
 		local function scrollMetrics(scrollFrame)
-			if not scrollFrame then
-				return 0, 0, 0, getUIScale()
-			end
-
-			local scale = getUIScale()
-
-			local canvasY = 0
-			pcall(function()
-				local cs = scrollFrame.CanvasSize
-				canvasY = (cs and cs.Y and cs.Y.Offset) or 0
-			end)
-			if canvasY <= 0 then
-				pcall(function()
-					local absCanvas = scrollFrame.AbsoluteCanvasSize
-					if typeof(absCanvas) == "Vector2" then
-						canvasY = absCanvas.Y / scale
-					end
-				end)
-			end
-
-			local windowY = 0
-			pcall(function()
-				local absWindow = scrollFrame.AbsoluteWindowSize
-				if typeof(absWindow) == "Vector2" then
-					windowY = absWindow.Y / scale
-				end
-			end)
-			if windowY <= 0 then
-				pcall(function()
-					local absSize = scrollFrame.AbsoluteSize
-					if typeof(absSize) == "Vector2" then
-						windowY = absSize.Y / scale
-					end
-				end)
-			end
-
-			local currentY = 0
-			pcall(function()
-				currentY = (scrollFrame.CanvasPosition and scrollFrame.CanvasPosition.Y) or 0
-			end)
-
+			if not scrollFrame then return 0, 0, 0, getUIScale() end
+			const scale = math.max(0.01, NAmanage.GetUIScaleFactor(scrollFrame))
+			const canvasY = math.max(0, scrollFrame.AbsoluteCanvasSize.Y / scale)
+			const windowY = NAmanage.GetLogicalWindowSize(scrollFrame).Y
+			const currentY = NAmanage.GetLogicalCanvasPosition(scrollFrame).Y
 			return canvasY, windowY, currentY, scale
 		end
 
@@ -1215,7 +1179,7 @@ originalIO.runNACHAT=function()
 				pcall(function()
 					y = layout.AbsoluteContentSize.Y
 				end)
-				sf.CanvasSize = UDim2.new(0, 0, 0, y + 8)
+				sf.CanvasSize = UDim2.new(0, 0, 0, y / math.max(0.01, NAmanage.GetUIScaleFactor(sf)) + 8)
 				if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
 					NAmanage.CustomScroll.refreshByTarget(sf)
 				end
@@ -1230,7 +1194,7 @@ originalIO.runNACHAT=function()
 
 			sf:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 				local st = NAChat.scrollSt[sf]
-				if not st or st.prog then
+				if not st or st.prog or (NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[sf]) then
 					return
 				end
 
@@ -1263,7 +1227,7 @@ originalIO.runNACHAT=function()
 
 			local canvasY, windowY = scrollMetrics(scrollFrame)
 			local targetY = math.max(0, canvasY - windowY)
-			scrollFrame.CanvasPosition = Vector2.new(0, targetY)
+			NAmanage.SetLogicalCanvasPosition(scrollFrame, 0, targetY)
 
 			if st then
 				Defer(function()
@@ -1296,7 +1260,7 @@ originalIO.runNACHAT=function()
 
 			local scheduledY = 0
 			pcall(function()
-				scheduledY = (scrollFrame.CanvasPosition and scrollFrame.CanvasPosition.Y) or 0
+				scheduledY = NAmanage.GetLogicalCanvasPosition(scrollFrame).Y
 			end)
 
 			Defer(function()
@@ -1317,7 +1281,7 @@ originalIO.runNACHAT=function()
 
 				local currentY = 0
 				pcall(function()
-					currentY = (scrollFrame.CanvasPosition and scrollFrame.CanvasPosition.Y) or 0
+					currentY = NAmanage.GetLogicalCanvasPosition(scrollFrame).Y
 				end)
 
 				local _, _, _, scale = scrollMetrics(scrollFrame)
@@ -2843,6 +2807,28 @@ originalIO.runNACHAT=function()
 				if forceBottom or changed then NAmanage.NAChat_SetCanvasY(y) end
 				rt.VirtualSettingCanvas = false
 				if not valid() then return end
+				if forceBottom then
+					rt.VirtualBottomFix = {convo = convo, y = NAmanage.NAChat_GetCanvasY()}
+					if not rt.VirtualBottomQueued then
+						rt.VirtualBottomQueued = true
+						task.defer(function()
+							task.wait()
+							rt.VirtualBottomQueued = false
+							const fix = rt.VirtualBottomFix
+							rt.VirtualBottomFix = nil
+							if not fix or NAStuff.NAChatRuntime ~= rt or not chatScroll.Parent or NAChat.activeTab ~= "chat" or NAChat.activeConversation ~= fix.convo then return end
+							if NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[chatScroll] then return end
+							const scale = math.max(0.01, NAmanage.GetUIScaleFactor(chatScroll))
+							if NAmanage.NAChat_GetCanvasY() < fix.y - 2 / scale then return end
+							const maxY = math.max(0, (chatScroll.AbsoluteCanvasSize.Y - chatScroll.AbsoluteWindowSize.Y) / scale)
+							rt.VirtualSettingCanvas = true
+							NAmanage.NAChat_SetCanvasY(maxY)
+							rt.VirtualSettingCanvas = false
+							const st = NAChat.scrollSt[chatScroll]
+							if st then st.locked = false end
+						end)
+					end
+				end
 				for frame in owned do frame.Visible = true end
 				if resized then NAmanage.NAChat_QueueVirtualRefresh(forceBottom) end
 				if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then NAmanage.CustomScroll.refreshByTarget(chatScroll) end
@@ -2861,6 +2847,10 @@ originalIO.runNACHAT=function()
 			const rt = NAStuff.NAChatRuntime
 			rt.VirtualGeneration += 1
 			rt.VirtualPending = true
+			if NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[chatScroll] then
+				if forceBottom then rt.VirtualForceBottom = true end
+				return
+			end
 			if forceBottom then
 				rt.VirtualForceBottom = true
 				rt.VirtualForceY = NAmanage.NAChat_GetCanvasY()
@@ -2869,6 +2859,10 @@ originalIO.runNACHAT=function()
 			rt.VirtualQueued = true
 			Defer(function()
 				if not chatScroll or not chatScroll.Parent or NAStuff.NAChatRuntime ~= rt then
+					rt.VirtualQueued = false
+					return
+				end
+				if NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[chatScroll] then
 					rt.VirtualQueued = false
 					return
 				end
@@ -4552,6 +4546,11 @@ originalIO.runNACHAT=function()
 					if NAStuff.NAChatRuntime.VirtualSettingCanvas then return end
 					NAmanage.NAChat_QueueVirtualRefresh(false)
 				end)
+				NAmanage.TrackScaledScroll(chatScroll, function(bottom)
+					const st = NAChat.scrollSt[chatScroll]
+					if st then st.locked = not bottom end
+					NAmanage.NAChat_QueueVirtualRefresh(bottom or NAStuff.NAChatRuntime.VirtualForceBottom)
+				end, true)
 				NAStuff.NAChatRuntime.VirtualWidth = NAmanage.GetLogicalWindowSize(chatScroll).X
 				NAStuff.NAChatRuntime.VirtualScale = NAmanage.GetUIScaleFactor(chatScroll)
 				chatScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -4573,6 +4572,7 @@ originalIO.runNACHAT=function()
 				if usersLayout and usersLayout.Parent == usersScroll then
 					usersLayout.Parent = nil
 				end
+				NAmanage.TrackScaledScroll(usersScroll, queueUsersViewportRefresh)
 				usersScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 					queueUsersViewportRefresh()
 				end)

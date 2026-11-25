@@ -3951,8 +3951,13 @@ NAmanage.bindToDevConsole = function()
 			requestSync();
 		end));
 	end);
+	NAmanage.TrackScaledScroll(logsFrame, function(bottom)
+		layoutDirty = true
+		requestSync({followBottom = bottom})
+	end, true)
 
 	const function cleanup()
+		NAmanage.UntrackScaledScroll(logsFrame)
 		NAlib.disconnect(CONN_KEY)
 		if NAStuff and NAStuff._devConsoleBindGeneration == bindGeneration then
 			NAStuff._devConsoleBindGeneration = bindGeneration + 1

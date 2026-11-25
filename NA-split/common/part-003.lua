@@ -4256,8 +4256,10 @@ NAmanage.ApplyUIScale = function(value, opts)
 	NAUIScale = clamped
 
 	const scaler = (opt and opt.NAAUTOSCALER) or (NAUIMANAGER and NAUIMANAGER.AUTOSCALER)
-	if scaler then
+	if scaler and scaler.Scale ~= clamped then
+		NAmanage.CaptureScaleScrolls()
 		scaler.Scale = clamped
+		NAmanage.RestoreScaleScrolls()
 	end
 
 	if opts.save ~= false and NAmanage.NASettingsSet then

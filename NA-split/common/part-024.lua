@@ -791,7 +791,7 @@ NAmanage.Notepad_Init = function()
 	fmt.strikeLine.Parent = fmt.strike
 
 	fmt.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X + 8, 0, 0)
+		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X / math.max(0.01, NAmanage.GetUIScaleFactor(fmt.scroll)) + 8, 0, 0)
 	end)
 
 	fmt.positionPopup = function(popup, anchorButton)
@@ -1515,7 +1515,7 @@ NAmanage.Notepad_Init = function()
 		const fmtH = compact and 28 or 30
 		fmt.bar.Position = UDim2.new(0, inner, 0, inner + toolH + 6)
 		fmt.bar.Size = UDim2.new(1, -inner * 2, 0, fmtH)
-		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X + 8, 0, 0)
+		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X / math.max(0.01, NAmanage.GetUIScaleFactor(fmt.scroll)) + 8, 0, 0)
 		const bodyTop = inner + toolH + fmtH + 14
 		body.Position = UDim2.new(0, inner, 0, bodyTop)
 		body.Size = UDim2.new(1, -inner * 2, 1, -(bodyTop + (compact and 36 or 40)))
@@ -1685,14 +1685,14 @@ NAmanage.Notepad_Init = function()
 		if lines <= 0 then
 			lines = 1
 		end
-		const viewWidth = math.max(1, (body.AbsoluteSize.X or 0) - 18)
+		const viewWidth = math.max(1, NAmanage.GetLogicalWindowSize(body).X - 18)
 		const w = math.max(viewWidth, longest + 12)
-		const h = math.max(math.max(body.AbsoluteSize.Y - 30, 1), lines * lineHeight + 18)
+		const h = math.max(math.max(NAmanage.GetLogicalWindowSize(body).Y - 30, 1), lines * lineHeight + 18)
 		return w, h
 	end
 
 	const function getNotepadViewportHeight()
-		local h = (body.AbsoluteSize.Y or 0) - 30
+		local h = NAmanage.GetLogicalWindowSize(body).Y - 30
 		if NAmanage.virtView then
 			h = NAmanage.virtView(notepadLineScroll, h, notepadLineScroll.CanvasSize.Y.Offset, getNotepadLineHeight() * 3)
 		end
@@ -1725,19 +1725,19 @@ NAmanage.Notepad_Init = function()
 	const function updEditorSize()
 		local w, h = measureNotepadText((box.RichText and box.ContentText) or box.Text or "")
 		if box.RichText and box.TextBounds then
-			w = math.max(w, math.ceil(box.TextBounds.X + 18))
-			h = math.max(h, math.ceil(box.TextBounds.Y + 18))
+			w = math.max(w, math.ceil(box.TextBounds.X / math.max(0.01, NAmanage.GetUIScaleFactor(box)) + 18))
+			h = math.max(h, math.ceil(box.TextBounds.Y / math.max(0.01, NAmanage.GetUIScaleFactor(box)) + 18))
 		end
 		notepadLineHeight = getNotepadLineHeight()
 		const fullHeight = math.max(getNotepadViewportHeight(), math.max(#chunks, 1) * notepadLineHeight + 18)
 		local _, visibleLines = getNotepadWindowMetrics()
 		const virtualTotal = math.max(#chunks + 1, visibleLines)
 		const maxTopY = math.max(0, (virtualTotal - visibleLines) * notepadLineHeight)
-		const proxyHeight = math.max(fullHeight + notepadLineHeight + 16, (body.AbsoluteSize.Y or 0) + maxTopY + notepadLineHeight)
+		const proxyHeight = math.max(fullHeight + notepadLineHeight + 16, NAmanage.GetLogicalWindowSize(body).Y + maxTopY + notepadLineHeight)
 		box.Position = UDim2.new(0, 8, 0, 8)
 		box.Size = UDim2.new(0, w, 0, h)
-		const canvasWidth = math.max(body.AbsoluteSize.X or 1, 8 + w + 2)
-		body.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(body.AbsoluteSize.Y, 1))
+		const canvasWidth = math.max(NAmanage.GetLogicalWindowSize(body).X, 8 + w + 2)
+		body.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(NAmanage.GetLogicalWindowSize(body).Y, 1))
 		notepadLineScroll.Position = body.Position
 		notepadLineScroll.Size = body.Size
 		notepadLineScroll.CanvasSize = UDim2.new(0, 0, 0, proxyHeight)
@@ -1860,11 +1860,11 @@ NAmanage.Notepad_Init = function()
 				setStatus("Selected "..n, col.sub)
 			end)
 		end
-		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y + 8)
+		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(list)) + 8)
 	end
 
 	listLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y + 8)
+		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(list)) + 8)
 	end)
 
 	const function loadFile(n)
@@ -2111,6 +2111,8 @@ NAmanage.Notepad_Init = function()
 	body.InputChanged:Connect(handleNotepadWheel)
 	box.InputChanged:Connect(handleNotepadWheel)
 	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshNotepadViewport)
+	NAmanage.TrackScaledScroll(body, refreshNotepadViewport)
+	NAmanage.TrackScaledScroll(notepadLineScroll, refreshNotepadViewport)
 	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		updateNotepadLayout()
 		refreshNotepadViewport()
