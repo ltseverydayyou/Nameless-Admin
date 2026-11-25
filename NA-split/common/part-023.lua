@@ -235,7 +235,7 @@ NAlib.connect("cmdbar_input_focuslost", NAUIMANAGER.cmdInput.FocusLost:Connect(f
 			return
 		end
 	end
-	if NAStuff.autofillSelecting then
+	if NAStuff.autofillSelecting or (not enter and NAStuff.autofillPress) then
 		return
 	end
 	if enter then
@@ -266,7 +266,7 @@ NAlib.connect("cmdbar_input_focuslost", NAUIMANAGER.cmdInput.FocusLost:Connect(f
 	if NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive() then
 		return
 	end
-	if not NAUIMANAGER.cmdInput:IsFocused() then NAgui.barDeselect() end
+	if not NAStuff.autofillPress and not NAStuff.autofillSelecting and not NAUIMANAGER.cmdInput:IsFocused() then NAgui.barDeselect() end
 end))
 
 NAlib.disconnect("cmdbar_input_text")

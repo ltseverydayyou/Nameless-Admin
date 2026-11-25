@@ -2935,6 +2935,8 @@ flyVariables = {
 	mOn = false;
 	mFlyBruh = nil;
 	flyEnabled = false;
+	smoothFly = false;
+	smoothSpeed = 1;
 	toggleKey = "f";
 	flySpeed = 1;
 	keybindConn = nil;
@@ -2956,8 +2958,10 @@ flyVariables = {
 	TFlyEnabled = false;
 	tflyCORE = nil;
 	tflyToggleKey = "t";
-	flyUpKey = "e";
-	flyDownKey = "q";
+	flyUpKey = "space";
+	flyDownKey = "leftcontrol";
+	superToggleKey = "f";
+	doubleSpace = {fly = false, superfly = false, vfly = false, cfly = false, tfly = false, tpfly = false};
 	freecamUpKey = "e";
 	freecamDownKey = "q";
 	tflyButtonUI = nil;
@@ -2991,17 +2995,17 @@ NAmanage.normalizeFlyBindKey = function(value, fallback)
 end
 
 NAmanage.SaveFlyKeybinds = function()
-	if not FileSupport then
-		return
-	end
 	const payload = {
 		fly = NAmanage.normalizeFlyBindKey(flyVariables.toggleKey, "f");
+		superfly = NAmanage.normalizeFlyBindKey(flyVariables.superToggleKey, "f");
+		doubleSpace = flyVariables.doubleSpace;
+		verticalDefaultsVersion = 2;
 		vfly = NAmanage.normalizeFlyBindKey(flyVariables.vToggleKey, "v");
 		cfly = NAmanage.normalizeFlyBindKey(flyVariables.cToggleKey, "c");
 		tfly = NAmanage.normalizeFlyBindKey(flyVariables.tflyToggleKey, "t");
 		tpfly = NAmanage.normalizeFlyBindKey(flyVariables.tpFlyToggleKey, "y");
-		flyUp = NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "e");
-		flyDown = NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "q");
+		flyUp = NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "space");
+		flyDown = NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "leftcontrol");
 		freecamUp = NAmanage.normalizeFlyBindKey(flyVariables.freecamUpKey, "e");
 		freecamDown = NAmanage.normalizeFlyBindKey(flyVariables.freecamDownKey, "q");
 		toggleKeybindsEnabled = flyVariables.toggleKeybindsEnabled ~= false;
@@ -3009,6 +3013,7 @@ NAmanage.SaveFlyKeybinds = function()
 	}
 	NAStuff.FreecamUpKey = payload.freecamUp
 	NAStuff.FreecamDownKey = payload.freecamDown
+	if not FileSupport then return end
 	local ok, err = pcall(function()
 		writefile(NAfiles.NAFLYBINDSPATH, Services.HttpService:JSONEncode(payload))
 	end)
@@ -3023,8 +3028,8 @@ NAmanage.LoadFlyKeybinds = function()
 	flyVariables.cToggleKey = NAmanage.normalizeFlyBindKey(flyVariables.cToggleKey, "c")
 	flyVariables.tflyToggleKey = NAmanage.normalizeFlyBindKey(flyVariables.tflyToggleKey, "t")
 	flyVariables.tpFlyToggleKey = NAmanage.normalizeFlyBindKey(flyVariables.tpFlyToggleKey, "y")
-	flyVariables.flyUpKey = NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "e")
-	flyVariables.flyDownKey = NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "q")
+	flyVariables.flyUpKey = NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "space")
+	flyVariables.flyDownKey = NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "leftcontrol")
 	flyVariables.freecamUpKey = NAmanage.normalizeFlyBindKey(flyVariables.freecamUpKey, "e")
 	flyVariables.freecamDownKey = NAmanage.normalizeFlyBindKey(flyVariables.freecamDownKey, "q")
 	flyVariables.toggleKeybindsEnabled = flyVariables.toggleKeybindsEnabled ~= false
@@ -3053,8 +3058,18 @@ NAmanage.LoadFlyKeybinds = function()
 	flyVariables.cToggleKey = NAmanage.normalizeFlyBindKey(decoded.cfly, flyVariables.cToggleKey or "c")
 	flyVariables.tflyToggleKey = NAmanage.normalizeFlyBindKey(decoded.tfly, flyVariables.tflyToggleKey or "t")
 	flyVariables.tpFlyToggleKey = NAmanage.normalizeFlyBindKey(decoded.tpfly, flyVariables.tpFlyToggleKey or "y")
-	flyVariables.flyUpKey = NAmanage.normalizeFlyBindKey(decoded.flyUp, flyVariables.flyUpKey or "e")
-	flyVariables.flyDownKey = NAmanage.normalizeFlyBindKey(decoded.flyDown, flyVariables.flyDownKey or "q")
+	flyVariables.flyUpKey = NAmanage.normalizeFlyBindKey(decoded.flyUp, flyVariables.flyUpKey or "space")
+	flyVariables.flyDownKey = NAmanage.normalizeFlyBindKey(decoded.flyDown, flyVariables.flyDownKey or "leftcontrol")
+	flyVariables.superToggleKey = NAmanage.normalizeFlyBindKey(decoded.superfly, flyVariables.toggleKey)
+	if decoded.verticalDefaultsVersion ~= 2 and flyVariables.flyUpKey == "e" and flyVariables.flyDownKey == "q" then
+		flyVariables.flyUpKey = "space"
+		flyVariables.flyDownKey = "leftcontrol"
+	end
+	if type(decoded.doubleSpace) == "table" then
+		for mode in flyVariables.doubleSpace do
+			flyVariables.doubleSpace[mode] = decoded.doubleSpace[mode] == true
+		end
+	end
 	flyVariables.freecamUpKey = NAmanage.normalizeFlyBindKey(decoded.freecamUp, flyVariables.freecamUpKey or "e")
 	flyVariables.freecamDownKey = NAmanage.normalizeFlyBindKey(decoded.freecamDown, flyVariables.freecamDownKey or "q")
 	if type(decoded.toggleKeybindsEnabled) == "boolean" then
@@ -3116,8 +3131,8 @@ NAmanage._handleFlyVerticalKey=function(keyName, isDown)
 		return false
 	end
 	keyName=Lower(tostring(keyName or ""))
-	const downKey=NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "q")
-	const upKey=NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "e")
+	const downKey=NAmanage.normalizeFlyBindKey(flyVariables.flyDownKey, "leftcontrol")
+	const upKey=NAmanage.normalizeFlyBindKey(flyVariables.flyUpKey, "space")
 	if keyName == "" then
 		return false
 	end
@@ -3146,12 +3161,16 @@ NAmanage._bindQE=function()
 		end
 		return
 	end
-	flyVariables.qeDownConn=mouse.KeyDown:Connect(function(k)
-		NAmanage._handleFlyVerticalKey(k, true)
-	end)
-	flyVariables.qeUpConn=mouse.KeyUp:Connect(function(k)
-		NAmanage._handleFlyVerticalKey(k, false)
-	end)
+	if CONTROL then CONTROL.Q = 0 CONTROL.E = 0 end
+	flyVariables.qeDownConn=NAlib.reconnect("fly_vertical_down", Services.UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Keyboard or Services.UserInputService:GetFocusedTextBox() or (NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive()) then return end
+		NAmanage._handleFlyVerticalKey(input.KeyCode.Name, true)
+	end))
+	flyVariables.qeUpConn=NAlib.reconnect("fly_vertical_up", Services.UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			NAmanage._handleFlyVerticalKey(input.KeyCode.Name, false)
+		end
+	end))
 end
 
 NAmanage._flyKeyCodeMap = NAmanage._flyKeyCodeMap or nil
@@ -3171,12 +3190,12 @@ NAmanage.GetTPFlyVerticalDirection = function()
 	if flyVariables.verticalKeybindsEnabled == false then
 		return 0
 	end
-	if NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive() then
+	if Services.UserInputService:GetFocusedTextBox() or (NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive()) then
 		return 0
 	end
 	local vertical = 0
-	const upKey = NAmanage.GetFlyKeyCode(flyVariables.flyUpKey or "e")
-	const downKey = NAmanage.GetFlyKeyCode(flyVariables.flyDownKey or "q")
+	const upKey = NAmanage.GetFlyKeyCode(flyVariables.flyUpKey or "space")
+	const downKey = NAmanage.GetFlyKeyCode(flyVariables.flyDownKey or "leftcontrol")
 	if Services.UserInputService then
 		if upKey then
 			local ok, down = pcall(Services.UserInputService.IsKeyDown, Services.UserInputService, upKey)
@@ -3187,11 +3206,15 @@ NAmanage.GetTPFlyVerticalDirection = function()
 			if ok and down then vertical -= 1 end
 		end
 	end
-	if vertical == 0 then
-		if (CONTROL and tonumber(CONTROL.E) or 0) > 0 then vertical += 1 end
-		if (CONTROL and tonumber(CONTROL.Q) or 0) < 0 then vertical -= 1 end
-	end
 	return math.clamp(vertical, -1, 1)
+end
+
+NAmanage.GetFlyVerticalAxis = function()
+	local speed = tonumber(flyVariables.flySpeed) or 1
+	if NAmanage._state.mode == "vfly" then
+		speed = tonumber(flyVariables.vFlySpeed) or speed
+	end
+	return NAmanage.GetTPFlyVerticalDirection() * (speed * 2)
 end
 
 NAmanage.IsFlyVelocityClampDisabled=function()
@@ -3199,7 +3222,7 @@ NAmanage.IsFlyVelocityClampDisabled=function()
 end
 
 NAmanage.SetFlyVelocityClampState=function(root, hum, axes, planarDirection)
-	if NAmanage.IsFlyVelocityClampDisabled() then
+	if NAmanage.IsFlyVelocityClampDisabled() or (NAmanage._smoothFlyActive and NAmanage._smoothFlyActive()) then
 		if type(NAmanage.ClearVelocityWalkSpeedClampState) == "function" then
 			NAmanage.ClearVelocityWalkSpeedClampState()
 		end
@@ -3265,7 +3288,20 @@ NAmanage._clearPhysics = function(full)
 	end)
 end
 
+NAmanage._resetSmoothFly = function()
+	local cam = flyVariables._smoothCam
+	local fov = flyVariables._smoothFov
+	if cam and fov then
+		pcall(function() cam.FieldOfView = fov end)
+	end
+	flyVariables._smoothCam = nil
+	flyVariables._smoothFov = nil
+	flyVariables._smoothTime = nil
+	flyVariables._smoothVel = nil
+end
+
 NAmanage._destroyFlyHelper = function()
+	NAmanage._resetSmoothFly()
 	NAlib.disconnect("fly_tpfly_loop")
 	flyVariables._tpFlyLoop = false
 	if flyVariables._goofyAC then
@@ -3429,6 +3465,7 @@ NAmanage._captureFlyHumanoidState = function(hum)
 	flyVariables._humanoidState = {
 		hum = hum;
 		mode = NAmanage._state.mode;
+		smooth = flyVariables.smoothFly == true;
 		state = state;
 		platformStand = platformStand;
 	}
@@ -3531,7 +3568,7 @@ NAmanage._restoreFlyHumanoidState=function(hum)
 	pcall(function()
 		currentState = hum:GetState()
 	end)
-	const changedPlatformStand = saved.mode == "fly" or saved.mode == "vfly"
+	const changedPlatformStand = not saved.smooth and (saved.mode == "fly" or saved.mode == "vfly")
 	if changedPlatformStand and saved.platformStand ~= nil then
 		pcall(function()
 			hum.PlatformStand = saved.platformStand == true
@@ -3675,7 +3712,7 @@ NAmanage.resumeCurrent=function()
 	elseif NAmanage._state.mode=="fly" then
 		if flyVariables.BV then flyVariables.BV.maxForce=Vector3.new(9e9,9e9,9e9) end
 		if flyVariables.BG then flyVariables.BG.maxTorque=Vector3.new(9e9,9e9,9e9) end
-		if hum then hum.PlatformStand=true end
+		if hum and not NAmanage._smoothFlyActive() then hum.PlatformStand=true end
 	elseif NAmanage._state.mode=="vfly" then
 		if flyVariables.BV then flyVariables.BV.maxForce=Vector3.new(9e9,9e9,9e9) end
 		if flyVariables.BG then flyVariables.BG.maxTorque=Vector3.new(9e9,9e9,9e9) end
@@ -3775,7 +3812,7 @@ NAmanage._ensureMobileFlyUI=function(mode)
 		if storeRefs then storeRefs(gui,btn) end
 	end
 	if mode=="fly" then
-		mk("fly",function() return FLYING and "Unfly" or "Fly" end,function() NAmanage.toggleFly() end,function() return flyVariables.flySpeed end,function(v) flyVariables.flySpeed=v end,function(gui,btn) flyVariables.mFlyBruh=gui end)
+		mk("fly",function() return FLYING and "Unfly" or "Fly" end,function() NAmanage.toggleFly() end,function() return flyVariables.smoothFly and (flyVariables.smoothSpeed or 1) or flyVariables.flySpeed end,function(v) if flyVariables.smoothFly then flyVariables.smoothSpeed=v else flyVariables.flySpeed=v end end,function(gui,btn) flyVariables.mFlyBruh=gui end)
 	elseif mode=="vfly" then
 		mk("vfly",function() return FLYING and "UnvFly" or "vFly" end,function() NAmanage.toggleVFly() end,function() return flyVariables.vFlySpeed end,function(v) flyVariables.vFlySpeed=v end,function(gui,btn) flyVariables.vRAHH=gui end)
 	elseif mode=="cfly" then
@@ -3813,6 +3850,7 @@ NAmanage.deactivateMode=function(m)
 		NAmanage.CFlyStopVisualizer(true)
 	end
 	if wasCurrent then
+		flyVariables._spaceTap = nil
 		NAmanage.pauseCurrent()
 		NAmanage._clearPhysics(true)
 		NAmanage._state.mode="none"
@@ -3820,7 +3858,7 @@ NAmanage.deactivateMode=function(m)
 	elseif wasCFlyActive then
 		NAmanage._hardStopCFly(getChar())
 	end
-	if m=="fly" then flyVariables.flyEnabled=false end
+	if m=="fly" then flyVariables.flyEnabled=false flyVariables.smoothFly=false end
 	if m=="vfly" then flyVariables.vFlyEnabled=false end
 	if m=="cfly" then flyVariables.cFlyEnabled=false end
 	if m=="tfly" then flyVariables.TFlyEnabled=false end
@@ -3829,12 +3867,83 @@ NAmanage.deactivateMode=function(m)
 	NAmanage._destroyMobileFlyUI()
 end
 
+NAmanage._smoothFlyActive = function()
+	return NAmanage._state.mode == "fly" and flyVariables.smoothFly == true
+end
+
+NAmanage._smoothFlyFacing = function(cam, root)
+	local dir = cam.CFrame.LookVector
+	dir = Vector3.new(dir.X, 0, dir.Z)
+	if dir.Magnitude < 0.001 then
+		dir = root.CFrame.LookVector
+		dir = Vector3.new(dir.X, 0, dir.Z)
+	end
+	if dir.Magnitude < 0.001 then
+		dir = Vector3.new(0, 0, -1)
+	end
+	return CFrame.lookAt(Vector3.zero, dir.Unit)
+end
+
+NAmanage._smoothFlyStep = function(cam, root, hum)
+	if not cam or not root or not hum or not flyVariables.BV or not flyVariables.BG then
+		return
+	end
+	const now = os.clock()
+	const dt = math.max(0, now - (flyVariables._smoothTime or now))
+	flyVariables._smoothTime = now
+	if flyVariables._smoothCam ~= cam then
+		if flyVariables._smoothCam and flyVariables._smoothFov then
+			pcall(function() flyVariables._smoothCam.FieldOfView = flyVariables._smoothFov end)
+		end
+		flyVariables._smoothCam = cam
+		flyVariables._smoothFov = cam.FieldOfView
+	end
+	const cf = cam.CFrame
+	const face = NAmanage._smoothFlyFacing(cam, root)
+	local move = NAmanage.GetCFlyMoveDirection(cam)
+	if move.Magnitude > 1 then move = move.Unit end
+	local fwd = move:Dot(cf.LookVector)
+	const side = move:Dot(cf.RightVector)
+	const pitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
+	const tilt = math.sign(pitch) * math.clamp((math.abs(math.deg(pitch)) - 30) / 35, 0, 1) * (math.pi * 0.5)
+	const dir = face.LookVector * (fwd * math.cos(tilt)) + face.RightVector * side
+	const lookY = fwd * math.sin(tilt)
+	const vert = NAmanage.GetTPFlyVerticalDirection()
+	local speed = tonumber(flyVariables.smoothSpeed) or 1
+	if speed ~= speed or math.abs(speed) == math.huge then speed = 1 end
+	speed = math.max(0, speed)
+	const old = flyVariables._smoothVel or Vector3.zero
+	const flat = Vector3.new(old.X, 0, old.Z)
+	const goal = dir * (120 * speed)
+	const nextFlat = flat:Lerp(goal, 1 - math.exp(-6 * dt))
+	const inputY = vert ~= 0 and vert or lookY
+	local y = old.Y
+	if math.abs(inputY) > 0.01 and speed > 0 then
+		const target = inputY * (inputY > 0 and 200 or 150) * speed
+		const accel = (inputY > 0 and 80 or 150) * speed * dt
+		if y * target < 0 then
+			y *= math.exp(-6 * dt)
+		end
+		y += math.clamp(target - y, -accel, accel)
+	else
+		y *= math.exp(-2 * dt)
+	end
+	const vel = Vector3.new(nextFlat.X, y, nextFlat.Z)
+	flyVariables._smoothVel = vel
+	flyVariables.BV.velocity = vel
+	flyVariables.BG.cframe = face
+	NAmanage.ClearVelocityWalkSpeedClampState()
+	const base = flyVariables._smoothFov
+	const extra = math.clamp((root.AssemblyLinearVelocity.Magnitude - 20) / 180, 0, 1) * 15
+	cam.FieldOfView += (math.min(base + extra, 120) - cam.FieldOfView) * (1 - math.exp(-4 * dt))
+end
+
 NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 	while not getChar() or not getRoot(getChar()) or not getHum() do Wait() end
 	CONTROL={Q=0,E=0}; lCONTROL={Q=0,E=0}; SPEED=0
 	const hum=getHum(); const head=getHead(getChar()); const root=getRoot(getChar())
 	NAmanage._captureFlyHumanoidState(hum)
-	if NAmanage.IsFlyVelocityClampDisabled() then
+	if NAmanage.IsFlyVelocityClampDisabled() or (NAmanage._smoothFlyActive and NAmanage._smoothFlyActive()) then
 		if type(NAmanage.ClearVelocityWalkSpeedClampState) == "function" then
 			NAmanage.ClearVelocityWalkSpeedClampState()
 		end
@@ -3922,7 +4031,7 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 			const currentTarget=NAmanage._getCFlyTarget(currentChar)
 			if not currentTarget then return end
 			const cam=NAmanage._camera(); if not cam then return end
-			const vertical=(CONTROL.E+CONTROL.Q)
+			const vertical=NAmanage.GetFlyVerticalAxis()
 			const md=NAmanage.GetCFlyMoveDirection(cam)+(cam.CFrame.UpVector*vertical)
 			if md.Magnitude>0 then
 				const ns=currentTarget.Position+md.Unit*(tonumber(flyVariables.cFlySpeed) or 1)
@@ -3938,6 +4047,7 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 		goofyFLY=goofyFLY or InstanceNew("Part",Services.Workspace)
 		NAmanage.configureFlyHelper(goofyFLY)
 		if not goofyFLY:FindFirstChildOfClass("Weld") then
+			if NAmanage._smoothFlyActive() then goofyFLY.CFrame = root.CFrame end
 			const w=InstanceNew("Weld",goofyFLY) w.Part0=goofyFLY w.Part1=root w.C0=CFrame.new()
 		end
 		flyVariables.BG=flyVariables.BG or InstanceNew("BodyGyro",goofyFLY)
@@ -3946,7 +4056,7 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 		flyVariables.BV=flyVariables.BV or InstanceNew("BodyVelocity",goofyFLY)
 		flyVariables.BV.velocity=Vector3.zero
 		flyVariables.BV.maxForce=Vector3.new(9e9,9e9,9e9)
-		if NAmanage._state.mode=="fly" then if hum then hum.PlatformStand=true end else if hum then hum.PlatformStand=false end end
+		if hum and not NAmanage._smoothFlyActive() then hum.PlatformStand = NAmanage._state.mode == "fly" end
 		if CFloop then pcall(function() CFloop:Disconnect() end) end
 		if not flyVariables._stdLoop then
 			flyVariables._stdLoop=true
@@ -3957,30 +4067,34 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 						const currentChar=getChar()
 						const currentHum=getHum(currentChar)
 						const currentRoot=currentChar and getRoot(currentChar)
-						const moveDirection=NAmanage.GetFlyMoveDirection(cam, 0.2)
-						const has=moveDirection.Magnitude>0
-						if has then
-							SPEED=((NAmanage._state.mode=="vfly" and tonumber(flyVariables.vFlySpeed) or tonumber(flyVariables.flySpeed)) or 1)*50
-						elseif SPEED~=0 then
-							SPEED=0
-						end
-						if has then
-							flyVariables.BV.velocity=moveDirection*SPEED
-							lCONTROL={Q=CONTROL.Q,E=CONTROL.E}
-							if currentRoot and currentHum then
-								NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
-							end
-						elseif SPEED~=0 then
-							const lastVertical=(tonumber((lCONTROL and lCONTROL.Q or 0)+(lCONTROL and lCONTROL.E or 0)) or 0)*0.2
-							flyVariables.BV.velocity=cam.CFrame.UpVector*lastVertical*SPEED
-							if currentRoot and currentHum then
-								NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
-							end
+						if NAmanage._smoothFlyActive() then
+							NAmanage._smoothFlyStep(cam, currentRoot, currentHum)
 						else
-							flyVariables.BV.velocity=Vector3.zero
-							NAmanage.ClearVelocityWalkSpeedClampState()
+							const moveDirection=NAmanage.GetFlyMoveDirection(cam, 0.2)
+							const has=moveDirection.Magnitude>0
+							if has then
+								SPEED=((NAmanage._state.mode=="vfly" and tonumber(flyVariables.vFlySpeed) or tonumber(flyVariables.flySpeed)) or 1)*50
+							elseif SPEED~=0 then
+								SPEED=0
+							end
+							if has then
+								flyVariables.BV.velocity=moveDirection*SPEED
+								lCONTROL={Q=CONTROL.Q,E=CONTROL.E}
+								if currentRoot and currentHum then
+									NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
+								end
+							elseif SPEED~=0 then
+								const lastVertical=(tonumber((lCONTROL and lCONTROL.Q or 0)+(lCONTROL and lCONTROL.E or 0)) or 0)*0.2
+								flyVariables.BV.velocity=cam.CFrame.UpVector*lastVertical*SPEED
+								if currentRoot and currentHum then
+									NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
+								end
+							else
+								flyVariables.BV.velocity=Vector3.zero
+								NAmanage.ClearVelocityWalkSpeedClampState()
+							end
+							flyVariables.BG.cframe=cam.CFrame
 						end
-						flyVariables.BG.cframe=cam.CFrame
 					elseif flyVariables.BV then
 						flyVariables.BV.velocity=Vector3.zero
 						NAmanage.ClearVelocityWalkSpeedClampState()
@@ -4012,7 +4126,11 @@ NAmanage._ensureForces=function()
 		goofyFLY=InstanceNew("Part",Services.Workspace)
 		NAmanage.configureFlyHelper(goofyFLY)
 		goofyFLY.Anchored=(NAmanage._state.mode=="cfly")
-		const head=getHead(char); if head then goofyFLY:PivotTo(head:GetPivot()) end
+		if NAmanage._smoothFlyActive() then
+			goofyFLY.CFrame = root.CFrame
+		else
+			const head=getHead(char); if head then goofyFLY:PivotTo(head:GetPivot()) end
+		end
 		if flyVariables._goofyAC then pcall(function() flyVariables._goofyAC:Disconnect() end) end
 		flyVariables._goofyAC=goofyFLY.AncestryChanged:Connect(function(_,p) if not p then Defer(NAmanage._ensureForces) end end)
 	end
@@ -4063,10 +4181,12 @@ NAmanage._ensureForces=function()
 			flyVariables.BV=InstanceNew("BodyVelocity",goofyFLY)
 			flyVariables.BV.velocity=Vector3.zero
 		end
-		if cam then flyVariables.BG.cframe=cam.CFrame end
+		if cam then
+			flyVariables.BG.cframe=NAmanage._smoothFlyActive() and NAmanage._smoothFlyFacing(cam, root) or cam.CFrame
+		end
 		flyVariables.BG.maxTorque=FLYING and Vector3.new(9e9,9e9,9e9) or Vector3.new(0,0,0)
 		flyVariables.BV.maxForce=FLYING and Vector3.new(9e9,9e9,9e9) or Vector3.new(0,0,0)
-		if NAmanage._state.mode=="fly" then hum.PlatformStand=FLYING else hum.PlatformStand=false end
+		if not NAmanage._smoothFlyActive() then hum.PlatformStand = NAmanage._state.mode == "fly" and FLYING end
 	end
 	if flyVariables.verticalKeybindsEnabled == false then
 		NAmanage._releaseQE()
@@ -4075,17 +4195,8 @@ NAmanage._ensureForces=function()
 			CONTROL.E = 0
 		end
 	else
-		if not flyVariables.qeDownConn or flyVariables.qeDownConn.Connected==false then
-			if flyVariables.qeDownConn then pcall(function() flyVariables.qeDownConn:Disconnect() end) end
-			flyVariables.qeDownConn=mouse.KeyDown:Connect(function(k)
-				NAmanage._handleFlyVerticalKey(k, true)
-			end)
-		end
-		if not flyVariables.qeUpConn or flyVariables.qeUpConn.Connected==false then
-			if flyVariables.qeUpConn then pcall(function() flyVariables.qeUpConn:Disconnect() end) end
-			flyVariables.qeUpConn=mouse.KeyUp:Connect(function(k)
-				NAmanage._handleFlyVerticalKey(k, false)
-			end)
+		if not flyVariables.qeDownConn or not flyVariables.qeDownConn.Connected or not flyVariables.qeUpConn or not flyVariables.qeUpConn.Connected then
+			NAmanage._bindQE()
 		end
 	end
 end
@@ -4203,37 +4314,41 @@ NAmanage._ensureLoops=function()
 							const currentHum=getHum(currentChar)
 							const currentRoot=currentChar and getRoot(currentChar)
 							const cam=Services.Workspace.CurrentCamera
-							const moveDirection=NAmanage.GetFlyMoveDirection(cam, 0.2)
-							const has=moveDirection.Magnitude>0
-							if has then
-								SPEED=((NAmanage._state.mode=="vfly" and tonumber(flyVariables.vFlySpeed) or tonumber(flyVariables.flySpeed)) or 1)*50
-							elseif SPEED~=0 then
-								SPEED=0
-							end
-							if has then
-								pcall(function()
-									flyVariables.BV.velocity=moveDirection*SPEED
-									flyVariables.BG.cframe=cam.CFrame
-								end)
-								lCONTROL={Q=CONTROL.Q,E=CONTROL.E}
-								if currentRoot and currentHum then
-									NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
-								end
-							elseif SPEED~=0 then
-								pcall(function()
-									const lastVertical=(tonumber((lCONTROL and lCONTROL.Q or 0)+(lCONTROL and lCONTROL.E or 0)) or 0)*0.2
-									flyVariables.BV.velocity=cam.CFrame.UpVector*lastVertical*SPEED
-									flyVariables.BG.cframe=cam.CFrame
-								end)
-								if currentRoot and currentHum then
-									NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
-								end
+							if NAmanage._smoothFlyActive() then
+								NAmanage._smoothFlyStep(cam, currentRoot, currentHum)
 							else
-								pcall(function()
-									flyVariables.BV.velocity=Vector3.zero
-									flyVariables.BG.cframe=cam.CFrame
-								end)
-								NAmanage.ClearVelocityWalkSpeedClampState()
+								const moveDirection=NAmanage.GetFlyMoveDirection(cam, 0.2)
+								const has=moveDirection.Magnitude>0
+								if has then
+									SPEED=((NAmanage._state.mode=="vfly" and tonumber(flyVariables.vFlySpeed) or tonumber(flyVariables.flySpeed)) or 1)*50
+								elseif SPEED~=0 then
+									SPEED=0
+								end
+								if has then
+									pcall(function()
+										flyVariables.BV.velocity=moveDirection*SPEED
+										flyVariables.BG.cframe=cam.CFrame
+									end)
+									lCONTROL={Q=CONTROL.Q,E=CONTROL.E}
+									if currentRoot and currentHum then
+										NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
+									end
+								elseif SPEED~=0 then
+									pcall(function()
+										const lastVertical=(tonumber((lCONTROL and lCONTROL.Q or 0)+(lCONTROL and lCONTROL.E or 0)) or 0)*0.2
+										flyVariables.BV.velocity=cam.CFrame.UpVector*lastVertical*SPEED
+										flyVariables.BG.cframe=cam.CFrame
+									end)
+									if currentRoot and currentHum then
+										NAmanage.SetFlyVelocityClampState(currentRoot, currentHum, Vector3.new(1,1,1))
+									end
+								else
+									pcall(function()
+										flyVariables.BV.velocity=Vector3.zero
+										flyVariables.BG.cframe=cam.CFrame
+									end)
+									NAmanage.ClearVelocityWalkSpeedClampState()
+								end
 							end
 						else
 							if flyVariables.BV then pcall(function() flyVariables.BV.velocity=Vector3.zero end) end
@@ -4257,7 +4372,7 @@ NAmanage._ensureLoops=function()
 				if not cflyTarget then return end
 				const cam=Services.Workspace.CurrentCamera
 				if not cam then return end
-				const vertical=(CONTROL.E+CONTROL.Q)
+				const vertical=NAmanage.GetFlyVerticalAxis()
 				const md=NAmanage.GetCFlyMoveDirection(cam)+(cam.CFrame.UpVector*vertical)
 				if md.Magnitude>0 then
 					const ns=cflyTarget.Position+md.Unit*(tonumber(flyVariables.cFlySpeed) or 1)
@@ -4283,7 +4398,11 @@ NAmanage._ensureWeldTarget=function()
 			goofyFLY=InstanceNew("Part",Services.Workspace)
 			NAmanage.configureFlyHelper(goofyFLY)
 			goofyFLY.Anchored=false
-			const head=getHead(char); if head then goofyFLY:PivotTo(head:GetPivot()) end
+			if NAmanage._smoothFlyActive() then
+				goofyFLY.CFrame = root.CFrame
+			else
+				const head=getHead(char); if head then goofyFLY:PivotTo(head:GetPivot()) end
+			end
 		end
 		local w=goofyFLY:FindFirstChildOfClass("Weld")
 		if not w or w.Parent~=goofyFLY then
@@ -4503,9 +4622,12 @@ NAmanage.activateMode = function(mode, opts)
 	opts = type(opts) == "table" and opts or {}
 	const shouldResume = opts.resume ~= false
 	const currentMode=NAmanage._state.mode
-	if currentMode and currentMode~="none" and currentMode~=mode then
+	const smooth = mode == "fly" and opts.smooth == true
+	flyVariables._spaceTap = nil
+	if currentMode and currentMode~="none" and (currentMode~=mode or (mode == "fly" and (flyVariables.smoothFly == true) ~= smooth)) then
 		NAmanage.deactivateMode(currentMode)
 	end
+	flyVariables.smoothFly = smooth
 	NAmanage._state.mode=mode
 	NAmanage._forceEnableFlags(mode)
 	const char=getChar()
@@ -4533,13 +4655,14 @@ NAmanage.activateMode = function(mode, opts)
 	end))
 end
 
-NAmanage.activateFlightModeFromCommand = function(mode)
+NAmanage.activateFlightModeFromCommand = function(mode, smooth)
 	local shouldResume = true
 	if IsOnMobile then
 		shouldResume = NAStuff.MobileFlyAutoEnableOnRun ~= false
 	end
 	NAmanage.activateMode(mode, {
 		resume = shouldResume;
+		smooth = smooth == true;
 	})
 	if IsOnMobile and shouldResume and NAmanage._state.mode == mode and not FLYING then
 		NAmanage.resumeCurrent()
@@ -4646,7 +4769,10 @@ NAmanage._connectFlyToggleKey = function(connField, keyField, mode)
 		if NAmanage._shouldIgnoreFlyKeyInput(input, gameProcessed) then
 			return
 		end
-		const targetKey = Lower(tostring(flyVariables[keyField] or ""))
+		const variant = mode == "fly" and flyVariables.smoothFly and "superfly" or mode
+		const field = variant == "superfly" and "superToggleKey" or keyField
+		const targetKey = Lower(tostring(flyVariables[field] or ""))
+		if targetKey == "space" and flyVariables.doubleSpace[variant] then return end
 		if targetKey == "" then
 			return
 		end
@@ -4677,6 +4803,42 @@ end
 NAmanage.connectTPFlyKey=function()
 	NAmanage._connectFlyToggleKey("tpFlyKeyConn", "tpFlyToggleKey", "tpfly")
 end
+
+NAmanage._bindFlyDoubleSpace = function()
+	const uis = Services.UserInputService
+	NAlib.reconnect("fly_space_began", uis.InputBegan:Connect(function(input)
+		if input.KeyCode ~= Enum.KeyCode.Space or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		if flyVariables._spaceHeld then return end
+		flyVariables._spaceHeld = true
+		if uis:GetFocusedTextBox() or (NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive()) then
+			flyVariables._spaceTap = nil
+			return
+		end
+		const mode = NAmanage._state.mode
+		const variant = mode == "fly" and flyVariables.smoothFly and "superfly" or mode
+		if not flyVariables.doubleSpace[variant] or not NAmanage._modeEnabled(mode) then
+			flyVariables._spaceTap = nil
+			return
+		end
+		const now = os.clock()
+		const last = flyVariables._spaceTap
+		if last and last.mode == variant and now - last.time <= 0.3 then
+			flyVariables._spaceTap = nil
+			NAmanage.keyToggle(mode)
+		else
+			flyVariables._spaceTap = {mode = variant, time = now}
+		end
+	end))
+	NAlib.reconnect("fly_space_ended", uis.InputEnded:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Space then flyVariables._spaceHeld = false end
+	end))
+	NAlib.reconnect("fly_space_focus", uis.WindowFocusReleased:Connect(function()
+		flyVariables._spaceTap = nil
+		flyVariables._spaceHeld = false
+	end))
+end
+
+NAmanage._bindFlyDoubleSpace()
 
 NAmanage.readAliasFile = function()
 	if not (FileSupport and isfile(NAfiles.NAALIASPATH)) then

@@ -4788,7 +4788,7 @@ NAmanage.GetFlyMoveDirection = function(cam, verticalScale)
 		return Vector3.zero
 	end
 	local move = NAmanage.GetCFlyMoveDirection(cam)
-	const vertical = tonumber((CONTROL and CONTROL.E or 0) + (CONTROL and CONTROL.Q or 0)) or 0
+	const vertical = NAmanage.GetFlyVerticalAxis()
 	if vertical ~= 0 then
 		move = move + (cam.CFrame.UpVector * vertical * (tonumber(verticalScale) or 1))
 	end

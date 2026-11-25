@@ -3273,7 +3273,7 @@ function rngMsg()
 	return msg[math.random(1,#msg)]
 end
 
-function MouseButtonFix(button, clickCallback)
+function MouseButtonFix(button, clickCallback, opts)
 	if not button or type(clickCallback) ~= "function" then
 		return { Connected = false, Disconnect = function() end }
 	end
@@ -3281,6 +3281,8 @@ function MouseButtonFix(button, clickCallback)
 	const clickTimeThreshold = 0.45
 	const moveThreshold = 10
 
+	opts = type(opts) == "table" and opts or nil
+	local pressToken, pressInput
 	local mouseDownTime = 0
 	local isPointerDown = false
 	local startPosition = nil
@@ -3304,6 +3306,10 @@ function MouseButtonFix(button, clickCallback)
 		end
 		disconnected = true
 		state.Connected = false
+		if opts and pressToken and opts.onFinish then
+			opts.onFinish(pressToken, false)
+		end
+		pressToken, pressInput = nil, nil
 		for i = 1, #connections do
 			NAmanage.tryDisconnect(connections[i])
 			connections[i] = nil
@@ -3356,8 +3362,13 @@ function MouseButtonFix(button, clickCallback)
 	end
 
 	const function beginPointer(input)
-		if disconnected then
+		if disconnected or (opts and isPointerDown) then
 			return
+		end
+		if opts then
+			pressToken = opts.onPress and opts.onPress(input)
+			if not pressToken then return end
+			pressInput = input
 		end
 		isPointerDown = true
 		mouseDownTime = tick()
@@ -3366,7 +3377,7 @@ function MouseButtonFix(button, clickCallback)
 		startPosition = pos and Vector2.new(pos.X, pos.Y) or nil
 	end
 
-	const function endPointer()
+	const function endPointer(input, cancelled)
 		if disconnected then
 			return
 		end
@@ -3375,19 +3386,41 @@ function MouseButtonFix(button, clickCallback)
 			return
 		end
 
+		if opts and not cancelled then
+			if not input or not pressInput or input.UserInputType ~= pressInput.UserInputType then return end
+			if input.UserInputType == Enum.UserInputType.Touch and input ~= pressInput then return end
+			if startPosition then
+				const pos = input.Position
+				maxMoveDistance = math.max(maxMoveDistance, (Vector2.new(pos.X, pos.Y) - startPosition).Magnitude)
+			end
+		end
 		const holdDuration = tick() - mouseDownTime
-		const isClick = (holdDuration < clickTimeThreshold) and (maxMoveDistance <= moveThreshold)
-
+		const isClick = not cancelled and (holdDuration < clickTimeThreshold) and (maxMoveDistance <= moveThreshold)
+		const token = pressToken
+		pressToken, pressInput = nil, nil
 		resetState()
 
 		if isClick then
-			clickCallback()
+			if opts then clickCallback(token) else clickCallback() end
+		end
+		if opts and token and opts.onFinish then
+			opts.onFinish(token, isClick)
 		end
 	end
 
 	local boundPress = false
 	const isGuiButton = type(button.IsA) == "function" and button:IsA("GuiButton")
-	if isGuiButton then
+	if opts then
+		const uis = Services.UserInputService
+		const beganBound = connectSignal(getSignal(button, "InputBegan"), function(input)
+			if input and isPressInput(input.UserInputType) then beginPointer(input) end
+		end)
+		const endedBound = connectSignal(uis.InputEnded, function(input)
+			if input and isPressInput(input.UserInputType) then endPointer(input) end
+		end)
+		connectSignal(uis.WindowFocusReleased, function() endPointer(nil, true) end)
+		boundPress = beganBound and endedBound
+	elseif isGuiButton then
 		const downSignal = getSignal(button, "MouseButton1Down")
 		const upSignal = getSignal(button, "MouseButton1Up")
 		const downBound = connectSignal(downSignal, function()
@@ -3399,7 +3432,7 @@ function MouseButtonFix(button, clickCallback)
 		boundPress = downBound and upBound
 	end
 
-	if not boundPress then
+	if not boundPress and not opts then
 		const beganSignal = getSignal(button, "InputBegan")
 		const endedSignal = getSignal(button, "InputEnded")
 		const beganBound = connectSignal(beganSignal, function(input)
@@ -3415,7 +3448,7 @@ function MouseButtonFix(button, clickCallback)
 		boundPress = beganBound and endedBound
 	end
 
-	const changedSignal = getSignal(button, "InputChanged")
+	const changedSignal = opts and Services.UserInputService.InputChanged or getSignal(button, "InputChanged")
 	connectSignal(changedSignal, function(input)
 		if not isPointerDown then
 			return
@@ -3424,6 +3457,10 @@ function MouseButtonFix(button, clickCallback)
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement
 			and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
+		end
+		if opts and pressInput then
+			if pressInput.UserInputType == Enum.UserInputType.Touch and input ~= pressInput then return end
+			if pressInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 		end
 
 		const pos = input.Position

@@ -5413,6 +5413,33 @@ cmd.register({
 })
 
 cmd.register({
+	name = "superfly",
+	aliases = { "smoothfly", "sfly" },
+	description = "Enable momentum-based flight with camera steering",
+	usage = "superfly [speed]",
+	requiresArguments = true,
+	callback = function(...)
+		const arg = (...)
+		flyVariables.smoothSpeed = tonumber(arg) or flyVariables.smoothSpeed or 1
+		NAmanage.connectFlyKey()
+		NAmanage.activateFlightModeFromCommand("fly", true)
+		if not IsOnMobile then
+			Wait()
+			DebugNotif("Superfly enabled. Press '"..string.upper(flyVariables.superToggleKey).."' to toggle flight.")
+		end
+	end,
+})
+
+cmd.register({
+	name = "unsuperfly",
+	aliases = { "unsmoothfly", "unsfly" },
+	description = "Disable smooth flight",
+	callback = function()
+		if flyVariables.smoothFly then NAmanage.deactivateMode("fly") end
+	end,
+})
+
+cmd.register({
 	name = "unfly",
 	description = "Disable flight",
 	callback = function()

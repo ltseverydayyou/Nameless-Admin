@@ -3209,7 +3209,7 @@ NAmanage.setCmdAutofillClickable = function(enabled)
 	end
 end
 
-NAmanage.applyCmdAutofillFill = function(frame)
+NAmanage.applyCmdAutofillFill = function(frame, press)
 	if NAmanage.IsCmdAutofillHidden and NAmanage.IsCmdAutofillHidden() then
 		return
 	end
@@ -3227,7 +3227,12 @@ NAmanage.applyCmdAutofillFill = function(frame)
 		const inputObj = frame:FindFirstChild("Input")
 		raw = (inputObj and inputObj.Text) or frame.Text or ""
 	end
-	const cmdText = NAUIMANAGER.cmdInput.Text or ""
+	const box = NAUIMANAGER.cmdInput
+	const cmdText = box.Text or ""
+	const epoch = NAStuff.cmdBarMotionEpoch
+	if press and (press.box ~= box or press.epoch ~= epoch or press.raw ~= raw or press.text ~= cmdText or not frame.Visible) then
+		return
+	end
 	const ctx = NAmanage.getCmdAutofillContext and NAmanage.getCmdAutofillContext(cmdText) or nil
 	local sanitizedText
 	if NAmanage.composeCmdAutofillText then
@@ -3237,7 +3242,12 @@ NAmanage.applyCmdAutofillFill = function(frame)
 	end
 	sanitizedText = NAmanage.stripChar(sanitizedText)
 	NAStuff.lastCmdAutofillCompletion = sanitizedText
+	NAStuff.autofillSelecting = true
 	Defer(function()
+		if not NAStuff.cmdBarSelected or NAStuff.cmdBarMotionEpoch ~= epoch or NAUIMANAGER.cmdInput ~= box or box.Text ~= cmdText then
+			NAStuff.autofillSelecting = false
+			return
+		end
 		if IsOnMobile then
 			NAStuff.cmdFocusGuardUntil = os.clock() + 0.45
 			NAStuff.autofillRefocusGuard = os.clock() + 0.25
@@ -3292,27 +3302,35 @@ NAmanage.bindCmdAutofillFrame = function(frame)
 		return
 	end
 
-	const function bind(obj)
-		if not obj then
-			return
-		end
-		if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-			obj.MouseButton1Click:Connect(function()
-				NAmanage.applyCmdAutofillFill(frame)
-			end)
-		end
-		if obj.InputBegan then
-			obj.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					NAmanage.applyCmdAutofillFill(frame)
-				end
-			end)
-		end
-	end
-
-	bind(frame)
 	const inputObj = frame:FindFirstChild("Input")
-	bind(inputObj)
+	const target = inputObj and inputObj:IsA("GuiButton") and inputObj or frame
+	MouseButtonFix(target, function(press)
+		if NAStuff.autofillPress == press then
+			NAmanage.applyCmdAutofillFill(frame, press)
+		end
+	end, {
+		onPress = function()
+			if NAStuff.autofillPress or not NAStuff.cmdAutofillClickable or not NAStuff.cmdBarSelected or not frame.Visible then return end
+			const box = NAUIMANAGER and NAUIMANAGER.cmdInput
+			if not box then return end
+			const raw = NAmanage.GetAttr(frame, "NA_FillText") or ""
+			if raw == "" then return end
+			const press = {box = box, text = box.Text, raw = raw, epoch = NAStuff.cmdBarMotionEpoch}
+			NAStuff.autofillPress = press
+			return press
+		end;
+		onFinish = function(press)
+			if NAStuff.autofillPress ~= press then return end
+			NAStuff.autofillPress = nil
+			if not NAStuff.autofillSelecting and NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == press.epoch and NAUIMANAGER.cmdInput == press.box then
+				Defer(function()
+					if NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == press.epoch and not press.box:IsFocused() then
+						NAgui.ensureCmdFocus()
+					end
+				end)
+			end
+		end;
+	})
 	local visual = frame:FindFirstChild("Background")
 	visual = visual and visual:FindFirstChild("Horizontal")
 	const outline = visual and visual:FindFirstChild("ItemOutline")
@@ -5669,6 +5687,7 @@ NAgui.barDeselect = function(speed)
 
 	shouldShowDefaultAutofill = false
 	NAStuff.cmdBarSelected = false
+	NAStuff.autofillPress = nil
 	NAmanage.setCmdAutofillClickable(false)
 	NAStuff.cmdSearchSuspendUntil = math.max(tonumber(NAStuff.cmdSearchSuspendUntil) or 0, os.clock() + 0.15)
 	gen += 1

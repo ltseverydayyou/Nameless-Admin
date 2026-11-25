@@ -4110,6 +4110,28 @@
       "desc": "Enable flight"
     },
     {
+      "name": "superfly",
+      "aliases": [
+        "superfly",
+        "smoothfly",
+        "sfly"
+      ],
+      "usage": "superfly [speed]",
+      "args": "[speed]",
+      "desc": "Enable momentum-based flight with camera steering"
+    },
+    {
+      "name": "unsuperfly",
+      "aliases": [
+        "unsuperfly",
+        "unsmoothfly",
+        "unsfly"
+      ],
+      "usage": "unsuperfly",
+      "args": "",
+      "desc": "Disable smooth flight"
+    },
+    {
       "name": "unfly",
       "aliases": [
         "unfly"

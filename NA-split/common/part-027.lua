@@ -12645,6 +12645,13 @@ if not IsOnMobile or NAmanage.CanUseCommandKeybinds() then
 			"Fly keybind set to '%s'"
 			))
 
+		NAgui.addKeybind("sFly Keybind", string.upper(flyVariables.superToggleKey or "F"), createFlyKeybindHandler(
+			"superToggleKey",
+			"keybindConn",
+			NAmanage.connectFlyKey,
+			"sFly keybind set to '%s'"
+			))
+
 		NAgui.addKeybind("vFly Keybind", string.upper(flyVariables.vToggleKey or "V"), createFlyKeybindHandler(
 			"vToggleKey",
 			"vKeybindConn",
@@ -12674,6 +12681,19 @@ if not IsOnMobile or NAmanage.CanUseCommandKeybinds() then
 			"TPFly keybind set to '%s'",
 			"Please provide a key."
 			))
+
+		NAgui.addSection("Double Tap Space")
+		for _, entry in {{"fly", "Fly"}, {"superfly", "sFly"}, {"vfly", "vFly"}, {"cfly", "cFly"}, {"tfly", "tFly"}, {"tpfly", "TPFly"}} do
+			const mode, name = entry[1], entry[2].." Double Tap Space"
+			NAgui.addToggle(name, flyVariables.doubleSpace[mode] == true, function(state)
+				flyVariables.doubleSpace[mode] = state == true
+				flyVariables._spaceTap = nil
+				NAmanage.SaveFlyKeybinds()
+			end)
+			NAmanage.RegisterToggleAutoSync(name, function()
+				return flyVariables.doubleSpace[mode] == true
+			end)
+		end
 
 		NAgui.addSection("Fly / Freecam Vertical")
 		NAgui.addToggle("Enable Fly Up/Down Keybinds", flyVariables.verticalKeybindsEnabled ~= false, function(state)
@@ -12719,13 +12739,15 @@ if not IsOnMobile or NAmanage.CanUseCommandKeybinds() then
 				NAFreecam.Start(speed)
 			end
 		end
-		NAgui.addKeybind("Fly Up Key", string.upper(flyVariables.flyUpKey or "E"), createStoredFlyKeyHandler(
+		NAgui.addKeybind("Fly Up Key", string.upper(flyVariables.flyUpKey or "SPACE"), createStoredFlyKeyHandler(
 			"flyUpKey",
-			"Fly up key set to '%s'"
+			"Fly up key set to '%s'",
+			NAmanage._bindQE
 			))
-		NAgui.addKeybind("Fly Down Key", string.upper(flyVariables.flyDownKey or "Q"), createStoredFlyKeyHandler(
+		NAgui.addKeybind("Fly Down Key", string.upper(flyVariables.flyDownKey or "LEFTCONTROL"), createStoredFlyKeyHandler(
 			"flyDownKey",
-			"Fly down key set to '%s'"
+			"Fly down key set to '%s'",
+			NAmanage._bindQE
 			))
 		NAgui.addKeybind("Freecam Up Key", string.upper(flyVariables.freecamUpKey or "E"), createStoredFlyKeyHandler(
 			"freecamUpKey",
