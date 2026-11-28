@@ -682,6 +682,16 @@ NAmanage._routeGateMatch = NAmanage._routeGateMatch or function(subject, overrid
 	return subject and mask[subject.UserId] == true
 end
 
+NAmanage.nextLoadingPercent = function(value, previous)
+	const p = tonumber(value)
+	if not p or p ~= p or p == math.huge or p == -math.huge then return nil end
+	local nextP = p
+	if nextP > 1 then nextP /= nextP <= 10 and 10 or 100 end
+	nextP = math.clamp(nextP, 0, 1)
+	if nextP < previous then return nil end
+	return nextP
+end
+
 NAmanage.createLoadingUI=function(text, opts)
 	opts = opts or {}
 	local startMinimized = opts.startMinimized
@@ -778,17 +788,10 @@ NAmanage.createLoadingUI=function(text, opts)
 			hiddenState.status = tostring(st or "")
 		end
 		const function setPercent(pct)
-			local p = tonumber(pct) or 0
-			if p > 1 then
-				if p <= 10 then
-					p = p / 10
-				elseif p <= 100 then
-					p = p / 100
-				else
-					p = p / 100
-				end
-			end
-			hiddenState.percent = math.clamp(p, 0, 1)
+			const p = NAmanage.nextLoadingPercent(pct, hiddenState.percent)
+			if p == nil then return false end
+			hiddenState.percent = p
+			return true
 		end
 		const function getSkipFlag()
 			return hiddenState.skip == true
@@ -939,19 +942,19 @@ const function showState(animate)
 		value = tostring(value or "")
 		if ui.statusLabel.Text ~= value then ui.statusLabel.Text = value end
 	end
-	local lastP = -1
+	local lastP = 0
 	const function setPercent(value)
-		if dead or closing then return end
-		local p = tonumber(value) or 0
-		if p ~= p then return end
-		if p > 1 then p /= p <= 10 and 10 or 100 end
-		p = math.clamp(p, 0, 1)
-		if p == lastP then return end
+		if dead or closing then return false end
+		const p = NAmanage.nextLoadingPercent(value, lastP)
+		if p == nil then return false end
+		if p == lastP then return true end
 		lastP = p
 		const txt = tostring(math.floor(p * 100)).."%"
-		ui.percentLabel.Text, ui.toastPercent.Text = txt, txt
+		if ui.percentLabel.Text ~= txt then ui.percentLabel.Text = txt end
+		if ui.toastPercent.Text ~= txt then ui.toastPercent.Text = txt end
 		tween(ui.progressFill, 0.18, { Size = UDim2.fromScale(p, 1) })
 		tween(ui.toastFill, 0.18, { Size = UDim2.new(p, 0, 0, 2) })
+		return true
 	end
 	flags.autoSkip = NAmanage.getAutoSkipPreference()
 	updateAutoSkip()
@@ -968,7 +971,7 @@ const function showState(animate)
 const function onDone()
 		if dead or closing or NAmanage.GetAttr(ui.sg, doneKey) ~= true then return end
 		closing = true
-		ui.statusLabel.Text = "Ready"
+		if lastP >= 1 then ui.statusLabel.Text = "Ready" end
 		tween(ui.container, 0.18, { GroupTransparency = 1 })
 		tween(ui.toast, 0.18, { GroupTransparency = 1 })
 		tween(ui.overlay, 0.18, { BackgroundTransparency = 1 })
@@ -1244,6 +1247,7 @@ NAAssetsLoading.prefetchRemotes=function(onStep, shouldSkip)
 		else
 			ok, body = NAmanage.HttpGet(url, { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 		end
+		if shouldSkip and shouldSkip() then return end
 		if ok and type(body) == "string" and body ~= "" then
 			NAStuff._prefetchedRemotes[url] = body
 			if type(NAAssetsLoading._trackOrderedKey) == "function" then
@@ -2052,24 +2056,8 @@ end
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("queue") end
 
 NAmanage.MarkStartupStage("prefetch", "prefetching remote resources in background")
-NAAssetsLoading.setStatus("prefetching remote resources in background")
-NAAssetsLoading.applyPrefetchPercent=function(done, total)
-	if not NAAssetsLoading.progressPercent then return end
-	if total and total > 0 then
-		const frac = math.clamp(done / total, 0, 1)
-		NAAssetsLoading.progressPercent("prefetch", frac)
-	else
-		NAAssetsLoading.progressPercent("prefetch", 1)
-	end
-end
-SpawnCall(function()
-	NAAssetsLoading.prefetchRemotes(function(done, total, url, success)
-		NAAssetsLoading.applyPrefetchPercent(done, total)
-		if total > 0 and (done == total or done % 5 == 0) and type(NAAssetsLoading.setStatus) == "function" then
-			NAAssetsLoading.setStatus(Format("prefetching %d/%d", done, total))
-		end
-	end, NAAssetsLoading.getSkip)
-end)
+NAAssetsLoading.setStatus("queueing optional remote resources")
+NAAssetsLoading._startupPrefetchQueued = true
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("prefetch", 1) end
 
 NAmanage.MarkStartupStage("roblox_api_prefetch", "queueing Roblox API fetch in background")
@@ -2103,11 +2091,9 @@ NAmanage.pulseLoadingUI = NAmanage.pulseLoadingUI or function(statusText, pct)
 		if not NAAssetsLoading or NAAssetsLoading._finalized then
 			return
 		end
+		if pct and type(NAAssetsLoading.setPercent) == "function" and NAAssetsLoading.setPercent(pct) == false then return end
 		if statusText and type(NAAssetsLoading.setStatus) == "function" then
 			NAAssetsLoading.setStatus(statusText)
-		end
-		if pct and type(NAAssetsLoading.setPercent) == "function" then
-			NAAssetsLoading.setPercent(pct)
 		end
 	end)
 end
@@ -2266,6 +2252,19 @@ NAmanage.completeStartupLoading = NAmanage.completeStartupLoading or function(st
 			end
 		end
 	end)
+	if NAAssetsLoading._startupPrefetchQueued then
+		NAAssetsLoading._startupPrefetchQueued = false
+		const skip = type(NAAssetsLoading.getSkip) == "function" and NAAssetsLoading.getSkip()
+		const token = NAmanage._runToken
+		if not skip then
+			NAmanage.RunAfterSettingsBuild(1, function()
+				const function cancelled()
+					return NAStuff._unloading or rawget(_na_env, "_NARunToken") ~= token
+				end
+				if not cancelled() then NAAssetsLoading.prefetchRemotes(nil, cancelled) end
+			end)
+		end
+	end
 	pcall(function()
 		if NAmanage.finishLoadingUI then
 			NAmanage.finishLoadingUI(statusText or "ready")

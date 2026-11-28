@@ -801,6 +801,61 @@ local function __NA_SPLIT_PART_FINGERPRINT(meta, partName)
 	return nil
 end
 
+local function __NA_SPLIT_SHA1(data)
+	local band, bor, bxor, rol, swap = bit32.band, bit32.bor, bit32.bxor, bit32.lrotate, bit32.byteswap
+	local read = buffer.readu32
+	local len = #data
+	local size = math.ceil((len + 9) / 64) * 64
+	local buf = buffer.create(size)
+	buffer.writestring(buf, 0, data)
+	buffer.writeu8(buf, len, 128)
+	buffer.writeu32(buf, size - 8, swap(math.floor(len / 536870912)))
+	buffer.writeu32(buf, size - 4, swap((len * 8) % 4294967296))
+	local w = table.create(80, 0)
+	local h0, h1, h2, h3, h4 = 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0
+	local deadline = os.clock() + 0.008
+	for off = 0, size - 1, 64 do
+		for i = 1, 16 do w[i] = swap(read(buf, off + (i - 1) * 4)) end
+		for i = 17, 80 do w[i] = rol(bxor(w[i-3], w[i-8], w[i-14], w[i-16]), 1) end
+		local a, b, c, d, e = h0, h1, h2, h3, h4
+		for i = 1, 20 do
+			local t = band(rol(a, 5) + bxor(d, band(b, bxor(c, d))) + e + 0x5A827999 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 21, 40 do
+			local t = band(rol(a, 5) + bxor(b, c, d) + e + 0x6ED9EBA1 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 41, 60 do
+			local t = band(rol(a, 5) + bor(band(b, c), band(d, bor(b, c))) + e + 0x8F1BBCDC + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 61, 80 do
+			local t = band(rol(a, 5) + bxor(b, c, d) + e + 0xCA62C1D6 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		h0, h1, h2, h3, h4 = band(h0+a, 0xffffffff), band(h1+b, 0xffffffff), band(h2+c, 0xffffffff), band(h3+d, 0xffffffff), band(h4+e, 0xffffffff)
+		if off % 4096 == 0 and os.clock() >= deadline then
+			__NA_SPLIT_YIELD()
+			deadline = os.clock() + 0.008
+		end
+	end
+	return string.format("%08x%08x%08x%08x%08x", h0, h1, h2, h3, h4)
+end
+
+local __NA_SPLIT_FAST_HASH
+do
+	local name = type(__NARootExecutorInfo) == "function" and __NARootExecutorInfo() or ""
+	if type(name) == "string" and name:lower():find("solara", 1, true) then
+		local ok, valid = pcall(function()
+			return __NA_SPLIT_SHA1("") == "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+				and __NA_SPLIT_SHA1("abc") == "a9993e364706816aba3e25717850c26c9cd0d89d"
+				and __NA_SPLIT_SHA1(string.char(0, 1, 127, 128, 255, 13, 10, 90)) == "b524451e4442a2b1e84c59884e22562549c682e6"
+		end)
+		if ok and valid then __NA_SPLIT_FAST_HASH = __NA_SPLIT_SHA1 end
+	end
+end
+
 local __NA_SPLIT_HASH
 do
 	local lib = rawget(__NARootHost, "crypt") or crypt
@@ -820,6 +875,13 @@ local function __NA_SPLIT_PART_VALID(source, meta, name)
 	local check = type(checks) == "table" and checks[name] or nil
 	if type(check) ~= "table" or #source ~= check[1] or type(check[2]) ~= "number" then return false end
 	local fp = __NA_SPLIT_PART_FINGERPRINT(meta, name)
+	if __NA_SPLIT_FAST_HASH and fp then
+		local ok, sum = pcall(__NA_SPLIT_FAST_HASH, "blob "..#source.."\0"..source)
+		if ok and type(sum) == "string" and #sum == 40 and sum:match("^%x+$") then
+			return sum:lower() == fp:lower()
+		end
+		__NA_SPLIT_FAST_HASH = nil
+	end
 	if __NA_SPLIT_HASH and fp then
 		local ok, sum = pcall(__NA_SPLIT_HASH, "blob "..#source.."\0"..source, "sha1")
 		if ok and type(sum) == "string" and #sum == 40 and sum:match("^%x+$") then
@@ -855,16 +917,8 @@ end
 local function __NA_SPLIT_LOCAL_PART(root, meta, name)
 	local fingerprint = __NA_SPLIT_PART_FINGERPRINT(meta, name)
 	if fingerprint then
-		local path = root..".parts/"..fingerprint..".lua"
-		local exists = true
-		if type(isfile) == "function" then
-			local ok, value = pcall(isfile, path)
-			exists = ok and value
-		end
-		if exists then
-			local source = __NA_SPLIT_READ_LOCAL(root..".parts/", fingerprint..".lua")
-			if __NA_SPLIT_PART_VALID(source, meta, name) then return source end
-		end
+		local source = __NA_SPLIT_READ_LOCAL(root..".parts/", fingerprint..".lua")
+		if __NA_SPLIT_PART_VALID(source, meta, name) then return source end
 	end
 	local source = __NA_SPLIT_READ_LOCAL(root, name)
 	return __NA_SPLIT_PART_VALID(source, meta, name) and source or nil
@@ -986,8 +1040,10 @@ local function __NA_SPLIT_CACHE_REMOTE()
 	for _, value in __NA_SPLIT_REMOTE_META.parts or {{}} do keep[value] = true end
 	for _, path in files do
 		local name = tostring(path):gsub("\\", "/"):match("/([%x]+)%.lua$")
-		if name and #name == 40 and not keep[name] then pcall(delfile, path) end
-		__NA_SPLIT_YIELD()
+		if name and #name == 40 and not keep[name] then
+			pcall(delfile, path)
+			__NA_SPLIT_YIELD()
+		end
 	end
 end
 
@@ -1264,7 +1320,23 @@ local function __NA_SPLIT_PREPARE(source, name)
 			or (cut ~= 0 and (cut < first or cut > last)) then return source end
 		out[#out + 1] = source:sub(pos, first - 1)
 		local label = "NA-split/common/"..name..":"..tostring(line)
-		out[#out + 1] = prefix.."__NA_SPLIT_LAZY("..string.format("%q, %d, %d, %d, %q", name, first, last, cut, label)..")"
+		local args = string.format("%q, %d, %d, %d, %q", name, first, last, cut, label)
+		local groups = row[6]
+		if groups ~= nil then
+			if type(groups) ~= "table" or #groups < 2 then return source end
+			local entries, prev = {{}}, nil
+			for _, group in groups do
+				if type(group) ~= "table" then return source end
+				local a, b, l = table.unpack(group, 1, 3)
+				if type(a) ~= "number" or type(b) ~= "number" or type(l) ~= "number"
+					or a % 1 ~= 0 or b % 1 ~= 0 or l % 1 ~= 0 or a <= first or b >= last or b < a
+					or (prev and a ~= prev + 1) then return source end
+				entries[#entries + 1] = string.format("{{%d, %d, %d}}", a, b, l)
+				prev = b
+			end
+			args ..= ", {{"..table.concat(entries, ",").."}}"
+		end
+		out[#out + 1] = prefix.."__NA_SPLIT_LAZY("..args..")"
 		pos = last + 1
 	end
 	out[#out + 1] = source:sub(pos)
@@ -1272,7 +1344,22 @@ local function __NA_SPLIT_PREPARE(source, name)
 	return table.concat(out)
 end
 
-local function __NA_SPLIT_LAZY(name, first, last, cut, label)
+local function __NA_SPLIT_LAZY(name, first, last, cut, label, groups)
+	if groups then
+		return function()
+			local source = __NA_SPLIT_LAZY_SOURCE(name)
+			local env = __NA_SPLIT_ENV
+			local boot = type(env) == "table" and rawget(env, "_na_boot")
+			env = type(boot) == "table" and boot.runtimeEnv or env
+			for _, group in groups do
+				if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
+				local a, b, line = table.unpack(group, 1, 3)
+				local chunk = __NA_SPLIT_LOAD_PART(source:sub(a, b), "NA-split/common/"..name..":"..line, env)
+				chunk()
+				__NA_SPLIT_YIELD()
+			end
+		end
+	end
 	local fn, busy
 	return function(...)
 		while busy and coroutine.status(busy) ~= "dead" do task.wait() end

@@ -286,6 +286,119 @@ print("PASS normal Nameless-Admin save paths")
     ),
 ])
 
+
+progress = section(part, "NAmanage.nextLoadingPercent =", "NAmanage.createLoadingUI=")
+tests.append((
+    "monotonic loading progress",
+    "local NAmanage = {}\n" + plain(progress) + """
+local p = 0
+local expected = {0.96, 0.975, 0.985, 0.99, 0.99, 0.995, 1, 1}
+for i, v in {0.96, 0.975, 0.985, 0.99, 0.975, 0.995, 1, 0.98} do
+    p = NAmanage.nextLoadingPercent(v, p) or p
+    assert(p == expected[i], i)
+end
+assert(NAmanage.nextLoadingPercent(0/0, 0.5) == nil)
+assert(NAmanage.nextLoadingPercent(math.huge, 0.5) == nil)
+assert(NAmanage.nextLoadingPercent("bad", 0.5) == nil)
+assert(NAmanage.nextLoadingPercent(98, 0.97) == 0.98)
+print("PASS monotonic loading progress and invalid update rejection")
+""",
+))
+
+visible_progress = section(part, "\tlocal lastP = 0", "\n\tflags.autoSkip =")
+pulse = section(part, "NAmanage.pulseLoadingUI =", "NAmanage.finishLoadingUI =")
+tests.append((
+    "visible progress and stale status",
+    "local NAmanage = {}\n" + plain(progress) + """
+local dead, closing = false, false
+local ui = {percentLabel = {Text = "0%"}, toastPercent = {Text = "0%"}, progressFill = {}, toastFill = {}}
+local UDim2 = {fromScale = function(x) return x end, new = function(x) return x end}
+local calls = 0
+local function tween(obj, _, props)
+    assert(props.Size >= (obj.Size or 0))
+    obj.Size = props.Size
+    calls += 1
+end
+""" + plain(visible_progress) + """
+local status
+local NAAssetsLoading = {setPercent = setPercent, setStatus = function(s) status = s end}
+""" + plain(pulse) + """
+NAmanage.pulseLoadingUI("early", 0.975)
+NAmanage.pulseLoadingUI("later", 0.985)
+NAmanage.pulseLoadingUI("stale", 0.975)
+assert(status == "later")
+assert(ui.percentLabel.Text == "98%" and ui.toastPercent.Text == "98%")
+assert(calls == 4 and ui.progressFill.Size == 0.985 and ui.toastFill.Size == 0.985)
+NAmanage.pulseLoadingUI("ready", 1)
+assert(status == "ready" and ui.percentLabel.Text == "100%")
+assert(calls == 6)
+print("PASS visible and minimized bars, stale status and duplicate tween suppression")
+""",
+))
+
+hash_check = section(src, "local function __NA_SPLIT_PART_FINGERPRINT", "local function __NA_SPLIT_LOCAL_PART")
+tests.append((
+    "service-free chunk integrity and fallback",
+    """
+local probe = string.char(0, 1, 127, 128, 255, 13, 10, 90)
+local expected = "b524451e4442a2b1e84c59884e22562549c682e6"
+local fp = "f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"
+for _, mode in {"executor", "broken", "no_hash"} do
+    local calls = 0
+    local game = {GetService = function() error("unexpected service access") end}
+    local crypt = mode ~= "no_hash" and {hash = function(data, algorithm)
+        calls += 1
+        assert(algorithm == "sha1")
+        if data == probe then return expected end
+        if mode == "broken" then error("unsupported") end
+        if data == "blob 3\\0abc" then return fp end
+        return string.rep("0", 40)
+    end} or nil
+    local __NARootHost = {crypt = crypt}
+    local function __NA_SPLIT_YIELD() end
+""" + hash_check + """
+    local meta = {parts = {part = fp}, integrity = {part = {3, 38600999}}}
+    assert(__NA_SPLIT_PART_VALID("abc", meta, "part"), mode)
+    assert(not __NA_SPLIT_PART_VALID("abd", meta, "part"), mode)
+    assert(not __NA_SPLIT_PART_VALID("ab", meta, "part"), mode)
+    assert(calls == (mode == "executor" and 3 or mode == "broken" and 2 or 0), mode)
+end
+print("PASS service-free SHA-1, fallback compatibility and corrupt chunk rejection")
+""",
+))
+
+tests.append((
+    "buffered SHA-1 vectors and Solara fallback",
+    """
+local __NARootHost = {}
+local function __NARootExecutorInfo() return "Solara" end
+local function __NA_SPLIT_YIELD() end
+""" + hash_check + """
+assert(__NA_SPLIT_FAST_HASH ~= nil)
+assert(__NA_SPLIT_SHA1(string.rep("x", 0)) == "da39a3ee5e6b4b0d3255bfef95601890afd80709")
+assert(__NA_SPLIT_SHA1(string.rep("x", 1)) == "11f6ad8ec52a2984abaafd7c3b516503785c2072")
+assert(__NA_SPLIT_SHA1(string.rep("x", 55)) == "cef734ba81a024479e09eb5a75b6ddae62e6abf1")
+assert(__NA_SPLIT_SHA1(string.rep("x", 56)) == "901305367c259952f4e7af8323f480d59f81335b")
+assert(__NA_SPLIT_SHA1(string.rep("x", 63)) == "0ddc4e0cccd9a12850deb5abb0853a4425559fec")
+assert(__NA_SPLIT_SHA1(string.rep("x", 64)) == "bb2fa3ee7afb9f54c6dfb5d021f14b1ffe40c163")
+assert(__NA_SPLIT_SHA1(string.rep("x", 65)) == "78c741ddc482e4cdf8c474a0876347a0905b6233")
+assert(__NA_SPLIT_SHA1(string.rep("x", 119)) == "4300320394f7ee239bcdce7d3b8bcee173a0cd5c")
+assert(__NA_SPLIT_SHA1(string.rep("x", 120)) == "ceb2821639c4b6dcb10bce0e522ca2e608ce056d")
+assert(__NA_SPLIT_SHA1(string.rep("x", 128)) == "150fa3fbdc899bd0b8f95a9fb6027f564d953762")
+assert(__NA_SPLIT_SHA1(string.rep("x", 4096)) == "0494dc592da04a1753223918ea73bcb86876372c")
+assert(__NA_SPLIT_SHA1(string.rep("x", 960000)) == "5921bf8389f0d40dd6a5c5568009bbdae4336085")
+local fp = "f2ba8f84ab5c1bce84a7b441cb1959cfc7093b7f"
+local meta = {parts = {part = fp}, integrity = {part = {3, 38600999}}}
+assert(__NA_SPLIT_PART_VALID("abc", meta, "part"))
+assert(not __NA_SPLIT_PART_VALID("abd", meta, "part"))
+__NA_SPLIT_FAST_HASH = function() error("buffer failure") end
+__NA_SPLIT_HASH = function(data) assert(data == "blob 3\\0abc") return fp end
+assert(__NA_SPLIT_PART_VALID("abc", meta, "part"))
+assert(__NA_SPLIT_FAST_HASH == nil)
+print("PASS buffered SHA-1 boundary vectors, corruption rejection and executor fallback")
+""",
+))
+
 with tempfile.TemporaryDirectory(prefix="na-startup-") as temp:
     for index, (name, text) in enumerate(tests):
         path = Path(temp) / f"case-{index}.luau"

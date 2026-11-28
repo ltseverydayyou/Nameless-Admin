@@ -5443,7 +5443,7 @@ end)
 NAStuff.ExecutorStartupDeferred = true
 NAStuff.NotepadStartupDeferred = true
 if NAmanage.pulseLoadingUI then
-	NAmanage.pulseLoadingUI("deferring heavy panels", 0.985)
+	NAmanage.pulseLoadingUI("deferring heavy panels", 0.99)
 end
 if NAStuff.ExecutorPrewarmAfterLoad == true then
 	Defer(function()
@@ -5479,7 +5479,7 @@ if NAStuff.uiBootHidden and NAStuff.NASCREENGUI and NAStuff.NASCREENGUI:IsA("Scr
 	NAStuff.uiBootHidden = false
 end
 if NAmanage.pulseLoadingUI then
-	NAmanage.pulseLoadingUI("starting icon and quick controls", 0.99)
+	NAmanage.pulseLoadingUI("starting icon and quick controls", 0.995)
 end
 
 --[[ CMDS COMMANDS SEARCH FUNCTION ]]--

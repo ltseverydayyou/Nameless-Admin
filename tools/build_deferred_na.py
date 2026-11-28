@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
 import json
 import os
 import re
@@ -27,6 +28,62 @@ def walk(node):
     elif isinstance(node, list):
         for value in node:
             yield from walk(value)
+
+
+def outer_walk(node):
+    if isinstance(node, dict):
+        if node.get("type") == "AstExprFunction":
+            return
+        yield node
+        for value in node.values():
+            yield from outer_walk(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from outer_walk(value)
+
+
+def settings_plan(root: dict, starts: list[int]) -> list:
+    for node in walk(root):
+        if node.get("type") != "AstStatLocal" or [v["name"] for v in node.get("vars", [])] != ["okBuild", "errBuild"]:
+            continue
+        values = node.get("values", [])
+        if len(values) != 1 or values[0].get("func", {}).get("global") != "pcall":
+            continue
+        args = values[0].get("args", [])
+        if len(args) != 1 or args[0].get("type") != "AstExprFunction":
+            continue
+        cb = args[0]
+        first, last = span(cb, starts)
+        if cb.get("args") or cb.get("vararg") or any(n.get("type") == "AstStatReturn" for n in outer_walk(cb["body"])):
+            continue
+        refs = [(span(n["local"], starts)[0], span(n, starts)[0])
+                for n in walk(cb) if n.get("type") == "AstExprLocal"]
+        if any(not first <= decl < last for decl, _ in refs):
+            continue
+        stmts = cb["body"]["body"]
+        if not stmts:
+            continue
+        pos = span(stmts[0], starts)[0]
+        ends = [span(st, starts)[1] for st in stmts]
+        safe = [end for end in ends if not any(decl < end <= ref for decl, ref in refs)]
+        if not safe or safe[-1] != ends[-1]:
+            continue
+        groups = []
+        while pos < safe[-1]:
+            candidates = [end for end in safe if pos < end <= pos + 40000]
+            end = candidates[-1] if candidates else next(end for end in safe if end > pos)
+            groups.append([pos + 1, end, bisect_right(starts, pos)])
+            pos = end
+        if len(groups) < 2:
+            continue
+        return [first + 1, last, 0, bisect_right(starts, first), "", groups]
+    raise ValueError("Settings callback cannot be safely split; check local lifetimes and returns")
+
+
+def lua_value(value):
+    if isinstance(value, list):
+        return "{" + ", ".join(lua_value(v) for v in value) + "}"
+    return json.dumps(value, ensure_ascii=False)
 
 
 def plan(path: Path, ast: str) -> list[list]:
@@ -73,7 +130,7 @@ def plan(path: Path, ast: str) -> list[list]:
                 for item in args[0]["items"]:
                     if item.get("kind") == "record" and item["key"].get("value") == "callback":
                         allowed.add(id(item["value"]))
-    chosen = []
+    chosen = [settings_plan(tree["root"], starts)] if path.name == "part-027.lua" else []
     for cb in walk(tree["root"]):
         if cb.get("type") != "AstExprFunction" or cb.get("functionDepth") != 1 or id(cb) not in allowed:
             continue
@@ -105,9 +162,11 @@ def plan(path: Path, ast: str) -> list[list]:
 
 
 def apply_rows(source: bytes, name: str, rows: list[list]) -> bytes:
-    for first, last, cut, line, prefix in reversed(rows):
+    for row in reversed(rows):
+        first, last, cut, line, prefix = row[:5]
         label = f"NA-split/common/{name}:{line}"
-        code = prefix + "__NA_SPLIT_LAZY(" + json.dumps(name) + f", {first}, {last}, {cut}, " + json.dumps(label) + ")"
+        args = [name, first, last, cut, label] + row[5:]
+        code = prefix + "__NA_SPLIT_LAZY(" + ", ".join(lua_value(v) for v in args) + ")"
         source = source[:first - 1] + code.encode("utf-8") + source[last:]
     return source
 
@@ -133,7 +192,7 @@ def build(ast: str | None = None, check: bool = False) -> dict:
             continue
         lines.append("\t[" + json.dumps(path.name) + "] = {")
         for row in rows:
-            values = [json.dumps(value, ensure_ascii=False) for value in row]
+            values = [lua_value(value) for value in row]
             lines.append("\t\t{" + ", ".join(values) + "};")
         lines.append("\t};")
         total += len(rows)

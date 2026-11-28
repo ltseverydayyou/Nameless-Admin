@@ -171,10 +171,16 @@ NAmanage.loadUIMedFont = function()
 
 	const function valid(data)
 		if type(data) ~= "string" or #data ~= 168644 or data:sub(1, 4) ~= "\0\1\0\0" then return false end
-		const ok, hash = pcall(function()
-			return SafeGetService("EncodingService"):ComputeStringHash(data, Enum.HashAlgorithm.Sha256)
-		end)
-		return not ok or hash == "\x4a\xc8\xe0\x36\x06\xff\xa4\xc3\x7f\x61\xa6\x51\x0a\x20\x80\xf1\xf3\x7a\x70\x54\xf4\x72\x6c\x21\x48\x87\xd3\xb2\x3f\x72\xe3\x69"
+		const lib = type(crypt) == "table" and crypt or nil
+		const hashFn = lib and lib.hash
+		if type(hashFn) ~= "function" then return true end
+		local ok, hash = pcall(hashFn, data, "sha256")
+		if not ok or type(hash) ~= "string" then return true end
+		if #hash == 32 then
+			hash = hash:gsub(".", function(c) return string.format("%02x", string.byte(c)) end)
+		end
+		if #hash ~= 64 or not hash:match("^%x+$") then return true end
+		return hash:lower() == "4ac8e03606ffa4c37f61a6510a2080f1f37a7054f4726c214887d3b23f72e369"
 	end
 
 	const dir = NAfiles.NAASSETSFILEPATH
