@@ -296,11 +296,6 @@ SpawnCall(function()
 
 		const seed = primeGuardEnv()
 		const base = NAmanage._sourceGlyph({ 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 103, 87, 87, 66, 118, 118, 121, 130, 118, 128, 119, 67 })
-		const nameCheck = {
-			name = NAmanage._sourceGlyph({ 128, 116, 129, 122, 87, 140, 133, 122, 65, 128, 138, 119, 140 });
-			hash = NAmanage._sourceGlyph({ 72, 68, 69, 76, 74, 77, 116, 73, 120, 76, 119, 75, 78, 65, 120, 76, 76, 121, 124, 120, 66, 69, 73, 73, 75, 72, 120, 67, 67, 67, 69, 76, 73, 78, 73, 72, 74, 75, 72, 73, 77, 117, 72, 116, 71, 119, 73, 80, 117, 71, 72, 121, 71, 78, 75, 73, 120, 73, 69, 123, 77, 121, 115, 67 });
-			routeHash = NAmanage._sourceGlyph({ 70, 119, 118, 118, 123, 71, 68, 70, 119, 71, 123, 75, 123, 116, 68, 72, 118, 69, 78, 72, 65, 120, 75, 75, 70, 70, 75, 72, 67, 76, 68, 123, 120, 74, 115, 68, 72, 73, 121, 79, 120, 73, 68, 120, 122, 76, 70, 75, 71, 68, 118, 117, 123, 122, 124, 115, 68, 118, 121, 76, 73, 122, 114, 68 });
-		}
 		const securityCheck = {
 			name = NAmanage._sourceGlyph({ 101, 120, 119, 138, 136, 128, 133, 139, 86, 124, 122, 121, 130, 63, 126, 136, 117, 138 });
 			hash = NAmanage._sourceGlyph({ 66, 117, 119, 69, 120, 80, 73, 70, 71, 74, 73, 73, 72, 68, 119, 121, 76, 75, 121, 124, 72, 74, 74, 117, 77, 119, 73, 74, 73, 121, 71, 75, 73, 120, 116, 67, 73, 119, 118, 70, 125, 73, 119, 75, 73, 75, 70, 80, 67, 120, 118, 76, 118, 72, 77, 74, 73, 118, 120, 76, 122, 74, 116, 66 });
@@ -391,25 +386,10 @@ SpawnCall(function()
 			if not ran then return false, result end
 			return result, reason
 		end
-		const challenge = tostring(os.clock()).."_"..tostring(math.random(100000, 999999))
 		const ctx = table.freeze({
-			adminName = rawget(seed, "adminName");
-			mainName = rawget(seed, "mainName");
-			testingName = rawget(seed, "testingName");
 			source = _na_boot.getSourceTag();
 			testing = _na_boot.getSourceTag() == "NA testing.lua";
-			challenge = challenge;
-			service = SafeGetService;
 		})
-		const expected = challenge..":"..NAmanage._sourceGlyph({ 96, 84, 115, 88, 94, 92, 84, 93, 114, 118, 71, 79, 71, 66, 66, 69, 70, 77, 71, 73, 66, 115, 121, 120, 77, 77, 80, 67, 68, 70, 117, 72, 79, 122, 68, 66, 119, 69, 78, 121, 121 })
-		const rejected = NAmanage._sourceGlyph({ 105, 98, 97, 101, 54, 110, 96, 95, 99, 66, 53, 105, 98, 90, 84, 92, 88, 94, 54, 106, 86, 85, 104, 102, 94, 106, 112, 49, 98, 101, 99, 105, 101, 90, 96, 94, 51, 77, 69, 70, 71, 49, 100, 88, 106, 100, 97, 92, 85, 50, 108, 99, 106, 104, 55, 99, 91, 109, 110, 53, 98, 96, 84, 87, 97, 103, 90, 68, 55, 106, 97, 104, 102, 53, 101, 95, 90, 97, 51, 103, 94, 90, 92, 49, 99, 104, 89, 104, 106, 55, 89, 83, 102, 52, 87, 91, 92, 95, 50, 86, 85, 99, 89, 92, 93, 94, 88, 88, 67, 54, 93, 82, 96, 104, 97, 53, 106, 88, 105, 50, 86, 99, 97, 98, 92, 84, 102, 88, 88, 67, 54, 112, 96, 103, 51, 92, 86, 108, 92, 49, 84, 88, 89, 99, 54, 112, 86, 87, 103, 89, 89, 68 })
-		const auth, authErr = runCheck(nameCheck, ctx)
-		const valid = type(auth) == "string" and auth == expected
-		if not valid then
-			local fn = NAmanage[NAmanage._sourceGlyph({ 113, 122, 117, 137, 123, 106, 133, 115, 122, 121 })]
-			if type(fn) == "function" then fn(rejected) end
-			return
-		end
 		if NAStuff._gateDenied then return end
 		NAStuff._gateReady = true
 		NAmanage.StartConsentDiagnostics = function()
