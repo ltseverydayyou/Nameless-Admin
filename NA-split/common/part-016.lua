@@ -3093,16 +3093,14 @@ end
 function NAmanage.fireNetworkPauseEnabled(enabled)
 	local fired = false
 	const state = enabled == true
-	if Services.GuiService and type(firesignal) == "function" then
-		pcall(function()
-			firesignal(Services.GuiService.NetworkPausedEnabledChanged, state)
-			fired = true
+	if Services.GuiService then
+		fired = pcall(function()
+			Services.GuiService:SetGameplayPausedNotificationEnabled(state)
 		end)
 	end
-	if Services.StarterGui then
-		pcall(function()
+	if not fired and Services.StarterGui then
+		fired = pcall(function()
 			__lt.cm("StarterGui", "SetCore", "NetworkPausedEnabled", state)
-			fired = true
 		end)
 	end
 	if not state then
