@@ -1669,7 +1669,7 @@ cmd.register({
 
 
 NAmanage.GetNoCooldownState = function()
-	const host = _na_boot.hostEnv
+	const host = _na_boot.privateRoot
 	local state = type(host) == "table" and rawget(host, "__NA_NoCooldownState") or nil
 	if type(state) ~= "table" then
 		state = {
@@ -2032,7 +2032,7 @@ cmd.register({
 })
 
 NAmanage.GetNoTweenState = function()
-	const host = _na_boot.hostEnv
+	const host = _na_boot.privateRoot
 	local state = type(host) == "table" and rawget(host, "__NA_NoTweenState") or nil
 	if type(state) ~= "table" then
 		state = {
@@ -2388,7 +2388,7 @@ cmd.register({
 })
 
 NAmanage.GetAutoPatchToolState = function()
-	const host = _na_boot.hostEnv
+	const host = _na_boot.privateRoot
 	local state = type(host) == "table" and rawget(host, "__NA_AutoPatchToolState") or nil
 	if type(state) ~= "table" then
 		state = {
@@ -2867,7 +2867,7 @@ cmd.register({
 })
 
 NAmanage.GetPatchToolState = function()
-	const host = _na_boot.hostEnv
+	const host = _na_boot.privateRoot
 	local state = type(host) == "table" and rawget(host, "__NA_PatchToolState") or nil
 	if type(state) ~= "table" then
 		state = {
@@ -3305,7 +3305,7 @@ NAmanage.IsSecureScriptsLoggerActive = function()
 end
 
 NAmanage.ClearSecureScriptsLoggerConfig = function()
-	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
 		if type(target) == "table" then
 			pcall(function()
 				target.SS_LOGGER_CONFIG = nil
@@ -3331,7 +3331,7 @@ NAmanage.LoadSecureScriptsLogger = function(mode)
 		toggleKey = "RightShift";
 		blockRPC = true;
 	}
-	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
 		if type(target) == "table" then
 			pcall(function()
 				target.SS_LOGGER_CONFIG = config
@@ -3413,7 +3413,7 @@ NAmanage.RunTASCreator = function(fileName, opts)
 		return false, tostring(sourceErr or "failed to download TAS")
 	end
 
-	return NAmanage.RunSource(source, "@TAS.luau")
+	return NAmanage.RunSourceInEnv(source, "@TAS.luau", _na_boot.runtimeEnv)
 end
 
 cmd.register({

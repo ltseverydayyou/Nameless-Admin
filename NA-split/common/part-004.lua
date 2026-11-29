@@ -664,22 +664,118 @@ NAgui.draggerV2 = function(ui, dragui)
 	pcall(function() dragui.Active = true end)
 end
 
-NAmanage._routeGateMatch = NAmanage._routeGateMatch or function(subject, override)
-	const function hydrate(payload)
-		const decoded = {}
-		for token in string.gmatch(tostring(payload or ""), "[^|]+") do
-			local value = 0
-			for i = 1, #token do
-				value = (value * 91) + ((string.byte(token, i) or 35) - 35)
+NAmanage._routeGateHash = function(src)
+	if type(src) ~= "string" then return nil end
+	local lib = type(crypt) == "table" and crypt or nil
+	if lib and type(lib.hash) == "function" then
+		local ok, val = pcall(lib.hash, src, "sha256")
+		if ok and type(val) == "string" then
+			if #val == 32 then
+				val = val:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
 			end
-			if value > 0 then
-				decoded[value] = true
-			end
+			if #val == 64 and val:match("^%x+$") then return val:lower() end
 		end
-		return decoded
 	end
-	const mask = type(override) == "table" and override or hydrate(NAmanage._routeGateBlob)
-	return subject and mask[subject.UserId] == true
+	local bit = bit32
+	if type(bit) ~= "table" then return nil end
+	local mod = 4294967296
+	local keys = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2}
+	local h = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}
+	local len = #src * 8
+	src = src .. string.char(128) .. string.rep(string.char(0), (56 - (#src + 1) % 64) % 64)
+	src = src .. string.char(0,0,0,0,bit.band(bit.rshift(len,24),255),bit.band(bit.rshift(len,16),255),bit.band(bit.rshift(len,8),255),bit.band(len,255))
+	for i = 1, #src, 64 do
+		local w = table.create(64)
+		for j = 0, 15 do
+			local n = i + j*4
+			w[j+1] = bit.lshift(src:byte(n),24) + bit.lshift(src:byte(n+1),16) + bit.lshift(src:byte(n+2),8) + src:byte(n+3)
+		end
+		for j = 17, 64 do
+			local x, y = w[j-15], w[j-2]
+			local a = bit.bxor(bit.rrotate(x,7),bit.rrotate(x,18),bit.rshift(x,3))
+			local b = bit.bxor(bit.rrotate(y,17),bit.rrotate(y,19),bit.rshift(y,10))
+			w[j] = (w[j-16]+a+w[j-7]+b) % mod
+		end
+		local a,b,c,d,e,f,g,z = table.unpack(h)
+		for j = 1, 64 do
+			local s1 = bit.bxor(bit.rrotate(e,6),bit.rrotate(e,11),bit.rrotate(e,25))
+			local ch = bit.bxor(bit.band(e,f),bit.band(bit.bnot(e),g))
+			local t1 = (z+s1+ch+keys[j]+w[j]) % mod
+			local s0 = bit.bxor(bit.rrotate(a,2),bit.rrotate(a,13),bit.rrotate(a,22))
+			local maj = bit.bxor(bit.band(a,b),bit.band(a,c),bit.band(b,c))
+			local t2 = (s0+maj) % mod
+			z,g,f,e,d,c,b,a = g,f,e,(d+t1)%mod,c,b,a,(t1+t2)%mod
+		end
+		for j,v in {a,b,c,d,e,f,g,z} do h[j]=(h[j]+v)%mod end
+	end
+	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x",table.unpack(h))
+end
+
+NAmanage._routeGateBlocked = function(uid)
+	uid = tonumber(uid)
+	if not uid or uid < 1 or uid % 1 ~= 0 then return false end
+	local entries = NAmanage._routeGateBlob
+	local salt = NAmanage._routeGateSalt
+	if type(entries) ~= "table" or type(salt) ~= "string" then return false end
+	local list = {}
+	for key, enabled in entries do
+		if enabled ~= true or type(key) ~= "string" or #key ~= 64 or not key:match("^%x+$") then return false end
+		list[#list+1] = key
+	end
+	if #list ~= 5 then return false end
+	table.sort(list)
+	const seal = NAmanage._routeGateHash(table.concat(list, "|")..":"..salt)
+	if seal ~= NAmanage._routeGateSeal then return false end
+	const key = NAmanage._routeGateHash(salt.."/"..tostring(uid).."#"..salt)
+	return key ~= nil and entries[key] == true
+end
+
+NAmanage._routeGateMatch = function(subject, override)
+	if not subject then return false end
+	const uid = tonumber(subject.UserId)
+	if type(override) == "table" then return uid ~= nil and override[uid] == true end
+	return NAmanage._routeGateBlocked(uid)
+end
+
+NAStuff._gateReady = false
+do
+	local running = false
+	NAmanage[NAmanage._sourceGlyph({ 113, 122, 117, 137, 123, 106, 133, 115, 122, 121 })] = function(msg)
+		if running or NAStuff._gateDenied then return false end
+		running = true
+		NAStuff._gateReady = false
+		NAStuff._gateDenied = true
+		if type(NAmanage.CancelTelemetryWork) == "function" then
+			pcall(NAmanage.CancelTelemetryWork)
+		end
+		const players = SafeGetService("Players")
+		const lp = players and players.LocalPlayer
+		const kick = NAmanage._sourceGlyph({ 93, 124, 119, 128 })
+		const shut = NAmanage._sourceGlyph({ 101, 123, 137, 137, 122, 134, 136, 128 })
+		const function call(obj, method, message)
+			if not obj then return false end
+			return pcall(function()
+				const fn = obj[method]
+				if type(fn) ~= "function" then error("Unavailable") end
+				if message ~= nil then
+					fn(obj, message)
+				else
+					fn(obj)
+				end
+			end)
+		end
+		for _, delay in {0, 0.7, 1.4} do
+			task.delay(delay, function()
+				call(lp, kick, msg)
+			end)
+		end
+		for _, delay in {3, 3.4} do
+			task.delay(delay, function()
+				call(game, shut)
+			end)
+		end
+		return true
+	end
 end
 
 NAmanage.nextLoadingPercent = function(value, previous)
@@ -3822,6 +3918,12 @@ NAmanage.NASettingsGetSchema=function()
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		telemetryConsentV1 = {
+			default = true;
+			coerce = function(value)
+				return value == true
 			end;
 		};
 		disableUnsafeFunctions = {

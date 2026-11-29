@@ -796,6 +796,17 @@ NAmanage.Unload = function(opts)
 	end)
 	invoke("AntiBreakRestoreAll")
 	invoke("UnloadLegacySharedStates", summary)
+	local patchOpts = { save = false; silent = true; force = true }
+	NAStuff.ForceRconsoleNAConsole = false
+	NAStuff.UnsafeFunctionsDisabled = false
+	NAStuff.HWIDFunctionsDisabled = false
+	NAStuff.HWIDSpoofEnabled = false
+	invoke("ApplyConsolePolicy")
+	invoke("SetVirtualInputAPIDisabled", false, patchOpts)
+	invoke("ApplyHWIDFunctionPolicy")
+	invoke("SetClientIDSpoofEnabled", false, patchOpts)
+	invoke("SetSynEnv", false, patchOpts)
+	invoke("SetTelemetryConsent", false, { save = false })
 	invoke("UnloadRuntimeFlags")
 	invoke("UnloadLegacySignalConnections", summary)
 	invoke("UnloadLegacyEditorConnections", summary)
@@ -1103,7 +1114,7 @@ NAmanage.Unload = function(opts)
 			const target = targets[i]
 			for j = 1, #clearKeys do
 				const key = clearKeys[j]
-				const replacement = key == "NAadminsLol" and {} or nil
+				const replacement = key == "NAadminsLol" and target ~= _na_boot.hostEnv and {} or nil
 				pcall(rawset, target, key, replacement)
 				pcall(function()
 					target[key] = replacement
@@ -1199,6 +1210,9 @@ cmd.register({
 
 NAmanage._recCmdThreads = setmetatable({}, { __mode = "k" })
 cmd.run = function(args, opts)
+	if NAStuff._gateReady ~= true or NAStuff._gateDenied then
+		return false, "NA authentication has not completed"
+	end
 	const rawArgs = {}
 	for i, v in args do
 		rawArgs[i] = v
@@ -2476,7 +2490,11 @@ NAmanage._safeLoadStart = function()
 						warn(tostring(lerr or "compile error"))
 					else
 						if type(job.env) == "table" then
-							pcall(setfenv, fn, job.env)
+							local bound, bindErr = pcall(setfenv, fn, job.env)
+							if not bound then
+								warn(tostring(bindErr))
+								continue
+							end
 						end
 						Wait()
 						const args = job.args or {}

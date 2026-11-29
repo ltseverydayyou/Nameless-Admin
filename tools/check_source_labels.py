@@ -58,10 +58,11 @@ assert(text:find("NA Source: "..want,1,true),text)
 assert(text:find("NA Mode: "..(testing and "NA Testing" or "Nameless Admin"),1,true),text)
 end
 local function checkMirrors()
-for _, env in {_na_env,_na_shared,_na_boot.runtimeEnv,_na_boot.hostEnv,_G} do
+for _, env in {_na_env,_na_shared,_na_boot.runtimeEnv,_G} do
 assert(env.__NAKeySource == want,tostring(env.__NAKeySource))
 assert(env.NATestingVer == testing)
 end
+assert(next(_na_boot.hostEnv) == nil, "host environment was modified")
 end
 assert(_na_boot.getSourceTag() == want)
 checkReport()

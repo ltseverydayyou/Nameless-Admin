@@ -20,7 +20,7 @@ _na_boot.getPrivateRegistry = function()
 		end)
 	end
 	if type(registry) ~= "table" then
-		registry = _na_boot.hostEnv
+		registry = {}
 	end
 	return registry
 end
@@ -91,9 +91,6 @@ do
 	end
 	if aprilMode == nil then
 		aprilMode = false
-	end
-	if type(_na_boot.hostEnv) == "table" then
-		pcall(rawset, _na_boot.hostEnv, "ActivateAprilMode", aprilMode == true)
 	end
 	if type(_na_env) == "table" then
 		pcall(rawset, _na_env, "ActivateAprilMode", aprilMode == true)
@@ -663,7 +660,7 @@ _na_boot.syncRuntimeGlobals = function(values)
 		return
 	end
 
-	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
 		if type(target) == "table" then
 			for key, value in values do
 				pcall(function()
@@ -2200,9 +2197,15 @@ NAmanage._routeGateExit = NAmanage._routeGateExit or function()
 	end
 	return nil
 end
-NAmanage._routeGateBlob = NAmanage._routeGateBlob or NAmanage._gmx31({
-	54, 89, 86, 78, 131, 107, 149, 88, 125, 74, 112, 106, 145, 107, 139, 109, 120, 87, 141, 100, 78, 99, 128, 107, 148, 129, 95, 106, 86, 126, 144, 59, 119, 97, 62, 132, 80
-}, 9)
+NAmanage._routeGateSalt = NAmanage._gmx31({ 82, 73, 74, 78, 129, 74, 73, 127, 66, 69, 74, 78, 72, 120, 121, 129, 72, 121, 125, 116, 69, 73, 127, 119, 122, 75, 78, 116, 121, 80, 70, 117 }, 6)
+NAmanage._routeGateBlob = {
+	["7cc1ba6a08c2cb3b41dd13f8399c5c338c8ffe9b2cc194f4e0fefcba24170d05"] = true;
+	["1c77598981d36cf94a8b12fe12e0d2b573200b969d817ec1ebdd2fcc4c080464"] = true;
+	["7c3f338e2e69e3c7a61357ec620da1aa8125914b7946a60b1ac37896b60ec2d7"] = true;
+	["51aae59dde9167f1264d012ec0d3447016dd76792b3594cb847dd0617b0aa540"] = true;
+	["0f77db9f5e8231b3c1891067417f57b90ab09778107cea362c9154744fc7ecb5"] = true;
+}
+NAmanage._routeGateSeal = "130eb3ab812b49106d7d82a644293da8121930ce4dd08d9c6baac0928a527405"
 
 NAmanage._la0 = NAmanage._la0 or { 122, 135, 136, 133, 137, 81, 64, 65 }
 NAmanage._cf0 = NAmanage._cf0 or { 86, 133, 139, 118 }

@@ -608,6 +608,13 @@ buildEngineSettingsControls()
 NAgui.setTab(NA_TABS.TAB_GENERAL)
 NAgui.addSection("Executor & Privacy")
 
+NAgui.addToggle("Telemetry Consent", NAStuff.TelemetryConsent == true, function(v)
+	NAmanage.SetTelemetryConsent(v == true, { save = true })
+end)
+NAmanage.RegisterToggleAutoSync("Telemetry Consent", function()
+	return NAStuff.TelemetryConsent == true
+end)
+
 NAgui.addToggle("Disable Unsafe Functions", NAStuff.UnsafeFunctionsDisabled == true, function(v)
 	pcall(NAmanage.SetUnsafeFunctionsDisabled, v == true, {
 		save = true;

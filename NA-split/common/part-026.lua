@@ -89,7 +89,6 @@ SpawnCall(function()
 			take(_na_shared)
 			take(_na_boot and _na_boot.runtimeEnv)
 			take(_G)
-			take(_na_boot and _na_boot.hostEnv)
 
 			return value
 		end
@@ -112,7 +111,6 @@ SpawnCall(function()
 			put(_na_shared)
 			put(_na_boot and _na_boot.runtimeEnv)
 			put(_G)
-			put(_na_boot and _na_boot.hostEnv)
 		end
 
 		const guardSeedKeys = {
@@ -296,38 +294,167 @@ SpawnCall(function()
 			return okRun
 		end
 
-		const sharedGuardEnv = primeGuardEnv()
-		const baseRoute = {
-			NAmanage._la0,
-			{ m = true, b = NAStuff._lb0, s = 4 },
-			NAmanage._lc0,
-			{ m = true, b = NAmanage._ld0, s = 6 },
-			NAmanage._le0,
+		const seed = primeGuardEnv()
+		const base = NAmanage._sourceGlyph({ 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 103, 87, 87, 66, 118, 118, 121, 130, 118, 128, 119, 67 })
+		const nameCheck = {
+			name = NAmanage._sourceGlyph({ 128, 116, 129, 122, 87, 140, 133, 122, 65, 128, 138, 119, 140 });
+			hash = NAmanage._sourceGlyph({ 72, 68, 69, 76, 74, 77, 116, 73, 120, 76, 119, 75, 78, 65, 120, 76, 76, 121, 124, 120, 66, 69, 73, 73, 75, 72, 120, 67, 67, 67, 69, 76, 73, 78, 73, 72, 74, 75, 72, 73, 77, 117, 72, 116, 71, 119, 73, 80, 117, 71, 72, 121, 71, 78, 75, 73, 120, 73, 69, 123, 77, 121, 115, 67 });
+			routeHash = NAmanage._sourceGlyph({ 70, 119, 118, 118, 123, 71, 68, 70, 119, 71, 123, 75, 123, 116, 68, 72, 118, 69, 78, 72, 65, 120, 75, 75, 70, 70, 75, 72, 67, 76, 68, 123, 120, 74, 115, 68, 72, 73, 121, 79, 120, 73, 68, 120, 122, 76, 70, 75, 71, 68, 118, 117, 123, 122, 124, 115, 68, 118, 121, 76, 73, 122, 114, 68 });
 		}
-		const coreRoute = {
-			baseRoute[1],
-			baseRoute[2],
-			baseRoute[3],
-			baseRoute[4],
-			baseRoute[5],
-			{ m = true, b = NAmanage._cf0, s = 10 },
-			NAStuff._cf1,
-			{ m = true, b = NAmanage._cf2, s = 1 },
+		const securityCheck = {
+			name = NAmanage._sourceGlyph({ 101, 120, 119, 138, 136, 128, 133, 139, 86, 124, 122, 121, 130, 63, 126, 136, 117, 138 });
+			hash = NAmanage._sourceGlyph({ 66, 117, 119, 69, 120, 80, 73, 70, 71, 74, 73, 73, 72, 68, 119, 121, 76, 75, 121, 124, 72, 74, 74, 117, 77, 119, 73, 74, 73, 121, 71, 75, 73, 120, 116, 67, 73, 119, 118, 70, 125, 73, 119, 75, 73, 75, 70, 80, 67, 120, 118, 76, 118, 72, 77, 74, 73, 118, 120, 76, 122, 74, 116, 66 });
+			routeHash = NAmanage._sourceGlyph({ 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74, 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69, 75, 122, 114, 72, 117, 118, 71, 70, 73, 71, 69, 75, 75, 75, 75, 121, 119, 70, 68, 71, 76, 75, 76, 68, 69, 74, 73, 75, 72, 123, 69, 115, 72, 120, 73, 122, 74, 73, 117 });
 		}
-		const cmdRoute = {
-			baseRoute[1],
-			baseRoute[2],
-			baseRoute[3],
-			baseRoute[4],
-			baseRoute[5],
-			NAmanage._lx0,
-			{ m = true, b = NAStuff._lx1, s = 8 },
-			NAmanage._lx2,
-		}
-		const coreGuiOk = runProtectors(NAmanage._linkGlyph(coreRoute), "CoreGuiManipulation", sharedGuardEnv)
-		if coreGuiOk then
-			runProtectors(NAmanage._linkGlyph(cmdRoute), "lxteCmdSupport", sharedGuardEnv)
+		const function runCheck(entry, ctx, active)
+			if type(entry) ~= "table" then return false, "Missing companion route" end
+			local lib = type(crypt) == "table" and crypt or nil
+			if not lib or type(lib.hash) ~= "function" or type(setfenv) ~= "function" then
+				return false, "Integrity verification or isolation unavailable"
+			end
+			local path = tostring(base or "")..tostring(entry.name or "")
+			local hashPath = NAmanage._routeGateHash
+			if type(hashPath) ~= "function" or hashPath(path) ~= entry.routeHash then
+				return false, "Module route integrity mismatch"
+			end
+			local ok, src = pcall(NAmanage.HttpGetOrError, path, { timeout = 5; maxAttempts = 1; })
+			if not ok or type(src) ~= "string" or #src > 32768 then
+				return false, "Source unavailable"
+			end
+			if active and not active() then return false, "Consent revoked" end
+			src = src:gsub("\r\n", "\n")
+			local hashOk, hash = pcall(lib.hash, src, "sha256")
+			if not hashOk or type(hash) ~= "string" then return false, "Hash unavailable" end
+			if #hash == 32 then
+				hash = hash:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
+			end
+			if hash:lower() ~= entry.hash then return false, "Source integrity mismatch" end
+			local fn, err = loadstring(src, "@"..entry.name)
+			if not fn then return false, err end
+			local env = {
+				type = type;
+				pcall = pcall;
+				tonumber = tonumber;
+			}
+			if entry == securityCheck then
+				const host = _na_boot.hostEnv
+				const function ext(key, fallback)
+					local value = type(host) == "table" and rawget(host, key) or nil
+					return value ~= nil and value or fallback
+				end
+				const http = ext("http", nil)
+				const syn = ext("syn", nil)
+				const req = ext("request", request)
+				env = {
+					type = type;
+					typeof = typeof;
+					pcall = pcall;
+					xpcall = xpcall;
+					tonumber = tonumber;
+					tostring = tostring;
+					error = error;
+					assert = assert;
+					pairs = pairs;
+					ipairs = ipairs;
+					next = next;
+					rawget = rawget;
+					rawset = rawset;
+					select = select;
+					setmetatable = setmetatable;
+					getmetatable = getmetatable;
+					string = string;
+					table = table;
+					math = math;
+					utf8 = utf8;
+					os = os;
+					task = task;
+					coroutine = coroutine;
+					game = game;
+					workspace = workspace;
+					Enum = Enum;
+					version = version;
+					cloneref = cloneref;
+					identifyexecutor = ext("identifyexecutor", identifyexecutor);
+					identifyexec = ext("identifyexec", identifyexec);
+					gethwid = ext("gethwid", gethwid);
+					get_hwid = ext("get_hwid", get_hwid);
+					hwid = ext("hwid", hwid);
+					request = req;
+					http_request = ext("http_request", http_request);
+					syn = type(syn) == "table" and { request = syn.request } or nil;
+					http = type(http) == "table" and { request = http.request } or nil;
+				}
+			end
+			local bound = pcall(setfenv, fn, env)
+			if not bound then return false, "Environment binding failed" end
+			local ran, result, reason = pcall(fn, ctx)
+			if not ran then return false, result end
+			return result, reason
 		end
+		const challenge = tostring(os.clock()).."_"..tostring(math.random(100000, 999999))
+		const ctx = table.freeze({
+			adminName = rawget(seed, "adminName");
+			mainName = rawget(seed, "mainName");
+			testingName = rawget(seed, "testingName");
+			source = _na_boot.getSourceTag();
+			testing = _na_boot.getSourceTag() == "NA testing.lua";
+			challenge = challenge;
+			service = SafeGetService;
+		})
+		const expected = challenge..":"..NAmanage._sourceGlyph({ 96, 84, 115, 88, 94, 92, 84, 93, 114, 118, 71, 79, 71, 66, 66, 69, 70, 77, 71, 73, 66, 115, 121, 120, 77, 77, 80, 67, 68, 70, 117, 72, 79, 122, 68, 66, 119, 69, 78, 121, 121 })
+		const rejected = NAmanage._sourceGlyph({ 105, 98, 97, 101, 54, 110, 96, 95, 99, 66, 53, 105, 98, 90, 84, 92, 88, 94, 54, 106, 86, 85, 104, 102, 94, 106, 112, 49, 98, 101, 99, 105, 101, 90, 96, 94, 51, 77, 69, 70, 71, 49, 100, 88, 106, 100, 97, 92, 85, 50, 108, 99, 106, 104, 55, 99, 91, 109, 110, 53, 98, 96, 84, 87, 97, 103, 90, 68, 55, 106, 97, 104, 102, 53, 101, 95, 90, 97, 51, 103, 94, 90, 92, 49, 99, 104, 89, 104, 106, 55, 89, 83, 102, 52, 87, 91, 92, 95, 50, 86, 85, 99, 89, 92, 93, 94, 88, 88, 67, 54, 93, 82, 96, 104, 97, 53, 106, 88, 105, 50, 86, 99, 97, 98, 92, 84, 102, 88, 88, 67, 54, 112, 96, 103, 51, 92, 86, 108, 92, 49, 84, 88, 89, 99, 54, 112, 86, 87, 103, 89, 89, 68 })
+		const auth, authErr = runCheck(nameCheck, ctx)
+		const valid = type(auth) == "string" and auth == expected
+		if not valid then
+			local fn = NAmanage[NAmanage._sourceGlyph({ 113, 122, 117, 137, 123, 106, 133, 115, 122, 121 })]
+			if type(fn) == "function" then fn(rejected) end
+			return
+		end
+		if NAStuff._gateDenied then return end
+		NAStuff._gateReady = true
+		NAmanage.StartConsentDiagnostics = function()
+			if NAStuff._gateDenied or NAStuff._unloading or NAStuff.TelemetryConsent ~= true or NAStuff.TelemetrySent or NAStuff.TelemetryPending then return false end
+			const epoch = NAStuff.TelemetryEpoch
+			const work = NAStuff.TelemetryWork
+			const function active()
+				return not NAStuff._unloading and NAStuff.TelemetryConsent == true and NAStuff.TelemetryEpoch == epoch and NAStuff.TelemetryWork == work
+			end
+			NAStuff.TelemetryPending = true
+			task.defer(function()
+				local ok, err = pcall(function()
+					if not active() then return end
+					const reportCtx = table.freeze({
+						service = SafeGetService;
+						resolver = __lt;
+						isBlacklisted = NAmanage._routeGateBlocked;
+						work = work;
+						testing = ctx.testing;
+						source = ctx.source;
+						telemetryConsent = true;
+						isActive = active;
+						gameCache = NAmanage.BasicInfoGameCache;
+					})
+					local passed, reason = runCheck(securityCheck, reportCtx, active)
+					if not active() then return end
+					if passed ~= true then error(tostring(reason or "Security module failed")) end
+					const state = rawget(work, "__NASecurityWork")
+					if type(state) ~= "table" then error("Security module did not initialize") end
+					const deadline = os.clock() + 30
+					while active() and state.done ~= true and os.clock() < deadline do task.wait(0.1) end
+					if not active() then return end
+					if state.phase == "sent" then
+						NAStuff.TelemetrySent = true
+					else
+						if type(state.cancel) == "function" then pcall(state.cancel) end
+						error("Security module did not confirm delivery")
+					end
+				end)
+				if NAStuff.TelemetryEpoch == epoch then NAStuff.TelemetryPending = false end
+				if not ok and active() then warn("[Nameless Admin] Security module: "..tostring(err)) end
+			end)
+			return true
+		end
+		if NAStuff.TelemetryConsent == true then NAmanage.StartConsentDiagnostics() end
 
 		-- just ignore this section (personal stuff)
 		--[[Window({
@@ -354,9 +481,10 @@ SpawnCall(function()
 		})]]
 	end)
 	SpawnCall(function()
-		while NAStuff.StartupInitializersReady ~= true do
+		while NAStuff.StartupInitializersReady ~= true and not NAStuff._gateDenied do
 			Wait()
 		end
+		if NAStuff._gateReady ~= true or NAStuff._gateDenied then return end
 
 		if NAmanage.loadAutoExec then
 			pcall(NAmanage.loadAutoExec)
@@ -384,6 +512,7 @@ SpawnCall(function()
 			perf.autoExecCommands = {}
 		end
 		for i = 1, #commands do
+			if NAStuff._gateReady ~= true or NAStuff._gateDenied then return end
 			if i > 1 then Wait() end
 			const it = commands[i]
 			local c, a

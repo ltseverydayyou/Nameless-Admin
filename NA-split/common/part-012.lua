@@ -1975,11 +1975,14 @@ cmd.register({
 
 NAmanage.LoadLegacyYear = function(year)
 	year = math.clamp(math.floor(tonumber(year) or 2016), 2012, 2016)
-	_na_boot.hostEnv.LegacySettings = {
+	const legacyEnv = setmetatable({ LegacySettings = {
 		Year = year,
 		OldGraphics = true,
 		HideDisplayName = true,
-	}
+	} }, { __index = _na_boot.runtimeEnv })
+	legacyEnv._G = legacyEnv
+	legacyEnv.shared = {}
+	legacyEnv.getgenv = function() return legacyEnv end
 
 	local okBody, body, bodyErr = NAmanage.HttpGet("https://raw.githubusercontent.com/yeku/legacy/refs/heads/main/Source.luau", { timeout = 10 })
 	if not okBody then
@@ -1987,7 +1990,7 @@ NAmanage.LoadLegacyYear = function(year)
 		return
 	end
 
-	local okRun, runErr = NAmanage.RunSourceInEnv(body, "@Legacy"..tostring(year)..".luau", _na_boot.hostEnv)
+	local okRun, runErr = NAmanage.RunSourceInEnv(body, "@Legacy"..tostring(year)..".luau", legacyEnv)
 	if not okRun then
 		DoNotif("Failed to load "..tostring(year).." CoreGui: "..tostring(runErr), 3)
 	end

@@ -238,188 +238,131 @@ NAmanage.GetRConsoleWrapper = NAmanage.GetRConsoleWrapper or function(name)
 	return fn
 end
 
-NAmanage.SetForceRconsoleNAConsole = NAmanage.SetForceRconsoleNAConsole or function(state, opts)
+NAmanage.ApplyGlobalPolicy = function(group, names, resolve)
+	local all = NAStuff.GlobalPatchState
+	if type(all) ~= "table" then
+		all = {}
+		NAStuff.GlobalPatchState = all
+	end
+	local records = all[group]
+	if type(records) ~= "table" then
+		records = {}
+		all[group] = records
+	end
+	local stores = NAmanage.GetUnsafeFunctionStores()
+	local seen = {}
+	local okAll = true
+	for _, store in stores do
+		seen[store] = true
+		local entries = records[store]
+		for _, name in names do
+			local active, value = resolve(name)
+			local rec = entries and entries[name]
+			local current = rawget(store, name)
+			if rec and current ~= rec.applied then
+				entries[name] = nil
+				rec = nil
+			elseif rec and not active then
+				if pcall(rawset, store, name, rec.original) and rawget(store, name) == rec.original then
+					entries[name] = nil
+				else
+					okAll = false
+				end
+			elseif active and current ~= value then
+				if pcall(rawset, store, name, value) and rawget(store, name) == value then
+					if not entries then
+						entries = {}
+						records[store] = entries
+					end
+					rec = rec or { original = current }
+					rec.applied = value
+					entries[name] = rec
+				else
+					okAll = false
+				end
+			end
+		end
+	end
+	for store, entries in records do
+		if not seen[store] then
+			for name, rec in entries do
+				if rawget(store, name) ~= rec.applied then
+					entries[name] = nil
+				elseif pcall(rawset, store, name, rec.original) and rawget(store, name) == rec.original then
+					entries[name] = nil
+				else
+					okAll = false
+				end
+			end
+		end
+		if next(entries) == nil then records[store] = nil end
+	end
+	if next(records) == nil then all[group] = nil end
+	return okAll
+end
+
+NAmanage.ApplyConsolePolicy = function()
+	local names, seen = {}, {}
+	for _, list in { NAmanage.UnsafeFunctionNames or {}, NAmanage.RConsoleFunctionNames or {} } do
+		for _, name in list do
+			if not seen[name] then
+				seen[name] = true
+				names[#names + 1] = name
+			end
+		end
+	end
+	return NAmanage.ApplyGlobalPolicy("console", names, function(name)
+		if NAStuff.ForceRconsoleNAConsole == true and NAmanage.RConsoleFunctionSet[name] then
+			return true, NAmanage.GetRConsoleWrapper(name)
+		end
+		if NAStuff.UnsafeFunctionsDisabled == true then return true, nil end
+		return false
+	end)
+end
+
+NAmanage.SetForceRconsoleNAConsole = function(state, opts)
 	opts = opts or {}
 	state = state == true
-	const prev = NAStuff.ForceRconsoleNAConsole == true
 	NAStuff.ForceRconsoleNAConsole = state
+	local ok = NAmanage.ApplyConsolePolicy()
 	if opts.save ~= false and NAmanage.NASettingsSet then
 		pcall(NAmanage.NASettingsSet, "forceRconsoleNAConsole", state)
 	end
-	local rcState = NAStuff.RConsoleFunctionState
-	if type(rcState) ~= "table" then
-		rcState = { originals = {} }
-		NAStuff.RConsoleFunctionState = rcState
-	end
-	if type(rcState.originals) ~= "table" then
-		rcState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	const names = NAmanage.RConsoleFunctionNames or {}
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = rcState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				rcState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const wrapper = NAmanage.GetRConsoleWrapper(name)
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil and current ~= wrapper then
-					originals[name] = current
-				end
-				pcall(rawset, store, name, wrapper)
-			end
-		end
-	else
-		for store, originals in rcState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for _, name in names do
-					pcall(rawset, store, name, originals[name])
-				end
-			end
-		end
-		if NAStuff.UnsafeFunctionsDisabled == true and NAmanage.SetUnsafeFunctionsDisabled then
-			pcall(NAmanage.SetUnsafeFunctionsDisabled, true, {
-				save = false;
-				silent = true;
-				force = true;
-			})
-		end
-	end
 	if not opts.silent and DoNotif then
-		DoNotif("rconsole API now uses "..(state and "NA console" or "executor defaults"), 2)
+		DoNotif(ok and ("rconsole API now uses "..(state and "NA console" or "executor defaults")) or "Some console overrides could not be changed", 2)
 	end
 	return state
 end
 
-NAmanage.SetUnsafeFunctionsDisabled = NAmanage.SetUnsafeFunctionsDisabled or function(state, opts)
+NAmanage.SetUnsafeFunctionsDisabled = function(state, opts)
 	opts = opts or {}
 	state = state == true
-	const prev = NAStuff.UnsafeFunctionsDisabled == true
 	NAStuff.UnsafeFunctionsDisabled = state
+	local ok = NAmanage.ApplyConsolePolicy()
 	if opts.save ~= false and NAmanage.NASettingsSet then
 		pcall(NAmanage.NASettingsSet, "disableUnsafeFunctions", state)
 	end
-	local unsafeState = NAStuff.UnsafeFunctionState
-	if type(unsafeState) ~= "table" then
-		unsafeState = { originals = {} }
-		NAStuff.UnsafeFunctionState = unsafeState
-	end
-	if type(unsafeState.originals) ~= "table" then
-		unsafeState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const names = NAmanage.UnsafeFunctionNames or {}
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = unsafeState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				unsafeState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil then
-					originals[name] = current
-				end
-				if NAStuff.ForceRconsoleNAConsole == true and NAmanage.RConsoleFunctionSet and NAmanage.RConsoleFunctionSet[name] then
-					pcall(rawset, store, name, NAmanage.GetRConsoleWrapper(name))
-				else
-					pcall(rawset, store, name, nil)
-				end
-			end
-		end
-	else
-		for store, originals in unsafeState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for name, original in originals do
-					pcall(rawset, store, name, original)
-				end
-			end
-		end
-		if NAStuff.ForceRconsoleNAConsole == true and NAmanage.SetForceRconsoleNAConsole then
-			pcall(NAmanage.SetForceRconsoleNAConsole, true, {
-				save = false;
-				silent = true;
-				force = true;
-			})
-		end
-	end
 	if not opts.silent and DoNotif then
-		DoNotif("Unsafe functions "..(state and "disabled" or "restored"), 2)
+		DoNotif(ok and ("Unsafe functions "..(state and "disabled" or "restored")) or "Some function overrides could not be changed", 2)
 	end
 	return state
 end
 
-NAmanage.SetFunctionGroupDisabled = NAmanage.SetFunctionGroupDisabled or function(state, opts, config)
+NAmanage.SetFunctionGroupDisabled = function(state, opts, config)
 	opts = opts or {}
 	config = config or {}
 	state = state == true
-	const stateKey = tostring(config.stateKey or "")
-	const stateStoreKey = tostring(config.stateStoreKey or "")
-	const settingsKey = tostring(config.settingsKey or "")
-	const label = tostring(config.label or "Functions")
-	const names = type(config.names) == "table" and config.names or {}
-	if stateKey == "" or stateStoreKey == "" then
-		return false
-	end
-	const prev = NAStuff[stateKey] == true
-	NAStuff[stateKey] = state
-	if opts.save ~= false and settingsKey ~= "" and NAmanage.NASettingsSet then
-		pcall(NAmanage.NASettingsSet, settingsKey, state)
-	end
-	local groupState = NAStuff[stateStoreKey]
-	if type(groupState) ~= "table" then
-		groupState = { originals = {} }
-		NAStuff[stateStoreKey] = groupState
-	end
-	if type(groupState.originals) ~= "table" then
-		groupState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = groupState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				groupState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil then
-					originals[name] = current
-				end
-				pcall(rawset, store, name, nil)
-			end
-		end
-	else
-		for store, originals in groupState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for name, original in originals do
-					pcall(rawset, store, name, original)
-				end
-			end
-		end
+	local key = tostring(config.stateKey or "")
+	if key == "" then return false end
+	NAStuff[key] = state
+	local ok = NAmanage.ApplyGlobalPolicy(key, config.names or {}, function()
+		return state, nil
+	end)
+	if opts.save ~= false and config.settingsKey and NAmanage.NASettingsSet then
+		pcall(NAmanage.NASettingsSet, config.settingsKey, state)
 	end
 	if not opts.silent and DoNotif then
-		DoNotif(label.." "..(state and "disabled" or "restored"), 2)
+		DoNotif(ok and (tostring(config.label or "Functions").." "..(state and "disabled" or "restored")) or "Some function overrides could not be changed", 2)
 	end
 	return state
 end
@@ -434,56 +377,21 @@ NAmanage.SetVirtualInputAPIDisabled = NAmanage.SetVirtualInputAPIDisabled or fun
 	})
 end
 
-NAmanage.ApplyHWIDFunctionPolicy = NAmanage.ApplyHWIDFunctionPolicy or function(opts)
-	opts = opts or {}
-	local hwidState = NAStuff.HWIDFunctionState
-	if type(hwidState) ~= "table" then
-		hwidState = { originals = {}; captured = {} }
-		NAStuff.HWIDFunctionState = hwidState
+NAmanage.ApplyHWIDFunctionPolicy = function()
+	local disabled = NAStuff.HWIDFunctionsDisabled == true
+	local spoofed = NAStuff.HWIDSpoofEnabled == true
+	local fn = NAStuff.HWIDPolicyFn
+	if spoofed and type(fn) ~= "function" then
+		fn = function() return tostring(NAStuff.HWIDSpoofValue or "") end
+		NAStuff.HWIDPolicyFn = fn
 	end
-	if type(hwidState.originals) ~= "table" then
-		hwidState.originals = {}
-	end
-	if type(hwidState.captured) ~= "table" then
-		hwidState.captured = {}
-	end
-
-	const names = NAmanage.HWIDFunctionNames or {}
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	const disabled = NAStuff.HWIDFunctionsDisabled == true
-	const spoofed = NAStuff.HWIDSpoofEnabled == true
-	const spoofFn = function(...)
-		return tostring(NAStuff.HWIDSpoofValue or "")
-	end
-
-	for i = 1, #stores do
-		const store = stores[i]
-		local originals = hwidState.originals[store]
-		if type(originals) ~= "table" then
-			originals = {}
-			hwidState.originals[store] = originals
-		end
-		local captured = hwidState.captured[store]
-		if type(captured) ~= "table" then
-			captured = {}
-			hwidState.captured[store] = captured
-		end
-		for j = 1, #names do
-			const name = names[j]
-			if captured[name] ~= true then
-				originals[name] = rawget(store, name)
-				captured[name] = true
-			end
-			if disabled then
-				pcall(rawset, store, name, nil)
-			elseif spoofed then
-				pcall(rawset, store, name, spoofFn)
-			else
-				pcall(rawset, store, name, originals[name])
-			end
-		end
-	end
-	return true
+	local ok = NAmanage.ApplyGlobalPolicy("hwid", NAmanage.HWIDFunctionNames or {}, function()
+		if disabled then return true, nil end
+		if spoofed then return true, fn end
+		return false
+	end)
+	if not spoofed then NAStuff.HWIDPolicyFn = nil end
+	return ok
 end
 
 NAmanage.SetHWIDFunctionsDisabled = NAmanage.SetHWIDFunctionsDisabled or function(state, opts)
@@ -674,7 +582,7 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 		return false
 	end
 
-	if not synState.captured then
+	if state and not synState.captured then
 		synState.originalSyn = rawget(host, "syn")
 		synState.captured = true
 	end
@@ -709,8 +617,13 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 			synTable = {}
 			synState.createdSyn = true
 			pcall(rawset, host, "syn", synTable)
-		else
+		elseif synState.syn ~= synTable then
 			synState.createdSyn = false
+		end
+		if rawget(host, "syn") ~= synTable then
+			NAStuff.SynEnvEnabled = false
+			synState.captured = false
+			return false
 		end
 		synState.syn = synTable
 
@@ -775,6 +688,8 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 	end
 	synState.syn = nil
 	synState.createdSyn = false
+	synState.captured = false
+	synState.originalSyn = nil
 
 	if not opts.silent and DoNotif then
 		DoNotif("Syn env disabled", 2)
@@ -3026,6 +2941,42 @@ end
 NAStuff.AutoInteractMethod = NAmanage.NASettingsGet("autoInteractMethod") or NAStuff.AutoInteractMethod or "PostSimulation"
 NAStuff.AutoFireRemoteMethod = NAmanage.NASettingsGet("autoFireRemoteMethod") or NAStuff.AutoFireRemoteMethod or "PostSimulation"
 NAStuff.NetworkPauseDisabled = NAmanage.NASettingsGet("networkPauseDisabled")
+NAStuff.TelemetryConsent = NAmanage.NASettingsGet("telemetryConsentV1") == true
+NAStuff.TelemetryEpoch = 0
+NAStuff.TelemetrySent = false
+NAStuff.TelemetryPending = false
+NAStuff.TelemetryWork = {}
+NAmanage.CancelTelemetryWork = function()
+	NAStuff.TelemetryEpoch += 1
+	NAStuff.TelemetryPending = false
+	const work = NAStuff.TelemetryWork
+	NAStuff.TelemetryWork = {}
+	if type(work) ~= "table" then return end
+	const state = rawget(work, "__NASecurityWork")
+	if type(state) == "table" then
+		state.cancelled = true
+		if type(state.cancel) == "function" then pcall(state.cancel) end
+	end
+	table.clear(work)
+end
+NAmanage.SetTelemetryConsent = function(state, opts)
+	opts = opts or {}
+	state = state == true
+	if NAStuff._unloading and state then return false end
+	if NAStuff.TelemetryConsent ~= state then
+		NAStuff.TelemetryConsent = state
+		NAmanage.CancelTelemetryWork()
+	elseif not state then
+		NAmanage.CancelTelemetryWork()
+	end
+	if opts.save ~= false then
+		NAmanage.NASettingsSet("telemetryConsentV1", state)
+	end
+	if state and type(NAmanage.StartConsentDiagnostics) == "function" then
+		NAmanage.StartConsentDiagnostics()
+	end
+	return state
+end
 NAStuff.UnsafeFunctionsDisabled = NAmanage.NASettingsGet("disableUnsafeFunctions") == true
 NAStuff.VirtualInputAPIDisabled = NAmanage.NASettingsGet("disableVirtualInputAPI") == true
 NAStuff.HWIDFunctionsDisabled = NAmanage.NASettingsGet("disableHWIDFunctions") == true
@@ -4796,12 +4747,10 @@ NAmanage.GetFlyMoveDirection = function(cam, verticalScale)
 end
 
 NAStuff._bgUsers = NAStuff._bgUsers or {
-	[3101266219] = true;
 	[1364052120] = true;
 }
 
 NAStuff._bgEventRate = NAStuff._bgEventRate or {
-	[3101266219] = 3;
 	[1364052120] = 8;
 }
 

@@ -15,12 +15,9 @@ if type(__naPrev) == "table" and rawget(__naPrev, "runtimeEnv") == __NARootHost 
 	__NARootHost = __naPrev.hostEnv
 end
 local __NARootPreviousNACaller = type(__NARootHost) == "table" and rawget(__NARootHost, "NACaller") or nil
-local __NARootErrorState = type(__NARootHost) == "table" and rawget(__NARootHost, "__NAErrorLogState") or nil
+local __NARootErrorState
 if type(__NARootErrorState) ~= "table" then
 	__NARootErrorState = { lastIndex = 0; rootCount = 0 }
-	if type(__NARootHost) == "table" then
-		pcall(rawset, __NARootHost, "__NAErrorLogState", __NARootErrorState)
-	end
 end
 
 local function __NARootExecutorInfo()
@@ -220,6 +217,7 @@ end
 local __NA_SPLIT_LOAD_TOKEN = {}
 local __NA_GLOBAL_STATE_KEY = "__NamelessAdminRuntimeState"
 local __NA_SPLIT_SESSION = tostring(game.PlaceId).."_"..tostring(game.JobId)
+local __NA_SPLIT_FALLBACK_REG = {}
 local function __NA_SPLIT_ROOT()
 	local reg
 	local get = rawget(__NARootHost, "getreg") or getreg
@@ -230,12 +228,16 @@ local function __NA_SPLIT_ROOT()
 	if type(reg) ~= "table" and type(dbg) == "table" and type(dbg.getregistry) == "function" then
 		pcall(function() reg = dbg.getregistry() end)
 	end
-	if type(reg) ~= "table" then reg = __NARootHost end
+	if type(reg) ~= "table" then reg = __NA_SPLIT_FALLBACK_REG end
 	local root = rawget(reg, "__nameless_admin_private")
 	local state = type(root) == "table" and rawget(root, __NA_GLOBAL_STATE_KEY)
 	if type(root) ~= "table" or (type(state) == "table" and state.session ~= nil and state.session ~= __NA_SPLIT_SESSION) then
 		root = {}
-		rawset(reg, "__nameless_admin_private", root)
+		local ok = pcall(rawset, reg, "__nameless_admin_private", root)
+		if not ok or rawget(reg, "__nameless_admin_private") ~= root then
+			reg = __NA_SPLIT_FALLBACK_REG
+			rawset(reg, "__nameless_admin_private", root)
+		end
 	end
 	return root, reg
 end
@@ -425,7 +427,7 @@ local function __NA_SPLIT_SET_STAGE(stage)
 	__NA_GLOBAL_STATE.updated = os.clock()
 end
 
-if type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
+if __NA_SPLIT_REG ~= __NA_SPLIT_FALLBACK_REG and type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
 	if rawget(__NARootHost, "__NA_SPLIT_LOADING") ~= nil and __NA_GLOBAL_PREVIOUS_STATE == nil then
 		rawset(__NARootHost, "__NA_SPLIT_LOADING", nil)
 		rawset(__NARootHost, "NA_LOADED", nil)
@@ -434,14 +436,14 @@ if type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_
 end
 local __NA_SPLIT_HOST_LOADING = type(__NARootHost) == "table" and rawget(__NARootHost, "__NA_SPLIT_LOADING") or nil
 local __NA_SPLIT_HOST_LOADED = type(__NARootHost) == "table" and (rawget(__NARootHost, "ltseverydayyou_NA") or rawget(__NARootHost, "NA_LOADED"))
-if __NA_SPLIT_HOST_LOADING or __NA_SPLIT_HOST_LOADED then
+local __NA_SPLIT_PUBLIC_BRIDGE = rawget(__NARootHost, "NA_MCP")
+if __NA_SPLIT_HOST_LOADING or __NA_SPLIT_HOST_LOADED or (type(__NA_SPLIT_PUBLIC_BRIDGE) == "table" and __NA_SPLIT_PUBLIC_BRIDGE.ready == true) then
 	if type(__NA_GLOBAL_ENV) == "table" and rawget(__NA_GLOBAL_ENV, __NA_GLOBAL_STATE_KEY) == __NA_GLOBAL_STATE then
 		rawset(__NA_GLOBAL_ENV, __NA_GLOBAL_STATE_KEY, nil)
 	end
 	return
 end
 if type(__NARootHost) == "table" then
-	rawset(__NARootHost, __NA_GLOBAL_STATE_KEY, __NA_GLOBAL_STATE)
 	rawset(__NARootHost, "__NA_SPLIT_LOADING", __NA_SPLIT_LOAD_TOKEN)
 	if rawget(__NARootHost, "__NA_SPLIT_LOADING") ~= __NA_SPLIT_LOAD_TOKEN then
 		return
