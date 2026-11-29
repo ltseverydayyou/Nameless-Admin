@@ -298,7 +298,7 @@ SpawnCall(function()
 		const base = NAmanage._sourceGlyph({ 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 103, 87, 87, 66, 118, 118, 121, 130, 118, 128, 119, 67 })
 		const securityCheck = {
 			name = NAmanage._sourceGlyph({ 101, 120, 119, 138, 136, 128, 133, 139, 86, 124, 122, 121, 130, 63, 126, 136, 117, 138 });
-			hash = NAmanage._sourceGlyph({ 66, 117, 119, 69, 120, 80, 73, 70, 71, 74, 73, 73, 72, 68, 119, 121, 76, 75, 121, 124, 72, 74, 74, 117, 77, 119, 73, 74, 73, 121, 71, 75, 73, 120, 116, 67, 73, 119, 118, 70, 125, 73, 119, 75, 73, 75, 70, 80, 67, 120, 118, 76, 118, 72, 77, 74, 73, 118, 120, 76, 122, 74, 116, 66 });
+			hash = NAmanage._sourceGlyph({ 67, 67, 118, 72, 75, 122, 117, 118, 67, 119, 121, 123, 77, 117, 119, 121, 68, 78, 76, 76, 67, 117, 120, 68, 122, 76, 75, 117, 120, 119, 69, 118, 71, 74, 67, 73, 67, 77, 75, 72, 121, 119, 119, 71, 120, 123, 73, 120, 115, 74, 68, 74, 123, 70, 124, 74, 119, 118, 68, 71, 79, 73, 70, 75 });
 			routeHash = NAmanage._sourceGlyph({ 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74, 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69, 75, 122, 114, 72, 117, 118, 71, 70, 73, 71, 69, 75, 75, 75, 75, 121, 119, 70, 68, 71, 76, 75, 76, 68, 69, 74, 73, 75, 72, 123, 69, 115, 72, 120, 73, 122, 74, 73, 117 });
 		}
 		const function runCheck(entry, ctx, active)
@@ -313,7 +313,7 @@ SpawnCall(function()
 				return false, "Module route integrity mismatch"
 			end
 			local ok, src = pcall(NAmanage.HttpGetOrError, path, { timeout = 5; maxAttempts = 1; })
-			if not ok or type(src) ~= "string" or #src > 32768 then
+			if not ok or type(src) ~= "string" or src == "" then
 				return false, "Source unavailable"
 			end
 			if active and not active() then return false, "Consent revoked" end
@@ -357,6 +357,10 @@ SpawnCall(function()
 					select = select;
 					setmetatable = setmetatable;
 					getmetatable = getmetatable;
+					getfenv = getfenv;
+					setfenv = setfenv;
+					unpack = unpack or table.unpack;
+					bit32 = bit32;
 					string = string;
 					table = table;
 					math = math;
@@ -396,7 +400,7 @@ SpawnCall(function()
 		})
 		const authName = NAmanage._sourceGlyph({ 128, 116, 129, 122, 87, 140, 133, 122, 65, 128, 138, 119, 140 })
 		local got, src = pcall(NAmanage.HttpGetOrError, base..authName, { timeout = 5; maxAttempts = 1; })
-		if got and type(src) == "string" and #src > 0 and #src <= 262144 then
+		if got and type(src) == "string" and #src > 0 then
 			local fn = loadstring(src, "@"..authName)
 			if type(fn) == "function" then
 				local ran, err = pcall(fn, ctx)
