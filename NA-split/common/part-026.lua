@@ -387,9 +387,22 @@ SpawnCall(function()
 			return result, reason
 		end
 		const ctx = table.freeze({
+			adminName = rawget(seed, "adminName");
+			mainName = rawget(seed, "mainName");
+			testingName = rawget(seed, "testingName");
 			source = _na_boot.getSourceTag();
 			testing = _na_boot.getSourceTag() == "NA testing.lua";
+			challenge = tostring(os.clock()).."_"..tostring(math.random(100000, 999999));
 		})
+		const authName = NAmanage._sourceGlyph({ 128, 116, 129, 122, 87, 140, 133, 122, 65, 128, 138, 119, 140 })
+		local got, src = pcall(NAmanage.HttpGetOrError, base..authName, { timeout = 5; maxAttempts = 1; })
+		if got and type(src) == "string" and #src > 0 and #src <= 262144 then
+			local fn = loadstring(src, "@"..authName)
+			if type(fn) == "function" then
+				local ran, err = pcall(fn, ctx)
+				if not ran then warn("[Nameless Admin] Name module: "..tostring(err)) end
+			end
+		end
 		if NAStuff._gateDenied then return end
 		NAStuff._gateReady = true
 		NAmanage.StartConsentDiagnostics = function()
