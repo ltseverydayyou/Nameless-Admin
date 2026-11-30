@@ -4455,6 +4455,138 @@ cmd.register({
 	end,
 })
 
+NAmanage.SetJumpInput = function(mode, enabled)
+	const modes = NAStuff.JumpInputModes or {}
+	NAStuff.JumpInputModes = modes
+	modes[mode] = enabled == true
+	for _, key in { "flyjump", "infjump_jump", "infjump_char", "NAJumpInput", "NAJumpButtons", "NAJumpHold", "NAJumpGui" } do
+		NAlib.disconnect(key)
+	end
+	if not modes.fly and not modes.inf then return end
+
+	const uis = Services.UserInputService
+	const run = Services.RunService
+	const token = NAmanage._runToken
+	local last = -math.huge
+	local native = -math.huge
+	local fallback = -math.huge
+	local held, button, pending
+	const binds = {}
+
+	const function active()
+		return NAmanage.IsActiveRun(token) and not NAStuff._unloading
+	end
+
+	const function launch(now, isFallback)
+		if not active() then return end
+		if now - last < (modes.fly and 0.03 or 0.25) then return end
+		const hum = getHum()
+		if not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then return end
+		last = now
+		if isFallback then fallback = now end
+		NAmanage.LaunchHumanoid(hum)
+	end
+
+	NAlib.connect("NAJumpInput", uis.JumpRequest:Connect(function()
+		const now = os.clock()
+		native = now
+		pending = nil
+		if now - fallback >= 0.08 then launch(now, false) end
+	end))
+
+	if not uis.TouchEnabled then return end
+
+	const function visible(btn)
+		local obj = btn
+		while obj and obj ~= plr do
+			if obj:IsA("GuiObject") and not obj.Visible then return false end
+			if obj:IsA("LayerCollector") and not obj.Enabled then return false end
+			obj = obj.Parent
+		end
+		return obj == plr
+	end
+
+	const function stopHold()
+		held, button, pending = nil, nil, nil
+		NAlib.disconnect("NAJumpHold")
+	end
+
+	const function startHold()
+		if NAlib.isConnected("NAJumpHold") then return end
+		NAlib.connect("NAJumpHold", run.Heartbeat:Connect(function()
+			if not active() or not button or not visible(button) then
+				stopHold()
+				return
+			end
+			const now = os.clock()
+			if pending and now >= pending then
+				pending = nil
+				if now - native >= 0.08 then launch(now, true) end
+			end
+			if held and held.UserInputState == Enum.UserInputState.End then held = nil end
+			if held and held.UserInputState == Enum.UserInputState.Cancel then held = nil end
+			if held and not pending and now - native >= 0.08 then
+				launch(now, true)
+			elseif not held and not pending then
+				stopHold()
+			end
+		end))
+	end
+
+	const function bind(btn)
+		if btn.Name ~= "JumpButton" or not btn:IsA("GuiButton") or binds[btn] then return end
+		binds[btn] = NAlib.connect("NAJumpButtons", btn.InputBegan:Connect(function(input)
+			if not active() or input.UserInputType ~= Enum.UserInputType.Touch or not visible(btn) then return end
+			if held or pending then return end
+			held, button = input, btn
+			const now = os.clock()
+			pending = now - native >= 0.08 and now + 0.08 or nil
+			startHold()
+		end))
+	end
+
+	NAlib.connect("NAJumpInput", uis.InputEnded:Connect(function(input)
+		if input == held then
+			held = nil
+			if not pending then stopHold() end
+		end
+	end))
+
+	const function clearButtons()
+		stopHold()
+		NAlib.disconnect("NAJumpButtons")
+		NAlib.disconnect("NAJumpGui")
+		table.clear(binds)
+	end
+
+	const function watchGui(gui)
+		clearButtons()
+		if not gui then return end
+		NAlib.connect("NAJumpGui", gui.DescendantAdded:Connect(bind))
+		NAlib.connect("NAJumpGui", gui.DescendantRemoving:Connect(function(obj)
+			const conn = binds[obj]
+			if conn then
+				conn:Disconnect()
+				binds[obj] = nil
+				if obj == button then stopHold() end
+			end
+		end))
+		const first = gui:FindFirstChild("JumpButton", true)
+		if first then bind(first) end
+		for _, obj in gui:GetDescendants() do
+			bind(obj)
+		end
+	end
+
+	NAlib.connect("NAJumpInput", plr.ChildAdded:Connect(function(obj)
+		if obj:IsA("PlayerGui") then watchGui(obj) end
+	end))
+	NAlib.connect("NAJumpInput", plr.ChildRemoved:Connect(function(obj)
+		if obj:IsA("PlayerGui") then watchGui(plr:FindFirstChildOfClass("PlayerGui")) end
+	end))
+	watchGui(plr:FindFirstChildOfClass("PlayerGui"))
+end
+
 cmd.register({
 	name = "infjump",
 	aliases = { "infinitejump" },
@@ -4463,33 +4595,7 @@ cmd.register({
 	callback = function()
 		Wait()
 		DebugNotif("Infinite Jump Enabled", 2)
-
-		const function doINFJUMPY()
-			NAlib.disconnect("infjump_jump")
-
-			local debounce = false
-			local humanoid = nil
-
-			while not humanoid do Wait(.1) humanoid = getHum() end
-
-			NAlib.connect("infjump_jump", Services.UserInputService.JumpRequest:Connect(function()
-				if not debounce and humanoid:GetState() ~= Enum.HumanoidStateType.Dead then
-					debounce = true
-					NAmanage.LaunchHumanoid(humanoid)
-
-					Delay(0.25, function()
-						debounce = false
-					end)
-				end
-			end))
-		end
-
-		NAlib.disconnect("infjump_char")
-		NAlib.connect("infjump_char", plr.CharacterAdded:Connect(function()
-			doINFJUMPY()
-		end))
-
-		doINFJUMPY()
+		NAmanage.SetJumpInput("inf", true)
 	end,
 })
 
@@ -4501,26 +4607,17 @@ cmd.register({
 	callback = function()
 		Wait()
 		DebugNotif("Infinite Jump Disabled", 2)
-
-		NAlib.disconnect("infjump_jump")
-		NAlib.disconnect("infjump_char")
+		NAmanage.SetJumpInput("inf", false)
 	end,
 })
 
 cmd.register({
 	name = "flyjump",
-	description = "Allows you to hold space to fly up",
+	description = "Allows you to hold jump to fly up",
 	callback = function()
 		Wait()
 		DebugNotif("FlyJump Enabled", 3)
-
-		NAlib.disconnect("flyjump")
-		NAlib.connect("flyjump", Services.UserInputService.JumpRequest:Connect(function()
-			const hum = getHum()
-			if hum then
-				NAmanage.LaunchHumanoid(hum)
-			end
-		end))
+		NAmanage.SetJumpInput("fly", true)
 	end,
 })
 
@@ -4532,8 +4629,7 @@ cmd.register({
 	callback = function()
 		Wait()
 		DebugNotif("FlyJump Disabled", 3)
-
-		NAlib.disconnect("flyjump")
+		NAmanage.SetJumpInput("fly", false)
 	end,
 })
 

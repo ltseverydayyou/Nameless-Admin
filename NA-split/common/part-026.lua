@@ -478,14 +478,23 @@ SpawnCall(function()
 		})]]
 	end)
 	SpawnCall(function()
-		while NAStuff.StartupInitializersReady ~= true and not NAStuff._gateDenied do
+		const deadline = os.clock() + 60
+		while NAStuff.StartupInitializersReady ~= true or NAStuff._gateReady ~= true do
+			if NAStuff._gateDenied or NAStuff._unloading then return end
+			if os.clock() >= deadline then
+				NAmanage.loaderWarn("AutoExec", "startup readiness timed out; stored commands were not run")
+				return
+			end
 			Wait()
 		end
-		if NAStuff._gateReady ~= true or NAStuff._gateDenied then return end
+		if NAStuff._gateDenied or NAStuff._unloading then return end
 
 		if NAmanage.loadAutoExec then
 			local ok, loaded = pcall(NAmanage.loadAutoExec)
-			if not ok or not loaded then return end
+			if not ok or not loaded then
+				NAmanage.loaderWarn("AutoExec", ok and "could not load stored commands" or tostring(loaded))
+				return
+			end
 		end
 
 		if NAStuff.AutoExecEnabled == false then
@@ -510,7 +519,7 @@ SpawnCall(function()
 			perf.autoExecCommands = {}
 		end
 		for i = 1, #commands do
-			if NAStuff._gateReady ~= true or NAStuff._gateDenied then return end
+			if NAStuff._gateReady ~= true or NAStuff._gateDenied or NAStuff._unloading then return end
 			if i > 1 then Wait() end
 			const it = commands[i]
 			local c, a
@@ -534,7 +543,10 @@ SpawnCall(function()
 					end
 				end
 				const commandStart = os.clock()
-				pcall(cmd.run, run)
+				local ok, ran, err = pcall(cmd.run, run)
+				if not ok or ran == false then
+					NAmanage.loaderWarn("AutoExec", tostring(c)..": "..tostring(ok and err or ran))
+				end
 				if type(perf) == "table" then
 					const commandElapsed = os.clock() - commandStart
 					perf.autoExecTotalElapsed = (tonumber(perf.autoExecTotalElapsed) or 0) + commandElapsed
