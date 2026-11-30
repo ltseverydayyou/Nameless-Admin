@@ -4649,13 +4649,17 @@ cmd.register({
 	end,
 })
 
-NAmanage.EnsureAEX = function()
+NAmanage.EnsureAEX = function(edit)
+	if not NAmanage.loadAutoExec() and edit then return nil end
 	NAEXECDATA = NAEXECDATA or { commands = {}, args = {} }
 	if type(NAEXECDATA.commands) ~= "table" then
 		NAEXECDATA.commands = {}
 	end
 	if type(NAEXECDATA.args) ~= "table" then
 		NAEXECDATA.args = {}
+	end
+	if edit then
+		return { commands = table.clone(NAEXECDATA.commands), args = table.clone(NAEXECDATA.args) }
 	end
 	return NAEXECDATA
 end
@@ -4724,7 +4728,8 @@ NAmanage.AddAEX = function(arg1, ...)
 
 	const args = { ... }
 	const argStr = (#args > 0) and Concat(args, " ") or ""
-	const data = NAmanage.EnsureAEX()
+	const data = NAmanage.EnsureAEX(true)
+	if not data then return false, "AutoExec storage could not be loaded; no changes saved." end
 
 	if NAmanage.FindAEX(canonical, argStr) then
 		return false, "Already in AutoExec: "..NAmanage.FmtAExec(canonical, argStr)
@@ -4733,7 +4738,7 @@ NAmanage.AddAEX = function(arg1, ...)
 	Insert(data.commands, { c = canonical, a = argStr })
 
 	if not NAmanage.AutoExecSave(data) then
-		DebugNotif("Failed to save AutoExec changes; they will reset after this session.")
+		return false, "Failed to save AutoExec changes."
 	end
 
 	return true, NAmanage.FmtAExec(canonical, argStr)
@@ -4752,7 +4757,8 @@ NAmanage.AddAEXTxt = function(rawTxt)
 end
 
 NAmanage.DelAEX = function(tCmd, tArgs)
-	const data = NAmanage.EnsureAEX()
+	const data = NAmanage.EnsureAEX(true)
+	if not data then return false, "AutoExec storage could not be loaded; no changes saved." end
 	const eidx = NAmanage.FindAEX(tCmd, tArgs)
 	if not eidx then
 		return false, "Unable to remove AutoExec command."
@@ -4764,14 +4770,15 @@ NAmanage.DelAEX = function(tCmd, tArgs)
 	end
 
 	if not NAmanage.AutoExecSave(data) then
-		DebugNotif("Failed to save AutoExec changes; they will reset after this session.")
+		return false, "Failed to save AutoExec changes."
 	end
 
 	return true, NAmanage.FmtAExec(tCmd, tArgs)
 end
 
 NAmanage.ClrAEX = function()
-	const data = NAmanage.EnsureAEX()
+	const data = NAmanage.EnsureAEX(true)
+	if not data then return false, "AutoExec storage could not be loaded; no changes saved." end
 	if #data.commands == 0 then
 		return false, "No AutoExec commands to clear"
 	end
@@ -4781,7 +4788,7 @@ NAmanage.ClrAEX = function()
 	data.args = {}
 
 	if not NAmanage.AutoExecSave(data) then
-		DebugNotif("Failed to save AutoExec changes; they will reset after this session.")
+		return false, "Failed to save AutoExec changes."
 	end
 
 	return true, clearedCount

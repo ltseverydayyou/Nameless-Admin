@@ -4935,7 +4935,7 @@ NAmanage.UserButtonsSave = function(reason, data)
 	end
 
 	const path = NAfiles.NAUSERBUTTONSPATH
-	const backupPath = path..".bak"
+	const backupPath = NAmanage.BackupPath(path)
 	local okEncode, encoded = pcall(Services.HttpService.JSONEncode, Services.HttpService, pay)
 	if not okEncode then
 		NAmanage.loaderWarn('UserButtons', 'failed to encode data'..(reason and (' ('..reason..')') or '')..': '..tostring(encoded))
@@ -4986,7 +4986,8 @@ NAmanage.loadButtonIDS = function()
 	const decoded = NAmanage.decodeUserButtons(raw)
 	if not decoded then
 		local backup = nil
-		local okBackup, rawBackup = pcall(readfile, path..".bak")
+		local okBackup, rawBackup = pcall(readfile, NAmanage.BackupPath(path))
+		if not okBackup then okBackup, rawBackup = pcall(readfile, path..".bak") end
 		if okBackup then
 			backup = NAmanage.decodeUserButtons(rawBackup)
 		end
@@ -5261,176 +5262,136 @@ NAmanage.UserButtons_Ungroup = function(groupId)
 	return true, ("Ungrouped %d buttons"):format(#children)
 end
 
-NAmanage.AutoExecSave = function(data, context)
-	if not FileSupport then return true end
+NAmanage.AutoExecDecode = function(raw)
+	if type(raw) ~= "string" or raw:match("^%s*$") then return nil end
+	local ok, dec = pcall(function()
+		return Services.HttpService:JSONDecode(raw)
+	end)
+	if not ok or type(dec) ~= "table" then return nil end
 
-	const out = { commands = {} }
-	const src = (type(data) == "table" and type(data.commands) == "table") and data.commands or {}
+	local src = dec.commands
+	if src == nil and (dec[1] ~= nil or raw:match("^%s*%[")) then
+		src = dec
+	end
+	if type(src) ~= "table" then return nil end
 
+	const largs = type(dec.args) == "table" and dec.args or {}
+	const out = { commands = {}, args = {} }
+	const seen = {}
+	for k in src do
+		if type(k) ~= "number" or k % 1 ~= 0 or k < 1 or k > #src then return nil end
+	end
 	for i = 1, #src do
 		const it = src[i]
 		local c, a
-
-		if type(it) == "table" then
+		if type(it) == "string" then
+			c = it
+			a = largs[it] or largs[it:lower()] or ""
+		elseif type(it) == "table" then
 			c = it.c or it.cmd or it.command or it[1]
 			a = it.a or it.args or it.arguments or it[2] or ""
-		elseif type(it) == "string" then
-			c = NAmanage.resolveCommandName(it:lower()) or it:lower()
-			a = (type(data) == "table" and data.args and (data.args[it] or data.args[c])) or ""
 		end
-
-		if type(c) == "string" then
-			if type(a) ~= "string" then
-				a = tostring(a or "")
-			end
-			out.commands[#out.commands + 1] = { c = c:lower(), a = a }
+		if type(c) ~= "string" or c:match("^%s*$") then return nil end
+		c = c:lower()
+		if type(NAmanage.resolveCommandName) == "function" then
+			local found, name = pcall(NAmanage.resolveCommandName, c)
+			if found and type(name) == "string" then c = name end
 		end
-	end
-
-	local ok, err = pcall(function()
-		writefile(NAfiles.NAAUTOEXECPATH, Services.HttpService:JSONEncode(out))
-	end)
-
-	if not ok then
-		if context == "loader" then
-			NAmanage.loaderWarn("AutoExec", "failed to update storage: " .. tostring(err))
-		else
-			warn("[NA] AutoExec save failed: " .. tostring(err))
+		if type(a) ~= "string" then a = tostring(a or "") end
+		const key = c .. "\n" .. a
+		if not seen[key] then
+			seen[key] = true
+			out.commands[#out.commands + 1] = { c = c, a = a }
 		end
 	end
+	return out
+end
 
-	return ok
+NAmanage.AutoExecRead = function(path)
+	local ok, raw = pcall(readfile, path)
+	if ok then
+		local data = NAmanage.AutoExecDecode(raw)
+		if data then return data, raw, false end
+		return nil, nil, false
+	end
+	local checked, exists = pcall(isfile, path)
+	return nil, nil, checked and exists == false
+end
+
+NAmanage.AutoExecWrite = function(path, raw)
+	local ok, err = pcall(writefile, path, raw)
+	if not ok then return false, err end
+	local readOk, saved = pcall(readfile, path)
+	if not readOk or saved ~= raw then return false, "read-back verification failed" end
+	return true
 end
 
 NAmanage.loadAutoExec = function()
-	const cur = NAEXECDATA or { commands = {}, args = {} }
-	const path = NAfiles.NAAUTOEXECPATH
-
-	if not FileSupport then
-		NAEXECDATA = cur
+	if NAmanage.AutoExecLoaded then return true end
+	while NAmanage.AutoExecLoading do
+		task.wait()
+		if NAmanage.AutoExecLoaded then return true end
+	end
+	NAmanage.AutoExecLoading = true
+	local ok, result = pcall(function()
+		if not FileSupport then return true end
+		const path = NAfiles.NAAUTOEXECPATH
+		local data, raw, missing = NAmanage.AutoExecRead(path)
+		if data then
+			NAEXECDATA = data
+			local backup = NAmanage.AutoExecRead(NAmanage.BackupPath(path))
+			if not backup then
+				local saved, err = NAmanage.AutoExecWrite(NAmanage.BackupPath(path), raw)
+				if not saved then NAmanage.loaderWarn("AutoExec", "failed to create backup: " .. tostring(err)) end
+			end
+			return true
+		end
+		local backup, _, backupMissing = NAmanage.AutoExecRead(NAmanage.BackupPath(path))
+		if not backup then
+			local legacy, _, legacyMissing = NAmanage.AutoExecRead(path .. ".bak")
+			backup = legacy
+			backupMissing = backupMissing and legacyMissing
+		end
+		if backup then
+			NAEXECDATA = backup
+			NAmanage.loaderWarn("AutoExec", "recovered commands from backup; primary storage was unreadable")
+			return true
+		end
+		if missing and backupMissing then
+			NAEXECDATA = { commands = {}, args = {} }
+			return true
+		end
+		NAmanage.loaderWarn("AutoExec", "storage unreadable; leaving saved files unchanged")
+		return false
+	end)
+	NAmanage.AutoExecLoading = false
+	if ok and result then
+		NAmanage.AutoExecLoaded = true
 		return true
 	end
+	if not ok then NAmanage.loaderWarn("AutoExec", tostring(result)) end
+	return false
+end
 
-	if not (isfile and isfile(path)) then
-		local okc, erc = pcall(function()
-			writefile(path, Services.HttpService:JSONEncode({ commands = {}, args = {} }))
-		end)
-		if not okc then
-			NAmanage.loaderWarn("AutoExec", "failed to create storage: " .. tostring(erc))
-			return false
-		end
-	end
-
-	local okr, raw = pcall(readfile, path)
-	if not okr or type(raw) ~= "string" then
-		NAmanage.loaderWarn("AutoExec", "failed to read storage: " .. tostring(raw))
+NAmanage.AutoExecSave = function(data, context)
+	if not NAmanage.AutoExecLoaded or NAmanage.AutoExecSaving then return false end
+	NAmanage.AutoExecSaving = true
+	local ok, saved, err = pcall(function()
+		if not FileSupport then return true end
+		const path = NAfiles.NAAUTOEXECPATH
+		const raw = Services.HttpService:JSONEncode({ commands = data.commands })
+		const decoded = NAmanage.AutoExecDecode(raw)
+		if not decoded then return false, "invalid AutoExec data" end
+		local backed, reason = NAmanage.AutoExecWrite(NAmanage.BackupPath(path), raw)
+		if not backed then return false, reason end
+		return NAmanage.AutoExecWrite(path, raw)
+	end)
+	if ok and saved then NAEXECDATA = data end
+	NAmanage.AutoExecSaving = false
+	if not ok or not saved then
+		warn("[NA] AutoExec save failed: " .. tostring(ok and err or saved))
 		return false
 	end
-
-	local okd, dec = pcall(function()
-		return Services.HttpService:JSONDecode(raw)
-	end)
-
-	if not okd or type(dec) ~= "table" then
-		const tr = (type(raw) == "string") and raw:match("^%s*(.-)%s*$") or ""
-		if tr == "" then
-			dec = { commands = {}, args = {} }
-		else
-			const bkp = path .. ".corrupt_" .. tostring(os.time()) .. ".json"
-			pcall(writefile, bkp, raw)
-			NAmanage.loaderWarn("AutoExec", ("failed to decode storage; backed up to %s, resetting"):format(bkp))
-			local okrs, er2 = pcall(function()
-				writefile(path, Services.HttpService:JSONEncode({ commands = {}, args = {} }))
-			end)
-			if not okrs then
-				NAmanage.loaderWarn("AutoExec", "failed to reset storage: " .. tostring(er2))
-				return false
-			end
-			dec = { commands = {}, args = {} }
-		end
-	end
-
-	local src = dec.commands
-	local largs = dec.args
-
-	if type(src) ~= "table" then
-		if dec[1] ~= nil then
-			src = dec
-		else
-			src = {}
-		end
-	end
-	if type(largs) ~= "table" then
-		largs = {}
-	end
-
-	const blk = (NAStuff and type(NAStuff.AutoExecBlockedCommands) == "table") and NAStuff.AutoExecBlockedCommands or {}
-
-	local canRes = type(NAmanage.resolveCommandName) == "function"
-		and type(cmds) == "table"
-		and type(cmds.Commands) == "table"
-		and type(cmds.Aliases) == "table"
-
-	const out = {}
-	const seen = {}
-	local mod = false
-
-	for i = 1, #src do
-		const it = src[i]
-		local rn, ra
-
-		if type(it) == "string" then
-			rn = it
-			ra = largs[it] or ""
-			mod = true
-		elseif type(it) == "table" then
-			rn = it.c or it.cmd or it.command or it[1]
-			ra = it.a or it.args or it.arguments or it[2] or ""
-		end
-
-		if type(rn) == "string" then
-			const low = rn:lower()
-			local base = nil
-
-			if canRes then
-				local ok, res = pcall(NAmanage.resolveCommandName, low)
-				if ok then
-					base = res
-				else
-					canRes = false
-				end
-			end
-
-			const cn = base or low
-
-			if base and blk[base] then
-				mod = true
-			else
-				if type(ra) ~= "string" then
-					ra = tostring(ra or "")
-					mod = true
-				end
-
-				const k = cn .. "\n" .. ra
-				if not seen[k] then
-					seen[k] = true
-					out[#out + 1] = { c = cn, a = ra }
-				else
-					mod = true
-				end
-			end
-		else
-			mod = true
-		end
-	end
-
-	const nd = { commands = out, args = {} }
-
-	if mod then
-		NAmanage.AutoExecSave(nd, "loader")
-	end
-
-	NAEXECDATA = nd
 	return true
 end
 

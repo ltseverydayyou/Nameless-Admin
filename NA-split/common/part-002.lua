@@ -5559,6 +5559,7 @@ if type(NAStuff._df) == "function" then
 end
 NAfiles = {
 	NAFILEPATH = "Nameless-Admin";
+	NABACKUPPATH = "Nameless-Admin/Backups";
 	NANOMEDIAPATH = "Nameless-Admin/.nomedia";
 	NAWAYPOINTFILEPATH = "Nameless-Admin/Waypoints";
 	NAPLUGINFILEPATH = "Nameless-Admin/Plugins";
@@ -5724,6 +5725,43 @@ NAmanage.safeDeleteFile=NAmanage.safeDeleteFile or function(path)
 		return NAmanage.noteFileWriteIssue("delete file", path, err)
 	end
 	return false, err
+end
+
+NAmanage.BackupPath = function(path)
+	const base = NAfiles.NAFILEPATH .. "/"
+	const legacy = path .. ".bak"
+	if path:sub(1, #base) ~= base then return legacy end
+	const rel = path:sub(#base + 1)
+	if rel == "" or rel:find("/", 1, true) then return legacy end
+	const folder = NAfiles.NABACKUPPATH
+	const dest = folder .. "/" .. rel .. ".bak"
+	pcall(function()
+		if not isfolder(folder) then makefolder(folder) end
+		if not isfile(legacy) then return end
+		const raw = readfile(legacy)
+		if not isfile(dest) then writefile(dest, raw) end
+		if readfile(dest) == raw and type(delfile) == "function" then delfile(legacy) end
+	end)
+	return dest
+end
+
+NAmanage.BackupCandidates = function(path)
+	const dest = NAmanage.BackupPath(path)
+	const legacy = path .. ".bak"
+	if dest == legacy then return { path, dest } end
+	return { path, dest, legacy }
+end
+
+NAmanage.MigrateBackups = function()
+	if not FileSupport then return end
+	pcall(function()
+		const folder = NAfiles.NABACKUPPATH
+		if not isfolder(folder) then makefolder(folder) end
+		for _, file in listfiles(NAfiles.NAFILEPATH) do
+			const name = file:gsub("\\", "/"):match("([^/]+)%.bak$")
+			if name then NAmanage.BackupPath(NAfiles.NAFILEPATH .. "/" .. name) end
+		end
+	end)
 end
 
 NAmanage._jsonSafeState = type(NAmanage._jsonSafeState) == "table" and NAmanage._jsonSafeState or {

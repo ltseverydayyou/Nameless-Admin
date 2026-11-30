@@ -836,6 +836,7 @@ if FileSupport then
 			end
 		end
 		NAmanage.ensureNoMediaFile()
+		NAmanage.MigrateBackups()
 		if not NAmanage.safeIsFolder(NAfiles.NAWAYPOINTFILEPATH) then
 			if NAensureFolder(NAfiles.NAWAYPOINTFILEPATH) then
 				-- imagine if it didn't make the folder
@@ -861,7 +862,6 @@ if FileSupport then
 		ensureDefaultFile(NAfiles.NAUSERBUTTONSPATH, Services.HttpService:JSONEncode({}))
 		ensureDefaultFile(NAfiles.NACOMMANDKEYBINDS, Services.HttpService:JSONEncode({}))
 		ensureDefaultFile(NAfiles.NAFLYBINDSPATH, Services.HttpService:JSONEncode({}))
-		ensureDefaultFile(NAfiles.NAAUTOEXECPATH, Services.HttpService:JSONEncode({ commands = {}, args = {} }))
 		ensureDefaultFile(NAfiles.NAJOINLEAVE, Services.HttpService:JSONEncode(NAmanage.jlDef))
 		ensureDefaultFile(NAfiles.NABINDERS, "{}")
 		ensureDefaultFile(NAfiles.NATEXTCHATSETTINGSPATH, Services.HttpService:JSONEncode(NAStuff.ChatSettings))
@@ -1108,7 +1108,7 @@ NAmanage.LoadESPSettings = function(opts)
 	if FileSupport then
 		NAmanage.ESPSettingsState.okRead, NAmanage.ESPSettingsState.cfg, NAmanage.ESPSettingsState.sourcePath = NAmanage.safeReadJsonFileWithRecovery(NAfiles.NAESPSETTINGSPATH, {
 			tempPath = NAfiles.NAESPSETTINGSPATH..".tmp";
-			backupPath = NAfiles.NAESPSETTINGSPATH..".bak";
+			backupPath = NAmanage.BackupPath(NAfiles.NAESPSETTINGSPATH);
 		})
 		if NAmanage.ESPSettingsState.okRead and type(NAmanage.ESPSettingsState.cfg)=="table" then
 			NAmanage.ESPSettingsState.loadedFrom = NAmanage.ESPSettingsState.sourcePath
@@ -1505,7 +1505,7 @@ NAmanage.SaveESPSettings = function(opts)
 	NAmanage.ESPSettingsState.encoded = Services.HttpService:JSONEncode(d)
 	NAmanage.ESPSettingsState.okWrite, NAmanage.ESPSettingsState.writeErr = NAmanage.safeWriteJsonFileWithRecovery(NAfiles.NAESPSETTINGSPATH, NAmanage.ESPSettingsState.encoded, {
 		tempPath = NAfiles.NAESPSETTINGSPATH..".tmp";
-		backupPath = NAfiles.NAESPSETTINGSPATH..".bak";
+		backupPath = NAmanage.BackupPath(NAfiles.NAESPSETTINGSPATH);
 	})
 	NAmanage.ESPSettingsState.saving = false
 	NAmanage.ESPSettingsState.lastSaveOk = NAmanage.ESPSettingsState.okWrite == true
@@ -3444,7 +3444,7 @@ if FileSupport then
 	if FileSupport and type(NAmanage.safeReadJsonFileWithRecovery) == "function" then
 		local success, data = NAmanage.safeReadJsonFileWithRecovery(NAfiles.NAJOINLEAVE, {
 			tempPath = NAfiles.NAJOINLEAVE..".tmp";
-			backupPath = NAfiles.NAJOINLEAVE..".bak";
+			backupPath = NAmanage.BackupPath(NAfiles.NAJOINLEAVE);
 		})
 		if success and type(data) == "table" then
 			NAmanage.jlCfg = data

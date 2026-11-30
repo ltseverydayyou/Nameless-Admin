@@ -2395,29 +2395,48 @@ end
 
 NAmanage.SubplaceViewer_ClearTeleportGui = function(gui)
 	const state = NAmanage.SubplaceViewer
-	state.teleportGuiToken += 1
 	const target = gui or state.teleportGui
+	if gui and gui ~= state.teleportGui and gui ~= state.teleportHandoffGui then
+		pcall(function() gui.Enabled = false; gui:Destroy() end)
+		return
+	end
+	state.teleportGuiToken += 1
+	const handoff = state.teleportHandoffGui
+	state.teleportGui = nil
+	state.teleportHandoffGui = nil
+	const gs = NAmanage.GameTeleportGui
+	if type(gs) == "table" then
+		gs.lastGui = nil
+		gs.prearmedGui = nil
+		gs.inFlight = false
+		gs.lastPlaceId = nil
+		gs.lastAt = 0
+	end
 	if target then
+		pcall(function() target.Enabled = false end)
 		pcall(function() target:Destroy() end)
 	end
-	if state.teleportHandoffGui then
-		pcall(function() state.teleportHandoffGui:Destroy() end)
-		state.teleportHandoffGui = nil
-	end
-	if state.teleportGui == target or gui == nil then
-		state.teleportGui = nil
-	end
-	local gs = NAmanage.GameTeleportGui
-	if type(gs) == "table" then
-		if gs.lastGui == target then gs.lastGui = nil end
-		if gs.prearmedGui and (gs.prearmedGui == target or not state.teleportHandoffGui) then
-			gs.prearmedGui = nil
-			gs.inFlight = false
-		end
+	if handoff and handoff ~= target then
+		pcall(function() handoff.Enabled = false end)
+		pcall(function() handoff:Destroy() end)
 	end
 	if Services.TeleportService then
 		pcall(Services.TeleportService.SetTeleportGui, Services.TeleportService, nil)
 	end
+end
+
+NAmanage.TeleportGui_Watch = function(gui)
+	const state = NAmanage.SubplaceViewer
+	const token = state.teleportGuiToken
+	Delay(25, function()
+		if token ~= state.teleportGuiToken or state.teleportGui ~= gui then return end
+		if type(NAmanage.TeleportGui_Cancel) == "function" then
+			NAmanage.TeleportGui_Cancel()
+		else
+			NAmanage.SubplaceViewer_ClearTeleportGui(gui)
+		end
+		DoNotif("Teleport timed out. Loading screen dismissed.", 4, "Teleport")
+	end)
 end
 
 NAmanage.TeleportGui_GetViewportSize = function(gui)
@@ -3164,6 +3183,7 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	state.teleportGui = ui.gui
 	state.teleportGuiToken += 1
 	const token = state.teleportGuiToken
+	NAmanage.TeleportGui_Watch(ui.gui)
 
 	const finalTopX = tonumber(ui.topBrand:GetAttribute("FinalX")) or sidePad
 	const finalTopY = tonumber(ui.topBrand:GetAttribute("FinalY")) or topPad
@@ -3245,6 +3265,62 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	return ui.gui
 end
 
+NAmanage.SubplaceViewer.accessResults = {}
+NAmanage.SubplaceViewer.universeInfo = nil
+
+NAmanage.SubplaceViewer_AccessText = function(id)
+	const state = NAmanage.SubplaceViewer
+	const info = state.universeInfo
+	local kind = "Place type unknown"
+	local privacy = "Universe privacy unknown"
+	if info then
+		kind = id == info.rootPlaceId and "Start place" or "Subplace"
+		if info.isArchived == true then
+			privacy = "Universe archived"
+		elseif info.isActive == false then
+			privacy = "Universe inactive"
+		elseif info.privacyType == "Public" then
+			privacy = "Public universe"
+		elseif info.privacyType == "Private" then
+			privacy = "Private universe"
+		end
+	end
+	const known = state.accessResults[id]
+	const access = known and (known.." (last attempt)") or (id == game.PlaceId and "Current session: joined" or "Teleport access: unknown")
+	return kind.."  |  "..privacy.."\n"..access
+end
+
+NAmanage.SubplaceViewer_ClassifyAccess = function(result, message)
+	const code = typeof(result) == "EnumItem" and result.Name or tostring(result or "")
+	const msg = Lower(tostring(message or ""))
+	if msg:find("server%-initiated") or msg:find("server initiated", 1, true) or msg:find("secure teleport", 1, true) or msg:find("client%-initiated teleport") then
+		return "Server teleport required"
+	end
+	if msg:find("private place", 1, true) or msg:find("place is private", 1, true) then
+		return "Private place reported"
+	end
+	if code == "Unauthorized" or msg:find("unauthorized", 1, true) or msg:find("not authorized", 1, true) or msg:find("restricted place", 1, true) or msg:find("access denied", 1, true) or msg:find("not permitted to teleport", 1, true) then
+		return "Access denied"
+	end
+	return nil
+end
+
+NAmanage.SubplaceViewer_RecordAccess = function(placeId, result, message)
+	const state = NAmanage.SubplaceViewer
+	const id = tonumber(placeId)
+	const label = NAmanage.SubplaceViewer_ClassifyAccess(result, message)
+	if not id or not label then return false end
+	state.accessResults[id] = label
+	const ui = state.ui
+	const row = ui and ui.list and ui.list:FindFirstChild("Place_"..tostring(id))
+	const status = row and row:FindFirstChild("AccessStatus")
+	if status then
+		status.Text = NAmanage.SubplaceViewer_AccessText(id)
+		status.TextColor3 = Color3.fromRGB(255, 158, 126)
+	end
+	return true
+end
+
 NAmanage.SubplaceViewer_PerformTeleport = function(placeId, placeName, action, serverId, detail)
 	const lp = (Services.Players and Services.Players.LocalPlayer) or player
 	const meta = {
@@ -3253,10 +3329,19 @@ NAmanage.SubplaceViewer_PerformTeleport = function(placeId, placeName, action, s
 		action = action;
 		detail = detail;
 	}
+	const state = NAmanage.SubplaceViewer
+	state.accessPending = { id = tonumber(placeId); at = os.clock() }
+	local ok, err
 	if type(serverId) == "string" and serverId ~= "" then
-		return NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { placeId, serverId, lp }, meta)
+		ok, err = NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { placeId, serverId, lp }, meta)
+	else
+		ok, err = NAmanage.TeleportServiceCall("Teleport", { placeId, lp }, meta)
 	end
-	return NAmanage.TeleportServiceCall("Teleport", { placeId, lp }, meta)
+	if not ok then
+		NAmanage.SubplaceViewer_RecordAccess(placeId, nil, err)
+		state.accessPending = nil
+	end
+	return ok, err
 end
 
 NAmanage.SubplaceViewer_HandleArrivingTeleportGui = function()
@@ -3425,6 +3510,7 @@ NAmanage.TeleportGui_Cancel = function()
 	NAStuff.teleportTransitionSince = nil
 	NAStuff.teleportTransitionToken = nil
 	NAStuff._qotQueued = false
+	NAStuff._qotAprilQueued = false
 	NAStuff.RjreWaitingForTeleport = false
 	NAmanage.TeleportGui_Clear()
 	if type(NAmanage.GameTeleportGui_Disarm) == "function" then
@@ -3476,8 +3562,8 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 	local ok, result = pcall(function()
 		return fn(tp, Unpack(args))
 	end)
-	if not ok then
-		NAmanage.TeleportGui_Clear(gui)
+	if not ok or result == false then
+		if gui then NAmanage.TeleportGui_Clear(gui) end
 		if fallbackToken then
 			local fallbackOk, fallbackResult = NAmanage.TryExperienceFallback("TeleportService call error: "..tostring(result), fallbackToken)
 			if fallbackOk then
@@ -3486,6 +3572,7 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 			return false, tostring(result).." | ExperienceService fallback: "..tostring(fallbackResult)
 		end
 	end
+	if ok and result == false then return false, "TeleportService rejected teleport" end
 	return ok, result
 end
 
@@ -3676,6 +3763,8 @@ NAmanage.GameTeleportGui_OnTeleport = function(tpState, placeId, spawnName)
 			NAmanage.TeleportGui_ResolveDestinationIcon(visible, placeId)
 			pcall(NAmanage.TeleportGui_BindResponsiveLayout, visible)
 			teleportState.teleportGui = visible
+			teleportState.teleportGuiToken += 1
+			NAmanage.TeleportGui_Watch(visible)
 			state.lastGui = visible
 		else
 			visible:Destroy()
@@ -3826,6 +3915,38 @@ NAmanage.SubplaceViewer_HttpJson = function(url)
 	local decodedOk, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
 	if not decodedOk then return nil, data end
 	return data
+end
+
+NAmanage.SubplaceViewer_FetchUniverseInfo = function(token)
+	const state = NAmanage.SubplaceViewer
+	const uid = tonumber(game.GameId)
+	if not uid or uid <= 0 then return end
+	for _, base in { "https://develop.roblox.com", "https://develop.roproxy.com" } do
+		if token ~= state.fetchToken then return end
+		local ok, body = pcall(_na_boot.httpGet, base.."/v1/universes/"..tostring(uid), { maxAttempts = 1; timeout = 6 })
+		if ok and type(body) == "string" then
+			local decoded, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
+			if decoded and type(data) == "table" and tonumber(data.id) == uid and tonumber(data.rootPlaceId) and tonumber(data.rootPlaceId) > 0 then
+				if token ~= state.fetchToken then return end
+				state.universeInfo = {
+					rootPlaceId = tonumber(data.rootPlaceId);
+					privacyType = data.privacyType;
+					isActive = data.isActive;
+					isArchived = data.isArchived;
+					source = base;
+				}
+				local ui = state.ui
+				if state.viewMode == "places" and ui and ui.list then
+					for _, place in state.places do
+						const row = ui.list:FindFirstChild("Place_"..tostring(place.PlaceId))
+						const status = row and row:FindFirstChild("AccessStatus")
+						if status then status.Text = NAmanage.SubplaceViewer_AccessText(place.PlaceId) end
+					end
+				end
+				return
+			end
+		end
+	end
 end
 
 NAmanage.SubplaceViewer_ApplyPlaceIcon = function(place)
@@ -4946,7 +5067,7 @@ NAmanage.SubplaceViewer_Render = function()
 		const compact = state.compact == true
 		const phone = state.phone == true
 		const iconSize = compact and (phone and 54 or 60) or 72
-		const rowHeight = compact and (phone and 176 or 182) or 126
+		const rowHeight = compact and (phone and 216 or 222) or 142
 		local row = Instance.new("Frame", ui.list)
 		row.Name = "Place_"..tostring(place.PlaceId)
 		row.LayoutOrder = index
@@ -4970,17 +5091,32 @@ NAmanage.SubplaceViewer_Render = function()
 		label.TextColor3 = Color3.fromRGB(230,230,240)
 		label.TextSize = phone and 13 or 14
 		label.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+		const access = Instance.new("TextLabel", row)
+		access.Name = "AccessStatus"
+		access.BackgroundTransparency = 1
+		access.TextXAlignment = Enum.TextXAlignment.Left
+		access.TextYAlignment = Enum.TextYAlignment.Center
+		access.TextWrapped = true
+		access.TextSize = phone and 11 or 12
+		access.FontFace = label.FontFace
+		const known = state.accessResults[place.PlaceId]
+		access.Text = NAmanage.SubplaceViewer_AccessText(place.PlaceId)
+		access.TextColor3 = known and Color3.fromRGB(255, 158, 126) or Color3.fromRGB(185, 185, 200)
 		local actions = Instance.new("Frame", row)
 		actions.Name = "Actions"
 		actions.BackgroundTransparency = 1
 		if compact then
 			label.Position = UDim2.new(0, iconSize + 18, 0, 7)
 			label.Size = UDim2.new(1, -(iconSize + 26), 0, iconSize + 2)
-			actions.Position = UDim2.new(0, 8, 0, iconSize + 16)
+			access.Position = UDim2.new(0, 8, 0, iconSize + 10)
+			access.Size = UDim2.new(1, -16, 0, 40)
+			actions.Position = UDim2.new(0, 8, 0, iconSize + 56)
 			actions.Size = UDim2.new(1, -16, 0, 100)
 		else
 			label.Position = UDim2.new(0, 90, 0, 7)
-			label.Size = UDim2.new(0.52, -98, 1, -14)
+			label.Size = UDim2.new(0.52, -98, 1, -56)
+			access.Position = UDim2.new(0, 8, 1, -46)
+			access.Size = UDim2.new(0.52, -16, 0, 41)
 			actions.Position = UDim2.new(0.52, 0, 0, 7)
 			actions.Size = UDim2.new(0.48, -8, 1, -14)
 		end
@@ -5066,6 +5202,8 @@ NAmanage.SubplaceViewer_Fetch = function(force)
 	state.loading = true
 	state.fetchToken += 1
 	const token = state.fetchToken
+	state.universeInfo = nil
+	Spawn(function() NAmanage.SubplaceViewer_FetchUniverseInfo(token) end)
 	if ui and ui.status then ui.status.Text = "Fetching universe subplaces..." end
 	Spawn(function()
 		local places = {}
@@ -5104,6 +5242,13 @@ NAmanage.SubplaceViewer_Init = function()
 	const ui = NAmanage.SubplaceViewer_GetUI()
 	if state.initialized or not (ui and ui.frame) then return ui ~= nil end
 	state.initialized = true
+	NAlib.disconnect("NASubplaceViewerAccess")
+	NAlib.connect("NASubplaceViewerAccess", Services.TeleportService.TeleportInitFailed:Connect(function(plr, result, message, placeId)
+		const pending = state.accessPending
+		if plr ~= Services.Players.LocalPlayer or not pending or pending.id ~= tonumber(placeId) or os.clock() - pending.at > 120 then return end
+		state.accessPending = nil
+		NAmanage.SubplaceViewer_RecordAccess(placeId, result, message)
+	end))
 	NAmanage.SubplaceViewer_LoadFavorites()
 	if ui.sort then ui.sort.Text = state.sort == "id" and "Sort: ID" or "Sort: Name" end
 	NAmanage.SubplaceViewer_ApplyResponsive(false)

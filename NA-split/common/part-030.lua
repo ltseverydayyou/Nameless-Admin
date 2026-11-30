@@ -103,7 +103,7 @@ NAmanage.InitWindowTools = function()
 		if not json or #json > 4000000 then return false, err or "Saved data is too large." end
 		local old
 		pcall(function() old = readfile(T.path) end)
-		if old and T.decode(old) then pcall(writefile, T.path..".bak", old) end
+		if old and T.decode(old) then pcall(writefile, NAmanage.BackupPath(T.path), old) end
 		const ok, why = pcall(function()
 			writefile(T.path, json)
 			assert(readfile(T.path) == json, "Saved data could not be verified.")
@@ -113,7 +113,7 @@ NAmanage.InitWindowTools = function()
 	end
 	T.load = function()
 		if type(readfile) ~= "function" then return end
-		for _, path in { T.path, T.path..".bak" } do
+		for _, path in NAmanage.BackupCandidates(T.path) do
 			const ok, raw = pcall(readfile, path)
 			const data = ok and T.decode(raw)
 			if type(data) == "table" and data.version == 1 then
@@ -2563,7 +2563,7 @@ task.defer(function()
 	if type(readfile) ~= "function" then return end
 	const path = (NAfiles.NAFILEPATH or "Nameless-Admin").."/WindowTools.json"
 	local found = false
-	for _, file in { path, path..".bak" } do
+	for _, file in NAmanage.BackupCandidates(path) do
 		const read, raw = pcall(readfile, file)
 		if read and type(raw) == "string" and #raw <= 4000000 then
 			const ok, data = pcall(function() return Services.HttpService:JSONDecode(raw) end)

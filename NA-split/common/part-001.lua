@@ -5735,9 +5735,10 @@ NAmanage.ExperienceServiceLaunch = NAmanage.ExperienceServiceLaunch or function(
 		end
 		return service:LaunchExperience(launchParams)
 	end)
-	if not ok and launchGui and type(NAmanage.TeleportGui_Clear) == "function" then
+	if (not ok or result == false) and launchGui and type(NAmanage.TeleportGui_Clear) == "function" then
 		pcall(NAmanage.TeleportGui_Clear, launchGui)
 	end
+	if ok and result == false then return false, "ExperienceService rejected launch" end
 	return ok, result
 end
 
@@ -5830,9 +5831,13 @@ NAmanage.TryExperienceFallback = NAmanage.TryExperienceFallback or function(reas
 		return false, "Teleport fallback expired"
 	end
 	NAStuff.TeleportExperienceFallback = nil
+	if type(NAmanage.SubplaceViewer_ClassifyAccess) == "function" then
+		const denied = NAmanage.SubplaceViewer_ClassifyAccess(nil, reason)
+		if denied then return false, denied end
+	end
 	const opts = type(pending.opts) == "table" and pending.opts or {}
 	if reason and tostring(reason) ~= "" then
-		opts.detail = opts.detail and (tostring(opts.detail).." | TeleportService failed") or "TeleportService failed"
+		opts.detail = opts.detail and (tostring(opts.detail).." | Retrying launch") or "Retrying launch"
 	end
 	local ok, result = NAmanage.ExperienceServiceLaunch(pending.params, opts)
 	if ok then

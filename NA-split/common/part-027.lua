@@ -2167,6 +2167,9 @@ NAmanage.RunAutoExecEntry = function(entry)
 	if type(entry) ~= "table" or type(entry.command) ~= "string" then
 		return false, "No AutoExec command selected."
 	end
+	if NAStuff.AutoExecBlockedCommands[NAmanage.resolveCommandName(entry.command) or entry.command] then
+		return false, "Command is blocked from AutoExec."
+	end
 	const run = { entry.command }
 	if type(entry.args) == "string" and entry.args ~= "" then
 		const parsed = ParseArguments(entry.args)
@@ -2184,14 +2187,16 @@ end
 
 NAmanage.RunAllAutoExec = function()
 	const entries = NAmanage.GetAExec()
+	local count = 0
 	for i = 1, #entries do
-		NAmanage.RunAutoExecEntry(entries[i])
+		if NAmanage.RunAutoExecEntry(entries[i]) then count += 1 end
 	end
-	return #entries
+	return count
 end
 
 NAmanage.ReplaceAEXTxt = function(oldCommand, oldArgs, rawText)
-	const data = NAmanage.EnsureAEX()
+	const data = NAmanage.EnsureAEX(true)
+	if not data then return false, "AutoExec storage could not be loaded; no changes saved." end
 	const index = NAmanage.FindAEX(oldCommand, oldArgs)
 	if not index then
 		return false, "Selected AutoExec command no longer exists."
@@ -2216,7 +2221,7 @@ NAmanage.ReplaceAEXTxt = function(oldCommand, oldArgs, rawText)
 	end
 	data.commands[index] = { c = canonical, a = argString }
 	if not NAmanage.AutoExecSave(data) then
-		DebugNotif("Failed to save AutoExec changes; they will reset after this session.")
+		return false, "Failed to save AutoExec changes."
 	end
 	return true, NAmanage.FmtAExec(canonical, argString)
 end
@@ -10974,7 +10979,7 @@ function NAmanage.jlSave()
 		if type(NAmanage.safeWriteJsonFileWithRecovery) == "function" then
 			okWrite, writeErr = NAmanage.safeWriteJsonFileWithRecovery(NAfiles.NAJOINLEAVE, encoded, {
 				tempPath = NAfiles.NAJOINLEAVE..".tmp";
-				backupPath = NAfiles.NAJOINLEAVE..".bak";
+				backupPath = NAmanage.BackupPath(NAfiles.NAJOINLEAVE);
 			})
 		else
 			okWrite, writeErr = NAmanage.safeWriteFile(NAfiles.NAJOINLEAVE, encoded)

@@ -484,7 +484,8 @@ SpawnCall(function()
 		if NAStuff._gateReady ~= true or NAStuff._gateDenied then return end
 
 		if NAmanage.loadAutoExec then
-			pcall(NAmanage.loadAutoExec)
+			local ok, loaded = pcall(NAmanage.loadAutoExec)
+			if not ok or not loaded then return end
 		end
 
 		if NAStuff.AutoExecEnabled == false then
@@ -522,7 +523,7 @@ SpawnCall(function()
 				a = (data.args and data.args[it]) or ""
 			end
 
-			if type(c) == "string" then
+			if type(c) == "string" and not NAStuff.AutoExecBlockedCommands[NAmanage.resolveCommandName(c) or c] then
 				const run = { c }
 				if type(a) == "string" and a ~= "" then
 					const extra = ParseArguments(a)

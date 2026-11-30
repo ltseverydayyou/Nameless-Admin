@@ -1097,7 +1097,7 @@ NAmanage.InitEmotePicker = function()
 	E.path = (NAfiles.NAFILEPATH or "Nameless-Admin").."/EmotePicker.json"
 	E.load = function()
 		if type(readfile) ~= "function" then return end
-		for _, path in { E.path, E.path..".bak" } do
+		for _, path in NAmanage.BackupCandidates(E.path) do
 			const ok, raw = pcall(readfile, path)
 			if ok and type(raw) == "string" and #raw < 524288 then
 				const good, data = pcall(Http.JSONDecode, Http, raw)
@@ -1126,7 +1126,7 @@ NAmanage.InitEmotePicker = function()
 			pcall(function() old = readfile(E.path) end)
 			if type(old) == "string" and #old < 524288 then
 				const valid, prior = pcall(Http.JSONDecode, Http, old)
-				if valid and type(prior) == "table" and prior.version == 1 then pcall(writefile, E.path..".bak", old) end
+				if valid and type(prior) == "table" and prior.version == 1 then pcall(writefile, NAmanage.BackupPath(E.path), old) end
 			end
 		end
 		return pcall(writefile, E.path, raw)

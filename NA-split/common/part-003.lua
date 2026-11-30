@@ -12,7 +12,10 @@ NAmanage.safeReadJsonFileWithRecovery=NAmanage.safeReadJsonFileWithRecovery or f
 		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.tempPath) == "string" and opts.tempPath or (path..".tmp")
 	end
 	if opts.backupPath ~= false then
-		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.backupPath) == "string" and opts.backupPath or (path..".bak")
+		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.backupPath) == "string" and opts.backupPath or NAmanage.BackupPath(path)
+		if NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates] ~= path..".bak" then
+			NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = path..".bak"
+		end
 	end
 
 	NAmanage._jsonSafeState.firstErr = "file missing"
@@ -49,7 +52,7 @@ NAmanage.safeWriteJsonFileWithRecovery=NAmanage.safeWriteJsonFileWithRecovery or
 	end
 
 	NAmanage._jsonSafeState.tempPath = type(opts.tempPath) == "string" and opts.tempPath or (path..".tmp")
-	NAmanage._jsonSafeState.backupPath = type(opts.backupPath) == "string" and opts.backupPath or (path..".bak")
+	NAmanage._jsonSafeState.backupPath = type(opts.backupPath) == "string" and opts.backupPath or NAmanage.BackupPath(path)
 
 	if NAmanage.safeIsFile(path) then
 		NAmanage._jsonSafeState.okOldRead, NAmanage._jsonSafeState.oldRaw = NAmanage.safeReadFile(path)

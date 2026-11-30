@@ -34,7 +34,7 @@ NAmanage.InitAnimationPicker = function()
 	end
 	A.load = function()
 		if type(readfile) ~= "function" then return end
-		for _, path in { A.path, A.path..".bak" } do
+		for _, path in NAmanage.BackupCandidates(A.path) do
 			const ok, raw = pcall(readfile, path)
 			if ok and type(raw) == "string" and #raw < 524288 then
 				const good, data = pcall(Http.JSONDecode, Http, raw)
@@ -55,7 +55,7 @@ NAmanage.InitAnimationPicker = function()
 			const good, old = pcall(readfile, A.path)
 			if good and type(old) == "string" and #old < 524288 then
 				const valid, prior = pcall(Http.JSONDecode, Http, old)
-				if valid and type(prior) == "table" and prior.version == 1 then pcall(writefile, A.path..".bak", old) end
+				if valid and type(prior) == "table" and prior.version == 1 then pcall(writefile, NAmanage.BackupPath(A.path), old) end
 			end
 		end
 		return pcall(writefile, A.path, raw)
