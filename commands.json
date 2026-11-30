@@ -8394,7 +8394,7 @@
       ],
       "usage": "flyjump",
       "args": "",
-      "desc": "Allows you to hold space to fly up"
+      "desc": "Allows you to hold jump to fly up"
     },
     {
       "name": "unflyjump",
