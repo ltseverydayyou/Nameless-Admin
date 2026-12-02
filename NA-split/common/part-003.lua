@@ -5168,12 +5168,12 @@ end
 
 if _na_env.NATestingVer then
 	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
-	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
+	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
 	local __NAUIHost = _na_boot.hostEnv
 	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua"
 else
 	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
-	opt.githubUrl="https://gitlab.com/api/v4/projects/87648986/repository/commits?per_page=10"
+	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
 	opt.NAUILOADER="https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua"
 end
 

@@ -1122,8 +1122,8 @@ NAAssetsLoading._maxPrefetchedRemotes = math.max(16, math.floor(tonumber(NAAsset
 NAAssetsLoading.httpTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.httpTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.githubTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.githubTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.knownRemotes = {
-	{url="https://gitlab.com/api/v4/projects/87648986/repository/commits?path=NA%20testing.lua"; skip=true};
-	{url="https://gitlab.com/api/v4/projects/87648986/repository/commits?path=Source.lua"; skip=true};
+	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-test.json"; skip=true};
+	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-main.json"; skip=true};
 }
 NAAssetsLoading._knownRemoteIndex = {}
 for _, entry in NAAssetsLoading.knownRemotes do

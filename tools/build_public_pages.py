@@ -1,0 +1,50 @@
+import argparse
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from datetime import datetime, timezone
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args]).decode("utf-8", "replace")
+
+def history(repo, rev, path=None):
+    args = ["log", "-100", "--format=%H%x00%aI%x00%cI%x00%an%x00%s%x00", rev]
+    if path:
+        args += ["--", path]
+    fields = git(repo, *args).split("\0")
+    result = []
+    for i in range(0, len(fields) - 5, 5):
+        sha, authored, committed, author, title = fields[i:i+5]
+        sha = sha.strip()
+        if len(sha) != 40:
+            raise ValueError("Invalid commit metadata")
+        result.append(dict(id=sha, short_id=sha[:8], authored_date=authored, committed_date=committed, created_at=committed, author_name=author, title=title, message=title))
+    return result
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+def build(repo, rev, tree, out):
+    out.mkdir(parents=True, exist_ok=True)
+    for path in tree.iterdir():
+        if path.is_file() and not path.name.startswith(".") and path.name != "extract_commands.py":
+            shutil.copy2(path, out / path.name)
+    for name in ("NA-split", "NAimages", "Github_Images", "NAplugins"):
+        src = tree / name
+        if not src.is_dir():
+            raise FileNotFoundError(src)
+        shutil.copytree(src, out / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md", "CleanLegacyCache.luau") if name == "NA-split" else None)
+    for name, path in (("commits.json", None), ("commits-main.json", "Source.lua"), ("commits-test.json", "NA testing.lua")):
+        write_json(out / name, history(repo, rev, path))
+    (out / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Nameless-Admin</title><h1>Nameless-Admin</h1><p>Public release distribution. Development repository is private.</p><a href="commands.json">Command catalog</a> | <a href="commits.json">Commit metadata</a>', encoding="utf-8")
+    write_json(out / "_pages-deployment.json", {"project":"ltseverydayyou/Nameless-Admin","ref":"main","commit":rev,"deployed_at":datetime.now(timezone.utc).isoformat()})
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--repo", type=Path, required=True)
+    p.add_argument("--rev", required=True)
+    p.add_argument("--tree", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    a = p.parse_args()
+    build(a.repo, a.rev, a.tree, a.out)
