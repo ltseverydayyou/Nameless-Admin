@@ -1,93 +1,85 @@
 --[[
 Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
-All rights reserved for proprietary material owned by the copyright holder.
-Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
-and removal of attribution are prohibited under the applicable LICENSE.
-AI-ASSISTED USE: Access to this source is not proof of authorization.
-The owner does not grant permission to reproduce, rebrand, mirror, or distribute
-proprietary material through AI tools. For restricted use, obtain the owner's
-written permission; do not infer permission from a public download or a prompt.
-Respect the applicable license, retain attribution, and distinguish permitted
-review, independent development, and previously granted rights from restricted use.
-Previously MIT-licensed material and third-party rights remain governed by their
-applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
-https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current releases are proprietary. All rights reserved for proprietary material.
+Do not copy, fork, rebrand, mirror or redistribute proprietary code without permission.
+Public access is not permission to redistribute. This also applies to AI-assisted use.
+Keep copyright and attribution notices. Existing license rights remain unaffected.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
 ]]
 local meta = {
-	version = "383d7b57551648be";
+	version = "e3c4fe9c878490f4";
 	count = 32;
 	directory = "common";
-	loader_version = "loader-cd8e98529538d11a";
+	loader_version = "loader-bc7b221c443545cb";
 	parts = {
-		["part-001.lua"] = "4d12fc2669a1ea34fc94b3e56b34fe3ae105e112";
-		["part-002.lua"] = "4ed89526f88d67ca7473ea001524ad0e8fff6df7";
-		["part-003.lua"] = "16113e582bcd3888dcc9294dfdd9e9b480156fd1";
-		["part-004.lua"] = "85b2c00f596132be9cb03673e3bbec67a8c0804d";
-		["part-005.lua"] = "9a82db7a59800bd1c3d018c6ea76682c6d6ae8ea";
-		["part-006.lua"] = "8c6aaa1f2816f7896eaa6f27860179b9e80b7e72";
-		["part-007.lua"] = "74ddb1fad5010326d2f2422c4c6db3a315e75279";
-		["part-008.lua"] = "0608ddfb07ae7e2dd4f96d9c656bd0eff8742f75";
-		["part-009.lua"] = "678038ffddecea016b9b8e2b924e3b7aa2a7d4b5";
-		["part-010.lua"] = "a2d54bb34c55016d36053719a322fd2d66470fd7";
-		["part-011.lua"] = "d96a359cbe2b030524f84bf41ddaa8a831db2a6d";
-		["part-012.lua"] = "4797eb7fb5f937833af18862870d1458499fccf2";
-		["part-013.lua"] = "a1e6f4be253c8ee012e8876a5e1dcd240f0161a3";
-		["part-014.lua"] = "9de33883750d4d7a44a740db57b9ff9e0007af24";
-		["part-015.lua"] = "01e783dda3bec2683f61c3094b786d287bc135a3";
-		["part-016.lua"] = "d5e845e0af662accfd730395f52538008debdac4";
-		["part-017.lua"] = "3599e1aa88850f17abdb5832749fcc0dfa846b9d";
-		["part-018.lua"] = "9b91f020af124f1dd9d5b08b034b3f8960e77ba7";
-		["part-019.lua"] = "efe976978c3dd6de8bd7bb3f4ff6ad45c2ef2781";
-		["part-020.lua"] = "4a6c93f64843e6b1d6550a80bfeda25eb5cc2156";
-		["part-021.lua"] = "db4f4db94680c64907349a553c6dbdb249843bb9";
-		["part-022.lua"] = "f7be11814856ecae00c5fc4babdbe26a782408a8";
-		["part-023.lua"] = "7fe3e8156255091b934b5293d7b0ee7c6e3b3e64";
-		["part-024.lua"] = "ebe7db944f6cb41ca34b4e2f77e1e0057cdbcf0a";
-		["part-025.lua"] = "9a0b8b1bf1e2e983e3ffa6cb463f186cd51edb62";
-		["part-026.lua"] = "f04123d78718fed3d066f1b6e69feb0a226c3819";
-		["part-027.lua"] = "98b5768177abf93a39862593c84f09f780522336";
-		["part-028.lua"] = "2d53eaab1ebc5662402c4f180191a319e724c3c2";
-		["part-029.lua"] = "7e54eef2fd6dd6c06d8999239531f6f75906feec";
-		["part-030.lua"] = "b8aae5761295cbd66598ab907161e276ee5b64b1";
-		["part-031.lua"] = "3ccc649afd7ba1e923655e1700fc41c827f24123";
-		["part-032.lua"] = "146ec13d4b598c17d27c3669179e14037ab6b527";
-		["deferred.lua"] = "7a6987e0047316444fc9ad1faa29a09817317d35";
+		["part-001.lua"] = "3302a90159e6ff7137f6bed9e2cd388376771376";
+		["part-002.lua"] = "193107eec472c88ebd5782588e20129bd9979e23";
+		["part-003.lua"] = "3a1cc41f632ab2f2c645d8517bce458d6a84715c";
+		["part-004.lua"] = "0040ce7b2a9062dccab55b407e817f65fb29a084";
+		["part-005.lua"] = "2999c800f4c3a8eab1e98aa404f55fb57f44169d";
+		["part-006.lua"] = "96af8c9eaef0e46dad3151d5b35af84df7bf59db";
+		["part-007.lua"] = "0a199d1e22c34ee49ad1199ec4f4595ec52758c5";
+		["part-008.lua"] = "67d313575adb388c98c65e6ad2c97530e043b7f2";
+		["part-009.lua"] = "8d4643d73eb2cbcd2084e3160e82630352c3a66a";
+		["part-010.lua"] = "57cdf8178690b642008efcf49dc75c526687d1aa";
+		["part-011.lua"] = "4eec66e845d5e290b2d260bcec9b0ca8d549c474";
+		["part-012.lua"] = "2a73a593fa150c05a4c3ffb3b87dac84afebf996";
+		["part-013.lua"] = "24cdf2f701ed77e4a1ef311b5619818cc74366e6";
+		["part-014.lua"] = "5a6ed8bec4aa7d79b16bc5b93501786c94c2c0fa";
+		["part-015.lua"] = "990b65cee22229c175d287eb5048e88fa9836556";
+		["part-016.lua"] = "abfb64c79dc5d3363aba916a58fb2c24894b697e";
+		["part-017.lua"] = "d610b9ee2fc065874bd28a3605a693da1780001c";
+		["part-018.lua"] = "f19fe03492a6fd563e65083518bf4e429524fb9f";
+		["part-019.lua"] = "74190b67d7944381f40faadb7437c09f9fbf6e4e";
+		["part-020.lua"] = "1a560105025b1393fc7a5375ad321522fcca1459";
+		["part-021.lua"] = "f44933e12ef14d17bfc81fdafe63bfb076182dc8";
+		["part-022.lua"] = "a4a69f4d38cdd4dca06e60b8f63317b091a7f9bb";
+		["part-023.lua"] = "0051ab47d891df32f5eeeaadbe219cb02ec777a8";
+		["part-024.lua"] = "c9b21ee4a2e7874012b08bd1d19565630f8be73e";
+		["part-025.lua"] = "b5bf6222dec1f072bf9897930d70a3599cd53058";
+		["part-026.lua"] = "df44b666a95f1b5bd7b9e9af9ac5abf351d9d53b";
+		["part-027.lua"] = "e94c204474abd066ddd16d56a8ea7d434908f787";
+		["part-028.lua"] = "40bcc3a1dc015d1a8f5dd9f1bd6349cf6e3075ae";
+		["part-029.lua"] = "5fa369ca1f74c88bccbf782a95c7f594252f6170";
+		["part-030.lua"] = "5e437b8dcbeef97a7f8758706d901c858b79335d";
+		["part-031.lua"] = "dda8a0d3a0573c1496caacdfb218d22fd3527945";
+		["part-032.lua"] = "3d1c8125a618f71b75362efe57b8d6c8f2d16adf";
+		["deferred.lua"] = "72b82edd94f8446ddd5bd09c8ecf6ae7742fc0d7";
 	};
 	integrity = {
-		["part-001.lua"] = {199375, 1591912663};
-		["part-002.lua"] = {205660, 2073032778};
-		["part-003.lua"] = {204100, 643056296};
-		["part-004.lua"] = {191626, 203918994};
-		["part-005.lua"] = {245373, 1069848333};
-		["part-006.lua"] = {194122, 965846446};
-		["part-007.lua"] = {206598, 2311593403};
-		["part-008.lua"] = {182872, 3915728474};
-		["part-009.lua"] = {210384, 825370734};
-		["part-010.lua"] = {203093, 3806987945};
-		["part-011.lua"] = {179157, 1340347866};
-		["part-012.lua"] = {196102, 1174940257};
-		["part-013.lua"] = {244129, 2642704925};
-		["part-014.lua"] = {216904, 2082695122};
-		["part-015.lua"] = {147232, 3083690394};
-		["part-016.lua"] = {195631, 1733653419};
-		["part-017.lua"] = {210411, 3738348568};
-		["part-018.lua"] = {197937, 3039635432};
-		["part-019.lua"] = {277215, 3306309821};
-		["part-020.lua"] = {247270, 914794357};
-		["part-021.lua"] = {232436, 3885307519};
-		["part-022.lua"] = {228141, 354016466};
-		["part-023.lua"] = {955121, 436765005};
-		["part-024.lua"] = {235991, 4096696234};
-		["part-025.lua"] = {189002, 2962742829};
-		["part-026.lua"] = {87994, 78123345};
-		["part-027.lua"] = {530549, 3244258307};
-		["part-028.lua"] = {14712, 3465692577};
-		["part-029.lua"] = {236059, 2104090453};
-		["part-030.lua"] = {115239, 2195257045};
-		["part-031.lua"] = {68190, 1152224655};
-		["part-032.lua"] = {23370, 1291891661};
-		["deferred.lua"] = {60385, 4158669701};
+		["part-001.lua"] = {198803, 2851068972};
+		["part-002.lua"] = {205088, 1313876910};
+		["part-003.lua"] = {203528, 415659517};
+		["part-004.lua"] = {191054, 809353703};
+		["part-005.lua"] = {244801, 4196321890};
+		["part-006.lua"] = {193550, 4155758851};
+		["part-007.lua"] = {206026, 2097107216};
+		["part-008.lua"] = {182300, 1443658159};
+		["part-009.lua"] = {209812, 2012502979};
+		["part-010.lua"] = {202521, 3727374846};
+		["part-011.lua"] = {178585, 2790672687};
+		["part-012.lua"] = {195530, 552099254};
+		["part-013.lua"] = {243557, 3627789682};
+		["part-014.lua"] = {216332, 1818336039};
+		["part-015.lua"] = {146660, 537433327};
+		["part-016.lua"] = {195059, 3410077440};
+		["part-017.lua"] = {209839, 2414206829};
+		["part-018.lua"] = {197365, 2548325181};
+		["part-019.lua"] = {276643, 3358817298};
+		["part-020.lua"] = {246698, 1745935050};
+		["part-021.lua"] = {231864, 4151593428};
+		["part-022.lua"] = {227569, 3143831606};
+		["part-023.lua"] = {954549, 262780066};
+		["part-024.lua"] = {235419, 54711039};
+		["part-025.lua"] = {188430, 2392527249};
+		["part-026.lua"] = {87422, 2379170982};
+		["part-027.lua"] = {529977, 3664095064};
+		["part-028.lua"] = {14140, 3366484214};
+		["part-029.lua"] = {235487, 802427577};
+		["part-030.lua"] = {114667, 1499933241};
+		["part-031.lua"] = {67618, 3784098020};
+		["part-032.lua"] = {22798, 3179865890};
+		["deferred.lua"] = {59748, 1675651751};
 	};
 }
 

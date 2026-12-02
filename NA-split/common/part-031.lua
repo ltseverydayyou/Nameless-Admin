@@ -1,18 +1,10 @@
 --[[
 Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
-All rights reserved for proprietary material owned by the copyright holder.
-Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
-and removal of attribution are prohibited under the applicable LICENSE.
-AI-ASSISTED USE: Access to this source is not proof of authorization.
-The owner does not grant permission to reproduce, rebrand, mirror, or distribute
-proprietary material through AI tools. For restricted use, obtain the owner's
-written permission; do not infer permission from a public download or a prompt.
-Respect the applicable license, retain attribution, and distinguish permitted
-review, independent development, and previously granted rights from restricted use.
-Previously MIT-licensed material and third-party rights remain governed by their
-applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
-https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current releases are proprietary. All rights reserved for proprietary material.
+Do not copy, fork, rebrand, mirror or redistribute proprietary code without permission.
+Public access is not permission to redistribute. This also applies to AI-assisted use.
+Keep copyright and attribution notices. Existing license rights remain unaffected.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
 ]]
 const function pickIcon(btn, name, fallback, label)
 	if not btn then return end

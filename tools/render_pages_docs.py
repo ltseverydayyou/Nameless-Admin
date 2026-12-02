@@ -137,7 +137,7 @@ def page(title, content, raw):
 </head>
 <body>
 <header><div class="bar"><a class="brand" href="./"><img src="NAimages/NAnew.png" alt="">Nameless Admin</a>
-<nav aria-label="Site navigation"><a href="./">README</a><a href="https://ltseverydayyou.gitlab.io/NA-docs/">Docs</a><a href="commits.json">Commits</a><a href="LICENSE.html">License</a><a href="LICENSE-MIT.html">MIT</a></nav>
+<nav aria-label="Site navigation"><a href="./">README</a><a href="https://ltseverydayyou.gitlab.io/NA-docs/">Docs</a><a href="commits.json">Commits</a><a href="LICENSE.html">License</a></nav>
 <button type="button" id="theme">Theme</button></div></header>
 <main>{content}</main>
 <footer><span>Nameless Admin · Public release documentation</span><a href="{escape(raw, quote=True)}">View raw file</a></footer>
@@ -162,7 +162,8 @@ def render_docs(tree, out):
     rendered = page("README", body, "README.md")
     for name in ("index.html", "README.html"):
         (out / name).write_text(rendered, encoding="utf-8")
-    for name, title in (("LICENSE", "Proprietary license"), ("LICENSE-MIT", "MIT license")):
+    for name, title in (("LICENSE", "Proprietary license"), ("LICENSE-MIT", "Historical MIT license")):
         text = (tree / name).read_text(encoding="utf-8-sig")
-        content = f'<h1>{escape(title)}</h1><pre class="license">{escape(text)}</pre>'
+        note = '<p>Historical notice for material covered by earlier MIT grants. New proprietary code is governed by the <a href="LICENSE.html">current license</a>.</p>' if name == "LICENSE-MIT" else ""
+        content = f'<h1>{escape(title)}</h1>{note}<pre class="license">{escape(text)}</pre>'
         (out / f"{name}.html").write_text(page(title, content, name), encoding="utf-8")

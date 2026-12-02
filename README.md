@@ -223,4 +223,4 @@ Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 
 ## License
 
-New original proprietary material is subject to [`LICENSE`](LICENSE). Previously MIT-licensed material remains under [`LICENSE-MIT`](LICENSE-MIT); third-party license notices continue to apply.
+Nameless Admin is proprietary as of December 2, 2026. Current releases are governed by the [proprietary license](LICENSE). The [historical MIT notice](LICENSE-MIT) applies only to material covered by earlier MIT grants, not new proprietary code. Third-party license terms remain unchanged.
