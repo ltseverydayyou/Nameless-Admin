@@ -97,14 +97,40 @@ def fence(tokens, idx, options, env):
     code = highlight(tok.content, lexer, HtmlFormatter(nowrap=True))
     return f'<div class="codebox"><div class="codebar"><span>{escape(lang)}</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code>{code}</code></pre></div>\n'
 
+BASE = "https://ltseverydayyou.gitlab.io/Nameless-Admin/"
+DESCRIPTION = "The official continuation of Nameless Admin. Explore the Roblox admin script, commands, plugins, loaders and documentation."
+
 def page(title, content, raw):
+    is_readme = raw == "README.md"
+    name = "Nameless Admin" if is_readme else f"{title} | Nameless Admin"
+    desc = DESCRIPTION if is_readme else f"Read the {title.lower()} for Nameless Admin."
+    url = BASE if is_readme else BASE + raw + ".html"
+    image = BASE + "_readme/banner.jpg"
     return f'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(title)} | Nameless Admin</title>
-<meta name="description" content="Nameless Admin release documentation.">
+<title>{escape(name)}</title>
+<meta name="description" content="{escape(desc, quote=True)}">
+<link rel="canonical" href="{url}">
+<meta name="theme-color" content="#8b5cf6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nameless Admin">
+<meta property="og:title" content="{escape(name, quote=True)}">
+<meta property="og:description" content="{escape(desc, quote=True)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{image}">
+<meta property="og:image:secure_url" content="{image}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="2687">
+<meta property="og:image:height" content="583">
+<meta property="og:image:alt" content="Nameless Admin banner">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{escape(name, quote=True)}">
+<meta name="twitter:description" content="{escape(desc, quote=True)}">
+<meta name="twitter:image" content="{image}">
+<meta name="twitter:image:alt" content="Nameless Admin banner">
 <link rel="icon" href="NAimages/NAnew.png">
 <link rel="stylesheet" href="_readme/style.css">
 <script src="_readme/site.js" defer></script>
@@ -120,6 +146,10 @@ def page(title, content, raw):
 def render_docs(tree, out):
     assets = out / "_readme"
     assets.mkdir(parents=True, exist_ok=True)
+    banner = (tree / "Github_Images/banner.png").read_bytes()
+    if not banner.startswith(b"\xff\xd8"):
+        raise ValueError("Expected JPEG banner")
+    (assets / "banner.jpg").write_bytes(banner)
     light = HtmlFormatter(style="friendly").get_style_defs(".highlight")
     dark_explicit = HtmlFormatter(style="native").get_style_defs(":root[data-theme=dark] .highlight")
     (assets / "style.css").write_text(CSS + "\n" + light + "\n@media(prefers-color-scheme:dark){\n" + HtmlFormatter(style="native").get_style_defs(":root:not([data-theme=light]) .highlight") + "\n}\n" + dark_explicit + "\n.highlight{background:transparent!important}\n", encoding="utf-8")
