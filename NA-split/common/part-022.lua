@@ -2826,6 +2826,170 @@ NAgui.makeWindowBubble = function(frame, label, slot, restore)
 	return bubble
 end
 
+NAgui._menuBubbleGroups = {}
+
+NAgui.layoutMenuBubbles = function(group)
+	const parent = group.parent
+	const cfg = NAmanage.NASettingsEnsure()
+	const dim, step = cfg.minWinSize, cfg.minWinSize + cfg.minWinGap
+	const scale = math.max(0.01, NAmanage.GetUIScaleFactor(parent))
+	const w, h = parent.AbsoluteSize.X / scale, parent.AbsoluteSize.Y / scale
+	if w <= 0 or h <= 0 then return end
+	const px = math.min(cfg.minWinInset, math.max(0, (w - dim) * 0.5))
+	const py = math.min(cfg.minWinInset, math.max(0, (h - dim) * 0.5))
+	const vert, horiz = cfg.minWinPlace:match("^(%S+) (%S+)$")
+	const cols = horiz == "Center" and (2 * math.max(0, math.floor((w * 0.5 - px - dim * 0.5) / step)) + 1)
+		or math.max(1, math.floor((w - px * 2 - dim) / step) + 1)
+	const rows = vert == "Middle" and (2 * math.max(0, math.floor((h * 0.5 - py - dim * 0.5) / step)) + 1)
+		or math.max(1, math.floor((h - py * 2 - dim) / step) + 1)
+	const used, pending = {}, {}
+	const function put(rec, x, y)
+		x = math.clamp(x, math.min(dim * 0.5, w * 0.5), math.max(w - dim * 0.5, w * 0.5))
+		y = math.clamp(y, 0, math.max(0, h - dim))
+		const goal = UDim2.fromScale(x / w, y / h)
+		if rec.button.Position ~= goal then rec.button.Position = goal end
+		used[#used + 1] = {x - dim * 0.5, y, x + dim * 0.5, y + dim}
+	end
+	for btn, rec in group.items do
+		if btn.Parent and btn.Visible then
+			if rec.moved then
+				const pos = btn.Position
+				put(rec, pos.X.Scale * w + pos.X.Offset, pos.Y.Scale * h + pos.Y.Offset)
+			else
+				pending[#pending + 1] = rec
+			end
+		end
+	end
+	table.sort(pending, function(a, b) return a.order < b.order end)
+	const function alt(i)
+		return math.ceil(i * 0.5) * (i % 2 == 1 and 1 or -1) * step
+	end
+	for _, rec in pending do
+		local x, y
+		for i = 0, cols * rows - 1 do
+			const col, row = i % cols, math.floor(i / cols)
+			x = horiz == "Left" and (px + dim * 0.5 + col * step)
+				or horiz == "Right" and (w - px - dim * 0.5 - col * step)
+				or (w * 0.5 + alt(col))
+			y = vert == "Top" and (py + row * step)
+				or vert == "Bottom" and (h - py - dim - row * step)
+				or ((h - dim) * 0.5 + alt(row))
+			local free = true
+			for _, rect in used do
+				if x + dim * 0.5 + cfg.minWinGap > rect[1] + 0.01 and x - dim * 0.5 - cfg.minWinGap < rect[3] - 0.01
+					and y + dim + cfg.minWinGap > rect[2] + 0.01 and y - cfg.minWinGap < rect[4] - 0.01 then
+					free = false
+					break
+				end
+			end
+			if free then break end
+		end
+		put(rec, x or w * 0.5, y or py)
+	end
+end
+
+NAgui.styleMenuBubble = function(rec, cfg)
+	const btn = rec.button
+	const dim = cfg.minWinSize
+	const size = UDim2.fromOffset(dim, dim)
+	if btn.Size ~= size then btn.Size = size end
+	const rad = UDim.new(0, cfg.minWinCorner)
+	if rec.corner.CornerRadius ~= rad then rec.corner.CornerRadius = rad end
+	if btn.BackgroundTransparency ~= cfg.minWinBg then btn.BackgroundTransparency = cfg.minWinBg end
+	if btn.TextTransparency ~= cfg.minWinIconAlpha then btn.TextTransparency = cfg.minWinIconAlpha end
+	if rec.stroke.Transparency ~= cfg.minWinStroke then rec.stroke.Transparency = cfg.minWinStroke end
+	if rec.stroke.Thickness ~= cfg.minWinThickness then rec.stroke.Thickness = cfg.minWinThickness end
+	const iconSize = math.min(cfg.minWinIconSize, dim - 4)
+	if rec.iconSize ~= iconSize then
+		rec.iconSize = iconSize
+		btn.TextSize = iconSize
+		NAmanage.SetIcon(btn, rec.icon, {fallback = rec.fallback, size = iconSize})
+	end
+end
+
+NAgui.applyMenuBubbles = function(reset)
+	const cfg = NAmanage.NASettingsEnsure()
+	for _, group in NAgui._menuBubbleGroups do
+		for btn, rec in group.items do
+			if btn.Parent then
+				if reset then rec.moved = false end
+				NAgui.styleMenuBubble(rec, cfg)
+			end
+		end
+		NAgui.layoutMenuBubbles(group)
+	end
+end
+
+NAgui.makeMenuBubble = function(frame, label, icon, fallback, restore)
+	const parent = frame.Parent
+	const bubble = InstanceNew("TextButton", parent)
+	bubble.Name = label.."Restore"
+	bubble.AnchorPoint = Vector2.new(0.5, 0)
+	bubble.Position = UDim2.new(0.5, 0, 0, 12)
+	bubble.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
+	bubble.AutoButtonColor = false
+	bubble.TextColor3 = Color3.fromRGB(245, 245, 250)
+	bubble.Font = Enum.Font.GothamBold
+	bubble.Text = ""
+	bubble:SetAttribute("NAIcon", icon)
+	bubble.BorderSizePixel = 0
+	bubble.ZIndex = 100
+	bubble.Visible = false
+	bubble:SetAttribute("NAWindowBubble", true)
+	const corner = InstanceNew("UICorner", bubble)
+	const stroke = InstanceNew("UIStroke", bubble)
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	NAgui.RegisterColoredStroke(stroke)
+	local group = NAgui._menuBubbleGroups[parent]
+	if not group then
+		group = {parent = parent, items = {}, next = 0}
+		NAgui._menuBubbleGroups[parent] = group
+		const active = group
+		group.resize = parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			NAgui.layoutMenuBubbles(active)
+		end)
+		const scaler = parent:FindFirstChildOfClass("UIScale")
+		if scaler then
+			group.scale = scaler:GetPropertyChangedSignal("Scale"):Connect(function()
+				NAgui.layoutMenuBubbles(active)
+			end)
+		end
+	end
+	const rec = {button = bubble, icon = icon, fallback = fallback, corner = corner, stroke = stroke, moved = false, order = 0}
+	group.items[bubble] = rec
+	NAgui.styleMenuBubble(rec, NAmanage.NASettingsEnsure())
+	bubble:GetPropertyChangedSignal("Visible"):Connect(function()
+		if bubble.Visible then
+			group.next += 1
+			rec.order = group.next
+			NAgui.layoutMenuBubbles(group)
+		end
+	end)
+	const destroyed = frame.Destroying:Connect(function() bubble:Destroy() end)
+	bubble.Destroying:Connect(function()
+		destroyed:Disconnect()
+		group.items[bubble] = nil
+		if next(group.items) == nil then
+			group.resize:Disconnect()
+			if group.scale then group.scale:Disconnect() end
+			NAgui._menuBubbleGroups[parent] = nil
+		end
+	end)
+	MouseButtonFix(bubble, function(start)
+		if bubble.Visible and (bubble.AbsolutePosition - start).Magnitude < 5 then restore() end
+	end, {
+		onPress = function()
+			if bubble.Visible then return bubble.AbsolutePosition end
+		end;
+		onFinish = function(start)
+			if bubble.Parent and bubble.Visible and (bubble.AbsolutePosition - start).Magnitude >= 5 then rec.moved = true end
+		end;
+	})
+	NAgui.draggerV2(bubble)
+	return bubble
+end
+
 NAgui.menu = function(menu, reuse)
 	if not menu then return end
 	const key = NAgui._getMenuCleanupKey(menu)
@@ -2909,6 +3073,7 @@ NAgui.menu = function(menu, reuse)
 				motion.restoringBubble = true
 				menu.Visible = true
 				motion.clearBubble()
+				syncContent()
 			end
 			return true
 		end
@@ -2962,19 +3127,33 @@ NAgui.menu = function(menu, reuse)
 		tween:Play()
 		return true
 	end
-	const mini = NAUIMANAGER and (
-		menu == NAUIMANAGER.EmotePickerFrame and { "EM", 0 }
-		or menu == NAUIMANAGER.AnimationPickerFrame and { "AN", 1 }
-		or menu == NAUIMANAGER.NotepadFrame and { "NP", 2 }
-	)
-	if minimizeButton and mini then
-		bubble = NAgui.makeWindowBubble(menu, mini[1], mini[2], function() minimize(false) end)
+	local mini
+	if minimizeButton and NAUIMANAGER then
+		for _, def in NAmanage.Topbar_BuildBaseButtons() do
+			if def.activeFrame and menu == NAUIMANAGER[def.activeFrame] then
+				mini = def
+				break
+			end
+		end
+	end
+	if mini then
+		const labels = {
+			EmotePickerFrame = "EM"; AnimationPickerFrame = "AN"; NotepadFrame = "NP";
+			NAchatFrame = "CH"; chatLogsFrame = "CL"; NAconsoleFrame = "CO";
+			commandsFrame = "CM"; SettingsFrame = "ST"; CommandKeybindsFrame = "KB";
+			WaypointFrame = "WP"; BindersFrame = "BD"; ExecutorFrame = "EX";
+			MusicFrame = "MU"; PluginsFrame = "PL"; PurchaseFrame = "PU";
+			ScriptHubFrame = "SH"; SubplaceViewerFrame = "SP"; ServerListFrame = "SV";
+			ActionRecorderFrame = "AR"; InteractionBrowserFrame = "IB"; GameProfilesFrame = "GP";
+			AssetBrowserFrame = "AB";
+		}
+		bubble = NAgui.makeMenuBubble(menu, labels[mini.activeFrame] or mini.name, mini.icon or mini.name, mini.fallback, function() minimize(false) end)
 		motion.clearBubble = function()
 			bubble.Visible = false
 			if minimized then setMinimized(false) end
 		end
 		NAlib.connect(menuConnName, menu:GetPropertyChangedSignal("Visible"):Connect(function()
-			if menu.Visible and minimized then motion.clearBubble() end
+			if menu.Visible and minimized then motion.clearBubble() syncContent() end
 		end))
 	end
 	maximize = NAgui._bindMenuMaximize(menu, menuConnName, {

@@ -7645,6 +7645,53 @@ NAmanage.RegisterToggleAutoSync("Resize Handle Icons", function()
 	return NAStuff.ResizeHandleIconsEnabled == true
 end)
 
+NAgui.addSection("Minimized Windows")
+
+do
+	const places = { "Top Left", "Top Center", "Top Right", "Middle Left", "Middle Center", "Middle Right", "Bottom Left", "Bottom Center", "Bottom Right" }
+	const sliders = {
+		{"minWinSize", "Minimized Button Size", 28, 80, 1, " px", 42};
+		{"minWinIconSize", "Minimized Icon Size", 12, 48, 1, " px", 24};
+		{"minWinCorner", "Minimized Corner Radius", 0, 40, 1, " px", 6};
+		{"minWinGap", "Minimized Button Spacing", 0, 24, 1, " px", 6};
+		{"minWinInset", "Minimized Edge Offset", 0, 48, 1, " px", 12};
+		{"minWinBg", "Minimized Background Transparency", 0, 1, 0.01, "", 0.18};
+		{"minWinIconAlpha", "Minimized Icon Transparency", 0, 1, 0.01, "", 0};
+		{"minWinStroke", "Minimized Stroke Transparency", 0, 1, 0.01, "", 0.15};
+		{"minWinThickness", "Minimized Stroke Thickness", 0, 4, 0.1, " px", 1};
+	}
+	NAgui.addDropdown("Minimized Window Placement", places, NAmanage.NASettingsGet("minWinPlace"), function(value)
+		const picked = type(value) == "table" and value[1] or value
+		if not table.find(places, picked) then return end
+		if NAmanage.NASettingsGet("minWinPlace") ~= picked then
+			NAmanage.NASettingsSet("minWinPlace", picked)
+			NAgui.applyMenuBubbles(true)
+		end
+	end, {fireOnInit = false})
+	for _, item in sliders do
+		const key, label = item[1], item[2]
+		NAgui.addSlider(label, item[3], item[4], NAmanage.NASettingsGet(key), item[5], item[6], function(value)
+			if NAmanage.NASettingsGet(key) == value then return end
+			NAmanage.NASettingsSet(key, value)
+			NAgui.applyMenuBubbles(false)
+		end, {fireOnInit = false})
+	end
+	NAgui.addButton("Reset Minimized Window Positions", function()
+		NAgui.applyMenuBubbles(true)
+	end)
+	NAgui.addButton("Reset Minimized Window Appearance", function()
+		const cfg = NAmanage.NASettingsEnsure()
+		cfg.minWinPlace = "Top Center"
+		NAgui.setDropdownValue("Minimized Window Placement", cfg.minWinPlace, {fire = false})
+		for _, item in sliders do
+			cfg[item[1]] = item[7]
+			NAgui.setSliderValue(item[2], item[7], {force = true, fire = false})
+		end
+		NAmanage.NASettingsSave()
+		NAgui.applyMenuBubbles(true)
+	end)
+end
+
 NAgui.addSection("NA Topbar")
 
 NAgui.addDropdown("Topbar Toggle Shape", NAmanage.Topbar_GetButtonShapeOptions(), NAmanage.Topbar_SanitizeButtonShape(NAStuff.TopbarButtonShape), function(selection)

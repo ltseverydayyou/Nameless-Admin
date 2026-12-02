@@ -4196,6 +4196,88 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 
+		minWinPlace = {
+			default = "Top Center";
+			coerce = function(value)
+				const name = type(value) == "string" and value:lower() or ""
+				for _, item in { "Top Left", "Top Center", "Top Right", "Middle Left", "Middle Center", "Middle Right", "Bottom Left", "Bottom Center", "Bottom Right" } do
+					if item:lower() == name then return item end
+				end
+				return "Top Center"
+			end;
+		};
+		minWinSize = {
+			default = 42;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 42 end
+				return math.clamp(math.floor(n + 0.5), 28, 80)
+			end;
+		};
+		minWinIconSize = {
+			default = 24;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 24 end
+				return math.clamp(math.floor(n + 0.5), 12, 48)
+			end;
+		};
+		minWinCorner = {
+			default = 6;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 6 end
+				return math.clamp(math.floor(n + 0.5), 0, 40)
+			end;
+		};
+		minWinGap = {
+			default = 6;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 6 end
+				return math.clamp(math.floor(n + 0.5), 0, 24)
+			end;
+		};
+		minWinInset = {
+			default = 12;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 12 end
+				return math.clamp(math.floor(n + 0.5), 0, 48)
+			end;
+		};
+		minWinBg = {
+			default = 0.18;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0.18 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinIconAlpha = {
+			default = 0;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinStroke = {
+			default = 0.15;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0.15 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinThickness = {
+			default = 1;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 1 end
+				return math.clamp(n, 0, 4)
+			end;
+		};
 		windowBackgroundEnabled = {
 			default = false;
 			coerce = function(value)

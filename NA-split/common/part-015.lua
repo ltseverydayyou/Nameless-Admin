@@ -576,15 +576,8 @@ do
 	NAmanage.PurchaseWindow_Init = function()
 		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
 		if not (frame and frame.Parent) then return false end
-		const mini = NAmanage.GetAttr(frame, "NAMenuMinimized") == true
-		if bound ~= frame or mini then
-			const wide, tall = NAmanage.ExecutorWindowSizing.GetSaved(frame, "NAMenuStoredSizeX", "NAMenuStoredSizeY")
+		if bound ~= frame then
 			NAgui.menu(frame)
-			if mini and wide and tall then
-				const size = UDim2.fromOffset(wide, tall)
-				if frame.Size ~= size then frame.Size = size end
-				saveSize(frame)
-			end
 			if NAgui.RegisterStrokesFrom then NAgui.RegisterStrokesFrom(frame) end
 			bound = frame
 		end
@@ -614,9 +607,11 @@ do
 			self:bind(self.buttons[kind].Activated, function() self:select(kind) end)
 		end
 		self:bind(self.gui:GetPropertyChangedSignal("Size"), function() saveSize(self.gui) end)
-		self:bind(self.gui:GetPropertyChangedSignal("Visible"), function()
-			if not self.gui.Visible then self:close() end
-		end)
+		const function closeIfHidden()
+			if not self.gui.Visible and NAmanage.GetAttr(self.gui, "NAMenuMinimized") ~= true then self:close() end
+		end
+		self:bind(self.gui:GetPropertyChangedSignal("Visible"), closeIfHidden)
+		self:bind(self.gui:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")), closeIfHidden)
 		self:bind(self.gui.Destroying, function() self:close() end)
 		self:bind(self.gui.AncestryChanged, function()
 			if not self.gui.Parent then self:close() end
