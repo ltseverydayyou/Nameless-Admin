@@ -1,5 +1,15 @@
 [
   {
+    "id": "983a70e1d1b2f0a98e51bb79e8651de1e2886bef",
+    "short_id": "983a70e1",
+    "authored_date": "2026-12-03T01:45:55+02:00",
+    "committed_date": "2026-12-03T01:45:55+02:00",
+    "created_at": "2026-12-03T01:45:55+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Clarify proprietary license and historical MIT notice",
+    "message": "Clarify proprietary license and historical MIT notice"
+  },
+  {
     "id": "44c250337269e131aacef918c6cda83cd858d843",
     "short_id": "44c25033",
     "authored_date": "2026-12-03T01:23:33+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Migrate owned source links and compatible API requests to GitLab",
     "message": "Migrate owned source links and compatible API requests to GitLab"
-  },
-  {
-    "id": "aee9c82d08f5dee998d722cd4513f9471e3d074e",
-    "short_id": "aee9c82d",
-    "authored_date": "2026-10-15T02:32:23+03:00",
-    "committed_date": "2026-10-15T02:32:23+03:00",
-    "created_at": "2026-10-15T02:32:23+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Migrate owned raw file links to GitLab",
-    "message": "Migrate owned raw file links to GitLab"
   }
 ]
