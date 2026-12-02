@@ -9,7 +9,7 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-c", "safe.directory=" + str(repo.resolve()), "-C", str(repo), *args]).decode("utf-8", "replace")
 
 def history(repo, rev, path=None):
-    args = ["log", "-100", "--format=%H%x00%aI%x00%cI%x00%an%x00%s%x00", rev]
+    args = ["log", "-100", "--regexp-ignore-case", "--extended-regexp", "--invert-grep", r"--grep=^chore: refresh (admin|nameless-admin|command catalog and split manifest|NA release metadata)( \[skip ci\])?$", "--format=%H%x00%aI%x00%cI%x00%an%x00%s%x00", rev]
     if path:
         args += ["--", path]
     fields = git(repo, *args).split("\0")
@@ -25,6 +25,11 @@ def history(repo, rev, path=None):
 def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+def write_history(repo, rev, out):
+    out.mkdir(parents=True, exist_ok=True)
+    for name, path in (("commits.json", None), ("commits-main.json", "Source.lua"), ("commits-test.json", "NA testing.lua")):
+        write_json(out / name, history(repo, rev, path))
+
 def build(repo, rev, tree, out):
     out.mkdir(parents=True, exist_ok=True)
     for path in tree.iterdir():
@@ -35,8 +40,7 @@ def build(repo, rev, tree, out):
         if not src.is_dir():
             raise FileNotFoundError(src)
         shutil.copytree(src, out / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md", "CleanLegacyCache.luau") if name == "NA-split" else None)
-    for name, path in (("commits.json", None), ("commits-main.json", "Source.lua"), ("commits-test.json", "NA testing.lua")):
-        write_json(out / name, history(repo, rev, path))
+    write_history(repo, rev, out)
     (out / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Nameless-Admin</title><h1>Nameless-Admin</h1><p>Public release distribution. Development repository is private.</p><a href="commands.json">Command catalog</a> | <a href="commits.json">Commit metadata</a>', encoding="utf-8")
     write_json(out / "_pages-deployment.json", {"project":"ltseverydayyou/Nameless-Admin","ref":"main","commit":rev,"deployed_at":datetime.now(timezone.utc).isoformat()})
 
@@ -44,7 +48,13 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--repo", type=Path, required=True)
     p.add_argument("--rev", required=True)
-    p.add_argument("--tree", type=Path, required=True)
+    p.add_argument("--tree", type=Path)
+    p.add_argument("--metadata-only", action="store_true")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
-    build(a.repo, a.rev, a.tree, a.out)
+    if a.metadata_only:
+        write_history(a.repo, a.rev, a.out)
+    else:
+        if a.tree is None:
+            p.error("--tree is required unless --metadata-only is used")
+        build(a.repo, a.rev, a.tree, a.out)

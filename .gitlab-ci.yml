@@ -14,16 +14,15 @@ extract-commands:
   before_script:
     - apk add --no-cache git
   resource_group: command-catalog
+  variables:
+    GIT_DEPTH: "0"
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
-      changes:
-        - Source.lua
-        - NA-split/common/**/*
-        - extract_commands.py
-        - .gitlab-ci.yml
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$NA_PUBLIC_PAGES == "1"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE =~ /^(push|web|api|schedule)$/'
   script:
     - python extract_commands.py --source NA-split/common --output commands.json
+    - python tools/build_public_pages.py --repo . --rev "$CI_COMMIT_SHA" --out . --metadata-only
     - |
       python - <<'PY'
       from pathlib import Path
@@ -38,16 +37,21 @@ extract-commands:
       (common / "manifest.lua").write_bytes(manifest)
       PY
     - |
-      if git diff --quiet -- commands.json NA-split/common/manifest.lua; then
-        echo "commands and split manifest are current"
-        exit 0
+      git add -- commands.json NA-split/common/manifest.lua commits.json commits-main.json commits-test.json
+      if git diff --cached --quiet; then
+        echo "Command catalog, split manifest and commit archive are current"
+      else
+        git config user.name "GitLab CI"
+        git config user.email "gitlab-ci@users.noreply.gitlab.com"
+        git commit -m "chore: refresh NA release metadata [skip ci]"
+        git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        git push -o ci.skip origin "HEAD:${CI_DEFAULT_BRANCH}"
       fi
-      git config user.name "GitLab CI"
-      git config user.email "gitlab-ci@users.noreply.gitlab.com"
-      git add -- commands.json NA-split/common/manifest.lua
-      git commit -m "chore: refresh command catalog and split manifest [skip ci]"
-      git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
-      git push -o ci.skip origin "HEAD:${CI_DEFAULT_BRANCH}"
+      git rev-parse HEAD > release-sha.txt
+  artifacts:
+    paths:
+      - release-sha.txt
+    expire_in: 1 day
 
 publish-public-pages:
   stage: deploy
@@ -56,12 +60,25 @@ publish-public-pages:
     GIT_DEPTH: "0"
   before_script:
     - apk add --no-cache git
+  resource_group: na-pages
+  needs:
+    - job: extract-commands
+      optional: true
+      artifacts: true
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "api" && $NA_PUBLIC_PAGES == "1"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE =~ /^(push|web|api|schedule)$/'
   script:
-    - mkdir -p /tmp/na-release-tree
-    - git archive HEAD | tar -xf - -C /tmp/na-release-tree
-    - python tools/build_public_pages.py --repo . --rev "$CI_COMMIT_SHA" --tree /tmp/na-release-tree --out public
+    - |
+      RELEASE_SHA="$CI_COMMIT_SHA"
+      if test -f release-sha.txt; then RELEASE_SHA="$(cat release-sha.txt)"; fi
+      git fetch origin "$CI_DEFAULT_BRANCH"
+      if test "$(git rev-parse FETCH_HEAD)" != "$RELEASE_SHA"; then
+        echo "A newer commit is available; refusing to publish an outdated snapshot"
+        exit 1
+      fi
+      mkdir -p /tmp/na-release-tree
+      git archive "$RELEASE_SHA" | tar -xf - -C /tmp/na-release-tree
+      python tools/build_public_pages.py --repo . --rev "$RELEASE_SHA" --tree /tmp/na-release-tree --out public
   pages:
     publish: public
     expire_in: never
