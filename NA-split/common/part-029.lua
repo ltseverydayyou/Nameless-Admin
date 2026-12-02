@@ -5440,7 +5440,7 @@ originalIO.runNACHAT=function()
 			end
 			local url = type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")
 			if type(url) ~= "string" or url == "" then
-				url = "https://gitlab.com/ltseverydayyou/Open-Cheating-Network/-/raw/main/Client/endpoint.txt"
+				url = "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/endpoint.txt"
 			end
 			local suffix = url:find("?", 1, true) and "&" or "?"
 			local ok, body = NAAssetsLoading.httpGetNoSkipWithTimeout(url..suffix.."na_endpoint="..tostring(os.time()).."-"..tostring(os.clock()), 8)
