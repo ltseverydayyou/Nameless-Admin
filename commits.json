@@ -1,5 +1,15 @@
 [
   {
+    "id": "0e2cd73ff582ceb455f1eb8c2f5eb0646d8a1dbb",
+    "short_id": "0e2cd73f",
+    "authored_date": "2026-12-02T20:44:45+02:00",
+    "committed_date": "2026-12-02T20:44:45+02:00",
+    "created_at": "2026-12-02T20:44:45+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fetch chat endpoint configuration from public Pages",
+    "message": "Fetch chat endpoint configuration from public Pages"
+  },
+  {
     "id": "abe8021800f503833f59b288a0374f117a591265",
     "short_id": "abe80218",
     "authored_date": "2026-12-02T20:24:04+02:00",
