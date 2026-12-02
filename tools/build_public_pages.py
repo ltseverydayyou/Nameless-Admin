@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 def git(repo, *args):
-    return subprocess.check_output(["git", "-C", str(repo), *args]).decode("utf-8", "replace")
+    return subprocess.check_output(["git", "-c", "safe.directory=" + str(repo.resolve()), "-C", str(repo), *args]).decode("utf-8", "replace")
 
 def history(repo, rev, path=None):
     args = ["log", "-100", "--format=%H%x00%aI%x00%cI%x00%an%x00%s%x00", rev]
