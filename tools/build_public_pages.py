@@ -41,7 +41,8 @@ def build(repo, rev, tree, out):
             raise FileNotFoundError(src)
         shutil.copytree(src, out / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md", "CleanLegacyCache.luau") if name == "NA-split" else None)
     write_history(repo, rev, out)
-    (out / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Nameless-Admin</title><h1>Nameless-Admin</h1><p>Public release distribution. Development repository is private.</p><a href="commands.json">Command catalog</a> | <a href="commits.json">Commit metadata</a>', encoding="utf-8")
+    from render_pages_docs import render_docs
+    render_docs(tree, out)
     write_json(out / "_pages-deployment.json", {"project":"ltseverydayyou/Nameless-Admin","ref":"main","commit":rev,"deployed_at":datetime.now(timezone.utc).isoformat()})
 
 if __name__ == "__main__":
