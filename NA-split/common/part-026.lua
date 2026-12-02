@@ -298,7 +298,7 @@ SpawnCall(function()
 		const base = NAmanage._sourceGlyph({ 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 103, 87, 87, 66, 118, 118, 121, 130, 118, 128, 119, 67 })
 		const securityCheck = {
 			name = NAmanage._sourceGlyph({ 101, 120, 119, 138, 136, 128, 133, 139, 86, 124, 122, 121, 130, 63, 126, 136, 117, 138 });
-			hash = NAmanage._sourceGlyph({ 67, 67, 118, 72, 75, 122, 117, 118, 67, 119, 121, 123, 77, 117, 119, 121, 68, 78, 76, 76, 67, 117, 120, 68, 122, 76, 75, 117, 120, 119, 69, 118, 71, 74, 67, 73, 67, 77, 75, 72, 121, 119, 119, 71, 120, 123, 73, 120, 115, 74, 68, 74, 123, 70, 124, 74, 119, 118, 68, 71, 79, 73, 70, 75 });
+			hash = NAmanage._sourceGlyph({ 67, 68, 68, 74, 123, 72, 115, 67, 119, 71, 122, 79, 123, 118, 70, 117, 71, 122, 70, 78, 70, 73, 69, 120, 118, 76, 80, 70, 73, 68, 70, 74, 76, 122, 70, 116, 118, 68, 118, 124, 121, 69, 71, 117, 121, 72, 71, 124, 69, 73, 75, 71, 77, 75, 80, 66, 67, 67, 117, 74, 124, 78, 71, 117 });
 			routeHash = NAmanage._sourceGlyph({ 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74, 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69, 75, 122, 114, 72, 117, 118, 71, 70, 73, 71, 69, 75, 75, 75, 75, 121, 119, 70, 68, 71, 76, 75, 76, 68, 69, 74, 73, 75, 72, 123, 69, 115, 72, 120, 73, 122, 74, 73, 117 });
 		}
 		const function runCheck(entry, ctx, active)
@@ -439,7 +439,7 @@ SpawnCall(function()
 					const deadline = os.clock() + 30
 					while active() and state.done ~= true and os.clock() < deadline do task.wait(0.1) end
 					if not active() then return end
-					if state.phase == "sent" then
+					if state.phase == "sent" or state.phase == "acknowledged" then
 						NAStuff.TelemetrySent = true
 					else
 						if type(state.cancel) == "function" then pcall(state.cancel) end
