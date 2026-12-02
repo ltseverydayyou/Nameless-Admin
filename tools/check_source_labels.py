@@ -31,7 +31,7 @@ boot = (common / "part-001.lua").read_text(encoding="utf-8")
 runtime = (common / "part-003.lua").read_text(encoding="utf-8")
 late = (common / "part-026.lua").read_text(encoding="utf-8")
 identity = section(boot, "_na_boot.getSourceTag = function()", "_na_boot.syncRuntimeGlobals =")
-guards = section(late, "\t\tconst function guardEnv()", "\t\tconst function runProtectors(")
+guards = section(late, "\t\tconst function guardEnv()", "\t\tconst function potatoTaxi(")
 report = section(runtime, "NAmanage.NACallerBuildReport = function", "NAStuff.NACallerFileCount =")
 prelude = """
 local _na_env = {NAverify="fixture-key",NAKey="fixture-key",__NAKeySource="NA testing.luau",NATestingVer=not __NA_SPLIT_CONFIG.testing}

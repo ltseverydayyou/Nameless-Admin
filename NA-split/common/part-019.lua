@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -7338,3 +7342,5 @@ NAmanage.ScriptHub_GetImagePath = function(url, generation)
 	fileName = NAmanage.ScriptHub_SanitizeImageName(fileName)
 	return hub.imageCacheDir.."/"..(fileName ~= "" and fileName or "image").."_"..NAmanage.ScriptHub_HashImageURL(url).."_"..tostring(tonumber(generation) or hub.imageGeneration)..".txt"
 end
+
+NAmanage._routeParts[19] = { 75, 75, 121, 119, 70, 68, 71, 76, 75, 76, 68, 69, 74 }

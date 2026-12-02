@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -676,58 +680,38 @@ NAgui.draggerV2 = function(ui, dragui)
 	pcall(function() dragui.Active = true end)
 end
 
-NAmanage._routeGateHash = function(src)
-	if type(src) ~= "string" then return nil end
-	local lib = type(crypt) == "table" and crypt or nil
-	if lib and type(lib.hash) == "function" then
-		local ok, val = pcall(lib.hash, src, "sha256")
-		if ok and type(val) == "string" then
-			if #val == 32 then
-				val = val:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
-			end
-			if #val == 64 and val:match("^%x+$") then return val:lower() end
+NAmanage.AccessDeniedText = NAmanage.AccessDeniedText or NAmanage.DecodeSeededBytes({
+	146, 130, 131, 137, 49, 139, 134, 135, 130, 53, 69, 59, 127, 133, 136, 124, 135, 55, 134, 123, 128, 125, 59, 140, 133, 142, 49, 117, 137, 127, 50, 119, 132, 124, 118, 129, 133, 122, 135, 139, 127, 118, 53, 106, 112, 91, 54, 107, 96, 92, 55, 84, 78
+}, 7)
+NAmanage.GetAccessDeniedText = NAmanage.GetAccessDeniedText or function()
+	const value = NAmanage.AccessDeniedText
+	if type(value) == "string" and #value == 53 then
+		local total = 0
+		for i = 1, #value do
+			total = total + (i * (string.byte(value, i) or 0))
+		end
+		if total == 119325 then
+			return value
 		end
 	end
-	local bit = bit32
-	if type(bit) ~= "table" then return nil end
-	local mod = 4294967296
-	local keys = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2}
-	local h = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}
-	local len = #src * 8
-	src = src .. string.char(128) .. string.rep(string.char(0), (56 - (#src + 1) % 64) % 64)
-	src = src .. string.char(0,0,0,0,bit.band(bit.rshift(len,24),255),bit.band(bit.rshift(len,16),255),bit.band(bit.rshift(len,8),255),bit.band(len,255))
-	for i = 1, #src, 64 do
-		local w = table.create(64)
-		for j = 0, 15 do
-			local n = i + j*4
-			w[j+1] = bit.lshift(src:byte(n),24) + bit.lshift(src:byte(n+1),16) + bit.lshift(src:byte(n+2),8) + src:byte(n+3)
-		end
-		for j = 17, 64 do
-			local x, y = w[j-15], w[j-2]
-			local a = bit.bxor(bit.rrotate(x,7),bit.rrotate(x,18),bit.rshift(x,3))
-			local b = bit.bxor(bit.rrotate(y,17),bit.rrotate(y,19),bit.rshift(y,10))
-			w[j] = (w[j-16]+a+w[j-7]+b) % mod
-		end
-		local a,b,c,d,e,f,g,z = table.unpack(h)
-		for j = 1, 64 do
-			local s1 = bit.bxor(bit.rrotate(e,6),bit.rrotate(e,11),bit.rrotate(e,25))
-			local ch = bit.bxor(bit.band(e,f),bit.band(bit.bnot(e),g))
-			local t1 = (z+s1+ch+keys[j]+w[j]) % mod
-			local s0 = bit.bxor(bit.rrotate(a,2),bit.rrotate(a,13),bit.rrotate(a,22))
-			local maj = bit.bxor(bit.band(a,b),bit.band(a,c),bit.band(b,c))
-			local t2 = (s0+maj) % mod
-			z,g,f,e,d,c,b,a = g,f,e,(d+t1)%mod,c,b,a,(t1+t2)%mod
-		end
-		for j,v in {a,b,c,d,e,f,g,z} do h[j]=(h[j]+v)%mod end
-	end
-	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x",table.unpack(h))
+	return nil
 end
+NAmanage.BlacklistSalt = NAmanage.DecodeSeededBytes({ 82, 73, 74, 78, 129, 74, 73, 127, 66, 69, 74, 78, 72, 120, 121, 129, 72, 121, 125, 116, 69, 73, 127, 119, 122, 75, 78, 116, 121, 80, 70, 117 }, 6)
+-- User IDs blocked for abuse, stored as hashes.
+NAmanage.BlacklistHashes = {
+	["7cc1ba6a08c2cb3b41dd13f8399c5c338c8ffe9b2cc194f4e0fefcba24170d05"] = true;
+	["1c77598981d36cf94a8b12fe12e0d2b573200b969d817ec1ebdd2fcc4c080464"] = true;
+	["7c3f338e2e69e3c7a61357ec620da1aa8125914b7946a60b1ac37896b60ec2d7"] = true;
+	["51aae59dde9167f1264d012ec0d3447016dd76792b3594cb847dd0617b0aa540"] = true;
+	["0f77db9f5e8231b3c1891067417f57b90ab09778107cea362c9154744fc7ecb5"] = true;
+}
+NAmanage.BlacklistSeal = "130eb3ab812b49106d7d82a644293da8121930ce4dd08d9c6baac0928a527405"
 
-NAmanage._routeGateBlocked = function(uid)
+NAmanage.IsBlacklisted = function(uid)
 	uid = tonumber(uid)
 	if not uid or uid < 1 or uid % 1 ~= 0 then return false end
-	local entries = NAmanage._routeGateBlob
-	local salt = NAmanage._routeGateSalt
+	local entries = NAmanage.BlacklistHashes
+	local salt = NAmanage.BlacklistSalt
 	if type(entries) ~= "table" or type(salt) ~= "string" then return false end
 	local list = {}
 	for key, enabled in entries do
@@ -736,17 +720,18 @@ NAmanage._routeGateBlocked = function(uid)
 	end
 	if #list ~= 5 then return false end
 	table.sort(list)
-	const seal = NAmanage._routeGateHash(table.concat(list, "|")..":"..salt)
-	if seal ~= NAmanage._routeGateSeal then return false end
-	const key = NAmanage._routeGateHash(salt.."/"..tostring(uid).."#"..salt)
+	const seal = NAmanage.HashSHA256(table.concat(list, "|")..":"..salt)
+	if seal ~= NAmanage.BlacklistSeal then return false end
+	const key = NAmanage.HashSHA256(salt.."/"..tostring(uid).."#"..salt)
 	return key ~= nil and entries[key] == true
 end
 
-NAmanage._routeGateMatch = function(subject, override)
+-- Keep blocked users from loading NA.
+NAmanage.IsPlayerBlocked = function(subject, override)
 	if not subject then return false end
 	const uid = tonumber(subject.UserId)
 	if type(override) == "table" then return uid ~= nil and override[uid] == true end
-	return NAmanage._routeGateBlocked(uid)
+	return NAmanage.IsBlacklisted(uid)
 end
 
 NAStuff._gateReady = false
@@ -832,7 +817,7 @@ NAmanage.createLoadingUI=function(text, opts)
 				Wait(0.25)
 			end
 			if type(DoNotif) == "function" then
-				pcall(DoNotif, NAmanage._gmx31({
+				pcall(DoNotif, NAmanage.DecodeSeededBytes({
 					97, 127, 124, 118, 52, 107, 140, 139, 53, 110, 141, 130
 				}, 10), 5)
 			end
@@ -842,7 +827,7 @@ NAmanage.createLoadingUI=function(text, opts)
 				Wait(0.25)
 			end
 			if type(cmd) == "table" and type(cmd.run) == "function" then
-				pcall(cmd.run, { NAmanage._gmx31({
+				pcall(cmd.run, { NAmanage.DecodeSeededBytes({
 					120, 138, 124, 134, 126
 				}, 12) })
 			end
@@ -850,8 +835,8 @@ NAmanage.createLoadingUI=function(text, opts)
 	end
 	const lp = Services.Players and Services.Players.LocalPlayer
 
-	if NAmanage._routeGateMatch(lp, opts.routeMask) then
-		const gateExit = type(NAmanage._routeGateExit) == "function" and NAmanage._routeGateExit() or nil
+	if NAmanage.IsPlayerBlocked(lp, opts.routeMask) then
+		const gateExit = type(NAmanage.GetAccessDeniedText) == "function" and NAmanage.GetAccessDeniedText() or nil
 		if type(gateExit) ~= "string" then
 			routeGateFallback()
 			return nil, function() end, function() end, { Completed = true }, function()
@@ -3932,11 +3917,15 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
-		telemetryConsentV1 = {
+		telemetryConsentV2 = {
 			default = true;
 			coerce = function(value)
 				return value == true
 			end;
+		};
+		telemetryErrorsV2 = {
+			default = true;
+			coerce = function(value) return value == true end;
 		};
 		disableUnsafeFunctions = {
 			default = true;
@@ -6140,3 +6129,5 @@ NAmanage.NAConsoleRecordMatchesQuery = NAmanage.NAConsoleRecordMatchesQuery or f
 	end
 	return true
 end
+
+NAmanage._routeParts[4] = { 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74 }

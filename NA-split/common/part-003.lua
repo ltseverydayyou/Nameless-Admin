@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -5652,6 +5656,73 @@ NAmanage.NACallerStoreReport = function(errorId, context, report, options)
 	return saved and logPath or nil
 end
 
+NAmanage.CleanConsentError = function(value)
+	local msg = tostring(value or "Unknown error"):match("^[^\r\n]*") or "Unknown error"
+	msg = msg:sub(1, 2048)
+	msg = msg:gsub("[%z\1-\31\127]", " "):gsub("[^ -~]", "?")
+	msg = msg:gsub("[Hh][Tt][Tt][Pp][Ss]?://%S+", "[URL]")
+	msg = msg:gsub("[%w._%%+%-]+@[%w.%-]+%.[%a]+", "[email]")
+	msg = msg:gsub("%a:[/\\]%S+", "[path]"):gsub("/storage/emulated/%S+", "[path]"):gsub("/home/%S+", "[path]"):gsub("/Users/%S+", "[path]")
+	msg = msg:gsub("[%w_%-%.+/=]+", function(word)
+		return #word >= 24 and "[redacted]" or word
+	end)
+	const low = msg:lower()
+	for _, key in {"password", "passwd", "authorization", "bearer ", "cookie", "api_key", "apikey", "api key", "secret", "token", "clipboard", "private key", "hwid"} do
+		if low:find(key, 1, true) then return "[Sensitive error text omitted]" end
+	end
+	msg = msg:gsub("%d%d%d%d%d%d%d%d+", "[number]"):gsub("%s+", " "):sub(1, 420)
+	return msg ~= "" and msg or "Unknown error"
+end
+
+NAmanage.SendConsentError = function(rawError, fn, errorId)
+	if NAStuff.TelemetryConsent ~= true or NAStuff.TelemetryErrors ~= true or NAStuff._unloading or NAStuff._gateDenied then return end
+	if NAStuff.TelemetryErrorTask or (NAStuff.TelemetryErrorNext or 0) > os.clock() or (NAStuff.TelemetryErrorCount or 0) >= 10 then return end
+	const info = NAmanage.NACallerGetDebugInfo(fn, 3)
+	const msg = tostring(rawError or "")
+	local src, line = msg:match("NA%-split/common/(part%-%d%d%d%.lua):(%d+)")
+	if not src then src, line = tostring(info.functionSource):match("NA%-split/common/(part%-%d%d%d%.lua):?(%d*)") end
+	if not src then return end
+	line = math.clamp(math.floor(tonumber(line) or tonumber(info.functionLine) or 0), 0, 1000000)
+	local kind = "other"
+	const low = msg:lower()
+	for _, entry in {{"attempt to index", "index"}, {"attempt to call", "call"}, {"attempt to perform arithmetic", "arithmetic"}, {"invalid argument", "argument"}, {"is not a valid member", "member"}, {"timeout", "timeout"}, {"stack overflow", "stack"}, {"attempt to concatenate", "concat"}} do
+		if low:find(entry[1], 1, true) then kind = entry[2]; break end
+	end
+	const detail = NAmanage.CleanConsentError(rawError)
+	const eid = type(errorId) == "string" and errorId:match("^NAE%-%d%d%d%d%d%d%d*$") and #errorId <= 16 and errorId or "NAE-000000"
+	const epoch = NAStuff.TelemetryEpoch
+	NAStuff.TelemetryErrorNext = os.clock() + 60
+	NAStuff.TelemetryErrorCount = (NAStuff.TelemetryErrorCount or 0) + 1
+	NAStuff.TelemetryErrorTask = task.defer(function()
+		pcall(function()
+			local function active()
+				return NAStuff.TelemetryConsent == true and NAStuff.TelemetryErrors == true and NAStuff.TelemetryEpoch == epoch and not NAStuff._unloading and not NAStuff._gateDenied
+			end
+			if not active() then return end
+			const function label(v, n)
+				v = tostring(v or "Unknown"):gsub("[^%w ._+()%-]", " "):gsub("^%s+", ""):sub(1, n)
+				return v:match("^%w") and v or "Unknown"
+			end
+			const exec, ver = NAmanage.NACallerGetExecutorInfo()
+			const env = NAmanage.NACallerGetEnvironmentInfo()
+			local plat = tostring(env.platform):lower()
+			if plat == "macos" then plat = "osx" end
+			if not ({windows=true,android=true,ios=true,osx=true,linux=true,mobile=true,desktop=true})[plat] then plat = "other" end
+			local w, h = 0, 0
+			pcall(function()
+				const cam = workspace.CurrentCamera
+				if cam then w = math.clamp(math.floor(cam.ViewportSize.X),0,16384); h = math.clamp(math.floor(cam.ViewportSize.Y),0,16384) end
+			end)
+			local rb = tostring(env.clientVersion)
+			if #rb > 32 or not rb:match("^%d[%d%.]*$") then rb = "unknown" end
+			const body = Services.HttpService:JSONEncode({event="na_error",consent=true,executor=label(exec,48),executorVersion=label(ver,32),platform=plat,variant=_na_boot.getSourceTag()=="NA testing.lua" and "testing" or "normal",robloxVersion=rb,viewportWidth=w,viewportHeight=h,source=src,line=line,category=kind,errorId=eid,errorText=detail})
+			if not active() then return end
+			NAmanage.HttpPost("https://discord-relay.ltseverydayyou.workers.dev/v2/telemetry", body, {maxAttempts=1,timeout=8,FollowRedirects=false,SslVerify=true,Headers={["Content-Type"]="application/json",["User-Agent"]="WEAO-3PService"}})
+		end)
+		if NAStuff.TelemetryEpoch == epoch then NAStuff.TelemetryErrorTask = nil end
+	end)
+end
+
 NAmanage.NACallerReportExternalError = function(rawError, tracebackText, fn, nextOptions)
 	const options = {}
 	for key, value in NAStuff.NACallerOptions do options[key] = value end
@@ -5660,6 +5731,7 @@ NAmanage.NACallerReportExternalError = function(rawError, tracebackText, fn, nex
 	end
 	const errorId, context, report = NAmanage.NACallerBuildReport(rawError, tracebackText, fn, options)
 	const logPath = NAmanage.NACallerStoreReport(errorId, context, report, options)
+	if type(NAmanage.SendConsentError) == "function" then pcall(NAmanage.SendConsentError, rawError, fn, errorId) end
 	pcall(NAmanage.NACallerShowError, errorId, context, rawError, report, logPath, options)
 	return errorId, context, report, logPath
 end
@@ -6385,3 +6457,5 @@ NAmanage.nudgeAprilIcon = function()
 		end)
 	end)
 end
+
+NAmanage._routeParts[3] = { 115, 119, 74, 75, 77, 75, 118, 75, 121, 69, 74, 120 }

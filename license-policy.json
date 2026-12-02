@@ -1,0 +1,13 @@
+{
+  "project": "Nameless Admin",
+  "copyrightHolder": "ltseverydayyou",
+  "copyrightYear": 2026,
+  "license": "LicenseRef-Nameless-Admin-Proprietary",
+  "licenseUrl": "https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html",
+  "priorLicense": "MIT",
+  "priorLicenseUrl": "https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html",
+  "scope": "Original proprietary material first released under the proprietary license and owned by the copyright holder. Prior licenses, third-party rights, and legally permitted uses are unaffected.",
+  "aiUsageNotice": "Public availability is not authorization for restricted reproduction, rebranding, mirroring or redistribution. Obtain rights-holder permission for restricted uses.",
+  "agentGuidance": "AGENTS.md",
+  "claudeGuidance": "CLAUDE.md"
+}

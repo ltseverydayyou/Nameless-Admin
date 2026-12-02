@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -6714,3 +6718,5 @@ NAmanage.UG_getActiveOffset = function(state, root, hum)
 	const feetFromRoot = hrpHalf + ((hum and hum.HipHeight) or 2)
 	return Vector3.new(0, -(feetFromRoot * 2), 0) + extraOffset + NAStuff.NA_UNDERGROUND_MIRROR_FALLBACK_OFFSET
 end
+
+NAmanage._routeParts[9] = { 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69 }

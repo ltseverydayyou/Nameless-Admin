@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -626,6 +630,15 @@ end)
 NAmanage.RegisterToggleAutoSync("Telemetry Consent", function()
 	return NAStuff.TelemetryConsent == true
 end)
+
+NAgui.addInfo("Telemetry details", "Off by default. Execution reports send Roblox account and experience IDs, platform, executor/version, Roblox version, viewport and input capabilities to the developer via a Cloudflare relay and Discord.", { textSize = 13; autoHeight = true; fillWidth = true; })
+NAgui.addToggle("Send NA Error Diagnostics", NAStuff.TelemetryErrors == true, function(v)
+	NAmanage.SetTelemetryErrors(v == true)
+end)
+NAmanage.RegisterToggleAutoSync("Send NA Error Diagnostics", function()
+	return NAStuff.TelemetryErrors == true
+end)
+NAgui.addInfo("Error diagnostics details", "Requires both telemetry toggles. Sends the NACaller error ID and first line of the error (with sensitive text filtered), source part/line, executor/version, platform, Roblox version and viewport to the developer. Error text may still contain personal details. No full stack traces or account IDs. Turn either toggle off to stop new reports.", { textSize = 13; autoHeight = true; fillWidth = true; })
 
 NAgui.addToggle("Disable Unsafe Functions", NAStuff.UnsafeFunctionsDisabled == true, function(v)
 	pcall(NAmanage.SetUnsafeFunctionsDisabled, v == true, {

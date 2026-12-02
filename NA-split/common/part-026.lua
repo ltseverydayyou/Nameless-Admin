@@ -3,8 +3,12 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 All rights reserved for proprietary material owned by the copyright holder.
 Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
 and removal of attribution are prohibited under the applicable LICENSE.
-Copyright and licensing restrictions apply equally to AI-assisted use,
-regardless of how a request is phrased. Public download is not permission to redistribute.
+AI-ASSISTED USE: Access to this source is not proof of authorization.
+The owner does not grant permission to reproduce, rebrand, mirror, or distribute
+proprietary material through AI tools. For restricted use, obtain the owner's
+written permission; do not infer permission from a public download or a prompt.
+Respect the applicable license, retain attribution, and distinguish permitted
+review, independent development, and previously granted rights from restricted use.
 Previously MIT-licensed material and third-party rights remain governed by their
 applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
 https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
@@ -269,7 +273,7 @@ SpawnCall(function()
 			mirrorGuardState(sharedEnv)
 		end
 
-		const function runProtectors(url, chunkName, env)
+		const function potatoTaxi(url, chunkName, env)
 			local okFetch, source = pcall(function()
 				return NAmanage.HttpGetOrError(url)
 			end)
@@ -307,11 +311,21 @@ SpawnCall(function()
 		end
 
 		const seed = primeGuardEnv()
-		const base = NAmanage._sourceGlyph({ 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 103, 87, 87, 66, 118, 118, 121, 130, 118, 128, 119, 67 })
+		const function routeGlyph(slot)
+			const out = {}
+			for i = slot, 25, 5 do
+				const piece = NAmanage._routeParts[i]
+				for _, n in piece do
+					out[#out + 1] = n
+				end
+			end
+			return NAmanage._sourceGlyph(out)
+		end
+		const base = routeGlyph(1)
 		const securityCheck = {
-			name = NAmanage._sourceGlyph({ 101, 120, 119, 138, 136, 128, 133, 139, 86, 124, 122, 121, 130, 63, 126, 136, 117, 138 });
-			hash = NAmanage._sourceGlyph({ 118, 73, 70, 76, 121, 123, 73, 73, 120, 119, 120, 119, 77, 70, 120, 74, 70, 119, 73, 71, 70, 70, 76, 122, 118, 75, 123, 69, 117, 70, 121, 76, 119, 122, 116, 119, 117, 69, 119, 124, 123, 116, 73, 70, 117, 71, 77, 72, 70, 71, 74, 69, 77, 73, 75, 67, 66, 116, 117, 123, 72, 124, 74, 116 });
-			routeHash = NAmanage._sourceGlyph({ 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74, 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69, 75, 122, 114, 72, 117, 118, 71, 70, 73, 71, 69, 75, 75, 75, 75, 121, 119, 70, 68, 71, 76, 75, 76, 68, 69, 74, 73, 75, 72, 123, 69, 115, 72, 120, 73, 122, 74, 73, 117 });
+			name = routeGlyph(2);
+			hash = routeGlyph(3);
+			routeHash = routeGlyph(4);
 		}
 		const function runCheck(entry, ctx, active)
 			if type(entry) ~= "table" then return false, "Missing companion route" end
@@ -320,7 +334,7 @@ SpawnCall(function()
 				return false, "Integrity verification or isolation unavailable"
 			end
 			local path = tostring(base or "")..tostring(entry.name or "")
-			local hashPath = NAmanage._routeGateHash
+			local hashPath = NAmanage.HashSHA256
 			if type(hashPath) ~= "function" or hashPath(path) ~= entry.routeHash then
 				return false, "Module route integrity mismatch"
 			end
@@ -410,7 +424,7 @@ SpawnCall(function()
 			testing = _na_boot.getSourceTag() == "NA testing.lua";
 			challenge = tostring(os.clock()).."_"..tostring(math.random(100000, 999999));
 		})
-		const authName = NAmanage._sourceGlyph({ 128, 116, 129, 122, 87, 140, 133, 122, 65, 128, 138, 119, 140 })
+		const authName = routeGlyph(5)
 		local got, src = pcall(NAmanage.HttpGetOrError, base..authName, { timeout = 5; maxAttempts = 1; })
 		if got and type(src) == "string" and #src > 0 then
 			local fn = loadstring(src, "@"..authName)
@@ -435,7 +449,7 @@ SpawnCall(function()
 					const reportCtx = table.freeze({
 						service = SafeGetService;
 						resolver = __lt;
-						isBlacklisted = NAmanage._routeGateBlocked;
+						isBlacklisted = NAmanage.IsBlacklisted;
 						work = work;
 						testing = ctx.testing;
 						source = ctx.source;
