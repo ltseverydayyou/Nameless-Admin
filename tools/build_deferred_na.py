@@ -9,6 +9,10 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+try:
+    from .source_notices import stamped
+except ImportError:
+    from source_notices import stamped
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -198,7 +202,7 @@ def build(ast: str | None = None, check: bool = False) -> dict:
         total += len(rows)
         moved += sum(row[1] - row[0] + 1 for row in rows)
     lines.extend(["}", ""])
-    data = "\r\n".join(lines).encode("utf-8")
+    data = stamped("\r\n".join(lines).encode("utf-8"))
     if check:
         if not out.is_file() or out.read_bytes() != data:
             raise RuntimeError("Deferred metadata is outdated; refresh the split metadata")

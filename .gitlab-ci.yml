@@ -21,6 +21,7 @@ extract-commands:
       when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE =~ /^(push|web|api|schedule)$/'
   script:
+    - python tools/source_notices.py --check
     - python extract_commands.py --source NA-split/common --output commands.json
     - python tools/build_public_pages.py --repo . --rev "$CI_COMMIT_SHA" --out . --metadata-only
     - |

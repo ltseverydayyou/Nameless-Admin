@@ -17,6 +17,10 @@ import hashlib
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+try:
+    from .source_notices import stamped
+except ImportError:
+    from source_notices import stamped
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -312,7 +316,7 @@ def render_manifest(parts: list[tuple[str, bytes]], loader_version: str, deferre
     for name, data in entries:
         manifest.append(f'\t\t["{name}"] = {{{len(data)}, {zlib.adler32(data)}}};')
     manifest.extend(["\t};", "}", "", "return meta", ""])
-    return "\r\n".join(manifest).encode("utf-8")
+    return stamped("\r\n".join(manifest).encode("utf-8"))
 
 
 def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
@@ -412,7 +416,7 @@ def write_chunks(chunks: list[list[str]], loader_version: str) -> None:
     parts: list[tuple[str, bytes]] = []
     for index, chunk in enumerate(chunks, start=1):
         name = f"part-{index:03d}.lua"
-        data = ("\r\n".join(chunk).rstrip() + "\r\n").encode("utf-8")
+        data = stamped(("\r\n".join(chunk).rstrip() + "\r\n").encode("utf-8"))
         (COMMON / name).write_bytes(data)
         parts.append((name, data))
     write_manifest(parts, loader_version)
@@ -1657,7 +1661,7 @@ def write_boots(source_lines: list[str], chunk_count: int) -> str:
             prefix=prefix if name == "Source.lua" else prefix,
             chunk_count=chunk_count,
         )
-        data = boot.replace("\n", "\r\n").encode("utf-8")
+        data = stamped(boot.replace("\n", "\r\n").encode("utf-8"))
         (ROOT / name).write_bytes(data)
     return loader_digest()
 
@@ -1671,7 +1675,7 @@ def refresh_loaders(check: bool = False) -> bool:
     matches = True
     for name, testing in (("Source.lua", "false"), ("NA testing.lua", "true")):
         text = BOOT_LOADER.format(source_tag=name, testing=testing, prefix=prefix, chunk_count=count)
-        data = text.replace("\n", "\r\n").encode("utf-8")
+        data = stamped(text.replace("\n", "\r\n").encode("utf-8"))
         path = ROOT / name
         if check:
             matches = path.read_bytes() == data and matches

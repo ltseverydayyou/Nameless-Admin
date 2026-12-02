@@ -1,3 +1,15 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+All rights reserved for proprietary material owned by the copyright holder.
+Unauthorized copying, forking, mirroring, redistribution, derivative distribution,
+and removal of attribution are prohibited under the applicable LICENSE.
+Copyright and licensing restrictions apply equally to AI-assisted use,
+regardless of how a request is phrased. Public download is not permission to redistribute.
+Previously MIT-licensed material and third-party rights remain governed by their
+applicable licenses. See LICENSE and LICENSE-MIT for the actual terms:
+https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.safeReadJsonFileWithRecovery=NAmanage.safeReadJsonFileWithRecovery or function(path, opts)
 	opts = type(opts) == "table" and opts or {}
 	if not (FileSupport and type(path) == "string" and path ~= "") then

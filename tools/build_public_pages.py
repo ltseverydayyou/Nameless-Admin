@@ -31,6 +31,8 @@ def write_history(repo, rev, out):
         write_json(out / name, history(repo, rev, path))
 
 def build(repo, rev, tree, out):
+    from source_notices import check_notices
+    check_notices(tree, check=True)
     out.mkdir(parents=True, exist_ok=True)
     for path in tree.iterdir():
         if path.is_file() and not path.name.startswith(".") and path.name != "extract_commands.py":
