@@ -2968,12 +2968,17 @@ NAgui.makeMenuBubble = function(frame, label, icon, fallback, restore)
 	end)
 	const destroyed = frame.Destroying:Connect(function() bubble:Destroy() end)
 	bubble.Destroying:Connect(function()
-		destroyed:Disconnect()
+		if group.items[bubble] ~= rec then return end
 		group.items[bubble] = nil
+		if destroyed then pcall(function() destroyed:Disconnect() end) end
 		if next(group.items) == nil then
-			group.resize:Disconnect()
-			if group.scale then group.scale:Disconnect() end
-			NAgui._menuBubbleGroups[parent] = nil
+			if NAgui._menuBubbleGroups[parent] == group then
+				NAgui._menuBubbleGroups[parent] = nil
+			end
+			const resize, scale = group.resize, group.scale
+			group.resize, group.scale = nil, nil
+			if resize then pcall(function() resize:Disconnect() end) end
+			if scale then pcall(function() scale:Disconnect() end) end
 		end
 	end)
 	MouseButtonFix(bubble, function(start)
