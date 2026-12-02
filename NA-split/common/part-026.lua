@@ -380,7 +380,32 @@ SpawnCall(function()
 				end
 				const http = ext("http", nil)
 				const syn = ext("syn", nil)
-				const req = ext("request", request)
+				const rawReq = ext("request", request)
+				const function req(opts)
+					if type(opts) == "table" and opts.Url == "https://discord-relay.ltseverydayyou.workers.dev/v2/telemetry" and opts.Method == "POST" then
+						if active and not active() then error("Consent revoked", 0) end
+						const data = {
+							Url = opts.Url; Method = "POST"; Body = opts.Body; Timeout = 8;
+							Headers = { ["Content-Type"] = "application/json"; ["User-Agent"] = "WEAO-3PService"; };
+							FollowRedirects = false; SslVerify = true;
+						}
+						local ok, response, err = NAmanage.HttpRequest(data, { maxAttempts = 1; })
+						if not ok and type(err) == "string" and err:find("cannot defer non-suspended coroutine", 1, true) then
+							if active and not active() then error("Consent revoked", 0) end
+							ok, response, err = NAmanage.HttpRequest(data, { maxAttempts = 1; })
+						end
+						if active and not active() then error("Consent revoked", 0) end
+						const state = type(ctx.work) == "table" and rawget(ctx.work, "__NASecurityWork")
+						if type(state) == "table" then
+							state.httpStatus = NAmanage.HttpResponseStatus(response)
+							state.httpFailure = not ok and (state.httpStatus and "http" or "transport") or nil
+						end
+						if response ~= nil then return response end
+						error("Telemetry transport failed", 0)
+					end
+					if type(rawReq) == "function" then return rawReq(opts) end
+					error("HTTP transport unavailable", 0)
+				end
 				env = {
 					type = type;
 					typeof = typeof;
@@ -484,7 +509,7 @@ SpawnCall(function()
 						NAStuff.TelemetrySent = true
 					else
 						if type(state.cancel) == "function" then pcall(state.cancel) end
-						error("Security module did not confirm delivery")
+						error("Security module did not confirm delivery ("..tostring(state.phase or "unknown")..", HTTP "..tostring(state.httpStatus or "none")..", "..tostring(state.httpFailure or "none")..")")
 					end
 				end)
 				if NAStuff.TelemetryEpoch == epoch then NAStuff.TelemetryPending = false end
