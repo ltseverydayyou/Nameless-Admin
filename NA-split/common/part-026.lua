@@ -338,18 +338,33 @@ SpawnCall(function()
 			if type(hashPath) ~= "function" or hashPath(path) ~= entry.routeHash then
 				return false, "Module route integrity mismatch"
 			end
-			local ok, src = pcall(NAmanage.HttpGetOrError, path, { timeout = 5; maxAttempts = 1; })
-			if not ok or type(src) ~= "string" or src == "" then
-				return false, "Source unavailable"
+			local src, reason
+			for attempt = 1, 3 do
+				if active and not active() then return false, "Consent revoked" end
+				local url = path.."?na_sha="..entry.hash
+				if attempt > 1 then
+					url ..= "&na_retry="..tostring(os.time()).."_"..tostring(attempt)
+				end
+				local ok, body = pcall(NAmanage.HttpGetOrError, url, {
+					timeout = 5; maxAttempts = 1; noCache = true;
+					Headers = { Accept = "*/*"; ["Cache-Control"] = "no-cache"; Pragma = "no-cache"; };
+				})
+				if active and not active() then return false, "Consent revoked" end
+				if ok and type(body) == "string" and body ~= "" then
+					body = body:gsub("\r\n", "\n")
+					local hashOk, hash = pcall(lib.hash, body, "sha256")
+					if not hashOk or type(hash) ~= "string" then return false, "Hash unavailable" end
+					if #hash == 32 then
+						hash = hash:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
+					end
+					if hash:lower() == entry.hash then src = body; break end
+					reason = "Source integrity mismatch"
+				else
+					reason = "Source unavailable"
+				end
+				if attempt < 3 then task.wait(0.5 * attempt) end
 			end
-			if active and not active() then return false, "Consent revoked" end
-			src = src:gsub("\r\n", "\n")
-			local hashOk, hash = pcall(lib.hash, src, "sha256")
-			if not hashOk or type(hash) ~= "string" then return false, "Hash unavailable" end
-			if #hash == 32 then
-				hash = hash:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
-			end
-			if hash:lower() ~= entry.hash then return false, "Source integrity mismatch" end
+			if not src then return false, reason end
 			local fn, err = loadstring(src, "@"..entry.name)
 			if not fn then return false, err end
 			local env = {
