@@ -28,7 +28,7 @@ compile the former 5 MB monolith as one unit.
 The bootstrap checks the remote chunk manifest and refreshes stale local
 chunks automatically when a new version is published. Runtime chunks and the
 loader itself are cached under `NA-split/`, so the last complete copy can run
-when GitHub is unavailable.
+when GitLab Pages is unavailable.
 
 ```lua
 local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
@@ -181,7 +181,7 @@ Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 <tr>
 <td align="center" width="50%">
 <a href="https://gitlab.com/ltseverydayyou">
-<img src="https://avatars.githubusercontent.com/u/117316014?v=4" width="96"><br>
+<img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
 <b>Vyperia</b><br>
 <sub>@ltseverydayyou · active maintainer</sub>
 </a>
