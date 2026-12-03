@@ -50,6 +50,9 @@ def build(repo, rev, tree, out):
         thumbnail = response.parent / "thumbnail.jpg"
         if thumbnail.is_file():
             shutil.copy2(thumbnail, target / "thumbnail.jpg")
+        preview = response.parent / "preview-v2.png"
+        if preview.is_file():
+            shutil.copy2(preview, target / "preview-v2.png")
         references = response.parent / "source.html"
         if references.is_file():
             shutil.copy2(references, target / "source.html")
