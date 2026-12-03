@@ -1,5 +1,15 @@
 [
   {
+    "id": "92229691e4158b27f2b9b555a9d3759d66e3bb67",
+    "short_id": "92229691",
+    "authored_date": "2026-12-03T20:00:13+02:00",
+    "committed_date": "2026-12-03T20:00:13+02:00",
+    "created_at": "2026-12-03T20:00:13+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Preserve historical video reference",
+    "message": "Preserve historical video reference"
+  },
+  {
     "id": "dfa0326bed6814e45635bdd17b03851e8916f939",
     "short_id": "dfa0326b",
     "authored_date": "2026-12-03T18:50:59+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Switch helper script references to renamed GitLab Pages repository",
     "message": "Switch helper script references to renamed GitLab Pages repository"
-  },
-  {
-    "id": "bed571d5d3f7858df984cf5dff7c128b4770e369",
-    "short_id": "bed571d5",
-    "authored_date": "2026-10-15T03:00:52+03:00",
-    "committed_date": "2026-10-15T03:00:52+03:00",
-    "created_at": "2026-10-15T03:00:52+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Avoid unavailable GitLab CI until account verification",
-    "message": "Avoid unavailable GitLab CI until account verification"
   }
 ]
