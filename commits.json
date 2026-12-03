@@ -1,5 +1,15 @@
 [
   {
+    "id": "dfa0326bed6814e45635bdd17b03851e8916f939",
+    "short_id": "dfa0326b",
+    "authored_date": "2026-12-03T18:50:59+02:00",
+    "committed_date": "2026-12-03T18:51:14+02:00",
+    "created_at": "2026-12-03T18:51:14+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Refresh response social preview image",
+    "message": "Refresh response social preview image"
+  },
+  {
     "id": "5ff561e30780810d4409005f2a44c7a71c05c53b",
     "short_id": "5ff561e3",
     "authored_date": "2026-12-03T18:47:36+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Avoid unavailable GitLab CI until account verification",
     "message": "Avoid unavailable GitLab CI until account verification"
-  },
-  {
-    "id": "13f87329324c1bfb841474a8cf17ea35b4c32c00",
-    "short_id": "13f87329",
-    "authored_date": "2026-10-15T02:59:36+03:00",
-    "committed_date": "2026-10-15T02:59:36+03:00",
-    "created_at": "2026-10-15T02:59:36+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Fix split integrity manifest after GitLab URL migration and enforce validation",
-    "message": "Fix split integrity manifest after GitLab URL migration and enforce validation"
   }
 ]
