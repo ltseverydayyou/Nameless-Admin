@@ -3896,11 +3896,10 @@ cmd.register({
 			Wait(0.85)
 			const user = "ltseverydayyou"
 			const repo = "uuuuuuu"
-			const branch = "main"
 			const repoPath = "Hydroxide"
 
 			const function webImport(file)
-				const url = ("https://raw.githubusercontent.com/%s/%s/%s/%s/%s.lua"):format(user, repo, branch, repoPath, file)
+				const url = ("https://%s.gitlab.io/%s/%s/%s.lua"):format(user, repo, repoPath, file)
 				return loadstring(NAmanage.HttpGetOrError(url, { timeout = 10 }), file..".luau")()
 			end
 
