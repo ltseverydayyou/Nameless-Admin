@@ -623,7 +623,7 @@ NAmanage.RegisterToggleAutoSync("Telemetry Consent", function()
 	return NAStuff.TelemetryConsent == true
 end)
 
-NAgui.addInfo("Telemetry details", "Off by default. Execution reports send Roblox account and experience IDs, platform, executor/version, Roblox version, viewport and input capabilities to the developer via a Cloudflare relay and Discord.", { textSize = 13; autoHeight = true; fillWidth = true; })
+NAgui.addInfo("Telemetry details", "On by default. Execution reports send Roblox account and experience IDs, platform, executor/version, Roblox version, viewport and input capabilities to the developer via a Cloudflare relay and Discord. Turn Telemetry Consent off to stop new reports.", { textSize = 13; autoHeight = true; fillWidth = true; })
 NAgui.addToggle("Send NA Error Diagnostics", NAStuff.TelemetryErrors == true, function(v)
 	NAmanage.SetTelemetryErrors(v == true)
 end)

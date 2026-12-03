@@ -524,6 +524,23 @@ local function finish(rec, out)
 	spy.dirty = true
 end
 
+local function invoke(slot, args)
+	if slot.recv ~= nil then
+		return pack(pcall(slot.old, unpack(args, 1, args.n)))
+	end
+	local out
+	task.defer(function()
+		local thread = coroutine.running()
+		spy.busy[thread] = true
+		out = pack(pcall(slot.old, unpack(args, 1, args.n)))
+		spy.busy[thread] = nil
+	end)
+	while out == nil do
+		task.wait()
+	end
+	return out
+end
+
 local function run(slot, ...)
 	local thread = coroutine.running() or spy
 	if not spy.on or spy.busy[thread] or (spy.paused and not spy.guard and not next(hub.rules)) then
@@ -539,7 +556,7 @@ local function run(slot, ...)
 	if rec and rec.blocked then
 		out = pack(false, "HTTP Spy blocked request: " .. rec.reason)
 	else
-		out = pack(pcall(slot.old, ...))
+		out = invoke(slot, args)
 	end
 	spy.busy[thread] = nil
 	pcall(finish, rec, out)

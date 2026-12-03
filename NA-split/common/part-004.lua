@@ -5706,6 +5706,10 @@ NAmanage.NASettingsEnsure=function()
 		NAStuff.NASettingsData = {}
 	end
 
+	if NAStuff.NASettingsData.telemetryConsentV2 == nil and type(NAStuff.NASettingsData.telemetryConsentV1) == "boolean" then
+		NAStuff.NASettingsData.telemetryConsentV2 = NAStuff.NASettingsData.telemetryConsentV1
+	end
+
 	if NAStuff.NASettingsData.offVisOn == nil and NAStuff.NASettingsData.offsetVisualizerEnabled ~= nil then
 		NAStuff.NASettingsData.offVisOn = NAStuff.NASettingsData.offsetVisualizerEnabled
 	end

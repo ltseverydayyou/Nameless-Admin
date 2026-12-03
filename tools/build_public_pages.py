@@ -42,6 +42,24 @@ def build(repo, rev, tree, out):
         if not src.is_dir():
             raise FileNotFoundError(src)
         shutil.copytree(src, out / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md", "CleanLegacyCache.luau") if name == "NA-split" else None)
+    response = tree / "response" / "index.html"
+    if response.is_file():
+        target = out / "response"
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(response, target / "index.html")
+        thumbnail = response.parent / "thumbnail.jpg"
+        if thumbnail.is_file():
+            shutil.copy2(thumbnail, target / "thumbnail.jpg")
+        references = response.parent / "source.html"
+        if references.is_file():
+            shutil.copy2(references, target / "source.html")
+        assets = response.parent / "evidence"
+        if assets.is_dir():
+            (target / "evidence").mkdir(exist_ok=True)
+            for name in ("01-scrolling-report.webp", "02-viewport-response.webp", "03-account-followup.webp", "04-execution-report.webp", "05-privacy-settings.webp", "06-test-error-report.webp", "07-fork-post-status.webp", "08-fork-post-body.webp", "09-fork-post-headers.webp", "10-old-execution-report.webp"):
+                image = assets / name
+                if image.is_file():
+                    shutil.copy2(image, target / "evidence" / name)
     write_history(repo, rev, out)
     from render_pages_docs import render_docs
     render_docs(tree, out)
