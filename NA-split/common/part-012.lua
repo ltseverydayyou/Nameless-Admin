@@ -6737,11 +6737,11 @@ cmd.register({
 NAmanage.getRaknet = function()
 	local rk
 	if type(_na_boot) == "table" and type(_na_boot.hostEnv) == "table" then
-		rk = rawget(_na_boot.hostEnv, "raknet")
+		rk = rawget(_na_boot.hostEnv, "raknet") or rawget(_na_boot.hostEnv, "RakNet")
 	end
 	if rk == nil then
 		pcall(function()
-			rk = raknet
+			rk = raknet or RakNet
 		end)
 	end
 	return rk

@@ -3640,7 +3640,7 @@
       ],
       "usage": "raknetdesync (rkdesync,rkds,rkd)",
       "args": "",
-      "desc": "Enables RakNet desync using raknet.desync(true)"
+      "desc": "Enables RakNet desync (requires supported executor and enabled RakNet setting)"
     },
     {
       "name": "unraknetdesync",
@@ -3652,7 +3652,7 @@
       ],
       "usage": "unraknetdesync (unrkdesync,unrkds,unrkd)",
       "args": "",
-      "desc": "Disables RakNet desync using raknet.desync(false)"
+      "desc": "Disables RakNet desync and removes NA's send hook"
     },
     {
       "name": "runanim",

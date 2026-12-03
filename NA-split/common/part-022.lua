@@ -6071,7 +6071,10 @@ NAmanage.computeScore=function(entry,term,len,aliasExact,savedExact,aliasPrefix,
 end
 
 NAmanage.performSearch = function(term, ctx)
+	const searchGen = gen
+	const results = {}
 	ctx = ctx or NAmanage.getCmdAutofillContext((NAUIMANAGER and NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.Text) or term or "")
+	if searchGen ~= gen then return end
 	if not NAmanage.isCmdBarActive() then
 		if predictionInput then
 			predictionInput.Text = ""
@@ -6088,9 +6091,9 @@ NAmanage.performSearch = function(term, ctx)
 	if listHidden then
 		NAgui.hideFill()
 	end
+	if searchGen ~= gen then return end
 	for _, f in prevVisible do f.Visible = false end
 	table.clear(prevVisible)
-	table.clear(results)
 	if #searchIndex <= 0 and type(NAmanage.queueCommandDataBuild) == "function" then
 		pcall(NAmanage.queueCommandDataBuild, { force = true })
 	end
@@ -6098,8 +6101,10 @@ NAmanage.performSearch = function(term, ctx)
 	const suggestionLimit = legacy and 5 or math.clamp(tonumber(NAStuff.cmdAutofillLimit) or 5, 1, 5)
 	const suggestionRowHeight = legacy and 28 or math.max(32, tonumber(NAStuff.cmdAutofillRowHeight) or 32)
 	const suggestionPool = NAmanage.ensureCmdAutofillSuggestionPool and NAmanage.ensureCmdAutofillSuggestionPool(5) or {}
+	if searchGen ~= gen then return end
 	local visibleSuggestionCount = 0
 	const function finishSuggestionLayout()
+		if searchGen ~= gen then return end
 		NAStuff.cmdAutofillVisibleCount = visibleSuggestionCount
 		if not (autofillHost and autofillHost:IsA("GuiObject")) then
 			return
@@ -6137,16 +6142,18 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	const function revealEntry(entry, index)
-		if listHidden then
+		if listHidden or searchGen ~= gen or not entry then
 			return
 		end
 		const frame = suggestionPool[index]
 		if not frame then return end
 		NAmanage.applyCmdAutofillEntryToFrame(frame, entry)
+		if searchGen ~= gen then return end
 		Insert(prevVisible, frame)
 		frame.Visible = true
 		visibleSuggestionCount = math.max(visibleSuggestionCount, index)
 		NAmanage.setCmdAutofillItemInteractivity(frame, NAStuff.cmdAutofillClickable == true and NAStuff.cmdBarSelected == true)
+		if searchGen ~= gen then return end
 		if legacy then
 			NAmanage.ApplyCmdAutofillFrameMode(frame, true)
 			const w = math.sqrt(index) * 125
@@ -6186,6 +6193,7 @@ NAmanage.performSearch = function(term, ctx)
 		shouldShowDefaultAutofill = false
 		local displayed = 0
 		for _, cmdName in defaultBarCommands do
+			if searchGen ~= gen then return end
 			if displayed >= suggestionLimit then
 				break
 			end
@@ -6221,10 +6229,8 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	const len = #term
-	table.clear(aliasExactCache)
-	table.clear(savedExactCache)
-	table.clear(aliasPrefixCache)
-	table.clear(savedPrefixCache)
+	const aliasExactCache, savedExactCache = {}, {}
+	const aliasPrefixCache, savedPrefixCache = {}, {}
 	if next(aliasOwnerByAlias) == nil and next(cmds.Aliases or {}) ~= nil then
 		NAmanage.rebuildSearchAliasCache()
 	end
@@ -6283,6 +6289,7 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	for _, entry in searchIndex do
+		if searchGen ~= gen then return end
 		if not lockedTerm or not lockedHasMatch or matchesLockedEntry(entry) then
 			local sc, txt = NAmanage.computeScore(entry, term, len, aliasExactCache, savedExactCache, aliasPrefixCache, savedPrefixCache)
 			if sc then
@@ -6293,14 +6300,18 @@ NAmanage.performSearch = function(term, ctx)
 
 	const topText = (results[1] and results[1].text) or ""
 	const fullText = NAmanage.composeCmdAutofillText(ctx, topText)
+	if searchGen ~= gen then return end
 	NAStuff.lastCmdAutofillCompletion = fullText
 	NAStuff.lastCmdAutofillQuery = term or ""
 	NAStuff.lastCmdAutofillPendingQuery = nil
 	predictionInput.Text = NAmanage.stripChar(fullText)
 
 	for i = 1, #results do
+		if searchGen ~= gen then return end
 		const r = results[i]
-		revealEntry(r.entry, i)
+		if r and r.entry then
+			revealEntry(r.entry, i)
+		end
 	end
 	finishSuggestionLayout()
 end

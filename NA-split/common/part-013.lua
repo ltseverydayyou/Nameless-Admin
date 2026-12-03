@@ -8,7 +8,7 @@ Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
 ]]
 NAmanage.callRaknetDesync = function(rk, enabled)
 	if type(rk) ~= "table" and type(rk) ~= "userdata" then
-		return false, "raknet unavailable"
+		return false, "RakNet library unavailable"
 	end
 
 	local helper
@@ -27,56 +27,147 @@ NAmanage.callRaknetDesync = function(rk, enabled)
 	return false, ret or "raknet.desync failed"
 end
 
-NAmanage.setRaknetDesync = function(enabled)
-	local ok, msg = NAmanage.callRaknetDesync(NAmanage.getRaknet(), enabled == true)
-	if not ok then
-		return false, msg
+do
+	const settingHint = "Enable RakNet in your executor settings first"
+	local active
+	local busy = false
+
+	const function getExec()
+		const identify = identifyexecutor or getexecutorname
+		if type(identify) == "function" then
+			const ok, name = pcall(identify)
+			if ok and type(name) == "string" then
+				return name:lower():match("^%s*(%S+)") or ""
+			end
+		end
+		return ""
 	end
 
-	NAStuff.raknetDesyncOn = enabled == true
-	if enabled then
-		return true, "RakNet desync enabled [raknet.desync(true)]"
+	const function getFn(rk, name, alias)
+		local fn
+		pcall(function()
+			fn = rk[name] or (alias and rk[alias])
+		end)
+		return type(fn) == "function" and fn or nil
 	end
-	return true, "RakNet desync disabled [raknet.desync(false)]"
+
+	const function checkEnabled(rk)
+		const fn = getFn(rk, "enabled")
+		if not fn then return nil end
+		const ok, val = pcall(fn)
+		if ok and type(val) == "boolean" then return val end
+		return nil
+	end
+
+	const function setDesync(enabled)
+		if enabled and active then
+			return true, "RakNet desync is already enabled or pending"
+		end
+		if not enabled and not active then
+			return true, "RakNet desync is already disabled"
+		end
+
+		const rk = active and active.rk or NAmanage.getRaknet()
+		if type(rk) ~= "table" and type(rk) ~= "userdata" then
+			return false, "Your executor does not expose the RakNet library"
+		end
+
+		const state = checkEnabled(rk)
+		if state == false then
+			return false, "RakNet is disabled. "..settingHint..(enabled and "." or ", then retry unraknetdesync.")
+		end
+
+		const exec = getExec()
+		const delta = active and active.delta or (not active and exec == "delta")
+		if delta then
+			const ok, msg = NAmanage.callRaknetDesync(rk, enabled)
+			if not ok then
+				return false, tostring(msg)..". "..settingHint
+			end
+			active = enabled and {rk = rk, delta = true} or nil
+			NAStuff.raknetDesyncOn = enabled
+			return true, enabled and "RakNet desync enabled [Delta]" or "RakNet desync disabled [Delta]"
+		end
+
+		if enabled then
+			const add = getFn(rk, "add_send_hook", "addsendhook")
+			const remove = getFn(rk, "remove_send_hook", "removesendhook")
+			if not add or not remove then
+				return false, "Your executor does not support RakNet send hooks"
+			end
+
+			const rec = {rk = rk, remove = remove, delta = false, observed = false}
+			rec.hook = function(packet)
+				rec.observed = true
+				if packet.PacketId ~= 0xA1 then return end
+				const buf = packet.AsBuffer
+				if typeof(buf) ~= "buffer" or buffer.len(buf) < 5 then return end
+				buffer.writeu32(buf, 1, 0xFFFFFFFF)
+				packet:SetData(buf)
+			end
+
+			const ok, ret = pcall(add, rec.hook)
+			if not ok or ret == false or checkEnabled(rk) == false then
+				pcall(remove, rec.hook)
+				return false, "RakNet hook registration failed. "..settingHint..(not ok and (": "..tostring(ret)) or ".")
+			end
+
+			active = rec
+			NAStuff.raknetDesyncOn = true
+			if ret == nil and not rec.observed then
+				return true, "RakNet desync requested; hook registration is not confirmed."
+			end
+			return true, "RakNet desync enabled [send hook]"
+		end
+
+		const ok, ret = pcall(active.remove, active.hook)
+		if not ok or ret == false or checkEnabled(rk) == false then
+			return false, "Could not remove the RakNet hook. "..settingHint..", then retry."
+		end
+		active = nil
+		NAStuff.raknetDesyncOn = false
+		return true, "RakNet desync disabled [send hook]"
+	end
+
+	NAmanage.setRaknetDesync = function(enabled)
+		if busy then return false, "RakNet operation already in progress" end
+		busy = true
+		const ok, result, msg = pcall(setDesync, enabled == true)
+		busy = false
+		if not ok then return false, tostring(result) end
+		return result, msg
+	end
+
+	NAmanage.RegisterUnloadCleanup("raknet_desync", function()
+		if active then
+			const ok, msg = NAmanage.setRaknetDesync(false)
+			if not ok then error(msg, 0) end
+		end
+	end)
 end
 
 cmd.register({
 	name = "raknetdesync",
 	aliases = { "rkdesync", "rkds", "rkd" },
-	description = "Enables RakNet desync using raknet.desync(true)",
+	description = "Enables RakNet desync (requires supported executor and enabled RakNet setting)",
 	usage = "raknetdesync (rkdesync,rkds,rkd)",
 	callback = function()
-		if NAStuff.raknetDesyncOn then
-			DoNotif("RakNet desync is already enabled", 3)
-			return
+		if not NAStuff.raknetDesyncOn then
+			DoNotif("RakNet must be supported and enabled in your executor settings. The command may not work even if the library is exposed.", 6)
 		end
-
 		local ok, msg = NAmanage.setRaknetDesync(true)
-		if ok then
-			DoNotif(msg, 4)
-		else
-			DoNotif("Failed to enable RakNet desync: "..tostring(msg), 4)
-		end
+		DoNotif(ok and msg or ("Failed to enable RakNet desync: "..tostring(msg)), 4)
 	end,
 })
 
 cmd.register({
 	name = "unraknetdesync",
 	aliases = { "unrkdesync", "unrkds", "unrkd" },
-	description = "Disables RakNet desync using raknet.desync(false)",
+	description = "Disables RakNet desync and removes NA's send hook",
 	usage = "unraknetdesync (unrkdesync,unrkds,unrkd)",
 	callback = function()
-		if not NAStuff.raknetDesyncOn then
-			DoNotif("RakNet desync is already disabled", 3)
-			return
-		end
-
 		local ok, msg = NAmanage.setRaknetDesync(false)
-		if ok then
-			DoNotif(msg, 3)
-		else
-			DoNotif("Failed to disable RakNet desync: "..tostring(msg), 4)
-		end
+		DoNotif(ok and msg or ("Failed to disable RakNet desync: "..tostring(msg)), 4)
 	end,
 })
 
