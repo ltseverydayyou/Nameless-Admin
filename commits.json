@@ -1,5 +1,15 @@
 [
   {
+    "id": "546348c9d69448a07a10ee03ffe63f5927f93d15",
+    "short_id": "546348c9",
+    "authored_date": "2026-12-03T22:27:44+02:00",
+    "committed_date": "2026-12-03T22:27:44+02:00",
+    "created_at": "2026-12-03T22:27:44+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "fix: load Hydroxide from GitLab Pages",
+    "message": "fix: load Hydroxide from GitLab Pages"
+  },
+  {
     "id": "a907a5a11599e466e06e34fb63fb35216815fd04",
     "short_id": "a907a5a1",
     "authored_date": "2026-12-03T21:31:57+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Fix GitLab contributor credits and commit display",
     "message": "Fix GitLab contributor credits and commit display"
-  },
-  {
-    "id": "99fa26ed74ebd8b75615e07dc0a7f0032303bc1c",
-    "short_id": "99fa26ed",
-    "authored_date": "2026-10-15T03:19:48+03:00",
-    "committed_date": "2026-10-15T03:19:48+03:00",
-    "created_at": "2026-10-15T03:19:48+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Migrate encoded Nameless Admin links to GitLab",
-    "message": "Migrate encoded Nameless Admin links to GitLab"
   }
 ]
