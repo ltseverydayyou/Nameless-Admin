@@ -59,7 +59,7 @@ def build(repo, rev, tree, out):
         assets = response.parent / "evidence"
         if assets.is_dir():
             (target / "evidence").mkdir(exist_ok=True)
-            for name in ("01-scrolling-report.webp", "02-viewport-response.webp", "03-account-followup.webp", "04-execution-report.webp", "05-privacy-settings.webp", "06-test-error-report.webp", "07-fork-post-status.webp", "08-fork-post-body.webp", "09-fork-post-headers.webp", "10-old-execution-report.webp"):
+            for name in ("01-scrolling-report.webp", "02-viewport-response.webp", "03-account-followup.webp", "04-execution-report.webp", "05-privacy-settings.webp", "06-test-error-report.webp", "07-fork-post-status.webp", "08-fork-post-body.webp", "09-fork-post-headers.webp", "10-old-execution-report.webp", "sw28.mp4"):
                 image = assets / name
                 if image.is_file():
                     shutil.copy2(image, target / "evidence" / name)
