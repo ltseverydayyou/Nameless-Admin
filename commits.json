@@ -1,5 +1,15 @@
 [
   {
+    "id": "b54605c69adf76c477594ee70012b0c3d28ed2d5",
+    "short_id": "b54605c6",
+    "authored_date": "2026-12-03T23:11:58+02:00",
+    "committed_date": "2026-12-03T23:11:58+02:00",
+    "created_at": "2026-12-03T23:11:58+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Clarify KAT and video attribution",
+    "message": "Clarify KAT and video attribution"
+  },
+  {
     "id": "546348c9d69448a07a10ee03ffe63f5927f93d15",
     "short_id": "546348c9",
     "authored_date": "2026-12-03T22:27:44+02:00",
@@ -988,15 +998,5 @@
     "author_name": "Vyperia",
     "title": "Migrate split executor cache to NA-split-gitlab with legacy cleanup",
     "message": "Migrate split executor cache to NA-split-gitlab with legacy cleanup"
-  },
-  {
-    "id": "549fec1ac35062d81dffcf5a31805ba957f40ba6",
-    "short_id": "549fec1a",
-    "authored_date": "2026-10-15T03:29:41+03:00",
-    "committed_date": "2026-10-15T03:29:41+03:00",
-    "created_at": "2026-10-15T03:29:41+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Fix GitLab contributor credits and commit display",
-    "message": "Fix GitLab contributor credits and commit display"
   }
 ]
