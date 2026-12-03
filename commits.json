@@ -1,5 +1,15 @@
 [
   {
+    "id": "5ff561e30780810d4409005f2a44c7a71c05c53b",
+    "short_id": "5ff561e3",
+    "authored_date": "2026-12-03T18:47:36+02:00",
+    "committed_date": "2026-12-03T18:47:36+02:00",
+    "created_at": "2026-12-03T18:47:36+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Publish maintainer statement and preserve telemetry preferences",
+    "message": "Publish maintainer statement and preserve telemetry preferences"
+  },
+  {
     "id": "983a70e1d1b2f0a98e51bb79e8651de1e2886bef",
     "short_id": "983a70e1",
     "authored_date": "2026-12-03T01:45:55+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Fix split integrity manifest after GitLab URL migration and enforce validation",
     "message": "Fix split integrity manifest after GitLab URL migration and enforce validation"
-  },
-  {
-    "id": "bf9a61a39f09ffbe5e0f04695fa48c7033e6827f",
-    "short_id": "bf9a61a3",
-    "authored_date": "2026-10-15T02:53:41+03:00",
-    "committed_date": "2026-10-15T02:53:41+03:00",
-    "created_at": "2026-10-15T02:53:41+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Migrate owned source links and compatible API requests to GitLab",
-    "message": "Migrate owned source links and compatible API requests to GitLab"
   }
 ]
