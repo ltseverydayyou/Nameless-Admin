@@ -1601,13 +1601,23 @@ originalIO.runNACHAT=function()
 				text = text..who.." is typing..."
 			end
 
-			statusLabel.Text = text
-			statusLabel.TextColor3 = baseStatusColor or statusLabel.TextColor3
-			const settingsStatus = NAStuff.NAChatRuntime and NAStuff.NAChatRuntime.SettingsStatus
-			if settingsStatus then
-				settingsStatus.Text = baseStatusText or ""
-				settingsStatus.TextColor3 = statusLabel.TextColor3
+			local color = baseStatusColor
+			if typeof(color) ~= "Color3" then
+				color = STATUS_COLORS.info
 			end
+			if typeof(color) ~= "Color3" then
+				color = Color3.new(0.78, 0.78, 0.82)
+			end
+			const function updateLabel(label, value)
+				if not label then return end
+				if label.Text ~= value then label.Text = value end
+				if typeof(color) == "Color3" and label.TextColor3 ~= color then
+					label.TextColor3 = color
+				end
+			end
+			updateLabel(statusLabel, text)
+			const settingsStatus = NAStuff.NAChatRuntime and NAStuff.NAChatRuntime.SettingsStatus
+			updateLabel(settingsStatus, baseStatusText or "")
 		end
 
 		local function normalizeRichTextEntities(text)
@@ -1667,7 +1677,7 @@ originalIO.runNACHAT=function()
 			if t then
 				baseStatusText = t
 			end
-			if c then
+			if typeof(c) == "Color3" then
 				baseStatusColor = c
 			end
 			updateStatusLabel()
@@ -1703,7 +1713,7 @@ originalIO.runNACHAT=function()
 			end
 			local function applyStatus(text, color)
 				baseStatusText = text or baseStatusText
-				baseStatusColor = color or baseStatusColor
+				if typeof(color) == "Color3" then baseStatusColor = color end
 				if type(updateStatusLabel) == "function" then
 					updateStatusLabel()
 				end
@@ -5970,6 +5980,7 @@ originalIO.runNACHAT=function()
 		Spawn(function()
 			while true do
 				Wait(15)
+				if not NAChat.runtimeActive() then break end
 
 				refreshStatus()
 

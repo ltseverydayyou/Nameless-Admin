@@ -3784,10 +3784,11 @@ do
 		return ok and result or nil
 	end
 
-	originalIO.bodyModsWaitFor = function(partNames, timeout)
+	originalIO.bodyModsWaitFor = function(partNames, timeout, expectedChar)
 		const deadline = os.clock() + (timeout or 10)
 		while os.clock() < deadline do
 			const character = Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character
+			if expectedChar and character ~= expectedChar then return nil end
 			if character then
 				for _, name in partNames do
 					const part = character:FindFirstChild(name)
@@ -4280,38 +4281,42 @@ do
 	end
 
 	originalIO.bodyModsReapplyOnSpawn = function(newCharacter)
-		Spawn(function()
-			const humanoid = newCharacter:WaitForChild("Humanoid", 10)
+		state.spawnSeq = (state.spawnSeq or 0) + 1
+		if not (state[chestKey].active or state[hipsKey].active or state.pp.active) then return end
+		const seq = state.spawnSeq
+		const function current()
+			const player = Services.Players.LocalPlayer
+			return state.spawnSeq == seq and player and player.Character == newCharacter and newCharacter.Parent ~= nil
+		end
+		Defer(function()
+			local humanoid
+			const deadline = os.clock() + 10
+			while current() and os.clock() < deadline do
+				humanoid = newCharacter:FindFirstChildOfClass("Humanoid")
+				if humanoid then break end
+				if not (state[chestKey].active or state[hipsKey].active or state.pp.active) then return end
+				Wait(0.05)
+			end
+			if not humanoid or not current() then return end
+			const lowerNames = humanoid.RigType == Enum.HumanoidRigType.R15 and {"LowerTorso"} or {"Torso"}
 			if state[chestKey].active then
-				Spawn(function()
-					if originalIO.bodyModsWaitFor({ "UpperTorso", "Torso" }, 10) then
+				Defer(function()
+					if current() and originalIO.bodyModsWaitFor({"UpperTorso", "Torso"}, 10, newCharacter) and current() and state[chestKey].active then
 						originalIO[addChest](state[chestKey].size or 1)
 					end
 				end)
 			end
 			if state[hipsKey].active then
-				Spawn(function()
-					if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
-						if originalIO.bodyModsWaitFor({ "LowerTorso" }, 10) then
-							originalIO[addHips](state[hipsKey].size or 1)
-						end
-					else
-						if originalIO.bodyModsWaitFor({ "Torso" }, 10) then
-							originalIO[addHips](state[hipsKey].size or 1)
-						end
+				Defer(function()
+					if current() and originalIO.bodyModsWaitFor(lowerNames, 10, newCharacter) and current() and state[hipsKey].active then
+						originalIO[addHips](state[hipsKey].size or 1)
 					end
 				end)
 			end
 			if state.pp.active then
-				Spawn(function()
-					if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
-						if originalIO.bodyModsWaitFor({ "LowerTorso" }, 10) then
-							originalIO.bodyModsApplyPP(state.pp.len or 1)
-						end
-					else
-						if originalIO.bodyModsWaitFor({ "Torso" }, 10) then
-							originalIO.bodyModsApplyPP(state.pp.len or 1)
-						end
+				Defer(function()
+					if current() and originalIO.bodyModsWaitFor(lowerNames, 10, newCharacter) and current() and state.pp.active then
+						originalIO.bodyModsApplyPP(state.pp.len or 1)
 					end
 				end)
 			end
@@ -4322,7 +4327,7 @@ do
 		if state.spawnConn and state.spawnConn.Connected then
 			return
 		end
-		state.spawnConn = Services.Players.LocalPlayer.CharacterAdded:Connect(originalIO.bodyModsReapplyOnSpawn)
+		state.spawnConn = NAlib.reconnect("bodymods_spawn", Services.Players.LocalPlayer.CharacterAdded:Connect(originalIO.bodyModsReapplyOnSpawn))
 	end
 
 	originalIO.bodyModsEnsurePlayerAppearanceHook = function()
