@@ -1,5 +1,15 @@
 [
   {
+    "id": "90df0f47558871a79880756736930b12ae615c8a",
+    "short_id": "90df0f47",
+    "authored_date": "2026-12-04T13:06:19+02:00",
+    "committed_date": "2026-12-04T13:06:19+02:00",
+    "created_at": "2026-12-04T13:06:19+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Harden developer console compatibility for Delta iOS",
+    "message": "Harden developer console compatibility for Delta iOS"
+  },
+  {
     "id": "4c639a2920c15ec0c37437c695fe7346fa6bd413",
     "short_id": "4c639a29",
     "authored_date": "2026-12-04T09:11:32+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Migrate command extraction to GitLab CI",
     "message": "Migrate command extraction to GitLab CI"
-  },
-  {
-    "id": "8bce89cc1fc573b1ba67cddadbe45b54b0150f55",
-    "short_id": "8bce89cc",
-    "authored_date": "2026-10-15T19:30:39+03:00",
-    "committed_date": "2026-10-15T19:30:39+03:00",
-    "created_at": "2026-10-15T19:30:39+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "no message",
-    "message": "no message"
   }
 ]
