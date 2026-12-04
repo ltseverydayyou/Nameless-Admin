@@ -3121,6 +3121,39 @@ NAmanage.bindToDevConsole = function()
 		NAStuff._devConsoleCleanup = nil
 	end
 	NAlib.disconnect(CONN_KEY)
+	const function getAttr(obj, key)
+		if type(NAmanage.GetAttr) == "function" then
+			local ok, value = pcall(NAmanage.GetAttr, obj, key)
+			if ok and value ~= nil then return value end
+		end
+		local ok, value = pcall(function() return obj:GetAttribute(key) end)
+		if ok then return value end
+		return nil
+	end
+	const function setAttr(obj, key, value)
+		if type(NAmanage.SetAttr) == "function" and pcall(NAmanage.SetAttr, obj, key, value) then return true end
+		return pcall(function() obj:SetAttribute(key, value) end)
+	end
+	const function bindSignal(obj, event, fn, prop)
+		if not obj then return nil end
+		local ok, conn = pcall(function()
+			local sig
+			if prop then sig = obj:GetPropertyChangedSignal(prop) else sig = obj[event] end
+			if typeof(sig) == "RBXScriptSignal" then return sig:Connect(fn) end
+		end)
+		if not (ok and conn) and prop then
+			ok, conn = pcall(function()
+				const sig = obj.Changed
+				if typeof(sig) == "RBXScriptSignal" then
+					return sig:Connect(function(name)
+						if name == prop then fn() end
+					end)
+				end
+			end)
+		end
+		if ok and conn then return NAlib.connect(CONN_KEY, conn) end
+		return nil
+	end
 	const bindGeneration = (tonumber(NAStuff._devConsoleBindGeneration) or 0) + 1
 	NAStuff._devConsoleBindGeneration = bindGeneration
 
@@ -3128,16 +3161,16 @@ NAmanage.bindToDevConsole = function()
 		return;
 	end;
 	for _, child in NAUIMANAGER.NAconsoleLogs:GetChildren() do
-		if NAmanage.GetAttr and (NAmanage.GetAttr(child, "NA_DevConsoleLog") == true or NAmanage.GetAttr(child, "NA_DevConsoleVirtual") == true) then
+		if getAttr(child, "NA_DevConsoleLog") == true or getAttr(child, "NA_DevConsoleVirtual") == true then
 			pcall(function()
 				child:Destroy()
 			end)
 		end
 	end
 	const logsFrame = NAUIMANAGER.NAconsoleLogs;
-	const oldManual = NAmanage.GetAttr(logsFrame, "NAManualCanvasSize")
+	const oldManual = getAttr(logsFrame, "NAManualCanvasSize")
 	const oldAuto = logsFrame.AutomaticCanvasSize
-	NAmanage.SetAttr(logsFrame, "NAManualCanvasSize", true)
+	setAttr(logsFrame, "NAManualCanvasSize", true)
 	logsFrame.AutomaticCanvasSize = Enum.AutomaticSize.None
 	local logsLayout = logsFrame:FindFirstChildOfClass("UIListLayout");
 	if not logsLayout then
@@ -3148,6 +3181,7 @@ NAmanage.bindToDevConsole = function()
 	end;
 	logsLayout.Parent = nil
 	const activeRows = {}
+	const rowData = setmetatable({}, {__mode = "k"})
 	const pool, visibleLabels = {}, {};
 	local allMessages, filteredMessages = {}, {};
 	NAStuff.NAConsoleRuntimeRecords = allMessages;
@@ -3216,7 +3250,7 @@ NAmanage.bindToDevConsole = function()
 	virtualCanvas.Position = UDim2.new(0, 0, 0, 0);
 	virtualCanvas.ClipsDescendants = true
 	virtualCanvas.Parent = logsFrame;
-	NAmanage.SetAttr(virtualCanvas, "NA_DevConsoleVirtual", true);
+	setAttr(virtualCanvas, "NA_DevConsoleVirtual", true);
 	const FilterButtons = InstanceNew("Frame");
 	FilterButtons.Name = "FilterButtons";
 	FilterButtons.Size = UDim2.new(1, -16, 0, 22);
@@ -3365,12 +3399,13 @@ NAmanage.bindToDevConsole = function()
 		lbl.AutomaticSize = Enum.AutomaticSize.None
 		lbl.ClipsDescendants = true
 		lbl.TextYAlignment = Enum.TextYAlignment.Top
-		NAmanage.SetAttr(lbl, "NA_DevConsoleLog", true);
-		if NAmanage.AttachMessageCopy and NAmanage.GetAttr(lbl, "NA_CopyHooked") ~= true then
-			NAmanage.AttachMessageCopy(lbl, function(target)
-				return (NAmanage.GetAttr and NAmanage.GetAttr(target, "NA_CopyText")) or "";
+		setAttr(lbl, "NA_DevConsoleLog", true);
+		if type(NAmanage.AttachMessageCopy) == "function" and getAttr(lbl, "NA_CopyHooked") ~= true then
+			local ok = pcall(NAmanage.AttachMessageCopy, lbl, function(target)
+				const data = rowData[target]
+				return data and data.copyText or getAttr(target, "NA_CopyText") or "";
 			end);
-			NAmanage.SetAttr(lbl, "NA_CopyHooked", true);
+			if ok then setAttr(lbl, "NA_CopyHooked", true) end
 		end;
 		if not attachLabel(lbl) then
 			return nil;
@@ -3381,15 +3416,30 @@ NAmanage.bindToDevConsole = function()
 		if not (lbl and record) then
 			return;
 		end;
-		const currentId = NAmanage.GetAttr and NAmanage.GetAttr(lbl, "NA_RecordId");
-		const currentRevision = NAmanage.GetAttr and NAmanage.GetAttr(lbl, "NA_RecordRevision");
-		if currentId ~= record.id or currentRevision ~= record.revision then
+		const data = rowData[lbl]
+		if not data or data.id ~= record.id or data.revision ~= record.revision then
 			lbl.Name = "Log_" .. tostring(record.id);
-			lbl.Text = record.richText;
-			NAmanage.SetAttr(lbl, "Tag", record.tag);
-			NAmanage.SetAttr(lbl, "NA_CopyText", record.copyText);
-			NAmanage.SetAttr(lbl, "NA_RecordId", record.id);
-			NAmanage.SetAttr(lbl, "NA_RecordRevision", record.revision);
+			local ok = pcall(function()
+				if not lbl.RichText then lbl.RichText = true end
+				if lbl.Text ~= record.richText then lbl.Text = record.richText end
+			end)
+			if not ok then
+				ok = pcall(function()
+					if lbl.RichText then lbl.RichText = false end
+					const text = tostring(record.plainText or record.raw or "")
+					if lbl.Text ~= text then lbl.Text = text end
+				end)
+			end
+			if not ok then
+				rowData[lbl] = nil
+				if lbl.Visible then lbl.Visible = false end
+				return false
+			end
+			rowData[lbl] = {id = record.id, revision = record.revision, copyText = record.copyText}
+			setAttr(lbl, "Tag", record.tag);
+			setAttr(lbl, "NA_CopyText", record.copyText);
+			setAttr(lbl, "NA_RecordId", record.id);
+			setAttr(lbl, "NA_RecordRevision", record.revision);
 		end;
 		const size = UDim2.new(1, 0, 0, record.height or 16)
 		const pos = UDim2.new(0, 0, 0, record.top or 0)
@@ -3704,11 +3754,11 @@ NAmanage.bindToDevConsole = function()
 			label.TextColor3 = active and CHIP_TEXT or CHIP_TEXT_IDLE;
 		end;
 		chipPainters[typeName] = paintChip;
-		clickZone.MouseEnter:Connect(function()
+		bindSignal(clickZone, "MouseEnter", function()
 			hovered = true;
 			paintChip();
 		end);
-		clickZone.MouseLeave:Connect(function()
+		bindSignal(clickZone, "MouseLeave", function()
 			hovered = false;
 			paintChip();
 		end);
@@ -3737,9 +3787,7 @@ NAmanage.bindToDevConsole = function()
 		end);
 		paintChip();
 	end;
-	NAlib.connect(CONN_KEY, (NAUIMANAGER.NAfilter:GetPropertyChangedSignal("Text")):Connect(function()
-		rebuildFilteredMessages();
-	end));
+	bindSignal(NAUIMANAGER.NAfilter, nil, rebuildFilteredMessages, "Text");
 	const function reflowConsole()
 		const logs = NAUIMANAGER.NAconsoleLogs;
 		const filterBox = NAUIMANAGER.NAfilter;
@@ -3931,34 +3979,26 @@ NAmanage.bindToDevConsole = function()
 	end;
 	processPendingQueue();
 	if logService then
-		NAlib.connect(CONN_KEY, logService.MessageOut:Connect(function(msg, msgTYPE, context)
+		bindSignal(logService, "MessageOut", function(msg, msgTYPE, context)
 			const tagText = getTagInfo(msgTYPE);
 			if not shouldCaptureTag(tagText) then
 				return;
 			end;
 			enqueueMessage(msg, msgTYPE, false, context, os.time and os.time() or nil);
 			processPendingQueue();
-		end));
+		end);
 	end;
 	reflowConsole();
-	pcall(function()
-		if NAUIMANAGER.NAconsoleFrame then
-			NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleFrame:GetPropertyChangedSignal("AbsoluteSize")):Connect(reflowConsole));
-		end;
-	end);
-	pcall(function()
-		NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleLogs:GetPropertyChangedSignal("AbsoluteSize")):Connect(function()
-			if getMeasureWidth() ~= layoutWidth or getMeasureScale() ~= layoutScale then layoutDirty = true end
-			requestSync({
-				followBottom = isNearBottom()
-			});
-		end));
-	end);
-	pcall(function()
-		NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleLogs:GetPropertyChangedSignal("CanvasPosition")):Connect(function()
-			requestSync();
-		end));
-	end);
+	bindSignal(NAUIMANAGER.NAconsoleFrame, nil, reflowConsole, "AbsoluteSize");
+	bindSignal(logsFrame, nil, function()
+		if getMeasureWidth() ~= layoutWidth or getMeasureScale() ~= layoutScale then layoutDirty = true end
+		requestSync({
+			followBottom = isNearBottom()
+		});
+	end, "AbsoluteSize");
+	bindSignal(logsFrame, nil, function()
+		requestSync();
+	end, "CanvasPosition");
 	NAmanage.TrackScaledScroll(logsFrame, function(bottom)
 		layoutDirty = true
 		requestSync({followBottom = bottom})
@@ -4004,7 +4044,7 @@ NAmanage.bindToDevConsole = function()
 		filteredMessages = {}
 		table.clear(activeRows)
 		pcall(function()
-			NAmanage.SetAttr(logsFrame, "NAManualCanvasSize", oldManual)
+			setAttr(logsFrame, "NAManualCanvasSize", oldManual)
 			logsFrame.AutomaticCanvasSize = oldAuto
 			if logsFrame.Parent then logsLayout.Parent = logsFrame else logsLayout:Destroy() end
 		end)
