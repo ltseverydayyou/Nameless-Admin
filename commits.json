@@ -1,5 +1,15 @@
 [
   {
+    "id": "077ac00842c0532dfd35ae32ecade433fadf3fbf",
+    "short_id": "077ac008",
+    "authored_date": "2026-12-04T16:48:25+02:00",
+    "committed_date": "2026-12-04T16:48:25+02:00",
+    "created_at": "2026-12-04T16:48:25+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fix missing argument in window element transparency check",
+    "message": "Fix missing argument in window element transparency check"
+  },
+  {
     "id": "90df0f47558871a79880756736930b12ae615c8a",
     "short_id": "90df0f47",
     "authored_date": "2026-12-04T13:06:19+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Improve Solara startup and harden unload cleanup",
     "message": "Improve Solara startup and harden unload cleanup"
-  },
-  {
-    "id": "0086bdf1689252207d624e85d95ee3287394c849",
-    "short_id": "0086bdf1",
-    "authored_date": "2026-10-15T19:54:41+03:00",
-    "committed_date": "2026-10-15T19:54:41+03:00",
-    "created_at": "2026-10-15T19:54:41+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Migrate command extraction to GitLab CI",
-    "message": "Migrate command extraction to GitLab CI"
   }
 ]
