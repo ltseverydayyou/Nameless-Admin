@@ -6470,7 +6470,7 @@ NAmanage.WindowAppearance.isElementSurface = function(item, frame)
 	if item.Name == "Topbar" or item.Name == "Container" or item.Name == "HeaderAccent" or item.Name == "HeaderDivider" then
 		return false
 	end
-	return item.BackgroundTransparency < 0.999 or type(item:GetAttribute("NAOriginalElementBackgroundTransparency")) == "number"
+	return item.BackgroundTransparency < 0.999 or type((item:GetAttribute("NAOriginalElementBackgroundTransparency"))) == "number"
 end
 
 NAmanage.WindowAppearance.captureElementTransparency = function(item)
