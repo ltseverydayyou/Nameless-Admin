@@ -148,7 +148,9 @@ end
 
 NAmanage.ScriptHub_CardsWidth = function(results)
 	if not results then return 0 end
-	local width = results.AbsoluteSize.X / NAmanage.ScriptHub_CardScale()
+	local ok, size = pcall(function() return results.AbsoluteSize end)
+	if not ok or typeof(size) ~= "Vector2" then return 0 end
+	local width = size.X / NAmanage.ScriptHub_CardScale()
 	const pad = results:FindFirstChildOfClass("UIPadding")
 	if pad then
 		width -= pad.PaddingLeft.Offset + pad.PaddingRight.Offset + width * (pad.PaddingLeft.Scale + pad.PaddingRight.Scale)
@@ -390,13 +392,34 @@ NAmanage.ScriptHub_BindCardResize = function(card)
 	local last = 0
 	const function update()
 		if not card.Parent then return end
-		const width = card.AbsoluteSize.X / NAmanage.ScriptHub_CardScale()
-		if width <= 1 or math.abs(width - last) < 0.5 then return end
+		local ok, size = pcall(function() return card.AbsoluteSize end)
+		local width = ok and typeof(size) == "Vector2" and size.X / NAmanage.ScriptHub_CardScale() or 0
+		if width <= 1 then
+			width = NAmanage.ScriptHub_CardsWidth(card.Parent)
+		end
+		if width <= 1 then
+			width = NAmanage.ScriptHub.phone and 320 or 520
+		end
+		if math.abs(width - last) < 0.5 then return end
 		last = width
 		NAmanage.ScriptHub_LayoutCard(card, width)
 		if not card.Visible then card.Visible = true end
 	end
-	NAlib.connect("NAScriptHubCards", card:GetPropertyChangedSignal("AbsoluteSize"):Connect(update))
+	local ok, conn = pcall(function()
+		const signal = card:GetPropertyChangedSignal("AbsoluteSize")
+		if typeof(signal) == "RBXScriptSignal" then return signal:Connect(update) end
+	end)
+	if not (ok and conn) then
+		ok, conn = pcall(function()
+			const signal = card.Changed
+			if typeof(signal) == "RBXScriptSignal" then
+				return signal:Connect(function(prop)
+					if prop == "AbsoluteSize" then update() end
+				end)
+			end
+		end)
+	end
+	if ok and conn then NAlib.connect("NAScriptHubCards", conn) end
 	update()
 	Defer(update)
 end

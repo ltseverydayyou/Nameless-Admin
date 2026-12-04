@@ -412,6 +412,31 @@ NAgui.draggerV2 = function(ui, dragui)
 	local endConn
 	local stepConn
 
+	const function bind(obj, event, fn, prop)
+		local ok, conn = pcall(function()
+			local signal
+			if prop then
+				signal = obj:GetPropertyChangedSignal(prop)
+			else
+				signal = obj[event]
+			end
+			if typeof(signal) ~= "RBXScriptSignal" then return nil end
+			return signal:Connect(fn)
+		end)
+		if ok and conn then return NAlib.connect(connName, conn) end
+		if prop then
+			local changedOk, changedConn = pcall(function()
+				local signal = obj.Changed
+				if typeof(signal) ~= "RBXScriptSignal" then return nil end
+				return signal:Connect(function(name)
+					if name == prop then fn() end
+				end)
+			end)
+			if changedOk and changedConn then return NAlib.connect(connName, changedConn) end
+		end
+		return nil
+	end
+
 	const function disconnectLiveInput()
 		if moveConn then
 			pcall(function() moveConn:Disconnect() end)
@@ -549,7 +574,7 @@ NAgui.draggerV2 = function(ui, dragui)
 		end)
 	end
 
-	NAlib.connect(connName, dragui.InputBegan:Connect(function(input)
+	bind(dragui, "InputBegan", function(input)
 		NACaller(function()
 			if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
 				and (not ds.owner or ds.owner == ui)
@@ -571,7 +596,7 @@ NAgui.draggerV2 = function(ui, dragui)
 				dragStart = input.Position
 				startPos = ui.Position
 				disconnectLiveInput()
-				moveConn = NAlib.connect(connName, Services.UserInputService.InputChanged:Connect(function(changedInput)
+				moveConn = bind(Services.UserInputService, "InputChanged", function(changedInput)
 					if not dragging or ds.owner ~= ui then
 						return
 					end
@@ -583,8 +608,8 @@ NAgui.draggerV2 = function(ui, dragui)
 					if inputType == Enum.UserInputType.Touch and changedInput == dragPointer then
 						pendingInput = changedInput
 					end
-				end))
-				endConn = NAlib.connect(connName, Services.UserInputService.InputEnded:Connect(function(endedInput)
+				end)
+				endConn = bind(Services.UserInputService, "InputEnded", function(endedInput)
 					if not dragging then
 						return
 					end
@@ -593,8 +618,8 @@ NAgui.draggerV2 = function(ui, dragui)
 						or (inputType == Enum.UserInputType.Touch and endedInput == dragPointer) then
 						stopDrag()
 					end
-				end))
-				stepConn = NAlib.connect(connName, Services.RunService.RenderStepped:Connect(function()
+				end)
+				stepConn = bind(Services.RunService, "RenderStepped", function()
 					const frameInput = pendingInput
 					if not frameInput then
 						return
@@ -604,10 +629,13 @@ NAgui.draggerV2 = function(ui, dragui)
 						return
 					end
 					update(frameInput)
-				end))
+				end)
+				if not (moveConn and endConn and stepConn) then
+					stopDrag()
+				end
 			end
 		end)
-	end))
+	end)
 
 	const function clampToViewport()
 		local ok, err = NACaller(function()
@@ -632,33 +660,33 @@ NAgui.draggerV2 = function(ui, dragui)
 		if not ok then warn("[DraggerV2] Clamp update error:", err) end
 	end
 
-	NAlib.connect(connName, screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(clampToViewport))
+	bind(screenGui, nil, clampToViewport, "AbsoluteSize")
 	if ui and ui.GetPropertyChangedSignal then
-		NAlib.connect(connName, ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(clampToViewport))
+		bind(ui, nil, clampToViewport, "AbsoluteSize")
 	end
 	if ui and ui.AncestryChanged then
-		NAlib.connect(connName, ui.AncestryChanged:Connect(function(_, parent)
+		bind(ui, "AncestryChanged", function(_, parent)
 			if not parent then
 				Defer(function()
 					cleanupDragger()
 				end)
 			end
-		end))
+		end)
 	end
 	if dragui and dragui ~= ui and dragui.AncestryChanged then
-		NAlib.connect(connName, dragui.AncestryChanged:Connect(function(_, parent)
+		bind(dragui, "AncestryChanged", function(_, parent)
 			if not parent then
 				Defer(function()
 					cleanupDragger()
 				end)
 			end
-		end))
+		end)
 	end
 	if ui and ui.Destroying then
-		NAlib.connect(connName, ui.Destroying:Connect(cleanupDragger))
+		bind(ui, "Destroying", cleanupDragger)
 	end
 	if dragui and dragui ~= ui and dragui.Destroying then
-		NAlib.connect(connName, dragui.Destroying:Connect(cleanupDragger))
+		bind(dragui, "Destroying", cleanupDragger)
 	end
 	clampToViewport()
 

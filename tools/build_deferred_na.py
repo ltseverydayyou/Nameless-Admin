@@ -112,7 +112,7 @@ def plan(path: Path, ast: str) -> list[list]:
         proc = subprocess.run([ast, str(copy)], capture_output=True)
     if proc.returncode or proc.stderr:
         raise ValueError(f"{path}: " + proc.stderr.decode("utf-8", errors="replace"))
-    tree = json.loads(proc.stdout)
+    tree = json.loads(proc.stdout.decode("utf-8", errors="surrogateescape"))
     named = {id(node["func"]): node for node in walk(tree["root"])
              if node.get("type") == "AstStatFunction"}
     allowed = set(named)

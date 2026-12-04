@@ -10850,6 +10850,23 @@ NAmanage.ExecutorRepairTabText = NAmanage.ExecutorRepairTabText or function(sour
 	return source
 end
 
+NAmanage.ExecutorRenderRange = function(lines, first, last)
+	const limit = 190000
+	local length = 0
+	for i = first, last do
+		const line = lines[i] or ""
+		const nextLen = length + #line + (i > first and 1 or 0)
+		if nextLen > limit then
+			if i == first then
+				return first, "[Line too large to edit ("..tostring(#line).." bytes). Full source preserved; Copy or Save to access it.]"
+			end
+			return i - 1
+		end
+		length = nextLen
+	end
+	return last
+end
+
 NAmanage.ExecutorSliceEditorLines = NAmanage.ExecutorSliceEditorLines or function(lines, firstLine, lastLine)
 	const out = {}
 	firstLine = math.max(1, tonumber(firstLine) or 1)
@@ -14070,6 +14087,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end
 
 	NAStuff.ExecutorTools.LSP.Accept = function(index, sourceOverride, itemOverride)
+		if not textBox.TextEditable then return end
 		if NAStuff.ExecutorTools.LSP.Accepting and itemOverride == nil then return end
 		local item = itemOverride or NAStuff.ExecutorTools.LSP.Results[index or NAStuff.ExecutorTools.LSP.Selected]
 		if not item then return end
@@ -14085,6 +14103,10 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			cursorOffset = #insertText - 1
 		end
 		local newText = source:sub(1, startPos - 1)..insertText..source:sub(endPos + 1)
+		if #newText > 190000 then
+			NAStuff.ExecutorTools.LSP.Accepting = false
+			return
+		end
 		textBox.Text = newText
 		local newCursor = math.clamp(startPos + cursorOffset, 1, #newText + 1)
 		editorLastCursorPosition = newCursor
@@ -16029,12 +16051,19 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end
 
 	const function setEditorBoxText(text)
+		text = tostring(text or "")
+		if #text > 190000 then
+			setStatus("Editor text limit reached; use Load Script for large files", colors.warn)
+			return false
+		end
 		beginEditorTextSet()
-		textBox.Text = tostring(text or "")
+		textBox.Text = text
 		finishEditorTextSet()
+		return true
 	end
 
 	const function insertEditorNewLine()
+		if not textBox.TextEditable then return end
 		const currentText = tostring(textBox.Text or "")
 		local cursor = tonumber(textBox.CursorPosition) or -1
 		const selectionStart = tonumber(textBox.SelectionStart) or -1
@@ -16050,7 +16079,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			endPos = math.clamp(math.max(selectionStart, cursor) - 1, 0, #currentText)
 		end
 
-		setEditorBoxText(currentText:sub(1, startPos - 1).."\n"..currentText:sub(endPos + 1))
+		if not setEditorBoxText(currentText:sub(1, startPos - 1).."\n"..currentText:sub(endPos + 1)) then return end
 		editorLastCursorPosition = math.clamp(startPos + 1, 1, #textBox.Text + 1)
 		commitCurrentPage(true)
 		scheduleTabsSave()
@@ -16072,7 +16101,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			tab.viewLine = math.clamp(math.floor(math.max(editorLinePos.Y, 0) / lineHeight) + 1, 1, math.max(#tab.lines, 1))
 			updatePageInfo()
 		end
-		if visibleText == tostring(editorRenderedText or "") then
+		if not textBox.TextEditable or visibleText == tostring(editorRenderedText or "") then
 			syncViewOnly()
 			return
 		end
@@ -16255,6 +16284,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			editorRenderedStart = 1
 			editorRenderedEnd = 1
 			editorRenderedText = ""
+			textBox.TextEditable = true
 			setEditorBoxText("")
 			updatePageInfo()
 			queueRefreshEditor()
@@ -16264,10 +16294,12 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const lineHeight = getEditorWindowMetrics()
 		const visibleLine = preserveScroll == true and getEditorVisibleLine(total) or math.clamp(tonumber(tab.viewLine) or 1, 1, total)
 		local firstRender, lastRender, firstVisible = getEditorWindowRange(total, visibleLine)
+		local preview
+		lastRender, preview = NAmanage.ExecutorRenderRange(tab.lines, firstRender, lastRender)
 		editorVirtualStart = firstRender
 		editorVirtualEnd = lastRender
 		tab.viewLine = firstVisible
-		const renderedText = NAmanage.ExecutorSliceEditorLines(tab.lines, editorVirtualStart, editorVirtualEnd)
+		const renderedText = preview or NAmanage.ExecutorSliceEditorLines(tab.lines, editorVirtualStart, editorVirtualEnd)
 		editorRenderedStart = editorVirtualStart
 		editorRenderedEnd = editorVirtualEnd
 		editorRenderedText = renderedText
@@ -16279,6 +16311,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				editorLineScroll.CanvasPosition = Vector2.new(0, math.max(0, (firstVisible - 1) * lineHeight))
 			end
 		end
+		textBox.TextEditable = preview == nil
 		textBox.Text = renderedText
 		finishEditorTextSet()
 		updatePageInfo()
@@ -17199,6 +17232,10 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end)
 	if pasteButton then
 		pasteButton.MouseButton1Click:Connect(function()
+			if not textBox.TextEditable then
+				setStatus("Oversized line is read-only; full source is preserved", colors.warn)
+				return
+			end
 			local ok, clip = pcall(getclipboard)
 			if not ok or type(clip) ~= "string" then
 				setStatus("Clipboard unavailable", colors.error)
@@ -17218,7 +17255,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			end
 			startPos = math.clamp(startPos, 1, #currentText + 1)
 			endPos = math.clamp(endPos, 0, #currentText)
-			setEditorBoxText(currentText:sub(1, startPos - 1)..clip..currentText:sub(endPos + 1))
+			if not setEditorBoxText(currentText:sub(1, startPos - 1)..clip..currentText:sub(endPos + 1)) then return end
 			pcall(function()
 				textBox.CursorPosition = math.clamp(startPos + #clip, 1, #textBox.Text + 1)
 			end)
