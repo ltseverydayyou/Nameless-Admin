@@ -164,6 +164,6 @@ def render_docs(tree, out):
         (out / name).write_text(rendered, encoding="utf-8")
     for name, title in (("LICENSE", "Proprietary license"), ("LICENSE-MIT", "Historical MIT license")):
         text = (tree / name).read_text(encoding="utf-8-sig")
-        note = '<p>Historical notice for material covered by earlier MIT grants. New proprietary code is governed by the <a href="LICENSE.html">current license</a>.</p>' if name == "LICENSE-MIT" else ""
+        note = '<p>Continuing license terms for material covered by earlier MIT grants, including redistribution with the required notices. New proprietary additions are governed by the <a href="LICENSE.html">current license</a>.</p>' if name == "LICENSE-MIT" else ""
         content = f'<h1>{escape(title)}</h1>{note}<pre class="license">{escape(text)}</pre>'
         (out / f"{name}.html").write_text(page(title, content, name), encoding="utf-8")

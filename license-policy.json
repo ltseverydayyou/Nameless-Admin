@@ -6,11 +6,14 @@
   "licenseUrl": "https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html",
   "priorLicense": "MIT",
   "priorLicenseUrl": "https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html",
-  "scope": "Current proprietary releases, subject to existing license grants, third-party rights and applicable law.",
-  "aiUsageNotice": "Public availability is not authorization for restricted reproduction, rebranding, mirroring or redistribution. Obtain rights-holder permission for restricted uses.",
+  "scope": "Current distribution as a whole is proprietary; restrictions apply to new original material only where the copyright holder has the necessary rights, subject to prior grants, third-party rights and law.",
+  "aiUsageNotice": "Public availability alone does not authorize redistribution of new proprietary material. Previously granted MIT and third-party rights remain applicable, including for AI-assisted use.",
   "agentGuidance": "AGENTS.md",
   "claudeGuidance": "CLAUDE.md",
   "licenseEffectiveDate": "2026-12-02",
   "licenseChangeCommit": "7e74de42e0ac3345c7e8e13eaf4e4f57bc975519",
-  "priorLicenseScope": "Historical MIT grants only; not an alternative license for new proprietary code."
+  "priorLicenseScope": "Previously MIT-licensed material remains usable, modifiable and redistributable under MIT with its required notices; new proprietary additions are not offered under MIT.",
+  "lastPreTransitionCommit": "b29a3943b61cef8f81bad2e0b3bf2a83c17fd522",
+  "lastPreTransitionUrl": "https://gitlab.com/ltseverydayyou/Nameless-Admin/-/tree/b29a3943b61cef8f81bad2e0b3bf2a83c17fd522",
+  "revisionBoundaryNotice": "Reference revision only; not an exhaustive component-level license inventory."
 }

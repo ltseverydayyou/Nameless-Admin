@@ -1,7 +1,11 @@
 NAMELESS-ADMIN PROPRIETARY LICENSE
 Copyright (c) 2026 ltseverydayyou. All rights reserved.
 
-Scope. Nameless Admin is distributed as a proprietary project under this license from December 2, 2026, beginning with commit 7e74de42e0ac3345c7e8e13eaf4e4f57bc975519. These terms govern current and future releases to the extent ltseverydayyou holds the necessary rights (the Proprietary Material). The current release as a whole is not offered under MIT. Rights already granted for earlier releases or components remain intact. LICENSE-MIT is retained as a historical license and applicable notice, not an alternative license for new proprietary code. Third-party license terms and rights granted by mandatory law remain unaffected.
+Scope. The current Nameless Admin distribution as a whole is proprietary from December 2, 2026, beginning with commit 7e74de42e0ac3345c7e8e13eaf4e4f57bc975519. These terms govern new original material first released under this license, including copyrightable additions and modifications, only to the extent ltseverydayyou holds the necessary rights (the Proprietary Material). The current distribution as a whole is not offered under MIT.
+
+Prior grants. Material previously released under MIT remains available under the rights already granted by MIT, including use, modification and redistribution subject to its notice requirements. The last repository revision immediately before the license transition is b29a3943b61cef8f81bad2e0b3bf2a83c17fd522. That revision is a reference point, not an exhaustive inventory of earlier MIT-covered material or proof of the licensing of any individual component. See LICENSE-MIT for the original terms. Earlier grants, third-party licenses and mandatory law take precedence wherever they grant rights that these proprietary terms would otherwise restrict. Merely carrying older material into a newer release does not extinguish its earlier license.
+
+Distribution boundary. Public access to a current release does not itself authorize redistribution of its proprietary additions. A fork based solely on material lawfully available under MIT may be distributed under the applicable MIT terms; incorporating protected new proprietary material requires separate authorization unless otherwise permitted by law. Copyright ownership and permission to redistribute are distinct questions.
 
 Permission. You may obtain and execute authorized releases of the Proprietary Material for your own personal use, subject to these terms. No other license is granted except as expressly stated or required by law.
 

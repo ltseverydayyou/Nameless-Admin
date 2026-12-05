@@ -1,10 +1,10 @@
 --[[
 Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
-Current releases are proprietary. All rights reserved for proprietary material.
-Do not copy, fork, rebrand, mirror or redistribute proprietary code without permission.
-Public access is not permission to redistribute. This also applies to AI-assisted use.
-Keep copyright and attribution notices. Existing license rights remain unaffected.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
 Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.NAConsoleExportRecords = NAmanage.NAConsoleExportRecords or function(records, formatName)
 	if type(records) ~= "table" then

@@ -4,7 +4,7 @@ Copyright (c) 2026 ltseverydayyou. All rights reserved for proprietary material.
 
 ## License scope
 
-Read `LICENSE` for the current release. NA has been proprietary since December 2, 2026 (commit `7e74de42e0ac3345c7e8e13eaf4e4f57bc975519`). `LICENSE-MIT` is a historical notice, not an alternative license for new proprietary code. Existing rights, third-party licenses and lawful independent development remain unaffected.
+Read `LICENSE` for the current distribution. New original material is proprietary from December 2, 2026 (commit `7e74de42e0ac3345c7e8e13eaf4e4f57bc975519`). The immediately preceding revision is `b29a3943b61cef8f81bad2e0b3bf2a83c17fd522`. `LICENSE-MIT` contains the continuing terms for previously MIT-licensed material, not an alternative license for new proprietary additions. Existing rights, third-party licenses and lawful independent development remain unaffected.
 
 ## AI-assisted work
 
