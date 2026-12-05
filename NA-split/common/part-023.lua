@@ -13935,8 +13935,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		local line = 1
 		for _ in before:gmatch("\n") do line += 1 end
 		local currentLine = before:match("([^\n]*)$") or ""
-		local lineHeight = math.max(1, math.ceil(TextServiceRef:GetTextSize("M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000)).Y))
-		local xWidth = TextServiceRef:GetTextSize(currentLine, textBox.TextSize, textBox.Font, Vector2.new(10000, 1000)).X
+		local lineHeight = math.max(1, math.ceil(NAmanage.MeasureTextSafe(TextServiceRef, "M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y))
+		local xWidth = NAmanage.MeasureTextSafe(TextServiceRef, currentLine, textBox.TextSize, textBox.Font, Vector2.new(10000, 1000), Enum.Font.Code).X
 		local base = frame.AbsolutePosition
 		const scale = math.max(0.01, NAmanage.GetUIScaleFactor(frame))
 		local x = (textBox.AbsolutePosition.X - base.X) / scale + xWidth + 4
@@ -16014,7 +16014,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	const function getEditorLineHeight()
 		const fallback = tonumber(textBox.TextSize) or 15
 		local ok, measured = pcall(function()
-			return TextServiceRef:GetTextSize("M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000)).Y
+			return NAmanage.MeasureTextSafe(TextServiceRef, "M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y
 		end)
 		return math.max(1, math.ceil((ok and type(measured) == "number" and measured or fallback)))
 	end
@@ -16145,7 +16145,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		local lines = 0
 		for line in ((source or "").."\n"):gmatch("(.-)\n") do
 			lines += 1
-			const width = TextServiceRef:GetTextSize((line ~= "" and line or " "), textBox.TextSize, textBox.Font, Vector2.new(10000, 10000)).X
+			const width = NAmanage.MeasureTextSafe(TextServiceRef, (line ~= "" and line or " "), textBox.TextSize, textBox.Font, Vector2.new(10000, 10000), Enum.Font.Code).X
 			if width > longest then
 				longest = width
 			end

@@ -4628,17 +4628,27 @@ NAmanage.dropToolStep=function(tool, character, backpack, done)
 	end
 
 	if tool.Parent ~= character then
-		NACaller(function()
+		local ok = pcall(function()
 			tool.Parent = character
 		end)
+		if not ok then
+			done(false)
+			return false
+		end
 		Wait()
 	end
 
-	NACaller(function()
+	if tool.Parent ~= character or not NAmanage.canDropTool(tool) then
+		const dropped = tool.Parent == RawWorkspace
+		done(dropped)
+		return dropped
+	end
+
+	const ok = pcall(function()
 		tool.Parent = Services.Workspace
 	end)
 
-	const dropped = tool.Parent == RawWorkspace
+	const dropped = ok and tool.Parent == RawWorkspace
 	done(dropped)
 	return dropped
 end
@@ -4769,23 +4779,8 @@ NAmanage.dropAllToolsSafe=function(done)
 	local dropped = 0
 	local failed = 0
 	for _, tool in queue do
-		if tool and tool.Parent and tool.Parent ~= RawWorkspace and NAmanage.canDropTool(tool) then
-			if tool.Parent ~= character then
-				NACaller(function()
-					tool.Parent = character
-				end)
-				Wait()
-			end
-
-			NACaller(function()
-				tool.Parent = Services.Workspace
-			end)
-
-			if tool.Parent == RawWorkspace then
-				dropped += 1
-			else
-				failed += 1
-			end
+		if NAmanage.dropToolStep(tool, character, backpack) then
+			dropped += 1
 		else
 			failed += 1
 		end

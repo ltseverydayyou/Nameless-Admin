@@ -1659,7 +1659,7 @@ NAmanage.Notepad_Init = function()
 		const widthService = Services.TextService or TextServiceRef
 		if widthService and widthService.GetTextSize then
 			local ok, measured = pcall(function()
-				return widthService:GetTextSize("M", box.TextSize, box.Font, Vector2.new(1000, 1000)).Y
+				return NAmanage.MeasureTextSafe(widthService, "M", box.TextSize, box.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y
 			end)
 			if ok and type(measured) == "number" then
 				return math.max(1, math.ceil(measured))
@@ -1677,7 +1677,7 @@ NAmanage.Notepad_Init = function()
 			local width = 0
 			if Services.TextService and Services.TextService.GetTextSize then
 				local ok, res = pcall(function()
-					return Services.TextService:GetTextSize((line ~= "" and line or " "), box.TextSize, box.Font, Vector2.new(10000, 10000)).X
+					return NAmanage.MeasureTextSafe(Services.TextService, (line ~= "" and line or " "), box.TextSize, box.Font, Vector2.new(10000, 10000), Enum.Font.Code).X
 				end)
 				if ok and type(res) == "number" then
 					width = res

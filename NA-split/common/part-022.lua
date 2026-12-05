@@ -4586,6 +4586,33 @@ NAmanage.CmdInputDeleteSelection = function(box, recordUndo)
 	return true
 end
 
+NAmanage.MeasureTextSafe = function(service, value, size, font, bounds, fallback)
+	value = tostring(value or "")
+	size = math.max(1, tonumber(size) or 14)
+	fallback = fallback or Enum.Font.SourceSans
+	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
+		font = fallback
+	end
+	if service then
+		local ok, res = pcall(function()
+			return service:GetTextSize(value, size, font, bounds)
+		end)
+		if ok and typeof(res) == "Vector2" then
+			return res
+		end
+		if font ~= fallback then
+			ok, res = pcall(function()
+				return service:GetTextSize(value, size, fallback, bounds)
+			end)
+			if ok and typeof(res) == "Vector2" then
+				return res
+			end
+		end
+	end
+	const len = utf8.len(value) or #value
+	return Vector2.new(math.min(bounds.X, len * size * 0.62), size)
+end
+
 NAmanage.CmdInputMeasureTextWidth = function(box, value)
 	if not box then
 		return 0
@@ -4598,15 +4625,7 @@ NAmanage.CmdInputMeasureTextWidth = function(box, value)
 	pcall(function()
 		service = SafeGetService("TextService")
 	end)
-	if service and service.GetTextSize then
-		local ok, size = pcall(function()
-			return service:GetTextSize(value, math.max(1, tonumber(box.TextSize) or 14), box.Font, Vector2.new(100000, math.max(1, box.AbsoluteSize.Y)))
-		end)
-		if ok and size then
-			return tonumber(size.X) or 0
-		end
-	end
-	return #value * math.max(7, (tonumber(box.TextSize) or 14) * 0.55)
+	return NAmanage.MeasureTextSafe(service, value, box.TextSize, box.Font, Vector2.new(100000, math.max(1, box.AbsoluteSize.Y))).X
 end
 
 NAmanage.CmdInputEnsureSoftVisual = function()
