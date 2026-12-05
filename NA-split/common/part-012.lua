@@ -3549,19 +3549,26 @@ cmd.register({
 	name = "getuserfromid",
 	aliases = { "guid" },
 	description = "Copy a user's Username by ID",
-	usage = "getuserfromid (guid)",
+	usage = "getuserfromid <id> (guid)",
 	requiresArguments = true,
 	callback = function(thingy)
-		local s,naem=NACaller(function()
-			return __lt.cm("Players", "GetNameFromUserIdAsync", thingy)
+		local id = (type(thingy) == "string" or type(thingy) == "number") and tonumber(thingy) or nil
+		if not id or id < 1 or id > 9007199254740991 or id % 1 ~= 0 then
+			return DoNotif("usage: getuserfromid <id>")
+		end
+
+		local ok, name = pcall(function()
+			return Services.Players:GetNameFromUserIdAsync(id)
 		end)
 
-		if not s then return DoNotif("err: "..tostring(naem)) end
+		if not ok or type(name) ~= "string" or name == "" then
+			return DoNotif("err: unable to resolve UserId "..tostring(id))
+		end
 
 		if not setclipboard then return DoNotif("no setclipboard") end
-		setclipboard(tostring(naem))
+		setclipboard(name)
 
-		DebugNotif("Copied "..tostring(naem).."'s Username with ID of "..tostring(thingy))
+		DebugNotif("Copied "..name.."'s Username with ID of "..tostring(id))
 	end,
 })
 

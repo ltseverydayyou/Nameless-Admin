@@ -3030,8 +3030,8 @@
         "getuserfromid",
         "guid"
       ],
-      "usage": "getuserfromid (guid)",
-      "args": "",
+      "usage": "getuserfromid <id> (guid)",
+      "args": "<id>",
       "desc": "Copy a user's Username by ID"
     },
     {
