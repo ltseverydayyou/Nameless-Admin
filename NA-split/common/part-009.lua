@@ -1743,6 +1743,19 @@ NAmanage.InstallNoCooldownHooks = function()
 	const hookVersion = 5
 	const CLOCK_JUMP = 1000000000
 
+	local exec = type(host) == "table" and rawget(host, "identifyexecutor") or identifyexecutor
+	if type(exec) == "function" then
+		local ok, name = pcall(exec)
+		if ok and type(name) == "string" then
+			local lower = name:lower()
+			if lower:match("^xeno%f[%W]") or lower:match("^solara%f[%W]") then
+				state.enabled = false
+				state.waitCapEnabled = false
+				return false, 0, name.." does not support the required timing hooks."
+			end
+		end
+	end
+
 	if type(hook) ~= "function" then
 		return false, 0, "hookfunction is unavailable"
 	end

@@ -79,16 +79,19 @@ NAmanage.LoadPlugins = function(opts)
 		return out
 	end
 	const remoteSrc = {}
+	const function remoteKey(url)
+		local hash = 5381
+		for i = 1, #url do
+			hash = (hash * 33 + string.byte(url, i)) % 4294967296
+		end
+		return Format("plugin_%08x", hash)
+	end
 	const function fetchRem(url, method)
 		if type(url) ~= "string" or url == "" then
 			return nil, "missing plugin url"
 		end
 		if remoteSrc[url] then return remoteSrc[url] end
-		local hash = 5381
-		for i = 1, #url do
-			hash = (hash * 33 + string.byte(url, i)) % 4294967296
-		end
-		const key = Format("plugin_%08x", hash)
+		const key = remoteKey(url)
 		const cached = NAAssetsLoading.readCachedScript(key, url)
 		local ok, result, err = NAmanage.HttpGet(url, {
 			noCache = if method == "HttpGetAsync" then nil else true,
@@ -1086,7 +1089,15 @@ NAmanage.LoadPlugins = function(opts)
 				remoteSrc[url] = nil
 				return body
 			end
-			return NAmanage.HttpGetOrError(url, { noCache = if type(second) == "boolean" then second else nil, timeout = 10 })
+			local ok, result, err = NAmanage.HttpGet(url, { noCache = if type(second) == "boolean" then second else nil, timeout = 10 })
+			if ok and type(result) == "string" then
+				return result
+			end
+			if type(url) == "string" and url ~= "" then
+				local cached = NAAssetsLoading.readCachedScript(remoteKey(url), url)
+				if cached then return cached end
+			end
+			error(Format("HTTP GET %s failed: %s", tostring(url), tostring(err or "HTTP request failed")), 2)
 		end
 		function gameProxy:HttpGetAsync(url, second)
 			return gameProxy.HttpGet(self, url, second)

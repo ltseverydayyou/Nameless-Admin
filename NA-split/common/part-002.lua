@@ -2807,7 +2807,7 @@ end
 
 NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	local page, raw = NAmanage.HttpRepo.urls(url)
-	if not page then return NAmanage.HttpGetRaw(url, opts) end
+	if not page then return NAmanage.HttpGetRaw(raw or url, opts) end
 	local ok, body, err, res = NAmanage.HttpGetRaw(page, opts)
 	if ok then
 		local source, why = NAmanage.HttpRepo.source(body, Services.HttpService)
