@@ -1,5 +1,15 @@
 [
   {
+    "id": "111d9c52941b21370a55659e4d963e2b9e2788a4",
+    "short_id": "111d9c52",
+    "authored_date": "2026-12-07T10:51:47+02:00",
+    "committed_date": "2026-12-07T10:51:47+02:00",
+    "created_at": "2026-12-07T10:51:47+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fix translation UI scheduling and character color validation",
+    "message": "Fix translation UI scheduling and character color validation"
+  },
+  {
     "id": "b2befbdce81d791931f4225a6d42c60e2bfad907",
     "short_id": "b2befbdc",
     "authored_date": "2026-12-06T16:06:39+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Fix prompt wall interaction tracking during index loading",
     "message": "Fix prompt wall interaction tracking during index loading"
-  },
-  {
-    "id": "d94d0cbe78b3c91112d1ed33ae4a7cc2ea055148",
-    "short_id": "d94d0cbe",
-    "authored_date": "2026-10-20T20:10:48Z",
-    "committed_date": "2026-10-20T20:10:48Z",
-    "created_at": "2026-10-20T20:10:48Z",
-    "author_name": "GitLab CI",
-    "title": "chore: refresh commands.json [skip ci]",
-    "message": "chore: refresh commands.json [skip ci]"
   }
 ]
