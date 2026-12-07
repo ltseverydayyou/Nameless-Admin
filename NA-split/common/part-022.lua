@@ -3436,7 +3436,7 @@ NAmanage.applyCmdAutofillFill = function(frame, press)
 	NAStuff.lastCmdAutofillCompletion = sanitizedText
 	NAStuff.autofillSelecting = true
 	Defer(function()
-		if not NAStuff.cmdBarSelected or NAStuff.cmdBarMotionEpoch ~= epoch or NAUIMANAGER.cmdInput ~= box or box.Text ~= cmdText then
+		if not NAStuff.cmdBarSelected or NAStuff.cmdBarMotionEpoch ~= epoch or not NAUIMANAGER or NAUIMANAGER.cmdInput ~= box or not box.Parent or box.Text ~= cmdText then
 			NAStuff.autofillSelecting = false
 			return
 		end
@@ -3470,11 +3470,16 @@ NAmanage.applyCmdAutofillFill = function(frame, press)
 			NAStuff.autofillSelecting = false
 		else
 			NAStuff.autofillSelecting = true
-			NAUIMANAGER.cmdInput:ReleaseFocus()
+			pcall(function()
+				box:ReleaseFocus(false)
+			end)
 			Delay(0.2, function()
-				if NAUIMANAGER and NAUIMANAGER.cmdInput then
-					NAUIMANAGER.cmdInput:CaptureFocus()
-					NAUIMANAGER.cmdInput.ClearTextOnFocus = NAStuff.defaultCmdClear or false
+				if NAStuff.cmdBarMotionEpoch ~= epoch then return end
+				if NAStuff.cmdBarSelected and NAUIMANAGER and NAUIMANAGER.cmdInput == box and box.Parent then
+					pcall(function()
+						box:CaptureFocus()
+					end)
+					box.ClearTextOnFocus = NAStuff.defaultCmdClear or false
 				end
 				NAStuff.autofillRefocusGuard = 0
 				NAStuff.autofillSelecting = false
