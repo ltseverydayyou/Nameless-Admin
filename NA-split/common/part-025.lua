@@ -975,7 +975,9 @@ originalIO.naTransLatooor=function()
 		if self:isEnabled() and info.translationLine and info.target == self.chatTarget then
 			text = text.."\n"..normalizeRichTextEntities(info.translationLine)
 		end
-		label.Text = text
+		if label.Text ~= text then
+			label.Text = text
+		end
 		resizeLabel(label)
 		if type(info.onDisplay) == "function" then
 			pcall(info.onDisplay, label, info)
@@ -1003,6 +1005,7 @@ originalIO.naTransLatooor=function()
 		info.target = requestTarget
 		Spawn(function()
 			local ok, translated, detected = pcall(translatePayload, info.message, requestTarget, "auto")
+			Services.RunService.RenderStepped:Wait()
 			if info.revision ~= requestRevision or info.target ~= requestTarget then
 				return
 			end

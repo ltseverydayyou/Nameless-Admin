@@ -3824,16 +3824,13 @@ do
 		if not character then
 			return Color3.new(1, 0.8, 0.6)
 		end
-		const part =
-			character:FindFirstChild("LeftUpperArm") or
-			character:FindFirstChild("Left Arm") or
-			character:FindFirstChild("RightUpperArm") or
-			character:FindFirstChild("Right Arm") or
-			character:FindFirstChild("LeftUpperLeg") or
-			character:FindFirstChild("Left Leg") or
-			character:FindFirstChild("UpperTorso") or
-			character:FindFirstChild("Torso")
-		return (part and part.Color) or Color3.new(1, 0.8, 0.6)
+		for _, name in { "LeftUpperArm", "Left Arm", "RightUpperArm", "Right Arm", "LeftUpperLeg", "Left Leg", "UpperTorso", "Torso" } do
+			const part = character:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				return part.Color
+			end
+		end
+		return Color3.new(1, 0.8, 0.6)
 	end
 
 	originalIO.bodyModsAnyActive = function()
@@ -3867,18 +3864,19 @@ do
 			for _, root in roots do
 				if typeof(root) == "Instance" and root.Parent then
 					for _, inst in root:QueryDescendants("BasePart") do
-						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Cylinder) then
+						if not inst:IsA("BasePart") then continue end
+						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst:IsA("Part") and inst.Shape == Enum.PartType.Cylinder) then
 							if inst.Color ~= skin then
 								inst.Color = skin
 							end
-						elseif inst.Name == "Nipple" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Ball) then
+						elseif inst.Name == "Nipple" or (inst.Name == lowerPart and inst:IsA("Part") and inst.Shape == Enum.PartType.Ball) then
 							if inst.Color ~= pinkColor then
 								inst.Color = pinkColor
 							end
 						end
 					end
 					for _, inst in root:QueryDescendants("Frame") do
-						if inst.Name == "Disk" and inst.BackgroundColor3 ~= ringColor then
+						if inst:IsA("Frame") and inst.Name == "Disk" and inst.BackgroundColor3 ~= ringColor then
 							inst.BackgroundColor3 = ringColor
 						end
 					end
@@ -3898,8 +3896,11 @@ do
 			for _, root in roots do
 				if typeof(root) == "Instance" and root.Parent then
 					for _, inst in root:QueryDescendants("BasePart") do
-						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst.Shape == Enum.PartType.Cylinder) then
-							inst.Color = skin
+						if not inst:IsA("BasePart") then continue end
+						if inst.Name == chestPart or inst.Name == "Cheek" or inst.Name == "Balls" or (inst.Name == lowerPart and inst:IsA("Part") and inst.Shape == Enum.PartType.Cylinder) then
+							if inst.Color ~= skin then
+								inst.Color = skin
+							end
 						end
 					end
 				end
