@@ -3332,9 +3332,7 @@ function MouseButtonFix(button, clickCallback, opts)
 		end
 		disconnected = true
 		state.Connected = false
-		if opts and pressToken and opts.onFinish then
-			opts.onFinish(pressToken, false)
-		end
+		const token = pressToken
 		pressToken, pressInput = nil, nil
 		for i = 1, #connections do
 			NAmanage.tryDisconnect(connections[i])
@@ -3342,6 +3340,9 @@ function MouseButtonFix(button, clickCallback, opts)
 		end
 		if hooks[button] == state then
 			hooks[button] = nil
+		end
+		if opts and token and opts.onFinish then
+			opts.onFinish(token, false)
 		end
 	end
 
@@ -3511,18 +3512,14 @@ function MouseButtonFix(button, clickCallback, opts)
 		return state
 	end
 
-	if button.AncestryChanged then
-		connectSignal(button.AncestryChanged, function()
-			Defer(function()
-				if not disconnected and button.Parent == nil then
-					disconnectAll()
-				end
-			end)
-		end)
-	end
-	if button.Destroying then
-		connectSignal(button.Destroying, disconnectAll)
-	end
+	connectSignal(getSignal(button, "Destroying"), disconnectAll)
+	connectSignal(getSignal(button, "AncestryChanged"), function(child, parent)
+		if disconnected or child ~= button or parent ~= nil then return end
+		local ok, current = pcall(function() return button.Parent end)
+		if not ok or current == nil then
+			disconnectAll()
+		end
+	end)
 
 	return state
 end

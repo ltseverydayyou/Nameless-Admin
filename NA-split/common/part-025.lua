@@ -3216,6 +3216,21 @@ NAmanage.bindToDevConsole = function()
 	end;
 	const MAX_MESSAGES = math.floor(clampNumber(NAStuff.DevConsoleLogLimit, 200, 5000, 1200) or 1200);
 	const MAX_PENDING = math.floor(clampNumber(NAStuff.DevConsoleQueueLimit, 100, 4000, 600) or 600);
+	const MAX_TEXT = 8192
+	const MAX_BYTES = 1048576
+	const MAX_POOL = 32
+	local logBytes, queueBytes = 0, 0
+	const function limitText(value)
+		const text = tostring(value or "")
+		if #text <= MAX_TEXT then return text end
+		local cut = MAX_TEXT - 3
+		while cut > 0 do
+			const byte = string.byte(text, cut + 1)
+			if not byte or byte < 128 or byte >= 192 then break end
+			cut -= 1
+		end
+		return text:sub(1, cut).."..."
+	end
 	const overscanPx = math.floor(clampNumber(NAStuff.DevConsoleOverscan, 60, 2000, 320) or 320);
 	local savedFilters;
 	if NAmanage and NAmanage.NASettingsGet then
@@ -3372,7 +3387,16 @@ NAmanage.bindToDevConsole = function()
 		end;
 		lbl.Visible = false;
 		lbl.Parent = nil;
-		Insert(pool, lbl);
+		rowData[lbl] = nil
+		lbl.Text = ""
+		setAttr(lbl, "NA_CopyText", nil)
+		setAttr(lbl, "NA_RecordId", nil)
+		setAttr(lbl, "NA_RecordRevision", nil)
+		if #pool < MAX_POOL then
+			Insert(pool, lbl)
+		else
+			lbl:Destroy()
+		end
 	end;
 	const function acquireLabel()
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) or (not virtualCanvas) or (not virtualCanvas.Parent) then
@@ -3388,6 +3412,7 @@ NAmanage.bindToDevConsole = function()
 			if attachLabel(lbl) then
 				return lbl;
 			end;
+			pcall(function() lbl:Destroy() end)
 			lbl = table.remove(pool);
 		end;
 		lbl = NAUIMANAGER.NAconsoleExample:Clone();
@@ -3411,6 +3436,7 @@ NAmanage.bindToDevConsole = function()
 			if ok then setAttr(lbl, "NA_CopyHooked", true) end
 		end;
 		if not attachLabel(lbl) then
+			pcall(function() lbl:Destroy() end)
 			return nil;
 		end;
 		return lbl;
@@ -3465,6 +3491,7 @@ NAmanage.bindToDevConsole = function()
 	local layoutContentHeight = 0;
 	local syncQueued = false;
 	local syncQueuedFollowBottom = false;
+	local syncRetryAt = 0
 	const function rebuildRecordLayout(force)
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) then
 			return;
@@ -3491,7 +3518,8 @@ NAmanage.bindToDevConsole = function()
 		layoutContentHeight = totalHeight;
 		layoutDirty = false;
 		if virtualCanvas then
-			virtualCanvas.Size = UDim2.new(1, 0, 0, layoutContentHeight);
+			const size = UDim2.new(1, 0, 0, layoutContentHeight)
+			if virtualCanvas.Size ~= size then virtualCanvas.Size = size end
 		end;
 	end;
 	local syncVisibleMessages;
@@ -3500,20 +3528,31 @@ NAmanage.bindToDevConsole = function()
 		if opts.followBottom == true then
 			syncQueuedFollowBottom = true;
 		end;
-		if syncQueued then
+		if syncQueued or os.clock() < syncRetryAt then
 			return;
 		end;
 		syncQueued = true;
-		Defer(function()
-			syncQueued = false;
-			if not isBindActive() or not logsFrame.Parent then
-				syncQueuedFollowBottom = false;
-				return;
-			end;
-			const followBottom = syncQueuedFollowBottom;
-			syncQueuedFollowBottom = false;
-			syncVisibleMessages({ followBottom = followBottom });
+		local scheduled, scheduleErr = pcall(Defer, function()
+			local ok, err = pcall(function()
+				if not isBindActive() or not logsFrame.Parent then
+					syncQueuedFollowBottom = false
+					return
+				end
+				const followBottom = syncQueuedFollowBottom
+				syncQueuedFollowBottom = false
+				syncVisibleMessages({followBottom = followBottom})
+			end)
+			syncQueued = false
+			if not ok then
+				syncRetryAt = os.clock() + 2
+				error(err, 0)
+			end
 		end)
+		if not scheduled then
+			syncQueued = false
+			syncRetryAt = os.clock() + 2
+			error(scheduleErr, 0)
+		end
 	end;
 	const function rebuildFilteredMessages()
 		filteredMessages = {};
@@ -3550,7 +3589,7 @@ NAmanage.bindToDevConsole = function()
 		end;
 	end;
 	const function appendRecord(rawText, tagText, tagColor, forceVisible, context, timestamp)
-		rawText = tostring(rawText or "");
+		rawText = limitText(rawText);
 		context = NAmanage.NAConsoleNormalizeContext(context);
 		const contextText = NAmanage.NAConsoleContextText(context);
 		const source, subsystem = NAmanage.NAConsoleResolveSource(context, rawText);
@@ -3591,15 +3630,18 @@ NAmanage.bindToDevConsole = function()
 			revision = 0,
 		};
 		NAmanage.NAConsoleRefreshRecord(record);
+		record.byteCost = #rawText + #contextText
+		logBytes += record.byteCost
 		allMessages[#allMessages + 1] = record;
 		const query = getQuery();
 		if (record.forceVisible == true or toggles[tagText]) and matchesQuery(record, query) then
 			ensureRecordHeight(record, getMeasureWidth());
 			filteredMessages[#filteredMessages + 1] = record;
 		end;
-		while #allMessages > MAX_MESSAGES do
+		while #allMessages > MAX_MESSAGES or logBytes > MAX_BYTES do
 			const oldest = table.remove(allMessages, 1);
 			if oldest then
+				logBytes -= oldest.byteCost or 0
 				removeFilteredRecord(oldest);
 			end;
 		end;
@@ -3618,7 +3660,7 @@ NAmanage.bindToDevConsole = function()
 			end;
 		end;
 		const suffix = (#parts > 0) and (" (" .. Concat(parts, ", ") .. ")") or "";
-		appendRecord("[NA] Skipped " .. tostring(overflowTotal) .. " console messages while rate-limiting spam." .. suffix, "Warn", "#ffcc00", { source = "NamelessAdmin"; subsystem = "Console"; event = "queue_overflow"; dropped = overflowTotal; }, os.time and os.time() or nil);
+		appendRecord("[NA] Skipped " .. tostring(overflowTotal) .. " console messages while rate-limiting spam." .. suffix, "Warn", "#ffcc00", true, { source = "NamelessAdmin"; subsystem = "Console"; event = "queue_overflow"; dropped = overflowTotal; }, os.time and os.time() or nil);
 		overflowCounts = {};
 		overflowTotal = 0;
 		return true;
@@ -3626,6 +3668,7 @@ NAmanage.bindToDevConsole = function()
 	const function clearConsoleState()
 		allMessages = {};
 		filteredMessages = {};
+		logBytes, queueBytes = 0, 0
 		NAStuff.NAConsoleRuntimeRecords = allMessages;
 		pending = {};
 		pendingHead = 1;
@@ -3852,7 +3895,7 @@ NAmanage.bindToDevConsole = function()
 		for i = 1, #filteredMessages do
 			const record = filteredMessages[i];
 			if record then
-				ensureRecordHeight(record, measureWidth, true);
+				ensureRecordHeight(record, measureWidth);
 			end;
 		end;
 		layoutDirty = true;
@@ -3864,18 +3907,19 @@ NAmanage.bindToDevConsole = function()
 		end;
 	end;
 	const function enqueueMessage(msg, msgTYPE, forceVisible, context, timestamp)
-		const rawText = tostring(msg or "");
+		const rawText = limitText(msg);
 		local tagText, tagColor = getTagInfo(msgTYPE);
 		if forceVisible ~= true and not shouldCaptureTag(tagText) then
 			return;
 		end;
 		const pendingSize = pendingTail - pendingHead + 1;
-		if pendingSize >= MAX_PENDING then
+		if pendingSize >= MAX_PENDING or queueBytes + #rawText > MAX_BYTES then
 			overflowTotal += 1;
 			overflowCounts[tagText] = (overflowCounts[tagText] or 0) + 1;
 			return;
 		end;
 		pendingTail += 1;
+		queueBytes += #rawText
 		pending[pendingTail] = {
 			raw = rawText,
 			t = tagText,
@@ -3900,6 +3944,7 @@ NAmanage.bindToDevConsole = function()
 			pending[pendingHead] = nil;
 			pendingHead += 1;
 			if item then
+				queueBytes -= #item.raw
 				appendRecord(item.raw, item.t, item.c, item.f, item.ctx, item.ts);
 			end;
 		end;
@@ -3910,6 +3955,7 @@ NAmanage.bindToDevConsole = function()
 		pending = {};
 		pendingHead = 1;
 		pendingTail = 0;
+		queueBytes = 0
 		pendingProcessing = false;
 	end;
 	const function externalMessageTypeFromTag(tag)
@@ -3963,7 +4009,7 @@ NAmanage.bindToDevConsole = function()
 			return nil;
 		end);
 		if ok and type(history) == "table" then
-			for i = 1, #history do
+			for i = math.max(1, #history - MAX_PENDING + 1), #history do
 				const entry = history[i];
 				if entry then
 					const text = entry.message or entry.Message or entry[1];
@@ -4017,6 +4063,7 @@ NAmanage.bindToDevConsole = function()
 		pendingHead = 1
 		pendingTail = 0
 		pendingProcessing = false
+		logBytes, queueBytes = 0, 0
 		syncQueued = false
 		syncQueuedFollowBottom = false
 		if NAmanage and NAmanage._menuClearHandlers and NAUIMANAGER.NAconsoleFrame and NAmanage._menuClearHandlers[NAUIMANAGER.NAconsoleFrame] == clearConsoleState then

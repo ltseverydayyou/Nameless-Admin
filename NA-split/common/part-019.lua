@@ -3792,7 +3792,7 @@ do
 			if character then
 				for _, name in partNames do
 					const part = character:FindFirstChild(name)
-					if part then
+					if part and part:IsA("BasePart") then
 						return part
 					end
 				end
@@ -3808,15 +3808,8 @@ do
 		if not character or not humanoid then
 			return nil
 		end
-		if chestMode then
-			return character:FindFirstChild("UpperTorso")
-				or character:FindFirstChild("Torso")
-				or originalIO.bodyModsWaitFor({ "UpperTorso", "Torso" }, 5)
-		end
-		if humanoid.RigType == Enum.HumanoidRigType.R15 then
-			return character:FindFirstChild("LowerTorso") or originalIO.bodyModsWaitFor({ "LowerTorso" }, 5)
-		end
-		return character:FindFirstChild("Torso") or originalIO.bodyModsWaitFor({ "Torso" }, 5)
+		const names = if chestMode then {"UpperTorso", "Torso"} elseif humanoid.RigType == Enum.HumanoidRigType.R15 then {"LowerTorso"} else {"Torso"}
+		return originalIO.bodyModsWaitFor(names, 5, character)
 	end
 
 	originalIO.bodyModsGetSkinColor = function()
