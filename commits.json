@@ -1,5 +1,15 @@
 [
   {
+    "id": "8b166af95f45ca365f8b63d6ab516a54325ca907",
+    "short_id": "8b166af9",
+    "authored_date": "2026-12-11T09:01:28+02:00",
+    "committed_date": "2026-12-11T09:01:28+02:00",
+    "created_at": "2026-12-11T09:01:28+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fix torso validation, button cleanup and console memory limits",
+    "message": "Fix torso validation, button cleanup and console memory limits"
+  },
+  {
     "id": "c8fd674e6407ca0bee149e5ab4327c0197a650e9",
     "short_id": "c8fd674e",
     "authored_date": "2026-12-07T20:58:00+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Fix command categories UI and external executor compatibility",
     "message": "Fix command categories UI and external executor compatibility"
-  },
-  {
-    "id": "a490407072f8335f6373657517b036119e92eb60",
-    "short_id": "a4904070",
-    "authored_date": "2026-10-21T20:20:48+03:00",
-    "committed_date": "2026-10-21T20:20:48+03:00",
-    "created_at": "2026-10-21T20:20:48+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Update Delta customization prompt and split metadata",
-    "message": "Update Delta customization prompt and split metadata"
   }
 ]
