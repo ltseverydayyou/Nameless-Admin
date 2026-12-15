@@ -524,7 +524,12 @@ cmd.register({
 	description = "loads up a badge viewer UI that views all badges in the game you're in",
 	usage = "badgeviewer (badgeview, bviewer, badgev, bv)",
 	callback = function()
-		const BadgeService = SafeGetService("BadgeService",false)
+		const BadgeService = SafeGetService("BadgeService", false) or SafeGetService("BadgeService")
+		const function badgeMethod(name)
+			if not BadgeService then return nil end
+			local ok, method = pcall(function() return BadgeService[name] end)
+			return ok and type(method) == "function" and method or nil
+		end
 		const Player = Services.Players.LocalPlayer
 
 		const COLORS = {
@@ -577,20 +582,21 @@ cmd.register({
 			if #pending == 0 then
 				return true, results
 			end
-			if type(BadgeService.GetUserBadgesAsync) ~= "function" then
+			const method = badgeMethod("GetUserBadgesAsync")
+			if not method then
 				return false, nil
 			end
 
 			local tries, delay = 0, 0.6
 			while tries < 3 do
 				tries += 1
-				local ok, ownedEntries = pcall(BadgeService.GetUserBadgesAsync, BadgeService, userId, pending)
+				local ok, ownedEntries = pcall(method, BadgeService, userId, pending)
 				if ok and type(ownedEntries) == "table" then
 					for _, badgeId in pending do
 						results[badgeId] = false
 					end
 					for _, entry in ownedEntries do
-						const badgeId = tonumber(entry and (entry.BadgeId or entry.badgeId or entry.Id or entry.id))
+						const badgeId = tonumber(type(entry) == "table" and (entry.BadgeId or entry.badgeId or entry.Id or entry.id) or entry)
 						if badgeId then
 							results[badgeId] = true
 						end
@@ -664,7 +670,8 @@ cmd.register({
 				return true, apiResults
 			end
 
-			if type(BadgeService.CheckUserBadgesAsync) ~= "function" then
+			const method = badgeMethod("CheckUserBadgesAsync")
+			if not method then
 				return false, nil
 			end
 
@@ -684,9 +691,9 @@ cmd.register({
 				local chunkOk = false
 				while tries < 3 do
 					tries += 1
-					local ok, ownedIds = pcall(BadgeService.CheckUserBadgesAsync, BadgeService, userId, chunk)
-					if ok then
-						for _, ownedId in ownedIds or {} do
+					local ok, ownedIds = pcall(method, BadgeService, userId, chunk)
+					if ok and type(ownedIds) == "table" then
+						for _, ownedId in ownedIds do
 							results[ownedId] = true
 						end
 						chunkOk = true

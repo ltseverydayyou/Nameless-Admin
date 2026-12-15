@@ -5494,10 +5494,10 @@ NAgui.updateLabelBounds=function(label)
 		text = label.Name or " "
 	end
 	const targetSize = NAgui.sanitizeLabelSize(NAStuff.ESP_LabelTextSize)
-	local success, bounds = pcall(Services.TextService.GetTextSize, Services.TextService, text, targetSize, label.Font, Vector2.new(1e4, 1e4))
+	const bounds = NAmanage.MeasureTextSafe(Services.TextService, text, targetSize, label.Font, Vector2.new(1e4, 1e4))
 	local width = 150
 	local height = math.max(targetSize + 12, 30)
-	if success and bounds then
+	if bounds then
 		width = math.clamp(math.floor(bounds.X + 16), 80, 600)
 		height = math.clamp(math.floor(bounds.Y + 12), 24, 200)
 	end

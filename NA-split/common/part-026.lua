@@ -1895,8 +1895,8 @@ SpawnCall(function()
 		uiLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 			if NAmanage.GetAttr(binderFrame, "Expanded") then
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			end
 			updateCanvasSize(NAStuff.bindersList, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
 		end)
@@ -1905,12 +1905,12 @@ SpawnCall(function()
 			const exp = NAmanage.GetAttr(binderFrame, "Expanded")
 			NAmanage.SetAttr(binderFrame, "Expanded", not exp)
 			if exp then
-				itemsFrame:TweenSize(UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
 			else
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			end
 		end)
 
@@ -1930,12 +1930,12 @@ SpawnCall(function()
 			if #list > 0 then
 				NAmanage.SetAttr(binderFrame, "Expanded", true)
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			else
 				NAmanage.SetAttr(binderFrame, "Expanded", false)
-				itemsFrame:TweenSize(UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
 			end
 			for i, cmdStr in list do
 				const text = NAmanage.BinderEntryText(cmdStr)

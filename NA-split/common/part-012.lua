@@ -3794,7 +3794,11 @@ cmd.register({
 		function Load(Obj,Url)
 			function GiveOwnGlobals(Func,Script)
 				const Fenv={}
-				const RealFenv={script=Script}
+				const RealFenv={
+					script=Script,
+					__naDexTweenPos=function(obj, ...) return NAmanage.GuiTweenLegacy(obj, "Position", ...) end,
+					__naDexTweenSize=function(obj, ...) return NAmanage.GuiTweenLegacy(obj, "Size", ...) end,
+				}
 				const FenvMt={}
 				FenvMt.__index=function(a,b)
 					if RealFenv[b]==nil then
@@ -3818,7 +3822,12 @@ cmd.register({
 			function LoadScripts(Script)
 				if Script.ClassName=="Script" or Script.ClassName=="LocalScript" then
 					Spawn(function()
-						GiveOwnGlobals(loadstring(Script.Source,"="..Script:GetFullName()),Script)()
+						const src = Script.Source
+							:gsub("([%w_%.]+):TweenPosition%(", "__naDexTweenPos(%1,")
+							:gsub("([%w_%.]+):TweenSize%(", "__naDexTweenSize(%1,")
+						const fn, err = loadstring(src, "="..Script:GetFullName())
+						if type(fn) ~= "function" then error(err or "Dex script failed to compile", 0) end
+						GiveOwnGlobals(fn, Script)()
 					end)
 				end
 				for i,v in Script:GetChildren() do

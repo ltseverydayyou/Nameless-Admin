@@ -4591,33 +4591,6 @@ NAmanage.CmdInputDeleteSelection = function(box, recordUndo)
 	return true
 end
 
-NAmanage.MeasureTextSafe = function(service, value, size, font, bounds, fallback)
-	value = tostring(value or "")
-	size = math.max(1, tonumber(size) or 14)
-	fallback = fallback or Enum.Font.SourceSans
-	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
-		font = fallback
-	end
-	if service then
-		local ok, res = pcall(function()
-			return service:GetTextSize(value, size, font, bounds)
-		end)
-		if ok and typeof(res) == "Vector2" then
-			return res
-		end
-		if font ~= fallback then
-			ok, res = pcall(function()
-				return service:GetTextSize(value, size, fallback, bounds)
-			end)
-			if ok and typeof(res) == "Vector2" then
-				return res
-			end
-		end
-	end
-	const len = utf8.len(value) or #value
-	return Vector2.new(math.min(bounds.X, len * size * 0.62), size)
-end
-
 NAmanage.CmdInputMeasureTextWidth = function(box, value)
 	if not box then
 		return 0

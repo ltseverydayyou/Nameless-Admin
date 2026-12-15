@@ -1907,7 +1907,7 @@ end
 
 NAmanage.JBAlive = function()
 	const c = getChar()
-	const h = c and getHum(c) or getHum()
+	const h = c and c:FindFirstChildOfClass("Humanoid",true)
 	const r = c and getRoot(c)
 	if not h or not r or h.Health <= 0 then return nil end
 	return c, h, r
@@ -1939,7 +1939,7 @@ NAmanage.JBApply = function(h, r)
 		h = h or h2
 		r = r or r2
 	end
-	if not h or not r or h.Health <= 0 then return end
+	if not h or not h:IsA("Humanoid") or not r or h.Health <= 0 then return end
 
 	st.ready = false
 	st.busy = true

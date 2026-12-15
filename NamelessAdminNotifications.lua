@@ -178,7 +178,7 @@ local UI_ATTR = {
 	OWNER = "_na_en_owner"
 }
 
-local UI_REV = 5
+local UI_REV = 6
 
 local function isTrustedGui(inst)
 	if typeof(inst) ~= "Instance" or not inst:IsA("ScreenGui") then
@@ -409,7 +409,29 @@ local walkDescAssigned = false
 local walkDescImpl
 
 for _, e in Enum.Font:GetEnumItems() do
-	table.insert(FONTS, { e.Name, e })
+	if e ~= Enum.Font.Unknown then
+		table.insert(FONTS, { e.Name, e })
+	end
+end
+
+local function measureText(text, size, font, bounds)
+	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
+		font = Enum.Font.GothamBold
+	end
+	local ok, res = pcall(function() return ts:GetTextSize(text, size, font, bounds) end)
+	if ok and typeof(res) == "Vector2" then return res end
+	if font ~= Enum.Font.GothamBold then
+		ok, res = pcall(function() return ts:GetTextSize(text, size, Enum.Font.GothamBold, bounds) end)
+		if ok and typeof(res) == "Vector2" then return res end
+	end
+	local maxWidth = math.max(1, bounds.X)
+	local width, lines = 0, 0
+	for line in (text.."\n"):gmatch("(.-)\n") do
+		local w = (utf8.len(line) or #line) * size * 0.62
+		width = math.max(width, math.min(maxWidth, w))
+		lines += math.max(1, math.ceil(w / maxWidth))
+	end
+	return Vector2.new(width, math.min(bounds.Y, math.max(1, lines) * size * 1.2))
 end
 
 table.sort(FONTS, function(a, b)
@@ -489,7 +511,7 @@ if canfs() and isfile(FPATH) then
 	if ok and type(dat) == "table" then
 		for k, v in dat do
 			for _, p in FONTS do
-				if p[1] == v then
+				if CURF[k] and p[1] == v then
 					CURF[k] = p[2]
 				end
 			end
@@ -557,6 +579,10 @@ end
 applyFontTree = NotifFuns.applyFontTree
 
 function NotifFuns.setFontKind(kind, f)
+	if not CURF[kind] then return end
+	if typeof(f) ~= "EnumItem" or f.EnumType ~= Enum.Font or f == Enum.Font.Unknown then
+		f = Enum.Font.GothamBold
+	end
 	CURF[kind] = f
 	saveFonts()
 	for c in ACT[kind] do
@@ -1520,7 +1546,7 @@ function NotifFuns.mkHdr(par, z, kind, onPause, owner)
 		local room = math.max(0, w - PAD * 2 - ax - gap)
 		local cw = 0
 		if (state.stackCount or 1) > 1 and room >= 60 then
-			cw = math.min(64, room - 32, math.max(32, ts:GetTextSize(cnt.Text, ccon.MaxTextSize, CURF[kind], Vector2.new(200, 24)).X + 12))
+			cw = math.min(64, room - 32, math.max(32, measureText(cnt.Text, ccon.MaxTextSize, CURF[kind], Vector2.new(200, 24)).X + 12))
 		end
 		local vis = cw > 0
 		local cp = UDim2.new(1, -PAD - ax - gap, 0.5, 0)
@@ -2041,7 +2067,7 @@ function NotifFuns.calcCellH(w, list, font)
 			iconSpace = isMobile and 36 or 32
 		end
 		local avail = math.max(10, w - 28 - iconSpace)
-		local sz = ts:GetTextSize(t, isMobile and 15 or 14, font, Vector2.new(avail, math.huge))
+		local sz = measureText(t, isMobile and 15 or 14, font, Vector2.new(avail, 100000))
 		h = math.max(h, math.ceil(sz.Y) + (isMobile and 20 or 18))
 	end
 	return math.clamp(h, isMobile and 48 or 42, isMobile and 140 or 110)

@@ -2397,9 +2397,32 @@ if NAmanage.pulseLoadingUI then
 	NAmanage.pulseLoadingUI("building interface", 0.965)
 end
 
-Notify = NAStuff.Notification.Notify
-Window = NAStuff.Notification.Window
-Popup  = NAStuff.Notification.Popup
+NAmanage.CallNotification = function(kind, args)
+	const lib = NAStuff.Notification
+	const fn = type(lib) == "table" and lib[kind]
+	local ok, res
+	if type(fn) == "function" then
+		ok, res = pcall(fn, args)
+		if ok then return res end
+		const msg = tostring(res):lower()
+		if not msg:find("lacking capability", 1, true) and not msg:find("cannot access 'instance'", 1, true) then
+			error(res, 0)
+		end
+	end
+	if Services.StarterGui then
+		pcall(function()
+			Services.StarterGui:SetCore("SendNotification", {
+				Title = tostring(args.Title or adminName),
+				Text = kind == "Notify" and tostring(args.Description or args.Content or "") or "This executor cannot open the "..kind:lower()..".",
+				Duration = math.max(1, tonumber(args.Duration) or 5),
+			})
+		end)
+	end
+	return nil
+end
+Notify = function(args) return NAmanage.CallNotification("Notify", type(args) == "table" and args or {}) end
+Window = function(args) return NAmanage.CallNotification("Window", type(args) == "table" and args or {}) end
+Popup = function(args) return NAmanage.CallNotification("Popup", type(args) == "table" and args or {}) end
 
 NAmanage.CheckAuthorityMode=function()
 	local authorityModeOk, authorityMode = pcall(function()
@@ -5957,46 +5980,62 @@ NAmanage.NAConsoleEscapeRich = NAmanage.NAConsoleEscapeRich or function(value)
 	return ((s:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;")
 end
 
+NAmanage.NAConsoleLimitText = function(value, cap)
+	const text = tostring(value or "")
+	if #text <= cap then return text end
+	local cut = math.max(0, cap - 3)
+	while cut > 0 do
+		const byte = string.byte(text, cut + 1)
+		if not byte or byte < 128 or byte >= 192 then break end
+		cut -= 1
+	end
+	return text:sub(1, cut).."..."
+end
+
 NAmanage.NAConsoleNormalizeContext = NAmanage.NAConsoleNormalizeContext or function(context)
 	if type(context) ~= "table" then
 		return {}
 	end
 	const seen = {}
+	local remaining, nodes = 4096, 96
+	const function limit(value, cap)
+		const text = NAmanage.NAConsoleLimitText(value, math.max(3, math.min(cap, remaining)))
+		remaining -= #text
+		return text
+	end
 	const function normalizeValue(value, depth)
+		nodes -= 1
 		const valueType = type(value)
 		const valueKind = typeof(value)
 		if valueKind == "Instance" then
 			local ok, fullName = pcall(function()
 				return value:GetFullName()
 			end)
-			return ok and tostring(fullName) or tostring(value)
+			return limit(ok and fullName or value, 2048)
 		end
 		if valueType == "string" then
-			if #value > 2048 then
-				return value:sub(1, 2045).."..."
-			end
-			return value
+			return limit(value, 2048)
 		elseif valueType == "number" or valueType == "boolean" or valueType == "nil" then
 			return value
 		elseif valueType ~= "table" then
-			return tostring(value)
+			return limit(value, 2048)
 		end
 		if seen[value] then
 			return "<cycle>"
 		end
 		if depth >= 3 then
-			return tostring(value)
+			return limit(value, 128)
 		end
 		seen[value] = true
 		local out = {}
 		local count = 0
 		for key, item in value do
 			count += 1
-			if count > 48 then
+			if count > 48 or remaining <= 8 or nodes <= 0 then
 				out.__truncated = true
 				break
 			end
-			out[tostring(key)] = normalizeValue(item, depth + 1)
+			out[limit(key, 128)] = normalizeValue(item, depth + 1)
 		end
 		seen[value] = nil
 		return out

@@ -160,13 +160,7 @@ end
 
 NAmanage.ScriptHub_Measure = function(text, size, width, font)
 	const service = Services and Services.TextService
-	if service and service.GetTextSize then
-		local ok, result = pcall(service.GetTextSize, service, tostring(text or ""), math.max(1, tonumber(size) or 12), font or Enum.Font.Gotham, Vector2.new(math.max(1, tonumber(width) or 100), 100000))
-		if ok and result then
-			return result
-		end
-	end
-	return Vector2.new(#tostring(text or "") * (tonumber(size) or 12) * 0.55, (tonumber(size) or 12) * 1.25)
+	return NAmanage.MeasureTextSafe(service, text, tonumber(size) or 12, font, Vector2.new(math.max(1, tonumber(width) or 100), 100000), Enum.Font.Gotham)
 end
 
 NAmanage.ScriptHub_FormatStat = function(value)
@@ -2394,7 +2388,7 @@ do
 		if not listLayout then
 			return false
 		end
-		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(tabList) or layoutState.GetScale()
+		local scale = type(NAmanage.GetUIScaleFactor) == "function" and NAmanage.GetUIScaleFactor(tabList) or layoutState.GetScale()
 		if not scale or scale <= 0 then
 			scale = 1
 		end
@@ -2407,28 +2401,30 @@ do
 			padY = (padding.PaddingTop.Offset or 0) + (padding.PaddingBottom.Offset or 0)
 		end
 		const horizontal = layoutState.IsHorizontal()
-		tabList.AutomaticCanvasSize = Enum.AutomaticSize.None
-		if horizontal then
-			const width = math.max(0, math.ceil((content.X / scale) + padX + 2))
-			tabList.CanvasSize = UDim2.fromOffset(width, 0)
-		else
-			const height = math.max(0, math.ceil((content.Y / scale) + padY + 2))
-			tabList.CanvasSize = UDim2.fromOffset(0, height)
+		const canvas = horizontal and UDim2.new(0, math.max(0, math.ceil(content.X / scale + padX + 2)), 0, 0)
+			or UDim2.new(0, 0, 0, math.max(0, math.ceil(content.Y / scale + padY + 2)))
+		if tabList.AutomaticCanvasSize ~= Enum.AutomaticSize.None then
+			tabList.AutomaticCanvasSize = Enum.AutomaticSize.None
 		end
-		Defer(function()
-			if not (tabList and tabList.Parent) then
-				return
+		if tabList.CanvasSize ~= canvas then tabList.CanvasSize = canvas end
+		layoutState.canvasReset = layoutState.canvasReset or resetPosition == true
+		if not layoutState.canvasQueued then
+			layoutState.canvasQueued = true
+			const function sync()
+				layoutState.canvasQueued = false
+				const reset = layoutState.canvasReset
+				layoutState.canvasReset = false
+				if not tabList.Parent or not NAUIMANAGER or NAUIMANAGER.SettingsTabs ~= tabList then return end
+				pcall(function() tabList:ResetScrollVelocity() end)
+				const pos = tabList.CanvasPosition
+				const maxX = math.max(0, tabList.AbsoluteCanvasSize.X - tabList.AbsoluteWindowSize.X)
+				const maxY = math.max(0, tabList.AbsoluteCanvasSize.Y - tabList.AbsoluteWindowSize.Y)
+				const target = reset and Vector2.new(0, 0) or Vector2.new(math.clamp(pos.X, 0, maxX), math.clamp(pos.Y, 0, maxY))
+				if pos ~= target then tabList.CanvasPosition = target end
 			end
-			pcall(function() tabList:ResetScrollVelocity() end)
-			if resetPosition then
-				tabList.CanvasPosition = Vector2.new(0, 0)
-				return
-			end
-			const maxX = math.max(0, tabList.AbsoluteCanvasSize.X - tabList.AbsoluteWindowSize.X)
-			const maxY = math.max(0, tabList.AbsoluteCanvasSize.Y - tabList.AbsoluteWindowSize.Y)
-			const pos = tabList.CanvasPosition
-			tabList.CanvasPosition = Vector2.new(math.clamp(pos.X, 0, maxX), math.clamp(pos.Y, 0, maxY))
-		end)
+			local ok = type(Defer) == "function" and pcall(Defer, sync)
+			if not ok then sync() end
+		end
 		return true
 	end
 
@@ -5849,12 +5845,7 @@ NAgui.txtSize=function(ui,x,y)
 	const size = tonumber(ui.TextSize) or 14
 	const bounds = Vector2.new(tonumber(x) or 100, tonumber(y) or 100)
 
-	local ok, result = pcall(textService.GetTextSize, textService, text, size, font, bounds)
-	if ok and result then
-		return result
-	end
-
-	return Vector2.new(0, 0)
+	return NAmanage.MeasureTextSafe(textService, text, size, font, bounds)
 end
 NAmanage._commandWorkStates = NAmanage.ensureWeakKeyTable and NAmanage.ensureWeakKeyTable(NAmanage._commandWorkStates) or setmetatable({}, { __mode = "k" })
 NAmanage.resetCommandWorkBudget = function()

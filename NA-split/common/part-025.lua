@@ -3214,22 +3214,16 @@ NAmanage.bindToDevConsole = function()
 		end;
 		return num;
 	end;
-	const MAX_MESSAGES = math.floor(clampNumber(NAStuff.DevConsoleLogLimit, 200, 5000, 1200) or 1200);
-	const MAX_PENDING = math.floor(clampNumber(NAStuff.DevConsoleQueueLimit, 100, 4000, 600) or 600);
-	const MAX_TEXT = 8192
-	const MAX_BYTES = 1048576
-	const MAX_POOL = 32
+	const lowMem = IsOnMobile == true
+	const MAX_MESSAGES = math.min(lowMem and 500 or 5000, math.floor(clampNumber(NAStuff.DevConsoleLogLimit, 200, 5000, 1200) or 1200));
+	const MAX_PENDING = math.min(lowMem and 150 or 4000, math.floor(clampNumber(NAStuff.DevConsoleQueueLimit, 100, 4000, 600) or 600));
+	const MAX_TEXT = lowMem and 2048 or 8192
+	const MAX_BYTES = lowMem and 524288 or 4194304
+	const MAX_QUEUE_BYTES = lowMem and 131072 or 1048576
+	const MAX_POOL = lowMem and 12 or 32
 	local logBytes, queueBytes = 0, 0
 	const function limitText(value)
-		const text = tostring(value or "")
-		if #text <= MAX_TEXT then return text end
-		local cut = MAX_TEXT - 3
-		while cut > 0 do
-			const byte = string.byte(text, cut + 1)
-			if not byte or byte < 128 or byte >= 192 then break end
-			cut -= 1
-		end
-		return text:sub(1, cut).."..."
+		return NAmanage.NAConsoleLimitText(value, MAX_TEXT)
 	end
 	const overscanPx = math.floor(clampNumber(NAStuff.DevConsoleOverscan, 60, 2000, 320) or 320);
 	local savedFilters;
@@ -3345,7 +3339,7 @@ NAmanage.bindToDevConsole = function()
 	const function measureHeightFromText(plain, width)
 		const baseSize = NAUIMANAGER.NAconsoleExample.TextSize or 14;
 		const scale = getMeasureScale();
-		const vec = __lt.cm("TextService", "GetTextSize", plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
+		const vec = NAmanage.MeasureTextSafe(Services.TextService, plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
 		local h = vec.Y / scale;
 		if h < 16 then
 			h = 16;
@@ -3492,6 +3486,30 @@ NAmanage.bindToDevConsole = function()
 	local syncQueued = false;
 	local syncQueuedFollowBottom = false;
 	local syncRetryAt = 0
+	const function recoverMemory(err)
+		const msg = tostring(err):lower()
+		if not msg:find("not enough memory", 1, true) and not msg:find("out of memory", 1, true) then return false end
+		syncRetryAt = os.clock() + 5
+		syncQueuedFollowBottom = false
+		for i = 1, math.ceil(#allMessages / 2) do
+			const rec = table.remove(allMessages, 1)
+			if rec then
+				logBytes = math.max(0, logBytes - (rec.byteCost or 0))
+				removeFilteredRecord(rec)
+			end
+		end
+		for rec, lbl in activeRows do
+			pcall(function() lbl:Destroy() end)
+			activeRows[rec] = nil
+		end
+		table.clear(visibleLabels)
+		while #pool > 0 do
+			const lbl = table.remove(pool)
+			pcall(function() lbl:Destroy() end)
+		end
+		layoutDirty = true
+		return true
+	end
 	const function rebuildRecordLayout(force)
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) then
 			return;
@@ -3545,13 +3563,13 @@ NAmanage.bindToDevConsole = function()
 			syncQueued = false
 			if not ok then
 				syncRetryAt = os.clock() + 2
-				error(err, 0)
+				if not recoverMemory(err) then error(err, 0) end
 			end
 		end)
 		if not scheduled then
 			syncQueued = false
 			syncRetryAt = os.clock() + 2
-			error(scheduleErr, 0)
+			if not recoverMemory(scheduleErr) then error(scheduleErr, 0) end
 		end
 	end;
 	const function rebuildFilteredMessages()
@@ -3588,6 +3606,17 @@ NAmanage.bindToDevConsole = function()
 			statusLabel.Text = text;
 		end;
 	end;
+	const function recordCost(rec)
+		return #rec.raw + #rec.contextText + #rec.fingerprint + #rec.plainText + #rec.richText + #rec.copyText + #rec.searchText + 256
+	end
+	const function trimRecords()
+		while #allMessages > MAX_MESSAGES or logBytes > MAX_BYTES do
+			const oldest = table.remove(allMessages, 1)
+			if not oldest then break end
+			logBytes = math.max(0, logBytes - (oldest.byteCost or 0))
+			removeFilteredRecord(oldest)
+		end
+	end
 	const function appendRecord(rawText, tagText, tagColor, forceVisible, context, timestamp)
 		rawText = limitText(rawText);
 		context = NAmanage.NAConsoleNormalizeContext(context);
@@ -3600,13 +3629,17 @@ NAmanage.bindToDevConsole = function()
 			previous.duplicateCount = math.max(1, tonumber(previous.duplicateCount) or 1) + 1;
 			previous.lastTimeText = timeText;
 			previous.lastTimestamp = timestampValue;
+			logBytes -= previous.byteCost or 0
 			NAmanage.NAConsoleRefreshRecord(previous);
+			previous.byteCost = recordCost(previous)
+			logBytes += previous.byteCost
 			const query = getQuery();
 			removeFilteredRecord(previous);
 			if (previous.forceVisible == true or toggles[previous.tag]) and matchesQuery(previous, query) then
 				ensureRecordHeight(previous, getMeasureWidth(), true);
 				filteredMessages[#filteredMessages + 1] = previous;
 			end;
+			trimRecords()
 			layoutDirty = true;
 			return previous, true;
 		end;
@@ -3630,7 +3663,7 @@ NAmanage.bindToDevConsole = function()
 			revision = 0,
 		};
 		NAmanage.NAConsoleRefreshRecord(record);
-		record.byteCost = #rawText + #contextText
+		record.byteCost = recordCost(record)
 		logBytes += record.byteCost
 		allMessages[#allMessages + 1] = record;
 		const query = getQuery();
@@ -3638,13 +3671,7 @@ NAmanage.bindToDevConsole = function()
 			ensureRecordHeight(record, getMeasureWidth());
 			filteredMessages[#filteredMessages + 1] = record;
 		end;
-		while #allMessages > MAX_MESSAGES or logBytes > MAX_BYTES do
-			const oldest = table.remove(allMessages, 1);
-			if oldest then
-				logBytes -= oldest.byteCost or 0
-				removeFilteredRecord(oldest);
-			end;
-		end;
+		trimRecords()
 		layoutDirty = true;
 		return record, false;
 	end;
@@ -3709,7 +3736,12 @@ NAmanage.bindToDevConsole = function()
 		local scrollY = math.clamp(pos.Y, 0, math.max(0, layoutContentHeight - viewHeight))
 		if opts.followBottom == true then
 			scrollY = math.max(0, layoutContentHeight - viewHeight)
-			NAmanage.SetLogicalCanvasPosition(logsFrame, 0, scrollY)
+			if type(NAmanage.SetLogicalCanvasPosition) == "function" then
+				NAmanage.SetLogicalCanvasPosition(logsFrame, 0, scrollY)
+			else
+				const target = Vector2.new(0, scrollY)
+				if logsFrame.CanvasPosition ~= target then logsFrame.CanvasPosition = target end
+			end
 		end
 		const count = #filteredMessages
 		const padding = math.max(overscanPx, math.min(viewHeight, 600))
@@ -3913,7 +3945,7 @@ NAmanage.bindToDevConsole = function()
 			return;
 		end;
 		const pendingSize = pendingTail - pendingHead + 1;
-		if pendingSize >= MAX_PENDING or queueBytes + #rawText > MAX_BYTES then
+		if pendingSize >= MAX_PENDING or queueBytes + #rawText > MAX_QUEUE_BYTES then
 			overflowTotal += 1;
 			overflowCounts[tagText] = (overflowCounts[tagText] or 0) + 1;
 			return;
@@ -3945,7 +3977,16 @@ NAmanage.bindToDevConsole = function()
 			pendingHead += 1;
 			if item then
 				queueBytes -= #item.raw
-				appendRecord(item.raw, item.t, item.c, item.f, item.ctx, item.ts);
+				local ok, err = pcall(appendRecord, item.raw, item.t, item.c, item.f, item.ctx, item.ts)
+				if not ok then
+					pendingProcessing = false
+					if recoverMemory(err) then
+						pending = {}
+						pendingHead, pendingTail, queueBytes = 1, 0, 0
+						return
+					end
+					error(err, 0)
+				end
 			end;
 		end;
 		flushOverflowSummary();
@@ -5927,7 +5968,7 @@ function mainNameless()
 			end
 		end)
 
-		const textWidth = __lt.cm("TextService", "GetTextSize", txtLabel.Text, txtLabel.TextSize, txtLabel.Font, Vector2.new(math.huge, math.huge)).X
+		const textWidth = NAmanage.MeasureTextSafe(Services.TextService, txtLabel.Text, txtLabel.TextSize, txtLabel.Font, Vector2.new(100000, 100000)).X
 		const finalSize = UDim2.new(0, textWidth + 80, 0, 40)
 
 		const appearTween = __lt.cm("TweenService", "Create", txtLabel, TweenInfo.new(0.8, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), {

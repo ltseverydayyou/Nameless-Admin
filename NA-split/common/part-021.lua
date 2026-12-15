@@ -4146,7 +4146,7 @@ NAgui.getInputTextWidth=function(box, padding)
 
 	if Services.TextService then
 		local okSize, size = pcall(function()
-			return __lt.cm("TextService", "GetTextSize", measureText, box.TextSize or 14, box.Font or Enum.Font.SourceSans, Vector2.new(1e4, 1e3))
+			return NAmanage.MeasureTextSafe(Services.TextService, measureText, box.TextSize or 14, box.Font, Vector2.new(1e4, 1e3))
 		end)
 		if okSize and size and type(size.X) == "number" then
 			return size.X + padding

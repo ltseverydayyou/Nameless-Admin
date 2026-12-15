@@ -120,8 +120,10 @@ NAmanage.NAConsoleWrite = NAmanage.NAConsoleWrite or function(text, tag, context
 		pending = {}
 		NAStuff.NAConsoleExternalPending = pending
 	end
+	const cap = IsOnMobile == true and 100 or 300
+	while #pending >= cap do table.remove(pending, 1) end
 	pending[#pending + 1] = {
-		text = text,
+		text = NAmanage.NAConsoleLimitText(text, IsOnMobile == true and 2048 or 8192),
 		tag = tag,
 		context = context,
 		timestamp = os.time and os.time() or nil,

@@ -1065,7 +1065,9 @@ Discover = table.find
 _naRawTaskSpawn = task.spawn
 _naRawTaskDelay = task.delay
 _naRawTaskWait = task.wait
-_naRawTaskDefer = task.defer
+_naRawTaskDefer = type(task.defer) == "function" and task.defer or function(callback, ...)
+	return _naRawTaskDelay(0, callback, ...)
+end
 Spawn, Delay, Wait, Defer = nil, nil, nil, nil
 
 NAmanage._rawTaskSpawn = _naRawTaskSpawn
@@ -1134,7 +1136,7 @@ Spawn = function(callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskSpawn(runTrackedTask, token, callback, args)
-	if coroutine.status(thread) ~= "dead" then
+	if type(thread) == "thread" and coroutine.status(thread) ~= "dead" then
 		NAmanage._runtimeState.spawnActive[thread] = true
 	end
 	return thread
@@ -1147,7 +1149,9 @@ Delay = function(seconds, callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskDelay(tonumber(seconds) or 0, runTrackedTask, token, callback, args)
-	NAmanage._runtimeState.spawnActive[thread] = true
+	if type(thread) == "thread" then
+		NAmanage._runtimeState.spawnActive[thread] = true
+	end
 	return thread
 end
 
@@ -1158,7 +1162,9 @@ Defer = function(callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskDefer(runTrackedTask, token, callback, args)
-	NAmanage._runtimeState.spawnActive[thread] = true
+	if type(thread) == "thread" then
+		NAmanage._runtimeState.spawnActive[thread] = true
+	end
 	return thread
 end
 
@@ -2965,6 +2971,56 @@ Services = {
 	Stats = SafeGetService("Stats");
 	LogService = SafeGetService("LogService");
 }
+
+NAmanage.MeasureTextSafe = function(service, value, size, font, bounds, fallback)
+	value = tostring(value or "")
+	size = math.max(1, tonumber(size) or 14)
+	if typeof(fallback) ~= "EnumItem" or fallback.EnumType ~= Enum.Font or fallback == Enum.Font.Unknown then
+		fallback = Enum.Font.SourceSans
+	end
+	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
+		font = fallback
+	end
+	if service then
+		local ok, res = pcall(function()
+			return service:GetTextSize(value, size, font, bounds)
+		end)
+		if ok and typeof(res) == "Vector2" then return res end
+		if font ~= fallback then
+			ok, res = pcall(function()
+				return service:GetTextSize(value, size, fallback, bounds)
+			end)
+			if ok and typeof(res) == "Vector2" then return res end
+		end
+	end
+	local width, lines = 0, 0
+	const maxWidth = math.max(1, bounds.X)
+	for line in (value.."\n"):gmatch("(.-)\n") do
+		const w = (utf8.len(line) or #line) * size * 0.62
+		width = math.max(width, math.min(maxWidth, w))
+		lines += math.max(1, math.ceil(w / maxWidth))
+	end
+	return Vector2.new(width, math.min(bounds.Y, math.max(1, lines) * size * 1.2))
+end
+
+NAmanage.GuiTweenLegacy = function(obj, prop, target, dir, style, secs, override, callback)
+	if not obj or not obj:IsA("GuiObject") then return false end
+	if not obj:IsDescendantOf(game) then
+		if obj[prop] ~= target then obj[prop] = target end
+		if type(callback) == "function" then callback(Enum.TweenStatus.Completed) end
+		return true
+	end
+	local ok, result = pcall(function()
+		const method = prop == "Size" and obj.TweenSize or obj.TweenPosition
+		return method(obj, target, dir, style, secs, override, callback)
+	end)
+	if ok then return result end
+	const msg = tostring(result):lower()
+	if not msg:find("can only tween objects", 1, true) then error(result, 0) end
+	if obj[prop] ~= target then obj[prop] = target end
+	if type(callback) == "function" then callback(Enum.TweenStatus.Completed) end
+	return true
+end
 
 NAmanage.sameInst = function(a, b)
 	if a == b then
