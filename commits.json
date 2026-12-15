@@ -1,5 +1,15 @@
 [
   {
+    "id": "71571331d3fe3aa9359dffdacfe58bd961d4fa34",
+    "short_id": "71571331",
+    "authored_date": "2026-12-15T18:33:33+02:00",
+    "committed_date": "2026-12-15T18:33:33+02:00",
+    "created_at": "2026-12-15T18:33:33+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fix executor compatibility, UI errors and console memory limits",
+    "message": "Fix executor compatibility, UI errors and console memory limits"
+  },
+  {
     "id": "8b166af95f45ca365f8b63d6ab516a54325ca907",
     "short_id": "8b166af9",
     "authored_date": "2026-12-11T09:01:28+02:00",
@@ -988,15 +998,5 @@
     "author_name": "ltseverydayyou",
     "title": "Fix command registry corruption from external script loading",
     "message": "Fix command registry corruption from external script loading"
-  },
-  {
-    "id": "51d117c63a7aa14ad0dd26da057470e38ad97d9f",
-    "short_id": "51d117c6",
-    "authored_date": "2026-10-22T14:24:34+03:00",
-    "committed_date": "2026-10-22T14:24:34+03:00",
-    "created_at": "2026-10-22T14:24:34+03:00",
-    "author_name": "ltseverydayyou",
-    "title": "Fix command categories UI and external executor compatibility",
-    "message": "Fix command categories UI and external executor compatibility"
   }
 ]
