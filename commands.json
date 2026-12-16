@@ -8435,7 +8435,7 @@
       ],
       "usage": "echolocation (echo, echolocate)",
       "args": "",
-      "desc": "[BETA] Darkens the world and reveals geometry and entities from movement, landings, and spatial Sound/AudioEmitter sources"
+      "desc": "Reveals surfaces with expanding echolocation pulses from movement, landings and spatial sounds"
     },
     {
       "name": "unecholocation",
