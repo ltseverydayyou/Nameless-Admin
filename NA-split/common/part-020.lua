@@ -2388,10 +2388,15 @@ do
 		if not listLayout then
 			return false
 		end
-		local scale = type(NAmanage.GetUIScaleFactor) == "function" and NAmanage.GetUIScaleFactor(tabList) or layoutState.GetScale()
-		if not scale or scale <= 0 then
-			scale = 1
+		local scale
+		if type(NAmanage.GetUIScaleFactor) == "function" then
+			local ok, value = pcall(NAmanage.GetUIScaleFactor, tabList)
+			if ok then scale = tonumber(value) end
 		end
+		if not scale or not (scale > 0 and scale < math.huge) then
+			scale = layoutState.GetScale()
+		end
+		if not scale or not (scale > 0 and scale < math.huge) then scale = 1 end
 		const content = listLayout.AbsoluteContentSize
 		const padding = tabList:FindFirstChildWhichIsA("UIPadding")
 		local padX = 0
@@ -2423,6 +2428,9 @@ do
 				if pos ~= target then tabList.CanvasPosition = target end
 			end
 			local ok = type(Defer) == "function" and pcall(Defer, sync)
+			if not ok and type(Delay) == "function" then
+				ok = pcall(Delay, 0, sync)
+			end
 			if not ok then sync() end
 		end
 		return true

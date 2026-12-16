@@ -2901,7 +2901,7 @@ cmd.register({
 	usage = "stopanimations (stopanims,stopanim,noanim)",
 	callback = function()
 		const char = Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character
-		const hum = getHum()
+		const hum = NAmanage.GetAnimationHost()
 		if not hum then return end
 
 		for _, track in hum:GetPlayingAnimationTracks() do

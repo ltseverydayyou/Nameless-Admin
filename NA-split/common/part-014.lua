@@ -2532,7 +2532,7 @@ cmd.register({
 
 		NAlib.connect("animation_speed", Services.RunService.PreSimulation:Connect(function()
 			const character = getChar()
-			const humanoid = getHum()
+			const humanoid = NAmanage.GetAnimationHost(character)
 			if humanoid then
 				for _, track in humanoid:GetPlayingAnimationTracks() do
 					if track and track:IsA("AnimationTrack") then

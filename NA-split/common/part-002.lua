@@ -705,7 +705,7 @@ NA_GRAB_BODY = (function()
 		while qi <= qn do
 			const inst = q[qi]
 			qi += 1
-			if inst:IsA("Humanoid") or inst:IsA("AnimationController") then
+			if inst:IsA("Humanoid") then
 				rec.humanoid = rec.humanoid or inst
 			elseif inst:IsA("BasePart") then
 				const name = inst.Name:lower()
@@ -755,7 +755,7 @@ NA_GRAB_BODY = (function()
 				if not inst then
 					return
 				end
-				if not rec.humanoid and (inst:IsA("Humanoid") or inst:IsA("AnimationController")) then
+				if not rec.humanoid and inst:IsA("Humanoid") then
 					rec.humanoid = inst
 					return
 				end
@@ -821,7 +821,7 @@ NA_GRAB_BODY = (function()
 				end;
 			end);
 		end;
-		if rec.dirty or rec.humanoid and rec.humanoid.Parent == nil then
+		if rec.dirty or rec.humanoid and not rec.humanoid:IsDescendantOf(model) then
 			rebuild(model, rec);
 		end;
 		return rec, model;
@@ -872,40 +872,36 @@ end
 
 function getHum(char, waitSeconds)
 	const target = if char == nil then getChar() else NA_GRAB_BODY.asChar(char)
+	if not target then return nil end
 
-	if not target then
+	const function findHumanoid()
+		const direct = target:FindFirstChildOfClass("Humanoid")
+		if direct then return direct end
+		const rec = NA_GRAB_BODY.ensure(target)
+		const hum = rec and rec.humanoid
+		if hum and hum:IsA("Humanoid") and hum:IsDescendantOf(target) then
+			return hum
+		end
 		return nil
 	end
 
-	local hum = target:FindFirstChildOfClass("Humanoid") or target:FindFirstChildOfClass("AnimationController")
-	if hum then
-		return hum
-	end
+	local hum = findHumanoid()
+	const timeout = tonumber(waitSeconds)
+	if hum or not timeout or timeout <= 0 then return hum end
 
-	local timeout = tonumber(waitSeconds)
-	if not timeout or timeout <= 0 then
-		const rec = NA_GRAB_BODY.ensure(target)
-		return rec and rec.humanoid or nil
-	end
-
-	timeout = math.max(0, timeout)
 	const deadline = os.clock() + timeout
-
-	const function findHumanoid()
-		return target:FindFirstChildOfClass("Humanoid") or target:FindFirstChildOfClass("AnimationController")
-	end
-
 	while not hum and os.clock() < deadline do
 		Wait(0.05)
 		hum = findHumanoid()
 	end
+	return hum
+end
 
-	if hum then
-		return hum
-	end
-
-	const rec = NA_GRAB_BODY.ensure(target)
-	return rec and rec.humanoid or nil
+NAmanage.GetAnimationHost = function(char)
+	const target = if char == nil then getChar() else NA_GRAB_BODY.asChar(char)
+	if not target then return nil end
+	return getHum(target) or target:FindFirstChildOfClass("AnimationController")
+		or target:FindFirstChildWhichIsA("AnimationController", true)
 end
 
 NAmanage.GetJumpLaunchVelocity = function(hum)

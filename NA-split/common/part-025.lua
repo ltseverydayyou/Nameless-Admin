@@ -4262,7 +4262,7 @@ originalIO.binderFindKiller=function(humanoid)
 end
 
 originalIO.binderAttachHumanoidListeners=function(plr, hum)
-	if not (plr and hum) then
+	if not (plr and typeof(hum) == "Instance" and hum:IsA("Humanoid") and hum.Parent) then
 		return
 	end
 	if not NAmanage.BinderNeedsHumanoidHooks() then
@@ -4529,7 +4529,7 @@ originalIO.binderAttachToolListeners=function(plr, char)
 end
 
 originalIO.binderSetupCharacter=function(plr, char)
-	if not char then
+	if typeof(char) ~= "Instance" or not char:IsA("Model") then
 		return
 	end
 	if not NAmanage.BinderNeedsCharacterHooks() then
