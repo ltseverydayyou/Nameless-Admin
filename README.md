@@ -180,7 +180,7 @@ Full docs: **https://ltseverydayyou.github.io/NA-docs/**
 <table>
 <tr>
 <td align="center" width="50%">
-<a href="https://gitlab.com/ltseverydayyou">
+<a href="https://github.com/ltseverydayyou">
 <img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
 <b>Vyperia</b><br>
 <sub>@ltseverydayyou · active maintainer</sub>
