@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.GetPhysVals = function(part)
 	local props
@@ -497,7 +497,7 @@ cmd.register({
 	description = "Test how many functions your executor supports",
 	usage = "UNCTest (UNC)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UNC%20test")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/UNC%20test")
 	end,
 })
 
@@ -507,7 +507,7 @@ cmd.register({
 	description = "Test if your executor is Vulnerable",
 	usage = "vulnerabilitytest (vulntest)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/VulnTest.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/VulnTest.lua")
 	end,
 })
 
@@ -2050,7 +2050,7 @@ cmd.register({
 	description = "F3X for client",
 	usage = "f3x (fex)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/F3X.luau", true, "@F3X.luau")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/F3X.luau", true, "@F3X.luau")
 	end,
 })
 
@@ -2060,7 +2060,7 @@ cmd.register({
 	description = "Move unanchored parts using on-screen controls or a backpack tool",
 	usage = "telekinesis [ui|tools]",
 	callback = function(mode)
-		const url = "https://ltseverydayyou.gitlab.io/uuuuuuu/Telekinesis.luau"
+		const url = "https://ltseverydayyou.github.io/uuuuuuu/Telekinesis.luau"
 		NAmanage.RunPicker({
 			Title = "Choose Telekinesis Mode",
 			Buttons = {
@@ -3391,7 +3391,7 @@ cmd.register({
 	name = "olddex",
 	description = "Using this you can see the parts / guis / scripts etc with this. A really good and helpful script.",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DexByMoonMobile")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/DexByMoonMobile")
 	end,
 })
 
@@ -3399,7 +3399,7 @@ cmd.register({
 	name = "dex",
 	description = "Better version of dex",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DexPlusBackup.luau")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/DexPlusBackup.luau")
 	end,
 })
 
@@ -3407,7 +3407,7 @@ cmd.register({
 	name = "minimap",
 	description = "just a minimap lol",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/minimap.luau")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/minimap.luau")
 	end,
 })
 
@@ -3416,7 +3416,7 @@ cmd.register({
 	aliases = { "animplayer", "aplayer", "animp" },
 	description = "dropdown menu with all the animations the game has to be played",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AnimPlayer.luau");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/AnimPlayer.luau");
 	end,
 })
 
@@ -3526,7 +3526,7 @@ cmd.register({
 				};
 			};
 		})
-		--NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WompWomp.lua")
+		--NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/WompWomp.lua")
 	end,
 })
 
@@ -4332,7 +4332,7 @@ cmd.register({
 	callback = function()
 		Wait();
 		DoNotif("Wait a few seconds for it to load",2.5)
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/gravity%20gun")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/gravity%20gun")
 	end,
 })
 
@@ -4719,7 +4719,7 @@ cmd.register({
 	usage = "shiftlock (sl)",
 	callback = function()
 		if IsOnMobile then
-			NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/shiftlock")
+			NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/shiftlock")
 		else
 			EnableShiftLock()
 		end

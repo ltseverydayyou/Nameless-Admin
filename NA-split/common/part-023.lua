@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 if type(NAmanage.queueCommandDataBuild) == "function" then
 	NAmanage.queueCommandDataBuild({ force = true; startup = true; })
@@ -15058,7 +15058,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				local path = "ExecIcons/"..id..".png"
 				pcall(function()
 					if not isfile(path) and type(makefolder) == "function" and type(writefile) == "function" then
-						local data = game:HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ExecUI/ExecIcons/"..id..".png")
+						local data = game:HttpGet("https://ltseverydayyou.github.io/uuuuuuu/ExecUI/ExecIcons/"..id..".png")
 						if type(data) == "string" and data:sub(1,4) == "\137PNG" then
 							if not isfolder("ExecIcons") then makefolder("ExecIcons") end
 							writefile(path, data)
@@ -17507,7 +17507,7 @@ end
 NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	if not (NAUIMANAGER and NAUIMANAGER.ExecutorFrame) then
 		local ok, err = pcall(function()
-			NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/NAexecutor.lua")
+			NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/NAexecutor.lua")
 		end)
 		if not ok then
 			DoNotif("Executor UI unavailable: "..tostring(err), 3)

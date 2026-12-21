@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 local _naNotif_host_env = (getgenv and getgenv()) or _G or {}
 local _naNotif_debug = rawget(_naNotif_host_env, "debug") or debug
@@ -59,7 +59,7 @@ local __lt = (function()
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable")
 	end
-	local resolver = loader(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"), "@ServiceResolver.luau")
+	local resolver = loader(game:HttpGet("https://ltseverydayyou.github.io/ServiceResolver.luau"), "@ServiceResolver.luau")
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile")
 	end
@@ -89,7 +89,7 @@ local __NAUIProtector = (function()
 		return nil;
 	end;
 	local okSource, source = pcall(function()
-		return game:HttpGet("https://ltseverydayyou.gitlab.io/UIprotector.luau");
+		return game:HttpGet("https://ltseverydayyou.github.io/UIprotector.luau");
 	end);
 	if not okSource or type(source) ~= "string" or source == "" then
 		return nil;

@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.dropToolCache=function(tool)
 	if typeof(tool) == "Instance" and tool:IsA("Tool") then
@@ -514,7 +514,7 @@ cmd.register({
 	description = "Loads up an animation spoofer,spoofs animations that use rbxassetid",
 	usage = "animspoofer (animationspoofer, spoofanim, animspoof)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/Animation%20Spoofer")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/Animation%20Spoofer")
 	end,
 })
 
@@ -2673,7 +2673,7 @@ cmd.register({
 	description = "shows info about the game you're playing",
 	usage = "gameinfo (ginfo)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/GameInfo.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/GameInfo.lua")
 	end,
 })
 
@@ -2682,7 +2682,7 @@ cmd.register({
 	aliases = { "userp", "upreview" },
 	description = "show info about a user you name",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UserInfo.luau")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/UserInfo.luau")
 	end,
 })
 

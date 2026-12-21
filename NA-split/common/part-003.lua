@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.safeReadJsonFileWithRecovery=NAmanage.safeReadJsonFileWithRecovery or function(path, opts)
 	opts = type(opts) == "table" and opts or {}
@@ -116,7 +116,7 @@ NAmanage.getNAImageAssetSourceUrl = NAmanage.getNAImageAssetSourceUrl or functio
 	if type(fileName) ~= "string" or fileName == "" then
 		return nil
 	end
-	return "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAimages/"..fileName
+	return "https://ltseverydayyou.github.io/Nameless-Admin/NAimages/"..fileName
 end
 
 NAmanage.getNAImageAssetCandidatePaths = NAmanage.getNAImageAssetCandidatePaths or function(keyOrFile)
@@ -1333,7 +1333,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 	}
 	const NAFontSrc = {
 		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAfonts&ref=main&per_page=100",
-		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAfonts/",
+		raw = "https://ltseverydayyou.github.io/uuuuuuu/NAfonts/",
 	}
 
 	const function clearFontChoices()
@@ -3440,7 +3440,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 
 	NAStuff.IconSrc = NAStuff.IconSrc or {
 		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAicons&ref=main&per_page=100";
-		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAicons/";
+		raw = "https://ltseverydayyou.github.io/uuuuuuu/NAicons/";
 	}
 
 	NAStuff.CustomIcon = NAStuff.CustomIcon or {}
@@ -5175,14 +5175,14 @@ do
 end
 
 if _na_env.NATestingVer then
-	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
-	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
+	opt.loaderUrl="https://ltseverydayyou.github.io/Nameless-Admin/NA%20testing.lua"
+	opt.githubUrl="https://ltseverydayyou.github.io/Nameless-Admin/commits.json"
 	local __NAUIHost = _na_boot.hostEnv
-	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua"
+	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://ltseverydayyou.github.io/Nameless-Admin/NAUITEST.lua"
 else
-	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
-	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
-	opt.NAUILOADER="https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua"
+	opt.loaderUrl="https://ltseverydayyou.github.io/Nameless-Admin/Source.lua"
+	opt.githubUrl="https://ltseverydayyou.github.io/Nameless-Admin/commits.json"
+	opt.NAUILOADER="https://ltseverydayyou.github.io/Nameless-Admin/NAUI.lua"
 end
 
 NAmanage.centerFrame = function(f)

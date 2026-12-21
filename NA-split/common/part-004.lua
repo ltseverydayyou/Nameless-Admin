@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.startAprilPranks = function()
 	if not isAprilFools() then return end
@@ -1139,8 +1139,8 @@ NAAssetsLoading._maxPrefetchedRemotes = math.max(16, math.floor(tonumber(NAAsset
 NAAssetsLoading.httpTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.httpTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.githubTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.githubTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.knownRemotes = {
-	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-test.json"; skip=true};
-	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-main.json"; skip=true};
+	{url="https://ltseverydayyou.github.io/Nameless-Admin/commits-test.json"; skip=true};
+	{url="https://ltseverydayyou.github.io/Nameless-Admin/commits-main.json"; skip=true};
 }
 NAAssetsLoading._knownRemoteIndex = {}
 for _, entry in NAAssetsLoading.knownRemotes do
@@ -1483,8 +1483,8 @@ end
 
 NAAssetsLoading.moduleModes = {}
 NAAssetsLoading.uiModuleUrls = {
-	NAUI = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua";
-	NAUITEST = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua";
+	NAUI = "https://ltseverydayyou.github.io/Nameless-Admin/NAUI.lua";
+	NAUITEST = "https://ltseverydayyou.github.io/Nameless-Admin/NAUITEST.lua";
 }
 
 NAAssetsLoading.uiModuleKey = function(url)
@@ -1584,8 +1584,8 @@ NAAssetsLoading.fetchNAStuffJson = function(timeoutSeconds)
 	timeoutSeconds = math.clamp(tonumber(timeoutSeconds) or NAAssetsLoading.githubTimeoutSeconds or 5, 0.5, 30)
 	const deadline = os.clock() + timeoutSeconds
 	const urls = {
-		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
-		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
+		"https://ltseverydayyou.github.io/uuuuuuu/NA%20stuff.json";
+		"https://ltseverydayyou.github.io/uuuuuuu/NA%20stuff.json";
 	}
 	local lastErr = nil
 	for _, url in urls do
@@ -2005,7 +2005,7 @@ NAAssetsLoading.awaitStartupFetch = function(key, timeoutSeconds)
 	end
 	return state.a, state.b, state.c
 end
-NAAssetsLoading.notificationUrl = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NamelessAdminNotifications.lua"
+NAAssetsLoading.notificationUrl = "https://ltseverydayyou.github.io/Nameless-Admin/NamelessAdminNotifications.lua"
 NAAssetsLoading.startStartupFetch("notifications", function()
 	return NAAssetsLoading.fetchCachedScript("NamelessAdminNotifications", NAAssetsLoading.notificationUrl)
 end)
@@ -2647,10 +2647,10 @@ SpawnCall(function()
 	_na_env.__NA_FUNCTION_FIXER_LOADED = true
 
 	if NAAssetsLoading and NAAssetsLoading.httpGetImportant then
-		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua")
+		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://ltseverydayyou.github.io/uuuuuuu/functionFixer.lua")
 	else
 		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = pcall(function()
-			return NAmanage.HttpGetOrError("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
+			return NAmanage.HttpGetOrError("https://ltseverydayyou.github.io/uuuuuuu/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 		end)
 	end
 	if not _na_env.__NA_FUNCTION_FIXER_OK or type(_na_env.__NA_FUNCTION_FIXER_SOURCE) ~= "string" or _na_env.__NA_FUNCTION_FIXER_SOURCE == "" then

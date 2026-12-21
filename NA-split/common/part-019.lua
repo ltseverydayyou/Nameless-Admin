@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 cmd.register({
 	name = "fullbright",
@@ -1278,14 +1278,14 @@ cmd.register({
 	name = "fakechat",
 	description = "Fake a chat gui",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/fake%20chatte")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/fake%20chatte")
 	end,
 })
 
 NAmanage.GetArceusFPS = function()
 	const cached = type(shared) == "table" and rawget(shared, "__lt_arceus_fps")
 	if type(cached) == "table" and type(cached.set) == "function" then return cached end
-	const ok, src = NAmanage.HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusFPS.luau", { timeout = 5 })
+	const ok, src = NAmanage.HttpGet("https://ltseverydayyou.github.io/uuuuuuu/ArceusFPS.luau", { timeout = 5 })
 	if not ok then return nil end
 	const compiled, fn = pcall(NAmanage.RawCompile, src, "@ArceusFPS.luau")
 	if not compiled or type(fn) ~= "function" then return nil end
@@ -3241,7 +3241,7 @@ cmd.register({
 	name = "httpspy",
 	description = "HTTP Spy",
 	callback = function()
-		NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/httpspy.lua')
+		NAmanage.RunURL('https://ltseverydayyou.github.io/Nameless-Admin/httpspy.lua')
 	end,
 })
 

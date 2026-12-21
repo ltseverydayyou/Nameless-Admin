@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.RewindCreateMobileButton = function()
 	if not IsOnMobile then
@@ -1550,7 +1550,7 @@ local s,err = pcall(function()
 		local root = type(registry) == "table" and rawget(registry, "__nameless_admin_private") or nil
 		return type(root) == "table" and root or nil
 	end
-	local SR = __NAServiceResolver or loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"))()
+	local SR = __NAServiceResolver or loadstring(game:HttpGet("https://ltseverydayyou.github.io/ServiceResolver.luau"))()
 	local plrs = SR.cs("Players", cloneref or SR.cr)
 	local lp = plrs.LocalPlayer
 	local deadline = os.clock() + 30
@@ -4935,7 +4935,7 @@ cmd.register({
 			end
 		end
 		Noclipping=NAlib.reconnect("breaklayeredclothing_noclip", Services.RunService.PreSimulation:Connect(NoclipLoop))
-		NAmanage.RunURL('https://ltseverydayyou.gitlab.io/Nameless-Admin/leg%20resize')
+		NAmanage.RunURL('https://ltseverydayyou.github.io/Nameless-Admin/leg%20resize')
 	end,
 })
 

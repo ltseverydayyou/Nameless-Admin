@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.callRaknetDesync = function(rk, enabled)
 	if type(rk) ~= "table" and type(rk) ~= "userdata" then
@@ -3245,7 +3245,7 @@ cmd.register({
 	description = "gives a ui and allows you click on a part to grab it's path",
 	usage = "partname (partpath,partgrabber)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/PartGrabber.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/PartGrabber.lua")
 	end,
 })
 
@@ -7032,8 +7032,8 @@ cmd.register({
 	description = "aimbot and yeah",
 	usage = "aimbot (aimbotui,aimbotgui)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/NewAimbot.lua")
-		--NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Aimbot.lua",true)
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/NewAimbot.lua")
+		--NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/Aimbot.lua",true)
 	end,
 })
 
