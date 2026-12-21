@@ -1261,7 +1261,7 @@ Comet.Active = true;
 Comet.Draggable = true;
 Scroller.CanvasPosition = Vector2.new(0, 0);
 protectUI(CometGUI);
-local Notification = (loadstring(game:HttpGet("https://ltseverydayyou.github.io/Nameless-Admin/notifications")))();
+local Notification = (loadstring(game:HttpGet("https://ltseverydayyou.github.io/Nameless-Admin/NamelessAdminNotifications.lua")))();
 local Notify = Notification.Notify;
 if SupportedGame == true then
 	Notify({
