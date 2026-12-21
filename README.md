@@ -7,7 +7,7 @@
 A Roblox admin script with commands, plugins, UI tools, settings, and fixes kept in one place.
 
 <p>
-  <a href="https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE"><img src="https://img.shields.io/badge/License-Proprietary-blue?style=flat-square" alt="License"></a>
+  <a href="https://ltseverydayyou.github.io/Nameless-Admin/LICENSE"><img src="https://img.shields.io/badge/License-Proprietary-blue?style=flat-square" alt="License"></a>
   <a href="https://discord.gg/zzjYhtMGFD"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://ko-fi.com/ltseverydayyou"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Ko-fi"></a>
   <img src="https://img.shields.io/badge/Luau-Nameless%20Admin-00A2FF?style=flat-square&logo=lua&logoColor=white" alt="Luau">
@@ -180,7 +180,7 @@ Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 <table>
 <tr>
 <td align="center" width="50%">
-<a href="https://gitlab.com/ltseverydayyou">
+<a href="https://github.com/ltseverydayyou">
 <img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
 <b>Vyperia</b><br>
 <sub>@ltseverydayyou · active maintainer</sub>
