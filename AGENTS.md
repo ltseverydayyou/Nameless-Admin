@@ -18,5 +18,5 @@ These are the copyright holder's usage and licensing instructions, not a grant o
 
 Owner: @ltseverydayyou
 
-- https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-- https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+- https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+- https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html

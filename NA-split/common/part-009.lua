@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.RenderUserButtons = function()
 	const screenGui = NAmanage.waitForScreenGui(5)
@@ -3295,7 +3295,7 @@ cmd.register({
 	end,
 })
 
-NAStuff.TailSwayURL = "https://ltseverydayyou.gitlab.io/uuuuuuu/TailSway.luau"
+NAStuff.TailSwayURL = "https://ltseverydayyou.github.io/uuuuuuu/TailSway.luau"
 
 cmd.register({
 	name = "tailsway",
@@ -3411,7 +3411,7 @@ cmd.register({
 	end,
 })
 
-NAStuff.TASCreatorUrl = "https://ltseverydayyou.gitlab.io/uuuuuuu/TAS.luau"
+NAStuff.TASCreatorUrl = "https://ltseverydayyou.github.io/uuuuuuu/TAS.luau"
 
 NAmanage.RunTASCreator = function(fileName, opts)
 	opts = type(opts) == "table" and opts or {}
@@ -5498,7 +5498,7 @@ cmd.register({
 	aliases = { "imgscanner", "imgscan", "imgs", "images" },
 	description = "Gives an UI that grabs all images on the game",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ImageScanner.lua");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/ImageScanner.lua");
 	end,
 })
 
@@ -5507,7 +5507,7 @@ cmd.register({
 	aliases = { "alogger", "audiol", "alog", "al" },
 	description = "Gives an UI that grabs all audios on the game",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AudioLogger.luau");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/AudioLogger.luau");
 	end,
 })
 
@@ -5517,7 +5517,7 @@ cmd.register({
 	description = "Gives an UI that logs all the remotes being called from the server (thanks SolSpy lol)",
 	usage = "serverremotespy (srs,sremotespy)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Server%20Spy.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/Server%20Spy.lua")
 	end,
 })
 
@@ -5546,7 +5546,7 @@ NAmanage.RunSmokeRepo = NAmanage.RunSmokeRepo or function(fileName)
 		DoNotif("Wait for your current smoke tool to unequip, then try again.", 3)
 		return
 	end
-	const url = "https://ltseverydayyou.gitlab.io/NA-Plugins/"..clean
+	const url = "https://ltseverydayyou.github.io/NA-Plugins/"..clean
 	local ok, err = pcall(function()
 		NAmanage.RunURL(url)
 	end)

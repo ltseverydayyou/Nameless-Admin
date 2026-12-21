@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 originalIO.startMultiTool=function()
 	const localPlayer = Services.Players.LocalPlayer
@@ -3384,7 +3384,7 @@ cmd.register({
 	name = "wallwalk",
 	description = "Makes you walk on walls",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/WallWalk.lua") -- backup cause i don't trust pastebin
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/WallWalk.lua") -- backup cause i don't trust pastebin
 	end,
 })
 
@@ -3854,7 +3854,7 @@ cmd.register({
 	name = "rc7",
 	description = "RC7 Internal UI",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/rc%20sexy%207")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/Nameless-Admin/rc%20sexy%207")
 	end,
 })
 
@@ -3864,7 +3864,7 @@ cmd.register({
 	description = "Can view scripts made by 0866",
 	usage = "scriptviewer (viewscripts)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/scriptviewer",true)
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/scriptviewer",true)
 	end,
 })
 
@@ -3873,7 +3873,7 @@ cmd.register({
 	aliases = { "moduletable", "modulartable", "mtable", "mt" },
 	description = "loads the module editor UI",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ModuleEditor.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/ModuleEditor.lua")
 	end,
 })
 
@@ -3882,7 +3882,7 @@ cmd.register({
 	aliases = { "upvaleditor", "uveditor", "upeditor", "uve" },
 	description = "loads the upvalue editor UI",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/UpvalueEditor.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/UpvalueEditor.lua")
 	end,
 })
 
@@ -3915,7 +3915,7 @@ cmd.register({
 	description = "executes simplespy that supports both pc and mobile",
 	usage = "remotespy (simplespy,rspy)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/SimpleSpyRework.luau")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/SimpleSpyRework.luau")
 	end,
 })
 
@@ -3934,7 +3934,7 @@ cmd.register({
 	description = "executes Turtle Spy that supports both pc and mobile",
 	usage = "turtlespy (tspy)",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/Turtle%20Spy.lua")
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/Turtle%20Spy.lua")
 	end,
 })
 

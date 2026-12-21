@@ -54,7 +54,7 @@ To run the runtime from `main`, unload an existing NA session first and clear an
 
 ```lua
 getgenv().__NA_SPLIT_BASE_URL = nil
-loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"))()
+loadstring(game:HttpGet("https://ltseverydayyou.github.io/Nameless-Admin/Source.lua"))()
 ```
 
 When testing another branch or pinned commit, set `getgenv().__NA_SPLIT_BASE_URL` to its matching `NA-split/common/` URL before loading that reference's launcher. Clear the override when returning to `main`.

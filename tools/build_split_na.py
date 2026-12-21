@@ -498,7 +498,7 @@ local function __NA_SPLIT_RESOLVER()
 	if valid(__NARootResolver) then return __NARootResolver end
 	local cached = rawget(__NA_GLOBAL_ENV, "serviceResolver")
 	if valid(cached) then return accept(cached) end
-	local url = "https://ltseverydayyou.gitlab.io/ServiceResolver.luau"
+	local url = "https://ltseverydayyou.github.io/ServiceResolver.luau"
 	local loader = rawget(__NARootHost, "loadstring") or loadstring or load
 	local setter = rawget(__NARootHost, "setfenv") or setfenv
 	if type(loader) ~= "function" or type(setter) ~= "function" then
@@ -712,7 +712,7 @@ end
 __NA_SPLIT_SET_STAGE("manifest")
 local __NA_SPLIT_REMOTE_ROOT = rawget(__NARootHost, "__NA_SPLIT_BASE_URL")
 if type(__NA_SPLIT_REMOTE_ROOT) ~= "string" or __NA_SPLIT_REMOTE_ROOT == "" then
-	__NA_SPLIT_REMOTE_ROOT = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA-split/common/"
+	__NA_SPLIT_REMOTE_ROOT = "https://ltseverydayyou.github.io/Nameless-Admin/NA-split/common/"
 end
 if __NA_SPLIT_REMOTE_ROOT:sub(-1) ~= "/" then
 	__NA_SPLIT_REMOTE_ROOT ..= "/"

@@ -44,14 +44,14 @@ GitLab URL. An executor can override the chunk URL with
 `getgenv().__NA_SPLIT_BASE_URL` before loading Nameless Admin.
 
 
-The GitLab repository distribution remains at `NA-split/common/`; only executor
+The GitHub repository distribution remains at `NA-split/common/`; only executor
 cache paths change. After the new cache has been verified, the loader deletes
 legacy `NA-split` cache directories, including the old prefixed variants. Other
 Nameless Admin settings remain intact. If filesystem APIs are unavailable,
 cleanup is skipped.
 
 To run cleanup manually, execute `NA-split/CleanLegacyCache.luau` from the
-GitLab repository in the executor.
+GitHub repository in the executor.
 
 The loader yields between chunks when `task.wait` is available. This spreads
 compilation and top-level startup work across frames instead of presenting the

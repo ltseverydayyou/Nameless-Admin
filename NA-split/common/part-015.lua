@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 do
 	const cfgs = {
@@ -2163,7 +2163,7 @@ cmd.register({
 	aliases = { "ctranslate", "chatt" },
 	description = "the very old chat translator came back after years",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/translatoooor");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/translatoooor");
 	end,
 })
 
@@ -3896,7 +3896,7 @@ cmd.register({
 	name = "keyboard",
 	description = "provides a keyboard gui for mobile users",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/VirtualKeyboard.lua");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/VirtualKeyboard.lua");
 	end,
 })
 
@@ -3904,7 +3904,7 @@ cmd.register({
 	name = "autoclicker",
 	description = "provides a autoclicker gui",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AutoClicker.luau");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/AutoClicker.luau");
 	end,
 })
 
@@ -3912,7 +3912,7 @@ cmd.register({
 	name = "backpack",
 	description = "provides a custom backpack gui",
 	callback = function()
-		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/mobileBACKPACK.lua");
+		NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/mobileBACKPACK.lua");
 	end,
 })
 

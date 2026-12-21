@@ -28,10 +28,10 @@ compile the former 5 MB monolith as one unit.
 The bootstrap checks the remote chunk manifest and refreshes stale local
 chunks automatically when a new version is published. Runtime chunks and the
 loader itself are cached under `NA-split/`, so the last complete copy can run
-when GitLab Pages is unavailable.
+when GitHub Pages is unavailable.
 
 ```lua
-local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
+local url = "https://ltseverydayyou.github.io/Nameless-Admin/Source.lua"
 local cache = "NA-split/Source.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
@@ -61,7 +61,7 @@ chunk()
 Use the same resilient launcher with the testing entrypoint/cache:
 
 ```lua
-local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
+local url = "https://ltseverydayyou.github.io/Nameless-Admin/NA%20testing.lua"
 local cache = "NA-split/NA testing.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
@@ -161,7 +161,7 @@ ctx:run("to", "random")
 ctx:run({"noclip"})
 ```
 
-Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
+Full docs: **https://ltseverydayyou.github.io/NA-docs/**
 
 ---
 
@@ -181,7 +181,7 @@ Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 <tr>
 <td align="center" width="50%">
 <a href="https://github.com/ltseverydayyou">
-<img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
+<img src="https://github.com/ltseverydayyou.png" width="96"><br>
 <b>Vyperia</b><br>
 <sub>@ltseverydayyou · active maintainer</sub>
 </a>
@@ -223,6 +223,6 @@ Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 
 ## License
 
-Nameless Admin's current distribution is proprietary as of December 2, 2026 ([transition commit](https://gitlab.com/ltseverydayyou/Nameless-Admin/-/commit/7e74de42e0ac3345c7e8e13eaf4e4f57bc975519)). New original material is governed by the [proprietary license](LICENSE).
+Nameless Admin's current distribution is proprietary as of December 2, 2026 ([transition commit](https://github.com/ltseverydayyou/Nameless-Admin/commit/7e74de42e0ac3345c7e8e13eaf4e4f57bc975519)). New original material is governed by the [proprietary license](LICENSE).
 
-The [original MIT license](LICENSE-MIT) continues to cover material previously released under MIT. The [last pre-transition revision](https://gitlab.com/ltseverydayyou/Nameless-Admin/-/tree/b29a3943b61cef8f81bad2e0b3bf2a83c17fd522) provides a reference for that history. MIT-covered material may still be used, modified and redistributed subject to the MIT notice requirements. That does not grant permission to redistribute later proprietary additions. Third-party rights and applicable law remain unchanged. The revision is a reference point, not a component-by-component licensing inventory.
+The [original MIT license](LICENSE-MIT) continues to cover material previously released under MIT. The [last pre-transition revision](https://github.com/ltseverydayyou/Nameless-Admin/tree/b29a3943b61cef8f81bad2e0b3bf2a83c17fd522) provides a reference for that history. MIT-covered material may still be used, modified and redistributed subject to the MIT notice requirements. That does not grant permission to redistribute later proprietary additions. Third-party rights and applicable law remain unchanged. The revision is a reference point, not a component-by-component licensing inventory.

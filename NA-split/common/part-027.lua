@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 SpawnCall(function()
 	Wait(0.08)
@@ -21,11 +21,11 @@ SpawnCall(function()
 
 	if NAmanage.isArceusExecutor(true) then
 		NAStuff.arceusReminderDisabled = NAmanage.NASettingsGet("arceusReminderDisabledV2") == true
-		NAStuff.arceusScriptSource = 'loadstring(game:HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusCustomizationModule.luau"))();'
+		NAStuff.arceusScriptSource = 'loadstring(game:HttpGet("https://ltseverydayyou.github.io/uuuuuuu/ArceusCustomizationModule.luau"))();'
 
 		NAmanage.arceusRun = function()
 			local ok, err = pcall(function()
-				NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/ArceusCustomizationModule.luau")
+				NAmanage.RunURL("https://ltseverydayyou.github.io/uuuuuuu/ArceusCustomizationModule.luau")
 			end)
 			DoNotif(ok and "Loaded the Arceus customization helper." or "Failed to load Arceus customization: "..tostring(err), ok and 3 or 5)
 		end
@@ -9011,7 +9011,7 @@ NAmanage.NAInitCoreGuiCustomization=function()
 				originalText = {},
 				refreshQueued = false,
 				reapplyQueued = false,
-				catalogUrl = "https://ltseverydayyou.gitlab.io/.well-known/buildericons/icons.json",
+				catalogUrl = "https://ltseverydayyou.github.io/.well-known/buildericons/icons.json",
 				catalogPlaceholder = "Select BuilderIcon",
 				catalogLoadingLabel = "Loading BuilderIcons...",
 				catalogEntries = {},
@@ -13530,9 +13530,9 @@ NAStuff.GitHubCommitHeaders = {
 }
 
 NAStuff.RobloxVersionEndpoints = {
-	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
-	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
-	"https://ltseverydayyou.gitlab.io/.well-known/weao/versions.json";
+	"https://ltseverydayyou.github.io/.well-known/weao/versions.json";
+	"https://ltseverydayyou.github.io/.well-known/weao/versions.json";
+	"https://ltseverydayyou.github.io/.well-known/weao/versions.json";
 }
 
 NAStuff.RobloxVersionSource = NAStuff.RobloxVersionEndpoints[1]

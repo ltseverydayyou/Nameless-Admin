@@ -3,8 +3,8 @@ Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
-Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
-Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+Current license: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.github.io/Nameless-Admin/LICENSE-MIT.html
 ]]
 NAmanage.UG_cframeNear = function(a, b, distance, angleTolerance)
 	if typeof(a) ~= "CFrame" or typeof(b) ~= "CFrame" then
@@ -1670,7 +1670,7 @@ originalIO.runNACHAT=function()
 		end
 
 		local __NAChatEnv = _na_boot.hostEnv
-		local INTEGRATION_URL = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatIntegrationUrl")) or "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/NewClient.luau"
+		local INTEGRATION_URL = (type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatIntegrationUrl")) or "https://ltseverydayyou.github.io/Open-Cheating-Network/Client/NewClient.luau"
 		local connect
 
 		originalIO.setStatus = function(t, c)
@@ -4333,7 +4333,7 @@ originalIO.runNACHAT=function()
 		end
 
 		local function fetchIntegrationBody()
-			local canonical = "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/NewClient.luau"
+			local canonical = "https://ltseverydayyou.github.io/Open-Cheating-Network/Client/NewClient.luau"
 			local configured = tostring(INTEGRATION_URL or "")
 			local urls = {}
 			if configured ~= "" then
@@ -5446,7 +5446,7 @@ originalIO.runNACHAT=function()
 			end
 			local url = type(__NAChatEnv) == "table" and rawget(__NAChatEnv, "NAChatEndpointConfigUrl")
 			if type(url) ~= "string" or url == "" then
-				url = "https://ltseverydayyou.gitlab.io/Open-Cheating-Network/Client/endpoint.txt"
+				url = "https://ltseverydayyou.github.io/Open-Cheating-Network/Client/endpoint.txt"
 			end
 			local suffix = url:find("?", 1, true) and "&" or "?"
 			local ok, body = NAAssetsLoading.httpGetNoSkipWithTimeout(url..suffix.."na_endpoint="..tostring(os.time()).."-"..tostring(os.clock()), 8)

@@ -97,7 +97,7 @@ def fence(tokens, idx, options, env):
     code = highlight(tok.content, lexer, HtmlFormatter(nowrap=True))
     return f'<div class="codebox"><div class="codebar"><span>{escape(lang)}</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code>{code}</code></pre></div>\n'
 
-BASE = "https://ltseverydayyou.gitlab.io/Nameless-Admin/"
+BASE = "https://ltseverydayyou.github.io/Nameless-Admin/"
 DESCRIPTION = "The official continuation of Nameless Admin. Explore the Roblox admin script, commands, plugins, loaders and documentation."
 
 def page(title, content, raw):
@@ -137,7 +137,7 @@ def page(title, content, raw):
 </head>
 <body>
 <header><div class="bar"><a class="brand" href="./"><img src="NAimages/NAnew.png" alt="">Nameless Admin</a>
-<nav aria-label="Site navigation"><a href="./">README</a><a href="https://ltseverydayyou.gitlab.io/NA-docs/">Docs</a><a href="commits.json">Commits</a><a href="LICENSE.html">License</a></nav>
+<nav aria-label="Site navigation"><a href="./">README</a><a href="https://ltseverydayyou.github.io/NA-docs/">Docs</a><a href="commits.json">Commits</a><a href="LICENSE.html">License</a></nav>
 <button type="button" id="theme">Theme</button></div></header>
 <main>{content}</main>
 <footer><span>Nameless Admin · Public release documentation</span><a href="{escape(raw, quote=True)}">View raw file</a></footer>
@@ -158,7 +158,7 @@ def render_docs(tree, out):
     md.renderer.rules["fence"] = fence
     body = md.render((tree / "README.md").read_text(encoding="utf-8-sig"))
     for name in ("LICENSE", "LICENSE-MIT"):
-        body = body.replace(f'href="{name}"', f'href="{name}.html"').replace(f'href="https://ltseverydayyou.gitlab.io/Nameless-Admin/{name}"', f'href="{name}.html"')
+        body = body.replace(f'href="{name}"', f'href="{name}.html"').replace(f'href="https://ltseverydayyou.github.io/Nameless-Admin/{name}"', f'href="{name}.html"')
     rendered = page("README", body, "README.md")
     for name in ("index.html", "README.html"):
         (out / name).write_text(rendered, encoding="utf-8")
