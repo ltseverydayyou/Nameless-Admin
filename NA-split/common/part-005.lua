@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.NAConsoleExportRecords = NAmanage.NAConsoleExportRecords or function(records, formatName)
 	if type(records) ~= "table" then
 		return false, "NA Console records are unavailable."
@@ -112,8 +120,10 @@ NAmanage.NAConsoleWrite = NAmanage.NAConsoleWrite or function(text, tag, context
 		pending = {}
 		NAStuff.NAConsoleExternalPending = pending
 	end
+	const cap = IsOnMobile == true and 100 or 300
+	while #pending >= cap do table.remove(pending, 1) end
 	pending[#pending + 1] = {
-		text = text,
+		text = NAmanage.NAConsoleLimitText(text, IsOnMobile == true and 2048 or 8192),
 		tag = tag,
 		context = context,
 		timestamp = os.time and os.time() or nil,
@@ -238,188 +248,131 @@ NAmanage.GetRConsoleWrapper = NAmanage.GetRConsoleWrapper or function(name)
 	return fn
 end
 
-NAmanage.SetForceRconsoleNAConsole = NAmanage.SetForceRconsoleNAConsole or function(state, opts)
+NAmanage.ApplyGlobalPolicy = function(group, names, resolve)
+	local all = NAStuff.GlobalPatchState
+	if type(all) ~= "table" then
+		all = {}
+		NAStuff.GlobalPatchState = all
+	end
+	local records = all[group]
+	if type(records) ~= "table" then
+		records = {}
+		all[group] = records
+	end
+	local stores = NAmanage.GetUnsafeFunctionStores()
+	local seen = {}
+	local okAll = true
+	for _, store in stores do
+		seen[store] = true
+		local entries = records[store]
+		for _, name in names do
+			local active, value = resolve(name)
+			local rec = entries and entries[name]
+			local current = rawget(store, name)
+			if rec and current ~= rec.applied then
+				entries[name] = nil
+				rec = nil
+			elseif rec and not active then
+				if pcall(rawset, store, name, rec.original) and rawget(store, name) == rec.original then
+					entries[name] = nil
+				else
+					okAll = false
+				end
+			elseif active and current ~= value then
+				if pcall(rawset, store, name, value) and rawget(store, name) == value then
+					if not entries then
+						entries = {}
+						records[store] = entries
+					end
+					rec = rec or { original = current }
+					rec.applied = value
+					entries[name] = rec
+				else
+					okAll = false
+				end
+			end
+		end
+	end
+	for store, entries in records do
+		if not seen[store] then
+			for name, rec in entries do
+				if rawget(store, name) ~= rec.applied then
+					entries[name] = nil
+				elseif pcall(rawset, store, name, rec.original) and rawget(store, name) == rec.original then
+					entries[name] = nil
+				else
+					okAll = false
+				end
+			end
+		end
+		if next(entries) == nil then records[store] = nil end
+	end
+	if next(records) == nil then all[group] = nil end
+	return okAll
+end
+
+NAmanage.ApplyConsolePolicy = function()
+	local names, seen = {}, {}
+	for _, list in { NAmanage.UnsafeFunctionNames or {}, NAmanage.RConsoleFunctionNames or {} } do
+		for _, name in list do
+			if not seen[name] then
+				seen[name] = true
+				names[#names + 1] = name
+			end
+		end
+	end
+	return NAmanage.ApplyGlobalPolicy("console", names, function(name)
+		if NAStuff.ForceRconsoleNAConsole == true and NAmanage.RConsoleFunctionSet[name] then
+			return true, NAmanage.GetRConsoleWrapper(name)
+		end
+		if NAStuff.UnsafeFunctionsDisabled == true then return true, nil end
+		return false
+	end)
+end
+
+NAmanage.SetForceRconsoleNAConsole = function(state, opts)
 	opts = opts or {}
-	state = state ~= false
-	const prev = NAStuff.ForceRconsoleNAConsole == true
+	state = state == true
 	NAStuff.ForceRconsoleNAConsole = state
+	local ok = NAmanage.ApplyConsolePolicy()
 	if opts.save ~= false and NAmanage.NASettingsSet then
 		pcall(NAmanage.NASettingsSet, "forceRconsoleNAConsole", state)
 	end
-	local rcState = NAStuff.RConsoleFunctionState
-	if type(rcState) ~= "table" then
-		rcState = { originals = {} }
-		NAStuff.RConsoleFunctionState = rcState
-	end
-	if type(rcState.originals) ~= "table" then
-		rcState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	const names = NAmanage.RConsoleFunctionNames or {}
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = rcState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				rcState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const wrapper = NAmanage.GetRConsoleWrapper(name)
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil and current ~= wrapper then
-					originals[name] = current
-				end
-				pcall(rawset, store, name, wrapper)
-			end
-		end
-	else
-		for store, originals in rcState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for _, name in names do
-					pcall(rawset, store, name, originals[name])
-				end
-			end
-		end
-		if NAStuff.UnsafeFunctionsDisabled == true and NAmanage.SetUnsafeFunctionsDisabled then
-			pcall(NAmanage.SetUnsafeFunctionsDisabled, true, {
-				save = false;
-				silent = true;
-				force = true;
-			})
-		end
-	end
 	if not opts.silent and DoNotif then
-		DoNotif("rconsole API now uses "..(state and "NA console" or "executor defaults"), 2)
+		DoNotif(ok and ("rconsole API now uses "..(state and "NA console" or "executor defaults")) or "Some console overrides could not be changed", 2)
 	end
 	return state
 end
 
-NAmanage.SetUnsafeFunctionsDisabled = NAmanage.SetUnsafeFunctionsDisabled or function(state, opts)
+NAmanage.SetUnsafeFunctionsDisabled = function(state, opts)
 	opts = opts or {}
 	state = state == true
-	const prev = NAStuff.UnsafeFunctionsDisabled == true
 	NAStuff.UnsafeFunctionsDisabled = state
+	local ok = NAmanage.ApplyConsolePolicy()
 	if opts.save ~= false and NAmanage.NASettingsSet then
 		pcall(NAmanage.NASettingsSet, "disableUnsafeFunctions", state)
 	end
-	local unsafeState = NAStuff.UnsafeFunctionState
-	if type(unsafeState) ~= "table" then
-		unsafeState = { originals = {} }
-		NAStuff.UnsafeFunctionState = unsafeState
-	end
-	if type(unsafeState.originals) ~= "table" then
-		unsafeState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const names = NAmanage.UnsafeFunctionNames or {}
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = unsafeState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				unsafeState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil then
-					originals[name] = current
-				end
-				if NAStuff.ForceRconsoleNAConsole == true and NAmanage.RConsoleFunctionSet and NAmanage.RConsoleFunctionSet[name] then
-					pcall(rawset, store, name, NAmanage.GetRConsoleWrapper(name))
-				else
-					pcall(rawset, store, name, nil)
-				end
-			end
-		end
-	else
-		for store, originals in unsafeState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for name, original in originals do
-					pcall(rawset, store, name, original)
-				end
-			end
-		end
-		if NAStuff.ForceRconsoleNAConsole == true and NAmanage.SetForceRconsoleNAConsole then
-			pcall(NAmanage.SetForceRconsoleNAConsole, true, {
-				save = false;
-				silent = true;
-				force = true;
-			})
-		end
-	end
 	if not opts.silent and DoNotif then
-		DoNotif("Unsafe functions "..(state and "disabled" or "restored"), 2)
+		DoNotif(ok and ("Unsafe functions "..(state and "disabled" or "restored")) or "Some function overrides could not be changed", 2)
 	end
 	return state
 end
 
-NAmanage.SetFunctionGroupDisabled = NAmanage.SetFunctionGroupDisabled or function(state, opts, config)
+NAmanage.SetFunctionGroupDisabled = function(state, opts, config)
 	opts = opts or {}
 	config = config or {}
 	state = state == true
-	const stateKey = tostring(config.stateKey or "")
-	const stateStoreKey = tostring(config.stateStoreKey or "")
-	const settingsKey = tostring(config.settingsKey or "")
-	const label = tostring(config.label or "Functions")
-	const names = type(config.names) == "table" and config.names or {}
-	if stateKey == "" or stateStoreKey == "" then
-		return false
-	end
-	const prev = NAStuff[stateKey] == true
-	NAStuff[stateKey] = state
-	if opts.save ~= false and settingsKey ~= "" and NAmanage.NASettingsSet then
-		pcall(NAmanage.NASettingsSet, settingsKey, state)
-	end
-	local groupState = NAStuff[stateStoreKey]
-	if type(groupState) ~= "table" then
-		groupState = { originals = {} }
-		NAStuff[stateStoreKey] = groupState
-	end
-	if type(groupState.originals) ~= "table" then
-		groupState.originals = {}
-	end
-	if not opts.force and prev == state then
-		return state
-	end
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	if state then
-		for i = 1, #stores do
-			const store = stores[i]
-			local originals = groupState.originals[store]
-			if type(originals) ~= "table" then
-				originals = {}
-				groupState.originals[store] = originals
-			end
-			for j = 1, #names do
-				const name = names[j]
-				const current = rawget(store, name)
-				if originals[name] == nil and current ~= nil then
-					originals[name] = current
-				end
-				pcall(rawset, store, name, nil)
-			end
-		end
-	else
-		for store, originals in groupState.originals do
-			if type(store) == "table" and type(originals) == "table" then
-				for name, original in originals do
-					pcall(rawset, store, name, original)
-				end
-			end
-		end
+	local key = tostring(config.stateKey or "")
+	if key == "" then return false end
+	NAStuff[key] = state
+	local ok = NAmanage.ApplyGlobalPolicy(key, config.names or {}, function()
+		return state, nil
+	end)
+	if opts.save ~= false and config.settingsKey and NAmanage.NASettingsSet then
+		pcall(NAmanage.NASettingsSet, config.settingsKey, state)
 	end
 	if not opts.silent and DoNotif then
-		DoNotif(label.." "..(state and "disabled" or "restored"), 2)
+		DoNotif(ok and (tostring(config.label or "Functions").." "..(state and "disabled" or "restored")) or "Some function overrides could not be changed", 2)
 	end
 	return state
 end
@@ -434,56 +387,21 @@ NAmanage.SetVirtualInputAPIDisabled = NAmanage.SetVirtualInputAPIDisabled or fun
 	})
 end
 
-NAmanage.ApplyHWIDFunctionPolicy = NAmanage.ApplyHWIDFunctionPolicy or function(opts)
-	opts = opts or {}
-	local hwidState = NAStuff.HWIDFunctionState
-	if type(hwidState) ~= "table" then
-		hwidState = { originals = {}; captured = {} }
-		NAStuff.HWIDFunctionState = hwidState
+NAmanage.ApplyHWIDFunctionPolicy = function()
+	local disabled = NAStuff.HWIDFunctionsDisabled == true
+	local spoofed = NAStuff.HWIDSpoofEnabled == true
+	local fn = NAStuff.HWIDPolicyFn
+	if spoofed and type(fn) ~= "function" then
+		fn = function() return tostring(NAStuff.HWIDSpoofValue or "") end
+		NAStuff.HWIDPolicyFn = fn
 	end
-	if type(hwidState.originals) ~= "table" then
-		hwidState.originals = {}
-	end
-	if type(hwidState.captured) ~= "table" then
-		hwidState.captured = {}
-	end
-
-	const names = NAmanage.HWIDFunctionNames or {}
-	const stores = NAmanage.GetUnsafeFunctionStores()
-	const disabled = NAStuff.HWIDFunctionsDisabled == true
-	const spoofed = NAStuff.HWIDSpoofEnabled == true
-	const spoofFn = function(...)
-		return tostring(NAStuff.HWIDSpoofValue or "")
-	end
-
-	for i = 1, #stores do
-		const store = stores[i]
-		local originals = hwidState.originals[store]
-		if type(originals) ~= "table" then
-			originals = {}
-			hwidState.originals[store] = originals
-		end
-		local captured = hwidState.captured[store]
-		if type(captured) ~= "table" then
-			captured = {}
-			hwidState.captured[store] = captured
-		end
-		for j = 1, #names do
-			const name = names[j]
-			if captured[name] ~= true then
-				originals[name] = rawget(store, name)
-				captured[name] = true
-			end
-			if disabled then
-				pcall(rawset, store, name, nil)
-			elseif spoofed then
-				pcall(rawset, store, name, spoofFn)
-			else
-				pcall(rawset, store, name, originals[name])
-			end
-		end
-	end
-	return true
+	local ok = NAmanage.ApplyGlobalPolicy("hwid", NAmanage.HWIDFunctionNames or {}, function()
+		if disabled then return true, nil end
+		if spoofed then return true, fn end
+		return false
+	end)
+	if not spoofed then NAStuff.HWIDPolicyFn = nil end
+	return ok
 end
 
 NAmanage.SetHWIDFunctionsDisabled = NAmanage.SetHWIDFunctionsDisabled or function(state, opts)
@@ -568,7 +486,7 @@ NAmanage.ApplyClientIDSpoof = NAmanage.ApplyClientIDSpoof or function(opts)
 		service = Services.RbxAnalyticsService
 	else
 		pcall(function()
-			service = game:GetService("RbxAnalyticsService")
+			service = SafeGetService("RbxAnalyticsService")
 		end)
 	end
 	local directTarget = service and service.GetClientId or nil
@@ -674,7 +592,7 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 		return false
 	end
 
-	if not synState.captured then
+	if state and not synState.captured then
 		synState.originalSyn = rawget(host, "syn")
 		synState.captured = true
 	end
@@ -709,8 +627,13 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 			synTable = {}
 			synState.createdSyn = true
 			pcall(rawset, host, "syn", synTable)
-		else
+		elseif synState.syn ~= synTable then
 			synState.createdSyn = false
+		end
+		if rawget(host, "syn") ~= synTable then
+			NAStuff.SynEnvEnabled = false
+			synState.captured = false
+			return false
 		end
 		synState.syn = synTable
 
@@ -775,6 +698,8 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 	end
 	synState.syn = nil
 	synState.createdSyn = false
+	synState.captured = false
+	synState.originalSyn = nil
 
 	if not opts.silent and DoNotif then
 		DoNotif("Syn env disabled", 2)
@@ -782,8 +707,8 @@ NAmanage.SetSynEnv = NAmanage.SetSynEnv or function(state, opts)
 	return true
 end
 
-NAStuff.deltaPrompted = NAmanage.NASettingsGet("deltaPrompted") == true
-NAStuff.deltaScriptSource = "loadstring(game:HttpGet(\"https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/DeltaCustomizationModule.luau\"))();"
+NAStuff.deltaReminderDisabled = NAmanage.NASettingsGet("deltaReminderDisabledV2") == true
+NAStuff.deltaScriptSource = "loadstring(game:HttpGet(\"https://ltseverydayyou.gitlab.io/uuuuuuu/DeltaCustomizationModule.luau\"))();"
 NAStuff.deltaExecutor = typeof(NAStuff.deltaExecutor) == "boolean" and NAStuff.deltaExecutor or nil
 
 function NAmanage.isDeltaExecutor(forceRefresh)
@@ -809,7 +734,7 @@ end
 
 function NAmanage.deltaRun()
 	local ok, err = pcall(function()
-		NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/DeltaCustomizationModule.luau")
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/DeltaCustomizationModule.luau")
 	end)
 	if ok then
 		DoNotif("Loaded the Delta customization helper.", 3)
@@ -818,17 +743,26 @@ function NAmanage.deltaRun()
 	end
 end
 
+function NAmanage.deltaCopy()
+	if type(setclipboard) ~= "function" then
+		DoNotif("Clipboard is unavailable in this executor.", 4)
+		return false
+	end
+	local ok, err = pcall(setclipboard, NAStuff.deltaScriptSource)
+	if ok then
+		DoNotif("Delta customization script copied to clipboard.", 3)
+	else
+		DoNotif("Failed to copy Delta customization script: "..tostring(err), 5)
+	end
+	return ok
+end
+
 function NAmanage.deltaPopup()
-	if NAStuff.deltaPrompted then
+	if NAStuff.deltaReminderDisabled or not NAmanage.isDeltaExecutor(true) then
 		return
 	end
-	if not NAmanage.isDeltaExecutor(true) then
-		return
-	end
-	NAStuff.deltaPrompted = true
-	pcall(NAmanage.NASettingsSet, "deltaPrompted", true)
 	const popupTitle = (adminName and (adminName.." Notice")) or "Nameless Admin"
-	const popupDescription = "Nameless Admin detected that you are using the Delta executor. This is a one-time reminder, so run it now to test Delta Customization or copy the script if you want to keep the script permanently."
+	const popupDescription = "You're using Delta. Run the customization script, copy it for later, or stop showing this prompt whenever Nameless Admin loads."
 	if type(Popup) == "function" then
 		Popup({
 			Title = popupTitle,
@@ -840,14 +774,22 @@ function NAmanage.deltaPopup()
 					Callback = NAmanage.deltaRun,
 				},
 				{
-					Text = "Copy Script",
+					Text = "Copy",
+					Callback = NAmanage.deltaCopy,
+				},
+				{
+					Text = "Copy + Run",
 					Callback = function()
-						if setclipboard then
-							pcall(setclipboard, NAStuff.deltaScriptSource)
-							DoNotif("Delta customization script copied to clipboard.", 3)
-						else
-							DoNotif(NAStuff.deltaScriptSource, 8)
-						end
+						NAmanage.deltaCopy()
+						NAmanage.deltaRun()
+					end,
+				},
+				{
+					Text = "Stop Prompting",
+					Callback = function()
+						NAStuff.deltaReminderDisabled = true
+						pcall(NAmanage.NASettingsSet, "deltaReminderDisabledV2", true)
+						DoNotif("Delta customization reminder disabled. You can re-enable it in Settings.", 4)
 					end,
 				},
 			},
@@ -904,6 +846,7 @@ if FileSupport then
 			end
 		end
 		NAmanage.ensureNoMediaFile()
+		NAmanage.MigrateBackups()
 		if not NAmanage.safeIsFolder(NAfiles.NAWAYPOINTFILEPATH) then
 			if NAensureFolder(NAfiles.NAWAYPOINTFILEPATH) then
 				-- imagine if it didn't make the folder
@@ -929,7 +872,6 @@ if FileSupport then
 		ensureDefaultFile(NAfiles.NAUSERBUTTONSPATH, Services.HttpService:JSONEncode({}))
 		ensureDefaultFile(NAfiles.NACOMMANDKEYBINDS, Services.HttpService:JSONEncode({}))
 		ensureDefaultFile(NAfiles.NAFLYBINDSPATH, Services.HttpService:JSONEncode({}))
-		ensureDefaultFile(NAfiles.NAAUTOEXECPATH, Services.HttpService:JSONEncode({ commands = {}, args = {} }))
 		ensureDefaultFile(NAfiles.NAJOINLEAVE, Services.HttpService:JSONEncode(NAmanage.jlDef))
 		ensureDefaultFile(NAfiles.NABINDERS, "{}")
 		ensureDefaultFile(NAfiles.NATEXTCHATSETTINGSPATH, Services.HttpService:JSONEncode(NAStuff.ChatSettings))
@@ -1067,6 +1009,14 @@ NAmanage.LoadESPSettings = function(opts)
 		ESP_ShowName = true;
 		ESP_ShowHealth = true;
 		ESP_ShowDistance = true;
+		ESP_ShowAccountAge = false;
+		ESP_ShowCreatedDate = false;
+		ESP_ShowUserId = false;
+		ESP_ShowRigType = false;
+		ESP_ShowWalkSpeed = false;
+		ESP_ShowMoveSpeed = false;
+		ESP_ShowJump = false;
+		ESP_ShowTool = false;
 		ESP_RenderMode = "Highlight";
 		ESP_PartRenderMode = "BoxHandleAdornment";
 		ESP_LabelTextSize = 12;
@@ -1168,7 +1118,7 @@ NAmanage.LoadESPSettings = function(opts)
 	if FileSupport then
 		NAmanage.ESPSettingsState.okRead, NAmanage.ESPSettingsState.cfg, NAmanage.ESPSettingsState.sourcePath = NAmanage.safeReadJsonFileWithRecovery(NAfiles.NAESPSETTINGSPATH, {
 			tempPath = NAfiles.NAESPSETTINGSPATH..".tmp";
-			backupPath = NAfiles.NAESPSETTINGSPATH..".bak";
+			backupPath = NAmanage.BackupPath(NAfiles.NAESPSETTINGSPATH);
 		})
 		if NAmanage.ESPSettingsState.okRead and type(NAmanage.ESPSettingsState.cfg)=="table" then
 			NAmanage.ESPSettingsState.loadedFrom = NAmanage.ESPSettingsState.sourcePath
@@ -1268,6 +1218,14 @@ NAmanage.LoadESPSettings = function(opts)
 	NAStuff.ESP_ShowName         = d.ESP_ShowName
 	NAStuff.ESP_ShowHealth       = d.ESP_ShowHealth
 	NAStuff.ESP_ShowDistance     = d.ESP_ShowDistance
+	NAStuff.ESP_ShowAccountAge = d.ESP_ShowAccountAge == true
+	NAStuff.ESP_ShowCreatedDate = d.ESP_ShowCreatedDate == true
+	NAStuff.ESP_ShowUserId = d.ESP_ShowUserId == true
+	NAStuff.ESP_ShowRigType = d.ESP_ShowRigType == true
+	NAStuff.ESP_ShowWalkSpeed = d.ESP_ShowWalkSpeed == true
+	NAStuff.ESP_ShowMoveSpeed = d.ESP_ShowMoveSpeed == true
+	NAStuff.ESP_ShowJump = d.ESP_ShowJump == true
+	NAStuff.ESP_ShowTool = d.ESP_ShowTool == true
 	NAStuff.ESP_ShowPartDistance = d.ESP_ShowPartDistance
 	NAStuff.ESP_RenderMode       = mode
 	NAStuff.ESP_PartRenderMode   = partMode
@@ -1448,6 +1406,14 @@ NAmanage.SaveESPSettings = function(opts)
 		ESP_ShowName = (NAStuff.ESP_ShowName ~= false);
 		ESP_ShowHealth = (NAStuff.ESP_ShowHealth ~= false);
 		ESP_ShowDistance = (NAStuff.ESP_ShowDistance ~= false);
+		ESP_ShowAccountAge = NAStuff.ESP_ShowAccountAge == true;
+		ESP_ShowCreatedDate = NAStuff.ESP_ShowCreatedDate == true;
+		ESP_ShowUserId = NAStuff.ESP_ShowUserId == true;
+		ESP_ShowRigType = NAStuff.ESP_ShowRigType == true;
+		ESP_ShowWalkSpeed = NAStuff.ESP_ShowWalkSpeed == true;
+		ESP_ShowMoveSpeed = NAStuff.ESP_ShowMoveSpeed == true;
+		ESP_ShowJump = NAStuff.ESP_ShowJump == true;
+		ESP_ShowTool = NAStuff.ESP_ShowTool == true;
 		ESP_ShowPartDistance = (NAStuff.ESP_ShowPartDistance == true);
 		ESP_RenderMode = mode;
 		ESP_PartRenderMode = partMode;
@@ -1549,7 +1515,7 @@ NAmanage.SaveESPSettings = function(opts)
 	NAmanage.ESPSettingsState.encoded = Services.HttpService:JSONEncode(d)
 	NAmanage.ESPSettingsState.okWrite, NAmanage.ESPSettingsState.writeErr = NAmanage.safeWriteJsonFileWithRecovery(NAfiles.NAESPSETTINGSPATH, NAmanage.ESPSettingsState.encoded, {
 		tempPath = NAfiles.NAESPSETTINGSPATH..".tmp";
-		backupPath = NAfiles.NAESPSETTINGSPATH..".bak";
+		backupPath = NAmanage.BackupPath(NAfiles.NAESPSETTINGSPATH);
 	})
 	NAmanage.ESPSettingsState.saving = false
 	NAmanage.ESPSettingsState.lastSaveOk = NAmanage.ESPSettingsState.okWrite == true
@@ -1576,6 +1542,11 @@ end
 NAmanage.ESP_LocatorRemoveArrow = function(key)
 	const d = NAStuff.ESP_LocatorArrows[key]
 	if not d then return end
+	const release = NAStuff.ESP_LocatorRelease
+	if release then
+		release(key, d)
+		return
+	end
 	if NAmanage.ESP_LocatorDisposeHolder then
 		NAmanage.ESP_LocatorDisposeHolder(d)
 	end
@@ -1601,14 +1572,14 @@ NAmanage.ESP_LocatorApplyFlags = function()
 			drawingLabel = d.drawingLabel
 		end
 		if f then
-			f.Visible = show
+			if not show and f.Visible then f.Visible = false end
 			const p = f:FindFirstChild("Pointer")
 			if p then
 				p.Size = UDim2.fromOffset(sz, sz)
 			end
 		end
 		if l then
-			l.Visible = showTxt
+			if l.Visible ~= showTxt then l.Visible = showTxt end
 			l.TextSize = ts
 		end
 		if drawingArrow and not show then
@@ -1618,7 +1589,7 @@ NAmanage.ESP_LocatorApplyFlags = function()
 		end
 		if drawingLabel then
 			pcall(function()
-				drawingLabel.Visible = showTxt
+				if not showTxt then drawingLabel.Visible = false end
 				drawingLabel.Size = ts
 			end)
 		end
@@ -1656,6 +1627,11 @@ NAmanage.ESP_PlayerLocatorRemoveArrow = function(key)
 	if not arrows then return end
 	const d = arrows[key]
 	if not d then return end
+	const release = NAStuff.ESP_PlayerLocatorRelease
+	if release then
+		release(key, d)
+		return
+	end
 	if NAmanage.ESP_LocatorDisposeHolder then
 		NAmanage.ESP_LocatorDisposeHolder(d)
 	end
@@ -1685,14 +1661,14 @@ NAmanage.ESP_PlayerLocatorApplyFlags = function()
 			drawingLabel = d.drawingLabel
 		end
 		if f then
-			f.Visible = show
+			if not show and f.Visible then f.Visible = false end
 			const p = f:FindFirstChild("Pointer")
 			if p then
 				p.Size = UDim2.fromOffset(sz, sz)
 			end
 		end
 		if l then
-			l.Visible = showTxt
+			if l.Visible ~= showTxt then l.Visible = showTxt end
 			l.TextSize = ts
 		end
 		if drawingArrow and not show then
@@ -1702,7 +1678,7 @@ NAmanage.ESP_PlayerLocatorApplyFlags = function()
 		end
 		if drawingLabel then
 			pcall(function()
-				drawingLabel.Visible = showTxt
+				if not showTxt then drawingLabel.Visible = false end
 				drawingLabel.Size = ts
 			end)
 		end
@@ -2303,7 +2279,7 @@ NAmanage.ApplyCommandKeybinds=function()
 
 		const main = NAmanage.CKBKey(parts[#parts]) or parts[#parts]
 		if main == "LeftClick" then
-			return __lt.cm("UserInputService", "IsMouseButtonPressed", Enum.UserInputType.MouseButton1)
+			return true
 		end
 		if main == "RightClick" then
 			return __lt.cm("UserInputService", "IsMouseButtonPressed", Enum.UserInputType.MouseButton2)
@@ -2316,25 +2292,18 @@ NAmanage.ApplyCommandKeybinds=function()
 		return false
 	end
 
-	const function runBindOnlyClickAction(actionName)
+	const function runBindOnlyClickAction(actionName, clickMouse)
+		const char = getChar()
 		if actionName == "teleport" then
-			const player = Services.Players and Services.Players.LocalPlayer
-			const char = player and player.Character
-			if not (player and char and mouse) then
-				return
+			if not (char and char:IsDescendantOf(Services.Workspace)) then return end
+			const hit = NAmanage._tpTargetFromMouse(clickMouse, char)
+			if hit then
+				NAmanage.safePivotModel(char, CFrame.new(hit.Position + Vector3.new(0, 2.5, 0)))
 			end
-			const hit = NAmanage._tpTargetFromMouse(mouse, char)
-			if not hit then
-				return
-			end
-			const targetPosition = hit.Position + Vector3.new(0, 2.5, 0)
-			NAmanage.safePivotModel(char, CFrame.new(targetPosition))
-			return
-		end
-
-		if actionName == "delete" then
+		elseif actionName == "delete" then
 			pcall(function()
-				const target = NAmanage.GetMouseTargetPart(mouse, { player and player.Character }, 1024)
+				const player = Services.Players.LocalPlayer
+				const target = NAmanage.GetMouseTargetPart(clickMouse, { char, player and player.Character }, 1024)
 				if target and target.Parent then
 					target:Destroy()
 				end
@@ -2612,19 +2581,22 @@ NAmanage.ApplyCommandKeybinds=function()
 		end)
 	end
 
-	if mouse and mouse.Button1Down and #clkBinds > 0 then
-		NAStuff.KeybindClickConnection = mouse.Button1Down:Connect(function()
-			if NAStuff._capturingCommandKeybind then
+	const clickMouse = #clkBinds > 0 and NAmanage.GetMouse(Services.Players.LocalPlayer)
+	if clickMouse then
+		NAStuff.KeybindClickConnection = clickMouse.Button1Down:Connect(function()
+			if not NAmanage.CanUseCommandKeybinds() or NAStuff._capturingCommandKeybind then
 				return
 			end
 			if NAmanage.isAnyNAInputActive and NAmanage.isAnyNAInputActive() then
 				return
 			end
 
+			const ran = {}
 			for _, rec in clkBinds do
 				const opt = getBOpt(rec.key) or getBOpt(rec.rawKey)
-				if not (opt and opt.disabled) and bindComboActiveForClick(rec.key) then
-					runBindOnlyClickAction(rec.action)
+				if not ran[rec.action] and not (opt and opt.disabled) and bindComboActiveForClick(rec.key) then
+					ran[rec.action] = true
+					runBindOnlyClickAction(rec.action, clickMouse)
 				end
 			end
 		end)
@@ -2954,14 +2926,7 @@ opt.settingsTranslateTarget = NAmanage.NASettingsGet("settingsTranslateTarget")
 NAStuff.AutoExecEnabled = NAmanage.NASettingsGet("autoExecEnabled")
 NAStuff.UserButtonsAutoLoad = NAmanage.NASettingsGet("userButtonsAutoLoad")
 NAStuff.CmdBar2AutoRun = NAmanage.NASettingsGet("cmdbar2AutoRun")
-do
-	const savedCmdInputSafeMode = NAmanage.NASettingsGet("cmdInputSafeMode")
-	if savedCmdInputSafeMode ~= nil then
-		NAStuff.CmdInputSafeMode = savedCmdInputSafeMode ~= false
-	else
-		NAStuff.CmdInputSafeMode = IsOnPC == true and IsOnMobile ~= true
-	end
-end
+NAStuff.CmdInputSafeMode = NAmanage.NASettingsGet("cmdInputSafeMode") == true
 NAStuff.HideCmdAutofill = NAmanage.NASettingsGet("hideCmdAutofill") == true
 NAStuff.SFWMode = NAmanage.NASettingsGet("sfwMode") ~= false
 NAStuff.LegacyCommandUI = NAmanage.NASettingsGet("legacyCommandUI") == true
@@ -2973,14 +2938,68 @@ NAStuff.ManagementAutoRefresh = NAmanage.NASettingsGet("managementAutoRefresh") 
 NAStuff.ManagementRefreshInterval = math.clamp(tonumber(NAmanage.NASettingsGet("managementRefreshInterval")) or 2, 0.5, 10)
 NAStuff.ManagementLogLines = math.clamp(math.floor(tonumber(NAmanage.NASettingsGet("managementLogLines")) or 100), 10, 1000)
 NAStuff.ManagementLogFilter = tostring(NAmanage.NASettingsGet("managementLogFilter") or "All")
+NAmanage.MCPOptionFields = {
+	{"notifyCommands", "mcpNotifyActivity", "MCP Activity Notifications"},
+	{"notifyReads", "mcpNotifyReads", "MCP Read Notifications"},
+	{"allowUIAccess", "mcpAllowUIAccess", "MCP UI Access"},
+	{"commandPrediction", "mcpCommandPrediction", "MCP Command Prediction"},
+}
 NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-NAStuff.MCP.notifyCommands = NAmanage.NASettingsGet("mcpNotifyActivity") ~= false
-NAStuff.MCP.notifyReads = NAmanage.NASettingsGet("mcpNotifyReads") ~= false
-NAStuff.MCP.allowUIAccess = NAmanage.NASettingsGet("mcpAllowUIAccess") == true
-NAStuff.MCP.commandPrediction = NAmanage.NASettingsGet("mcpCommandPrediction") == true
+for _, spec in NAmanage.MCPOptionFields do
+	NAStuff.MCP[spec[1]] = NAmanage.NASettingsGet(spec[2]) ~= false
+end
 NAStuff.AutoInteractMethod = NAmanage.NASettingsGet("autoInteractMethod") or NAStuff.AutoInteractMethod or "PostSimulation"
 NAStuff.AutoFireRemoteMethod = NAmanage.NASettingsGet("autoFireRemoteMethod") or NAStuff.AutoFireRemoteMethod or "PostSimulation"
 NAStuff.NetworkPauseDisabled = NAmanage.NASettingsGet("networkPauseDisabled")
+NAStuff.TelemetryConsent = NAmanage.NASettingsGet("telemetryConsentV2") == true
+NAStuff.TelemetryErrors = NAmanage.NASettingsGet("telemetryErrorsV2") == true
+NAStuff.TelemetryEpoch = 0
+NAStuff.TelemetrySent = false
+NAStuff.TelemetryPending = false
+NAStuff.TelemetryWork = {}
+NAmanage.CancelTelemetryWork = function()
+	NAStuff.TelemetryEpoch += 1
+	const pending = NAStuff.TelemetryErrorTask
+	NAStuff.TelemetryErrorTask = nil
+	if pending and pending ~= coroutine.running() then pcall(task.cancel, pending) end
+	NAStuff.TelemetryPending = false
+	const work = NAStuff.TelemetryWork
+	NAStuff.TelemetryWork = {}
+	if type(work) ~= "table" then return end
+	const state = rawget(work, "__NASecurityWork")
+	if type(state) == "table" then
+		state.cancelled = true
+		if type(state.cancel) == "function" then pcall(state.cancel) end
+	end
+	table.clear(work)
+end
+NAmanage.SetTelemetryConsent = function(state, opts)
+	opts = opts or {}
+	state = state == true
+	if NAStuff._unloading and state then return false end
+	if NAStuff.TelemetryConsent ~= state then
+		NAStuff.TelemetryConsent = state
+		NAmanage.CancelTelemetryWork()
+	elseif not state then
+		NAmanage.CancelTelemetryWork()
+	end
+	if opts.save ~= false then
+		NAmanage.NASettingsSet("telemetryConsentV2", state)
+	end
+	if state and type(NAmanage.StartConsentDiagnostics) == "function" then
+		NAmanage.StartConsentDiagnostics()
+	end
+	return state
+end
+NAmanage.SetTelemetryErrors = function(state)
+	NAStuff.TelemetryErrors = state == true
+	NAmanage.NASettingsSet("telemetryErrorsV2", NAStuff.TelemetryErrors)
+	if not NAStuff.TelemetryErrors then
+		const pending = NAStuff.TelemetryErrorTask
+		NAStuff.TelemetryErrorTask = nil
+		if pending and pending ~= coroutine.running() then pcall(task.cancel, pending) end
+	end
+end
 NAStuff.UnsafeFunctionsDisabled = NAmanage.NASettingsGet("disableUnsafeFunctions") == true
 NAStuff.VirtualInputAPIDisabled = NAmanage.NASettingsGet("disableVirtualInputAPI") == true
 NAStuff.HWIDFunctionsDisabled = NAmanage.NASettingsGet("disableHWIDFunctions") == true
@@ -2989,7 +3008,7 @@ NAStuff.HWIDSpoofValue = tostring(NAmanage.NASettingsGet("spoofedHWID") or "")
 NAStuff.ClientIDSpoofEnabled = NAmanage.NASettingsGet("spoofClientID") == true
 NAStuff.ClientIDSpoofValue = tostring(NAmanage.NASettingsGet("spoofedClientID") or "")
 NAStuff.SynEnvEnabled = NAmanage.NASettingsGet("synEnv") == true
-NAStuff.ForceRconsoleNAConsole = NAmanage.NASettingsGet("forceRconsoleNAConsole") ~= false
+NAStuff.ForceRconsoleNAConsole = NAmanage.NASettingsGet("forceRconsoleNAConsole") == true
 NAStuff.FriendRequestAutoDismiss = NAmanage.NASettingsGet("friendRequestAutoDismiss")
 NAStuff.StreamerModeEnabled = NAmanage.NASettingsGet("streamerMode") == true
 NAStuff.PurchasePromptsDisabled = NAmanage.NASettingsGet("purchasePromptsDisabled")
@@ -3025,31 +3044,28 @@ NAStuff.CustomMovementSounds.Volume = math.clamp(tonumber(NAmanage.NASettingsGet
 NAStuff.AssetLoadMode = NAmanage.NASettingsGet("assetLoadMode") or NAStuff.AssetLoadMode
 NAStuff.SaveInstanceConfig = {
 	safeMode = NAmanage.NASettingsGet("saveInstanceSafeMode") == true;
+	killAllScripts = NAmanage.NASettingsGet("saveInstanceKillAllScripts") == true;
+	boostFPS = NAmanage.NASettingsGet("saveInstanceBoostFPS") == true;
 	shutdownWhenDone = NAmanage.NASettingsGet("saveInstanceShutdownWhenDone") == true;
 	antiIdle = NAmanage.NASettingsGet("saveInstanceAntiIdle") ~= false;
 	showStatus = NAmanage.NASettingsGet("saveInstanceShowStatus") ~= false;
 	readMe = NAmanage.NASettingsGet("saveInstanceReadMe") ~= false;
 	debugMode = NAmanage.NASettingsGet("saveInstanceDebugMode") == true;
-	debugLog = NAmanage.NASettingsGet("saveInstanceDebugLog") == true;
 	anonymous = NAmanage.NASettingsGet("saveInstanceAnonymous") == true;
 	mode = tostring(NAmanage.NASettingsGet("saveInstanceMode") or "optimized");
 	decompile = NAmanage.NASettingsGet("saveInstanceDecompile") ~= false;
 	scriptCache = NAmanage.NASettingsGet("saveInstanceScriptCache") ~= false;
-	decompileTimeout = math.clamp(tonumber(NAmanage.NASettingsGet("saveInstanceDecompileTimeout")) or 10, 1, 120);
+	decompileTimeout = tonumber(NAmanage.NASettingsGet("saveInstanceDecompileTimeout")) or 10;
+	bytecodeTimeout = tonumber(NAmanage.NASettingsGet("saveInstanceBytecodeTimeout")) or 3;
+	recoverScriptsFromAssets = NAmanage.NASettingsGet("saveInstanceRecoverScriptsFromAssets") ~= false;
 	decompileJobless = NAmanage.NASettingsGet("saveInstanceDecompileJobless") == true;
 	saveBytecode = NAmanage.NASettingsGet("saveInstanceSaveBytecode") == true;
-	decompilePrepass = NAmanage.NASettingsGet("saveInstanceDecompilePrepass") == true;
-	prepassConcurrency = math.clamp(math.floor((tonumber(NAmanage.NASettingsGet("saveInstancePrepassConcurrency")) or 24) + 0.5), 1, 128);
-	prepassRateGap = math.max(0, tonumber(NAmanage.NASettingsGet("saveInstancePrepassRateGap")) or 0.12);
-	prepassApiUrl = tostring(NAmanage.NASettingsGet("saveInstancePrepassApiUrl") or "https://api.lua.expert/decompile");
-	prepassMaxScripts = math.max(1, math.floor((tonumber(NAmanage.NASettingsGet("saveInstancePrepassMaxScripts")) or 6000) + 0.5));
 	saveCacheInterval = math.max(0, math.floor((tonumber(NAmanage.NASettingsGet("saveInstanceSaveCacheInterval")) or 56320) + 0.5));
 	nilInstances = NAmanage.NASettingsGet("saveInstanceNilInstances") == true;
 	ignoreDefaultProperties = NAmanage.NASettingsGet("saveInstanceIgnoreDefaultProperties") ~= false;
 	ignoreNotArchivable = NAmanage.NASettingsGet("saveInstanceIgnoreNotArchivable") ~= false;
 	ignorePropertiesOfNotScriptsOnScriptsMode = NAmanage.NASettingsGet("saveInstanceIgnorePropertiesOfNotScriptsOnScriptsMode") == true;
 	ignoreSpecialProperties = NAmanage.NASettingsGet("saveInstanceIgnoreSpecialProperties") == true;
-	useUGCValidationService = NAmanage.NASettingsGet("saveInstanceUseUGCValidationService") ~= false;
 	isolateStarterPlayer = NAmanage.NASettingsGet("saveInstanceIsolateStarterPlayer") == true;
 	isolatePlayers = NAmanage.NASettingsGet("saveInstanceIsolatePlayers") == true;
 	isolateLocalPlayer = NAmanage.NASettingsGet("saveInstanceIsolateLocalPlayer") == true;
@@ -3057,11 +3073,14 @@ NAStuff.SaveInstanceConfig = {
 	savePlayerCharacters = NAmanage.NASettingsGet("saveInstanceSavePlayerCharacters") == true;
 	saveNotCreatable = NAmanage.NASettingsGet("saveInstanceSaveNotCreatable") == true;
 	alternativeWritefile = NAmanage.NASettingsGet("saveInstanceAlternativeWritefile") ~= false;
-	ignoreDefaultPlayerScripts = NAmanage.NASettingsGet("saveInstanceIgnoreDefaultPlayerScripts") ~= false;
-	ignoreSharedStrings = NAmanage.NASettingsGet("saveInstanceIgnoreSharedStrings") ~= false;
-	sharedStringOverwrite = NAmanage.NASettingsGet("saveInstanceSharedStringOverwrite") == true;
+	ignoreDefaultPlayerScripts = NAmanage.NASettingsGet("saveInstanceIgnoreDefaultPlayerScripts") == true;
 	treatUnionsAsParts = NAmanage.NASettingsGet("saveInstanceTreatUnionsAsParts") == true;
-	setStreaming = NAmanage.NASettingsGet("saveInstanceSetStreaming") == true;
+	binary = NAmanage.NASettingsGet("saveInstanceBinary") == true;
+	compressionMode = tostring(NAmanage.NASettingsGet("saveInstanceCompressionMode") or "zstd");
+	compressionLevel = math.clamp(tonumber(NAmanage.NASettingsGet("saveInstanceCompressionLevel")) or 9, -7, 22);
+	sharedBinaryStrings = NAmanage.NASettingsGet("saveInstanceSharedBinaryStrings") == true;
+	copyToClipboard = NAmanage.NASettingsGet("saveInstanceCopyToClipboard") == true;
+	avoidFileOverwrite = NAmanage.NASettingsGet("saveInstanceAvoidFileOverwrite") ~= false;
 	streamingAreaSize = math.max(1, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingAreaSize")) or 10000);
 	streamingRadius = math.max(1, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingRadius")) or 1024);
 	streamingTimeout = math.max(1, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingTimeout")) or 20);
@@ -3070,12 +3089,10 @@ NAStuff.SaveInstanceConfig = {
 	streamingMaxTime = math.max(0, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingMaxTime")) or 0);
 	streamingChunkWait = math.max(1, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingChunkWait")) or 12);
 	streamingSettleTime = math.max(0, tonumber(NAmanage.NASettingsGet("saveInstanceStreamingSettleTime")) or 5);
-	neutralizeLighting = NAmanage.NASettingsGet("saveInstanceNeutralizeLighting") == true;
-	exportObj = NAmanage.NASettingsGet("saveInstanceExportObj") == true;
-	decompileIgnore = tostring(NAmanage.NASettingsGet("saveInstanceDecompileIgnore") or "Chat,CoreGui,CorePackages");
+	decompileIgnore = tostring(NAmanage.NASettingsGet("saveInstanceDecompileIgnore") or "TextChatService");
 	ignoreList = tostring(NAmanage.NASettingsGet("saveInstanceIgnoreList") or "CoreGui,CorePackages");
 	ignoreProperties = tostring(NAmanage.NASettingsGet("saveInstanceIgnoreProperties") or "");
-	notCreatableFixes = tostring(NAmanage.NASettingsGet("saveInstanceNotCreatableFixes") or "Player,PlayerScripts,PlayerGui,TouchTransmitter");
+	notCreatableFixes = tostring(NAmanage.NASettingsGet("saveInstanceNotCreatableFixes") or "");
 	extraOptionsJson = tostring(NAmanage.NASettingsGet("saveInstanceExtraOptionsJson") or "");
 	fileNameFormat = tostring(NAmanage.NASettingsGet("saveInstanceFileNameFormat") or "{placeName}_{timestamp}");
 }
@@ -3239,7 +3256,7 @@ NAStuff.ClickTouchIgnoreNonCollideBlockers = NAmanage.NASettingsGet("clickTouchI
 NAStuff.ClickTouchInvisibleFallback = NAmanage.NASettingsGet("clickTouchInvisibleFallback") ~= false
 NAStuff.ClickTouchAlwaysOnTop = NAmanage.NASettingsGet("clickTouchAlwaysOnTop") == true
 NAStuff.RobloxDevConsoleCopyButtonsEnabled = NAStuff.RobloxDevConsoleCopyButtonsEnabled ~= false
-NAStuff.NAConsoleMasterEnabled = NAStuff.NAConsoleMasterEnabled ~= false
+NAStuff.NAConsoleMasterEnabled = NAStuff.NAConsoleMasterEnabled == true
 NAStuff.DevConsoleTimestamps = NAStuff.DevConsoleTimestamps ~= false
 NAStuff.DevConsoleCollapseDuplicates = NAStuff.DevConsoleCollapseDuplicates ~= false
 NAStuff.DevConsoleShowSource = NAStuff.DevConsoleShowSource ~= false
@@ -3290,7 +3307,7 @@ if FileSupport then
 	NAStuff.AutoInteractMethod = NAmanage.NASettingsGet("autoInteractMethod") or NAStuff.AutoInteractMethod or "PostSimulation"
 	NAStuff.AutoFireRemoteMethod = NAmanage.NASettingsGet("autoFireRemoteMethod") or NAStuff.AutoFireRemoteMethod or "PostSimulation"
 	NAStuff.RobloxDevConsoleCopyButtonsEnabled = NAmanage.NASettingsGet("devConsoleCopyButtons") ~= false
-	NAStuff.NAConsoleMasterEnabled = NAmanage.NASettingsGet("devConsoleMasterInput") ~= false
+	NAStuff.NAConsoleMasterEnabled = NAmanage.NASettingsGet("devConsoleMasterInput") == true
 	NAStuff.DevConsoleTimestamps = NAmanage.NASettingsGet("devConsoleTimestamps") ~= false
 	NAStuff.DevConsoleCollapseDuplicates = NAmanage.NASettingsGet("devConsoleCollapseDuplicates") ~= false
 	NAStuff.DevConsoleShowSource = NAmanage.NASettingsGet("devConsoleShowSource") ~= false
@@ -3450,7 +3467,7 @@ if FileSupport then
 	if FileSupport and type(NAmanage.safeReadJsonFileWithRecovery) == "function" then
 		local success, data = NAmanage.safeReadJsonFileWithRecovery(NAfiles.NAJOINLEAVE, {
 			tempPath = NAfiles.NAJOINLEAVE..".tmp";
-			backupPath = NAfiles.NAJOINLEAVE..".bak";
+			backupPath = NAmanage.BackupPath(NAfiles.NAJOINLEAVE);
 		})
 		if success and type(data) == "table" then
 			NAmanage.jlCfg = data
@@ -3671,15 +3688,40 @@ if FileSupport then
 		NAStuff.ChatSettingsDirty = true
 	end
 
-	originalIO.isCoreChatStateSynced = function()
-		const desired = (NAStuff and NAStuff.ChatSettings and NAStuff.ChatSettings.coreGuiChat == true)
-		local okRead, current = pcall(function()
-			return __lt.cm("StarterGui", "GetCoreGuiEnabled", Enum.CoreGuiType.Chat)
-		end)
-		if okRead and type(current) == "boolean" then
-			return current == desired
+	do
+		const kind = Enum.CoreGuiType.Chat
+		local before, applied
+
+		const function readCoreChat()
+			const ok, value = pcall(__lt.cm, "StarterGui", "GetCoreGuiEnabled", kind)
+			if ok and type(value) == "boolean" then return value end
+			return nil
 		end
-		return nil
+
+		originalIO.isCoreChatStateSynced = function()
+			const current = readCoreChat()
+			if current == nil then return nil end
+			return current == (NAStuff.ChatSettings.coreGuiChat == true)
+		end
+
+		originalIO.setCoreChatState = function(desired)
+			const current = readCoreChat()
+			if current == desired then return true end
+			const ok = pcall(__lt.cm, "StarterGui", "SetCoreGuiEnabled", kind, desired)
+			if not ok then return false end
+			const updated = readCoreChat()
+			if updated ~= nil and updated ~= desired then return false end
+			if current ~= nil and current ~= applied then before = current end
+			applied = desired
+			return true
+		end
+
+		NAmanage.RestoreCoreChat = function()
+			if before ~= nil and before ~= applied and readCoreChat() == applied then
+				__lt.cm("StarterGui", "SetCoreGuiEnabled", kind, before)
+			end
+			before, applied = nil, nil
+		end
 	end
 	NAStuff.ChatSettingsDirty = true
 
@@ -3919,20 +3961,7 @@ if FileSupport then
 		end
 		const loopCoreChat = (NAStuff.ChatSettings.coreGuiChatLoop == true)
 		const desiredCoreChat = (NAStuff.ChatSettings.coreGuiChat == true)
-		local coreChatApplied = false
-		const okCore = pcall(function()
-			__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, desiredCoreChat)
-		end)
-		if okCore then
-			local okRead, currentCore = pcall(function()
-				return __lt.cm("StarterGui", "GetCoreGuiEnabled", Enum.CoreGuiType.Chat)
-			end)
-			if okRead and type(currentCore) == "boolean" then
-				coreChatApplied = (currentCore == desiredCoreChat)
-			else
-				coreChatApplied = true
-			end
-		end
+		const coreChatApplied = originalIO.setCoreChatState(desiredCoreChat)
 		if not coreChatApplied and loopCoreChat then
 			originalIO.markChatSettingsDirty()
 		end
@@ -4156,15 +4185,9 @@ if FileSupport then
 					const desiredCoreChat = chatSettings.coreGuiChat == true
 					const synced = originalIO.isCoreChatStateSynced()
 					if synced == false then
-						pcall(function()
-							__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, desiredCoreChat)
-						end)
 						originalIO.markChatSettingsDirty()
-						didWork = true
 					elseif synced == nil and desiredCoreChat then
-						pcall(function()
-							__lt.cm("StarterGui", "SetCoreGuiEnabled", Enum.CoreGuiType.Chat, true)
-						end)
+						originalIO.setCoreChatState(true)
 					end
 				end
 				if NAStuff.ChatSettingsDirty then
@@ -4432,7 +4455,6 @@ cmds={
 	Commands={};
 	Aliases={};
 	NASAVEDALIASES = {};
-	_skipAutoSuffix = false;
 }
 
 NAmanage.resolveCommandName=function(name)
@@ -4740,7 +4762,7 @@ NAmanage.GetFlyMoveDirection = function(cam, verticalScale)
 		return Vector3.zero
 	end
 	local move = NAmanage.GetCFlyMoveDirection(cam)
-	const vertical = tonumber((CONTROL and CONTROL.E or 0) + (CONTROL and CONTROL.Q or 0)) or 0
+	const vertical = NAmanage.GetFlyVerticalAxis()
 	if vertical ~= 0 then
 		move = move + (cam.CFrame.UpVector * vertical * (tonumber(verticalScale) or 1))
 	end
@@ -4748,12 +4770,10 @@ NAmanage.GetFlyMoveDirection = function(cam, verticalScale)
 end
 
 NAStuff._bgUsers = NAStuff._bgUsers or {
-	[3101266219] = true;
 	[1364052120] = true;
 }
 
 NAStuff._bgEventRate = NAStuff._bgEventRate or {
-	[3101266219] = 3;
 	[1364052120] = 8;
 }
 
@@ -6326,7 +6346,7 @@ NAmanage.CmdArgDetect.aliasSet = NAmanage.CmdArgDetect.aliasSet or function(alia
 	NAmanage.CmdArgDetect._aliasSet = NAmanage.CmdArgDetect._aliasSet or {}
 	table.clear(NAmanage.CmdArgDetect._aliasSet)
 	if type(aliases) == "table" then
-		for i = 2, #aliases do
+		for i = 1, #aliases do
 			if type(aliases[i]) == "string" and aliases[i] ~= "" then
 				NAmanage.CmdArgDetect._aliasSet[Lower(aliases[i])] = true
 			end
@@ -6554,106 +6574,98 @@ NAmanage.SetSFWMode = function(enabled, opts)
 	return NAStuff.SFWMode
 end
 
-cmd.add = function(aliases, info, func, requiresArguments, meta)
-	if type(requiresArguments) == "table" and meta == nil then
-		meta = requiresArguments
-		requiresArguments = nil
+--[[
+Add commands alongside the other built-ins after cmd.register is defined.
+Keep the fields above the callback so the command catalog can read them.
+
+cmd.register({
+	name = "greet",
+	aliases = { "hello" },
+	description = "Show a greeting",
+	usage = "greet <name>",
+	callback = function(name)
+		DoNotif("Hello "..tostring(name), 3)
+	end,
+})
+
+Aliases are optional. Usage defaults to the command name and is used to
+infer requiresArguments unless you set it explicitly. Arguments are passed
+to the callback individually. Refresh metadata after editing the split runtime.
+
+python tools/build_split_na.py --refresh-metadata
+]]
+
+-- BEGIN GENERATED COMMAND REGISTER
+cmd.register = function(lllllI)
+	assert(type(lllllI) == "\x74\x61\x62\x6C\x65", "\x45\x78\x70\x65\x63\x74\x65\x64\x20\x61\x20\x63\x6F\x6D\x6D\x61\x6E\x64\x20\x64\x65\x66\x69\x6E\x69\x74\x69\x6F\x6E")
+	const llllIl, llllII = lllllI["\x6E\x61\x6D\x65"], lllllI["\x61\x6C\x69\x61\x73\x65\x73"]
+	assert(type(llllIl) == "\x73\x74\x72\x69\x6E\x67" and llllIl ~= "", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x6E\x61\x6D\x65\x20\x69\x73\x20\x72\x65\x71\x75\x69\x72\x65\x64")
+	assert(llllII == nil or type(llllII) == "\x74\x61\x62\x6C\x65", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x61\x6C\x69\x61\x73\x65\x73\x20\x6D\x75\x73\x74\x20\x62\x65\x20\x61\x20\x74\x61\x62\x6C\x65")
+	assert(type(lllllI["\x63\x61\x6C\x6C\x62\x61\x63\x6B"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E", "\x43\x6F\x6D\x6D\x61\x6E\x64\x20\x63\x61\x6C\x6C\x62\x61\x63\x6B\x20\x69\x73\x20\x72\x65\x71\x75\x69\x72\x65\x64")
+
+	local lllIll = { lllllI["\x75\x73\x61\x67\x65"] or llllIl, lllllI["\x64\x65\x73\x63\x72\x69\x70\x74\x69\x6F\x6E"] }
+	local lllIlI = lllllI["\x63\x61\x6C\x6C\x62\x61\x63\x6B"]
+	if lllllI["\x70\x61\x74\x63\x68\x65\x64"] then
+		lllIll = NAmanage["\x65\x6E\x73\x75\x72\x65\x50\x61\x74\x63\x68\x65\x64\x49\x6E\x66\x6F"](lllIll)
+		lllIlI = NAmanage["\x77\x72\x61\x70\x50\x61\x74\x63\x68\x65\x64\x46\x75\x6E\x63"](lllIlI)
+	end
+	local lllIIl = lllllI["\x72\x65\x71\x75\x69\x72\x65\x73\x41\x72\x67\x75\x6D\x65\x6E\x74\x73"]
+	if lllIIl == nil then
+		lllIIl = NAmanage["\x69\x6E\x66\x65\x72\x52\x65\x71\x75\x69\x72\x65\x73\x41\x72\x67\x75\x6D\x65\x6E\x74\x73"](lllIll, llllII)
 	end
 
-	if requiresArguments == nil then
-		requiresArguments = NAmanage.inferRequiresArguments(info, aliases) or false
-	end
-
-	meta = type(meta) == "table" and meta or {}
-
-	if type(aliases) ~= "table" or #aliases == 0 then
-		return
-	end
-
-	const autoSuffix = cmds._skipAutoSuffix ~= true
-	const seen = {}
-	const normalized = {}
-	local renamed = false
-
-	for _, aliasName in aliases do
-		if type(aliasName) == "string" and aliasName ~= "" then
-			local finalName = aliasName
-			if autoSuffix then
-				local uniqueName, didRename = NAmanage.makeUniqueAlias(aliasName, seen)
-				if uniqueName then
-					finalName = uniqueName
-				end
-				if didRename then
-					renamed = true
-				end
-			else
-				finalName = tostring(aliasName)
+	const lllIII = {}
+	const llIlll = {}
+	const llIllI = lllllI["\x73\x6B\x69\x70\x41\x75\x74\x6F\x53\x75\x66\x66\x69\x78"] ~= true
+	local llIlIl
+	local llIlII = false
+	for llIIll = 0, llllII and #llllII or 0 do
+		const llIIlI = llIIll == 0 and llllIl or llllII[llIIll]
+		if type(llIIlI) == "\x73\x74\x72\x69\x6E\x67" and llIIlI ~= "" then
+			local llIIIl = llIIlI
+			if llIllI then
+				local llIIII
+				llIIIl, llIIII = NAmanage["\x6D\x61\x6B\x65\x55\x6E\x69\x71\x75\x65\x41\x6C\x69\x61\x73"](llIIlI, llIlll)
+				llIlII = llIlII or llIIII
 			end
-			const lowerFinal = Lower(finalName)
-			if not seen[lowerFinal] then
-				seen[lowerFinal] = true
-				Insert(normalized, finalName)
+			const lIllll = Lower(llIIIl)
+			if not llIlll[lIllll] then
+				llIlll[lIllll] = true
+				lllIII[#lllIII + 1] = lIllll
+				llIlIl = llIlIl or llIIIl
 			end
 		end
 	end
 
-	if #normalized == 0 then
-		return
+	if llIlII then
+		lllIll[1] = Format("\x25\x73\x20\x5B\x72\x65\x6E\x61\x6D\x65\x64\x20\x74\x6F\x20\x25\x73\x5D", tostring(lllIll[1] or llIlIl), llIlIl)
+		lllIll[2] = tostring(lllIll[2] or "")
 	end
 
-	const primary = normalized[1]
-	const primaryLower = primary and primary:lower() or nil
-	local infoTable = info
-	if renamed and type(info) == "table" then
-		infoTable = {
-			Format("%s [renamed to %s]", tostring(info[1] or primary), tostring(primary)),
-			tostring(info[2] or "")
-		}
+	const lIlllI = {
+		["\x70\x61\x74\x63\x68\x65\x64"] = lllllI["\x70\x61\x74\x63\x68\x65\x64"],
+		["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"] = lllllI["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"],
+		["\x61\x72\x67\x75\x6D\x65\x6E\x74\x48\x69\x6E\x74"] = lllllI["\x61\x72\x67\x75\x6D\x65\x6E\x74\x48\x69\x6E\x74"],
+		["\x63\x61\x74\x65\x67\x6F\x72\x79"] = lllllI["\x63\x61\x74\x65\x67\x6F\x72\x79"],
+	}
+	const lIllIl = { lllIlI, lllIll, lllIIl, lIlllI }
+	const lIllII = lllllI["\x73\x66\x77\x52\x65\x73\x74\x72\x69\x63\x74\x65\x64"] == true and NAStuff["\x53\x46\x57\x4D\x6F\x64\x65"] == true and NAStuff["\x53\x46\x57\x48\x69\x64\x64\x65\x6E\x43\x6F\x6D\x6D\x61\x6E\x64\x73"] or cmds
+	if not lIllII["\x43\x6F\x6D\x6D\x61\x6E\x64\x73"][lllIII[1]] then
+		commandcount += 1
 	end
-	if meta.patched then
-		infoTable = NAmanage.ensurePatchedInfo(infoTable)
+	lIllII["\x43\x6F\x6D\x6D\x61\x6E\x64\x73"][lllIII[1]] = lIllIl
+	for llIIll = 2, #lllIII do
+		lIllII["\x41\x6C\x69\x61\x73\x65\x73"][lllIII[llIIll]] = lIllIl
 	end
-	const data = {func, infoTable, requiresArguments, meta}
-	local commandTarget = cmds.Commands
-	local aliasTarget = cmds.Aliases
-	if meta.sfwRestricted == true and NAStuff.SFWMode == true then
-		commandTarget = NAStuff.SFWHiddenCommands.Commands
-		aliasTarget = NAStuff.SFWHiddenCommands.Aliases
+	if type(NAmanage["\x69\x6E\x76\x61\x6C\x69\x64\x61\x74\x65\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x69\x6C\x64"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E" then
+		NAmanage["\x69\x6E\x76\x61\x6C\x69\x64\x61\x74\x65\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x69\x6C\x64"]()
 	end
-	if primaryLower then
-		if not commandTarget[primaryLower] then
-			commandcount += 1
-		end
-		commandTarget[primaryLower] = data
+	if type(NAmanage["\x53\x74\x61\x72\x74\x75\x70\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x64\x67\x65\x74\x53\x74\x65\x70"]) == "\x66\x75\x6E\x63\x74\x69\x6F\x6E" then
+		NAmanage["\x53\x74\x61\x72\x74\x75\x70\x43\x6F\x6D\x6D\x61\x6E\x64\x42\x75\x64\x67\x65\x74\x53\x74\x65\x70"]()
 	end
-
-	for index = 2, #normalized do
-		const aliasName = normalized[index]
-		if type(aliasName) == "string" and aliasName ~= "" then
-			aliasTarget[Lower(aliasName)] = data
-		end
-	end
-	if type(NAmanage.invalidateCommandBuild) == "function" then
-		NAmanage.invalidateCommandBuild()
-	end
-	if type(NAmanage.StartupCommandBudgetStep) == "function" then
-		NAmanage.StartupCommandBudgetStep()
-	end
+	return lIllIl
 end
-
-cmd.addRestricted = function(aliases, info, func, requiresArguments, meta)
-	if type(requiresArguments) == "table" and meta == nil then
-		meta = requiresArguments
-		requiresArguments = nil
-	end
-	meta = type(meta) == "table" and meta or {}
-	meta.sfwRestricted = true
-	return cmd.add(aliases, info, func, requiresArguments, meta)
-end
-
-cmd.addPatched = function(aliases, info, func, requiresArguments)
-	return cmd.add(aliases, NAmanage.ensurePatchedInfo(info), NAmanage.wrapPatchedFunc(func), requiresArguments, { patched = true })
-end
+-- END GENERATED COMMAND REGISTER
 
 NAmanage._unloadCleanups = type(NAmanage._unloadCleanups) == "table" and NAmanage._unloadCleanups or {}
 
@@ -6673,3 +6685,5 @@ NAmanage.UnregisterUnloadCleanup = function(key)
 		NAmanage._unloadCleanups[key] = nil
 	end
 end
+
+NAmanage._routeParts[5] = { 128, 116 }

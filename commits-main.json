@@ -1,0 +1,152 @@
+[
+  {
+    "id": "4b8eb43b96c9989828294351a29b4bed7978bd43",
+    "short_id": "4b8eb43b",
+    "authored_date": "2026-12-05T21:28:27+02:00",
+    "committed_date": "2026-12-05T21:28:27+02:00",
+    "created_at": "2026-12-05T21:28:27+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "the microwave has achieved sentience",
+    "message": "the microwave has achieved sentience"
+  },
+  {
+    "id": "983a70e1d1b2f0a98e51bb79e8651de1e2886bef",
+    "short_id": "983a70e1",
+    "authored_date": "2026-12-03T01:45:55+02:00",
+    "committed_date": "2026-12-03T01:45:55+02:00",
+    "created_at": "2026-12-03T01:45:55+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Clarify proprietary license and historical MIT notice",
+    "message": "Clarify proprietary license and historical MIT notice"
+  },
+  {
+    "id": "0e00cb97e45976d25a6d2b227da020c4b181d1c0",
+    "short_id": "0e00cb97",
+    "authored_date": "2026-12-03T01:09:26+02:00",
+    "committed_date": "2026-12-03T01:09:45+02:00",
+    "created_at": "2026-12-03T01:09:45+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Update source notices, backend integrity and opt-in diagnostics",
+    "message": "Update source notices, backend integrity and opt-in diagnostics"
+  },
+  {
+    "id": "abe8021800f503833f59b288a0374f117a591265",
+    "short_id": "abe80218",
+    "authored_date": "2026-12-02T20:24:04+02:00",
+    "committed_date": "2026-12-02T20:24:04+02:00",
+    "created_at": "2026-12-02T20:24:04+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Preserve copyright and license notices across NA releases",
+    "message": "Preserve copyright and license notices across NA releases"
+  },
+  {
+    "id": "32544cc02b4d54a0f6eb8cb1db58d5327028b8bc",
+    "short_id": "32544cc0",
+    "authored_date": "2026-11-29T19:38:26+02:00",
+    "committed_date": "2026-11-29T19:38:26+02:00",
+    "created_at": "2026-11-29T19:38:26+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "fix global env leak",
+    "message": "fix global env leak"
+  },
+  {
+    "id": "dd4e9bfec54fd994398ef77ea8d180c1aa6b68b7",
+    "short_id": "dd4e9bfe",
+    "authored_date": "2026-11-28T16:05:08+02:00",
+    "committed_date": "2026-11-28T16:05:08+02:00",
+    "created_at": "2026-11-28T16:05:08+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Improve Solara startup performance and loading progress",
+    "message": "Improve Solara startup performance and loading progress"
+  },
+  {
+    "id": "044821d392baf628c3fc4c36b15ec1bdc832f95a",
+    "short_id": "044821d3",
+    "authored_date": "2026-11-07T20:48:31+02:00",
+    "committed_date": "2026-11-07T20:48:33+02:00",
+    "created_at": "2026-11-07T20:48:33+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Fix loading delays and first-run defaults",
+    "message": "Fix loading delays and first-run defaults"
+  },
+  {
+    "id": "16351ed27ea768575bde56725b110b811f446249",
+    "short_id": "16351ed2",
+    "authored_date": "2026-10-30T23:52:35+02:00",
+    "committed_date": "2026-10-30T23:52:35+02:00",
+    "created_at": "2026-10-30T23:52:35+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "Add avatar pickers and improve NA startup performance",
+    "message": "Add avatar pickers and improve NA startup performance"
+  },
+  {
+    "id": "6b466c44915c037bfb300aa5795266e44ac54395",
+    "short_id": "6b466c44",
+    "authored_date": "2026-10-26T23:08:58+02:00",
+    "committed_date": "2026-10-26T23:08:58+02:00",
+    "created_at": "2026-10-26T23:08:58+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "chore: serve project files through GitLab Pages [skip ci]",
+    "message": "chore: serve project files through GitLab Pages [skip ci]"
+  },
+  {
+    "id": "44c2654fc8a58a60d42b3e7a11e4c736dad79c29",
+    "short_id": "44c2654f",
+    "authored_date": "2026-10-24T23:37:24+03:00",
+    "committed_date": "2026-10-24T23:37:24+03:00",
+    "created_at": "2026-10-24T23:37:24+03:00",
+    "author_name": "ltseverydayyou",
+    "title": "Add hold interaction and fix fog, startup, and service access",
+    "message": "Add hold interaction and fix fog, startup, and service access"
+  },
+  {
+    "id": "c57ff3cd6e7169e9957fe777040bbec1515f3fea",
+    "short_id": "c57ff3cd",
+    "authored_date": "2026-10-22T20:28:52+03:00",
+    "committed_date": "2026-10-22T20:28:52+03:00",
+    "created_at": "2026-10-22T20:28:52+03:00",
+    "author_name": "ltseverydayyou",
+    "title": "Rework shared scrollbars and add window tools",
+    "message": "Rework shared scrollbars and add window tools"
+  },
+  {
+    "id": "7a7807bf35aae4d3821334318b0f2f1b8ce3852b",
+    "short_id": "7a7807bf",
+    "authored_date": "2026-10-15T23:01:52+03:00",
+    "committed_date": "2026-10-15T23:01:52+03:00",
+    "created_at": "2026-10-15T23:01:52+03:00",
+    "author_name": "ltseverydayyou",
+    "title": "Use shared capability-based startup for all executors",
+    "message": "Use shared capability-based startup for all executors"
+  },
+  {
+    "id": "dec763944346b8d23bf9c944d5f5b58abdeb44bd",
+    "short_id": "dec76394",
+    "authored_date": "2026-10-15T22:45:31+03:00",
+    "committed_date": "2026-10-15T22:45:31+03:00",
+    "created_at": "2026-10-15T22:45:31+03:00",
+    "author_name": "ltseverydayyou",
+    "title": "Improve Solara startup and harden unload cleanup",
+    "message": "Improve Solara startup and harden unload cleanup"
+  },
+  {
+    "id": "33d269c01a9bc3c7349f27918a10bf71cf2f1f36",
+    "short_id": "33d269c0",
+    "authored_date": "2026-10-15T12:44:35+03:00",
+    "committed_date": "2026-10-15T12:44:35+03:00",
+    "created_at": "2026-10-15T12:44:35+03:00",
+    "author_name": "Vyperia",
+    "title": "Migrate split executor cache to NA-split-gitlab with legacy cleanup",
+    "message": "Migrate split executor cache to NA-split-gitlab with legacy cleanup"
+  },
+  {
+    "id": "aee9c82d08f5dee998d722cd4513f9471e3d074e",
+    "short_id": "aee9c82d",
+    "authored_date": "2026-10-15T02:32:23+03:00",
+    "committed_date": "2026-10-15T02:32:23+03:00",
+    "created_at": "2026-10-15T02:32:23+03:00",
+    "author_name": "ltseverydayyou",
+    "title": "Migrate owned raw file links to GitLab",
+    "message": "Migrate owned raw file links to GitLab"
+  }
+]

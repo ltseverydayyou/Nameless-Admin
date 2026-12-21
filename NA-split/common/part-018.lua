@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 	if not NAmanage.DrawingTriangleSupported(true) then
 		NAStuff.ESP_PlayerLocatorEnabled = true
@@ -17,19 +25,29 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 	const arrows = NAStuff.ESP_PlayerLocatorArrows
 	const holderState = {}
 	local activeCount = 0
-	local iterKey = nil
+	const keys = {}
+	local cursor = 1
 	local accum = 0
 	local lastCleanup = 0
+
+	const function removeHolder(model, holder)
+		if not holder then return end
+		arrows[model] = nil
+		if holderState[holder] then
+			holderState[holder] = nil
+			activeCount -= 1
+		end
+		NAmanage.ESP_LocatorDisposeHolder(holder)
+	end
+
+	NAStuff.ESP_PlayerLocatorRelease = removeHolder
 
 	const function getHolder(model)
 		local holder = arrows[model]
 		if type(holder) == "table" and holder.drawingArrow then
 			return holder
 		end
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			arrows[model] = nil
-		end
+		removeHolder(model, holder)
 		const maxActive = math.clamp(math.floor(tonumber(NAStuff.ESP_PlayerLocatorMaxArrows) or 180), 24, 500)
 		if activeCount >= maxActive then
 			return nil
@@ -39,40 +57,18 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 			NAmanage.ESP_PlayerLocatorUseGuiFallback()
 			return nil
 		end
-		const label = NAStuff.ESP_PlayerLocatorShowText == true and NAmanage.DrawingCreateText("", Color3.new(1, 1, 1), NAStuff.ESP_PlayerLocatorTextSize or 14) or nil
-		holder = {
-			drawingArrow = tri,
-			drawingLabel = label,
-		}
+		holder = { drawingArrow = tri }
 		arrows[model] = holder
-		holderState[holder] = { seen = os.clock() }
+		holderState[holder] = {}
 		activeCount += 1
 		return holder
 	end
 
-	const function removeHolder(model, holder)
-		local had = false
-		if holder then
-			NAmanage.ESP_LocatorDisposeHolder(holder)
-			had = true
-		end
-		if holderState[holder] then
-			holderState[holder] = nil
-			had = true
-		end
-		if model ~= nil and arrows[model] ~= nil then
-			arrows[model] = nil
-			had = true
-		end
-		if had and activeCount > 0 then
-			activeCount -= 1
-		end
-	end
 
 	for _, holder in arrows do
 		if type(holder) == "table" and holder.drawingArrow then
 			activeCount += 1
-			holderState[holder] = holderState[holder] or { seen = os.clock() }
+			holderState[holder] = {}
 		end
 	end
 
@@ -88,9 +84,18 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 		accum = 0
 
 		const cam = Services.Workspace.CurrentCamera
-		if not cam then return end
-		const vp = cam.ViewportSize
-		if vp.X <= 0 or vp.Y <= 0 then return end
+		const vp = cam and cam.ViewportSize
+		if not vp or vp.X < 16 or vp.Y < 16 then
+			const now = os.clock()
+			for _, holder in arrows do
+				const state = holderState[holder]
+				if state and not state.hiddenAt then
+					state.hiddenAt = now
+					NAmanage.ESP_LocatorHideDrawing(holder)
+				end
+			end
+			return
+		end
 
 		const size = math.clamp(tonumber(NAStuff.ESP_PlayerLocatorSize) or 26, 12, 128)
 		const textOn = (NAStuff.ESP_PlayerLocatorShowText == true)
@@ -104,25 +109,19 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 		const localRoot = localChar and getRoot(localChar)
 
 		const cx, cy = vp.X * 0.5, vp.Y * 0.5
-		const margin = 16 + size * 0.5
+		const margin = math.min(16 + size * 0.5, cx - 1, cy - 1)
 		const minX, maxX = margin, vp.X - margin
 		const minY, maxY = margin, vp.Y - margin
 
-		local processed = 0
-		while processed < perStep do
-			if iterKey ~= nil and espCONS[iterKey] == nil then
-				iterKey = nil
-			end
-			local model, data = next(espCONS, iterKey)
-			if model == nil then
-				model, data = next(espCONS, nil)
-				if model == nil then
-					iterKey = nil
-					break
-				end
-			end
-			iterKey = model
-			processed += 1
+		if cursor > #keys then
+			NAmanage.ESP_LocatorFillKeys(espCONS, keys)
+			cursor = 1
+		end
+		const first, last = cursor, math.min(#keys, cursor + perStep - 1)
+		cursor = last + 1
+		for i = first, last do
+			const model = keys[i]
+			const data = espCONS[model]
 
 			if data and data.isNPC ~= true and model and model.Parent and NAmanage.IsValidESPModel(model, false) then
 				const targetPart = getRoot(model) or getHead(model) or NAmanage.ESP_FirstBasePart(model)
@@ -133,14 +132,14 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 					const onScreen = (z > 0 and x >= 0 and x <= vp.X and y >= 0 and y <= vp.Y)
 					if onScreen then
 						const holder = arrows[model]
-						if type(holder) == "table" then
-							if holder.drawingArrow then pcall(function() holder.drawingArrow.Visible = false end) end
-							if holder.drawingLabel then pcall(function() holder.drawingLabel.Visible = false end) end
-							const hs = holderState[holder]
-							if hs then hs.seen = now end
+						const hs = holderState[holder]
+						if hs and not hs.hiddenAt then
+							hs.hiddenAt = now
+							NAmanage.ESP_LocatorHideDrawing(holder)
 						end
 					else
-						const holder = arrows[model] or getHolder(model)
+						const holder = getHolder(model)
+						if NAStuff.ESP_PlayerLocatorBackend ~= "drawing" then return end
 						if type(holder) == "table" and holder.drawingArrow then
 							local owner = data.ownerPlayer
 							if not (owner and owner.Parent) then
@@ -168,31 +167,22 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 								return
 							end
 							const hs = holderState[holder]
-							if hs then hs.seen = now end
+							if hs then hs.hiddenAt = nil end
 
 							if textOn then
-								if not holder.drawingLabel then
-									holder.drawingLabel = NAmanage.DrawingCreateText("", col, textSize)
+								local nm = (owner and nameChecker(owner)) or (model and model.Name) or "Player"
+								if localRoot then
+									const d = math.floor((localRoot.Position - pos).Magnitude + 0.5)
+									nm = nm.." | "..tostring(d).." studs"
 								end
-								const label = holder.drawingLabel
-								if label then
-									local nm = (owner and nameChecker(owner)) or (model and model.Name) or "Player"
-									if localRoot then
-										const d = math.floor((localRoot.Position - pos).Magnitude + 0.5)
-										nm = nm.." | "..tostring(d).." studs"
-									end
-									const gap = 8 + math.floor(size * 0.5)
-									local lx = px - (dirX * gap)
-									local ly = py - (dirY * gap)
-									if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
-									if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
-									pcall(function()
-										label.Text = nm
-										label.Color = col
-										label.Size = textSize
-										label.Position = Vector2.new(lx, ly)
-										label.Visible = true
-									end)
+								const gap = 8 + math.floor(size * 0.5)
+								local lx = px - (dirX * gap)
+								local ly = py - (dirY * gap)
+								if lx < 4 then lx = 4 elseif lx > (vp.X - 4) then lx = vp.X - 4 end
+								if ly < 4 then ly = 4 elseif ly > (vp.Y - 4) then ly = vp.Y - 4 end
+								if not NAmanage.ESP_LocatorDrawLabel(holder, nm, col, textSize, lx, ly) then
+									NAmanage.ESP_PlayerLocatorUseGuiFallback()
+									return
 								end
 							elseif holder.drawingLabel then
 								pcall(function()
@@ -201,6 +191,8 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 							end
 						end
 					end
+				else
+					removeHolder(model, arrows[model])
 				end
 			else
 				removeHolder(model, arrows[model])
@@ -211,7 +203,7 @@ NAmanage.ESP_PlayerLocatorEnableDrawing = function(force)
 			lastCleanup = now
 			for model, holder in arrows do
 				const hs = holderState[holder]
-				const stale = (not hs) or ((now - (hs.seen or 0)) > staleSeconds)
+				const stale = not hs or (hs.hiddenAt and now - hs.hiddenAt > staleSeconds)
 				const data = espCONS[model]
 				const invalid = (not model) or (not data) or data.isNPC == true or (not model.Parent) or (not NAmanage.IsValidESPModel(model, false))
 				const hasArrow = type(holder) == "table" and holder.drawingArrow ~= nil
@@ -244,13 +236,19 @@ NAmanage.ESP_PlayerLocatorDisable = function()
 			NAmanage.ESP_LocatorDisposeHolder(holder)
 		end
 	end
+	NAStuff.ESP_PlayerLocatorRelease = nil
 	NAStuff.ESP_PlayerLocatorArrows = {}
 	NAStuff.ESP_PlayerLocatorBackend = nil
-	if NAStuff.ESP_PlayerLocatorGui and NAStuff.ESP_PlayerLocatorGui.Parent then
+	if NAStuff.ESP_PlayerLocatorGui then
 		NAStuff.ESP_PlayerLocatorGui:Destroy()
 		NAStuff.ESP_PlayerLocatorGui = nil
 	end
 end
+
+NAmanage.RegisterUnloadCleanup("esp_locators", function()
+	NAmanage.ESP_LocatorDisable()
+	NAmanage.ESP_PlayerLocatorDisable()
+end)
 
 NAmanage.ItemESPColor = NAmanage.ItemESPColor or function()
 	return NAmanage.GetPartESPColor("ESP_PartColor_Item", Color3.fromRGB(90, 255, 135))
@@ -444,259 +442,359 @@ NAmanage.ItemESPDisable = NAmanage.ItemESPDisable or function()
 	DebugNotif("Item ESP disabled.", 2)
 end
 
-cmd.add({"touchesp","tesp"},{"touchesp"},function()
-	NAmanage.EnableEsp("TouchTransmitter", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Touch", Color3.fromRGB(255,0,0))
-	end, NAStuff.touchESPList)
-end)
+cmd.register({
+	name = "touchesp",
+	aliases = { "tesp" },
+	callback = function()
+		NAmanage.EnableEsp("TouchTransmitter", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Touch", Color3.fromRGB(255,0,0))
+		end, NAStuff.touchESPList)
+	end,
+})
 
-cmd.add({"untouchesp","untesp"},{"untouchesp"},function()
-	NAmanage.DisableEsp("TouchTransmitter", NAStuff.touchESPList)
-end)
+cmd.register({
+	name = "untouchesp",
+	aliases = { "untesp" },
+	callback = function()
+		NAmanage.DisableEsp("TouchTransmitter", NAStuff.touchESPList)
+	end,
+})
 
-cmd.add({"proximityesp","prxesp","proxiesp"},{"proximityesp"},function()
-	NAmanage.EnableEsp("ProximityPrompt", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Proximity", Color3.fromRGB(0,0,255))
-	end, NAStuff.proximityESPList)
-end)
+cmd.register({
+	name = "proximityesp",
+	aliases = { "prxesp", "proxiesp" },
+	callback = function()
+		NAmanage.EnableEsp("ProximityPrompt", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Proximity", Color3.fromRGB(0,0,255))
+		end, NAStuff.proximityESPList)
+	end,
+})
 
-cmd.add({"unproximityesp","unprxesp","unproxiesp"},{"unproximityesp"},function()
-	NAmanage.DisableEsp("ProximityPrompt", NAStuff.proximityESPList)
-end)
+cmd.register({
+	name = "unproximityesp",
+	aliases = { "unprxesp", "unproxiesp" },
+	callback = function()
+		NAmanage.DisableEsp("ProximityPrompt", NAStuff.proximityESPList)
+	end,
+})
 
-cmd.add({"clickesp","cesp"},{"clickesp"},function()
-	NAmanage.EnableEsp("ClickDetector", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Click", Color3.fromRGB(255,165,0))
-	end, NAStuff.clickESPList)
-end)
+cmd.register({
+	name = "clickesp",
+	aliases = { "cesp" },
+	callback = function()
+		NAmanage.EnableEsp("ClickDetector", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Click", Color3.fromRGB(255,165,0))
+		end, NAStuff.clickESPList)
+	end,
+})
 
-cmd.add({"unclickesp","uncesp"},{"unclickesp"},function()
-	NAmanage.DisableEsp("ClickDetector", NAStuff.clickESPList)
-end)
+cmd.register({
+	name = "unclickesp",
+	aliases = { "uncesp" },
+	callback = function()
+		NAmanage.DisableEsp("ClickDetector", NAStuff.clickESPList)
+	end,
+})
 
-cmd.add({"itemesp", "toolesp", "iesp"}, {"itemesp", "Highlight dropped in-game tools/items"}, function()
-	NAmanage.ItemESPEnable()
-end)
+cmd.register({
+	name = "itemesp",
+	aliases = { "toolesp", "iesp" },
+	description = "Highlight dropped in-game tools/items",
+	callback = function()
+		NAmanage.ItemESPEnable()
+	end,
+})
 
-cmd.add({"unitemesp", "untoolesp", "uniesp"}, {"unitemesp", "Disable dropped item ESP"}, function()
-	NAmanage.ItemESPDisable()
-end)
+cmd.register({
+	name = "unitemesp",
+	aliases = { "untoolesp", "uniesp" },
+	description = "Disable dropped item ESP",
+	callback = function()
+		NAmanage.ItemESPDisable()
+	end,
+})
 
-cmd.add({"sitesp","ssp"},{"sitesp"},function()
-	NAmanage.EnableEsp("Seat", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Seat", Color3.fromRGB(0,255,0))
-	end, NAStuff.siteESPList)
-end)
+cmd.register({
+	name = "sitesp",
+	aliases = { "ssp" },
+	callback = function()
+		NAmanage.EnableEsp("Seat", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Seat", Color3.fromRGB(0,255,0))
+		end, NAStuff.siteESPList)
+	end,
+})
 
-cmd.add({"unsitesp","unssp"},{"unsitesp"},function()
-	NAmanage.DisableEsp("Seat", NAStuff.siteESPList)
-end)
+cmd.register({
+	name = "unsitesp",
+	aliases = { "unssp" },
+	callback = function()
+		NAmanage.DisableEsp("Seat", NAStuff.siteESPList)
+	end,
+})
 
-cmd.add({"vehiclesitesp","vsitesp","vsp"},{"vehiclesitesp"},function()
-	NAmanage.EnableEsp("VehicleSeat", function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_VehicleSeat", Color3.fromRGB(255,0,255))
-	end, NAStuff.vehicleSiteESPList)
-end)
+cmd.register({
+	name = "vehiclesitesp",
+	aliases = { "vsitesp", "vsp" },
+	callback = function()
+		NAmanage.EnableEsp("VehicleSeat", function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_VehicleSeat", Color3.fromRGB(255,0,255))
+		end, NAStuff.vehicleSiteESPList)
+	end,
+})
 
-cmd.add({"unvehiclesitesp","unvsitesp","unvsp"},{"unvehiclesitesp"},function()
-	NAmanage.DisableEsp("VehicleSeat", NAStuff.vehicleSiteESPList)
-end)
+cmd.register({
+	name = "unvehiclesitesp",
+	aliases = { "unvsitesp", "unvsp" },
+	callback = function()
+		NAmanage.DisableEsp("VehicleSeat", NAStuff.vehicleSiteESPList)
+	end,
+})
 
-cmd.add({"pesp","esppart","partesp"},{"pesp {partname}"},function(...)
-	const name = Concat({...}," ")
-	if name=="" then
-		NAmanage.DisableNameEsp("exact")
-	else
-		NAmanage.EnableNameEsp("exact", nil, name)
-	end
-end,true)
-
-cmd.add({"unpesp","unesppart","unpartesp"},{"unpesp [name|All]","Remove exact-name part ESP by name or All"},function(...)
-	const mode = "exact"
-	const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
-	const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
-	const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
-	if type(terms) ~= "table" or #terms == 0 then
-		DoNotif("No exact-name ESP terms are active.", 2)
-		return
-	end
-
-	const filter = Lower(Concat({...}," "))
-
-	const function removeAll()
-		NAmanage.DisableNameEsp(mode)
-		DoNotif("Cleared all exact-name part ESP.", 2)
-	end
-
-	const function removeByTerm(term)
-		for i = #terms, 1, -1 do
-			if terms[i] == term then
-				table.remove(terms, i)
-			end
+cmd.register({
+	name = "pesp",
+	aliases = { "esppart", "partesp" },
+	usage = "pesp {partname}",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}," ")
+		if name=="" then
+			NAmanage.DisableNameEsp("exact")
+		else
+			NAmanage.EnableNameEsp("exact", nil, name)
 		end
-		local i = #parts
-		while i >= 1 do
-			const p = parts[i]
-			if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
-				NAmanage.RemoveEspFromPart(p)
-				const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
-				if not removed then
-					i -= 1
-				end
-			else
-				i -= 1
-			end
-		end
-		DoNotif("Removed exact-name ESP for '"..term.."'.", 2)
-	end
+	end,
+})
 
-	if filter ~= "" then
-		if filter == "all" then
-			removeAll()
+cmd.register({
+	name = "unpesp",
+	aliases = { "unesppart", "unpartesp" },
+	description = "Remove exact-name part ESP by name or All",
+	usage = "unpesp [name|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const mode = "exact"
+		const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
+		const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
+		const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
+		if type(terms) ~= "table" or #terms == 0 then
+			DoNotif("No exact-name ESP terms are active.", 2)
 			return
 		end
-		local picked = nil
-		for _, t in terms do
-			if t == filter then picked = t break end
+
+		const filter = Lower(Concat({...}," "))
+
+		const function removeAll()
+			NAmanage.DisableNameEsp(mode)
+			DoNotif("Cleared all exact-name part ESP.", 2)
 		end
-		if not picked then
-			for _, t in terms do
-				if Match(t, filter) then picked = t break end
+
+		const function removeByTerm(term)
+			for i = #terms, 1, -1 do
+				if terms[i] == term then
+					table.remove(terms, i)
+				end
 			end
-		end
-		if picked then
-			removeByTerm(picked)
-		else
-			DoNotif("No matching exact-name ESP term for: "..filter, 3)
-		end
-		return
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Remove Exact Part ESP",
-		Description = "Select a term to stop tracking (future spawns included).",
-		Buttons = buttons
-	})
-end,true)
-
-cmd.add({"pespfind","partespfind","esppartfind"},{"pespfind {partname}"},function(...)
-	const name = Concat({...}," ")
-	if name=="" then
-		NAmanage.DisableNameEsp("partial")
-	else
-		NAmanage.EnableNameEsp("partial", nil, name)
-	end
-end,true)
-
-cmd.add({"unpespfind","unpartespfind","unesppartfind"},{"unpespfind [name|All]","Remove partial-name part ESP by name or All"},function(...)
-	const mode = "partial"
-	const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
-	const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
-	const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
-	if type(terms) ~= "table" or #terms == 0 then
-		DoNotif("No partial-name ESP terms are active.", 2)
-		return
-	end
-
-	const filter = Lower(Concat({...}," "))
-
-	const function removeAll()
-		NAmanage.DisableNameEsp(mode)
-		DoNotif("Cleared all partial-name part ESP.", 2)
-	end
-
-	const function removeByTerm(term)
-		for i = #terms, 1, -1 do
-			if terms[i] == term then
-				table.remove(terms, i)
-			end
-		end
-		local i = #parts
-		while i >= 1 do
-			const p = parts[i]
-			if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
-				NAmanage.RemoveEspFromPart(p)
-				const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
-				if not removed then
+			local i = #parts
+			while i >= 1 do
+				const p = parts[i]
+				if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
+					NAmanage.RemoveEspFromPart(p)
+					const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
+					if not removed then
+						i -= 1
+					end
+				else
 					i -= 1
 				end
-			else
-				i -= 1
 			end
+			DoNotif("Removed exact-name ESP for '"..term.."'.", 2)
 		end
-		DoNotif("Removed partial-name ESP for '"..term.."'.", 2)
-	end
 
-	if filter ~= "" then
-		if filter == "all" then
-			removeAll()
+		if filter ~= "" then
+			if filter == "all" then
+				removeAll()
+				return
+			end
+			local picked = nil
+			for _, t in terms do
+				if t == filter then picked = t break end
+			end
+			if not picked then
+				for _, t in terms do
+					if Match(t, filter) then picked = t break end
+				end
+			end
+			if picked then
+				removeByTerm(picked)
+			else
+				DoNotif("No matching exact-name ESP term for: "..filter, 3)
+			end
 			return
 		end
-		local picked = nil
+
+		const buttons = {}
+		Insert(buttons, { Text = "All", Callback = removeAll })
 		for _, t in terms do
-			if t == filter then picked = t break end
+			Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
 		end
-		if not picked then
-			for _, t in terms do
-				if Match(t, filter) then picked = t break end
-			end
-		end
-		if picked then
-			removeByTerm(picked)
+
+		Window({
+			Title = "Remove Exact Part ESP",
+			Description = "Select a term to stop tracking (future spawns included).",
+			Buttons = buttons
+		})
+	end,
+})
+
+cmd.register({
+	name = "pespfind",
+	aliases = { "partespfind", "esppartfind" },
+	usage = "pespfind {partname}",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}," ")
+		if name=="" then
+			NAmanage.DisableNameEsp("partial")
 		else
-			DoNotif("No matching partial-name ESP term for: "..filter, 3)
+			NAmanage.EnableNameEsp("partial", nil, name)
 		end
-		return
-	end
+	end,
+})
 
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
+cmd.register({
+	name = "unpespfind",
+	aliases = { "unpartespfind", "unesppartfind" },
+	description = "Remove partial-name part ESP by name or All",
+	usage = "unpespfind [name|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const mode = "partial"
+		const parts = NAStuff.nameESPPartLists and NAStuff.nameESPPartLists[mode] or {}
+		const partMap = NAStuff.nameESPPartMaps and NAStuff.nameESPPartMaps[mode] or {}
+		const terms = NAStuff.espNameLists and NAStuff.espNameLists[mode] or {}
+		if type(terms) ~= "table" or #terms == 0 then
+			DoNotif("No partial-name ESP terms are active.", 2)
+			return
+		end
 
-	Window({
-		Title = "Remove Partial Part ESP",
-		Description = "Select a term to stop tracking (future spawns included).",
-		Buttons = buttons
-	})
-end,true)
+		const filter = Lower(Concat({...}," "))
 
-cmd.add({"unanchored","unanchoredesp","uaesp"},{"unanchored"},function()
-	NAmanage.EnableUnanchoredEsp(function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Unanchored", Color3.fromRGB(255,220,0))
-	end)
-end)
+		const function removeAll()
+			NAmanage.DisableNameEsp(mode)
+			DoNotif("Cleared all partial-name part ESP.", 2)
+		end
 
-cmd.add({"ununanchored","ununanchoredesp","unuaesp"},{"ununanchored"},function()
-	NAmanage.DisableUnanchoredEsp()
-end)
+		const function removeByTerm(term)
+			for i = #terms, 1, -1 do
+				if terms[i] == term then
+					table.remove(terms, i)
+				end
+			end
+			local i = #parts
+			while i >= 1 do
+				const p = parts[i]
+				if p and p.Parent and NAmanage.NameESP_TermMatchesPart(term, p, mode) then
+					NAmanage.RemoveEspFromPart(p)
+					const removed = NAmanage.ESP_ListRemove(parts, partMap, p)
+					if not removed then
+						i -= 1
+					end
+				else
+					i -= 1
+				end
+			end
+			DoNotif("Removed partial-name ESP for '"..term.."'.", 2)
+		end
 
-cmd.add({"collisionesp","colesp"},{"collisionesp"},function()
-	NAmanage.EnableCollisionEsp(true, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_CollisionTrue", Color3.fromRGB(0,200,255))
-	end)
-end)
+		if filter ~= "" then
+			if filter == "all" then
+				removeAll()
+				return
+			end
+			local picked = nil
+			for _, t in terms do
+				if t == filter then picked = t break end
+			end
+			if not picked then
+				for _, t in terms do
+					if Match(t, filter) then picked = t break end
+				end
+			end
+			if picked then
+				removeByTerm(picked)
+			else
+				DoNotif("No matching partial-name ESP term for: "..filter, 3)
+			end
+			return
+		end
 
-cmd.add({"uncollisionesp","uncolesp"},{"uncollisionesp"},function()
-	NAmanage.DisableCollisionEsp(true)
-end)
+		const buttons = {}
+		Insert(buttons, { Text = "All", Callback = removeAll })
+		for _, t in terms do
+			Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
+		end
 
-cmd.add({"nocollisionesp","ncolesp"},{"nocollisionesp"},function()
-	NAmanage.EnableCollisionEsp(false, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_CollisionFalse", Color3.fromRGB(255,120,120))
-	end)
-end)
+		Window({
+			Title = "Remove Partial Part ESP",
+			Description = "Select a term to stop tracking (future spawns included).",
+			Buttons = buttons
+		})
+	end,
+})
 
-cmd.add({"unnocollisionesp","unncolesp"},{"unnocollisionesp"},function()
-	NAmanage.DisableCollisionEsp(false)
-end)
+cmd.register({
+	name = "unanchored",
+	aliases = { "unanchoredesp", "uaesp" },
+	callback = function()
+		NAmanage.EnableUnanchoredEsp(function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Unanchored", Color3.fromRGB(255,220,0))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "ununanchored",
+	aliases = { "ununanchoredesp", "unuaesp" },
+	callback = function()
+		NAmanage.DisableUnanchoredEsp()
+	end,
+})
+
+cmd.register({
+	name = "collisionesp",
+	aliases = { "colesp" },
+	callback = function()
+		NAmanage.EnableCollisionEsp(true, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_CollisionTrue", Color3.fromRGB(0,200,255))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "uncollisionesp",
+	aliases = { "uncolesp" },
+	callback = function()
+		NAmanage.DisableCollisionEsp(true)
+	end,
+})
+
+cmd.register({
+	name = "nocollisionesp",
+	aliases = { "ncolesp" },
+	callback = function()
+		NAmanage.EnableCollisionEsp(false, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_CollisionFalse", Color3.fromRGB(255,120,120))
+		end)
+	end,
+})
+
+cmd.register({
+	name = "unnocollisionesp",
+	aliases = { "unncolesp" },
+	callback = function()
+		NAmanage.DisableCollisionEsp(false)
+	end,
+})
 
 NAmanage.PropertyESP_EnsureState = function()
 	NAStuff.propertyESPList = type(NAStuff.propertyESPList) == "table" and NAStuff.propertyESPList or {}
@@ -1216,78 +1314,116 @@ NAmanage.PropertyESP_OpenPartShapePicker = function()
 	})
 end
 
-cmd.add({"propertyesp", "propesp", "espproperty", "propertyfinder", "findproperty"}, {"propertyesp <Property> <Value> [class:ClassName]", "ESP instances with a matching readable property value"}, function(...)
-	local propertyName, valueText, className = NAmanage.PropertyESP_ParseArgs(...)
-	if not propertyName or propertyName == "" or not valueText or valueText == "" then
-		DoNotif("Usage: propertyesp Shape Block or propertyesp Shape=Block", 3)
-		return
-	end
-	NAStuff.ESP_LastPropertyESP = propertyName.." "..valueText
-	if className and className ~= "" then
-		NAStuff.ESP_LastPropertyESP = NAStuff.ESP_LastPropertyESP.." class:"..className
-	end
-	NAmanage.PropertyESP_Enable(propertyName, valueText, className, propertyName.." = "..valueText, function()
-		return NAmanage.GetPartESPColor("ESP_PartColor_Property", Color3.fromRGB(190, 120, 255))
-	end)
-end, true)
-
-cmd.add({"unpropertyesp", "unpropesp", "unespproperty", "unpropertyfinder", "unfindproperty"}, {"unpropertyesp [Property] [Value|All]", "Disable property ESP entries"}, function(...)
-	const rawInput = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	local removed = 0
-	if rawInput == "" or NAmanage.PropertyESP_NormalizeText(rawInput) == "all" then
-		removed = NAmanage.PropertyESP_Disable()
-	else
-		local propertyName, valueText = NAmanage.PropertyESP_ParseArgs(...)
-		removed = NAmanage.PropertyESP_Disable(propertyName, valueText)
-	end
-	if removed > 0 then
-		DoNotif("Disabled "..tostring(removed).." property ESP entr"..(removed == 1 and "y" or "ies")..".", 2)
-	else
-		DoNotif("No matching property ESP entries are active.", 2)
-	end
-end, true)
-
-cmd.add({"shapeesp", "shapesp", "partshapeesp", "shapefinder", "shapefinderesp"}, {"shapeesp [Block|Ball|Cylinder|Wedge|CornerWedge]", "ESP Part instances with the selected Shape"}, function(...)
-	const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	if rawShape == "" then
-		NAmanage.PropertyESP_OpenPartShapePicker()
-		return
-	end
-	const shapeName = NAmanage.PropertyESP_ResolvePartShape(rawShape)
-	if not shapeName then
-		DoNotif("No matching part shape for: "..rawShape, 3)
-		return
-	end
-	NAmanage.PropertyESP_EnableShape(shapeName)
-end, true)
-
-cmd.add({"unshapeesp", "unshapesp", "unpartshapeesp", "unshapefinder", "unshapefinderesp"}, {"unshapeesp [shape|All]", "Disable Shape ESP entries"}, function(...)
-	const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
-	local removed
-	if rawShape == "" or NAmanage.PropertyESP_NormalizeText(rawShape) == "all" then
-		removed = NAmanage.PropertyESP_Disable("Shape")
-	else
-		const shapeName = NAmanage.PropertyESP_NormalizePartShape(rawShape)
-		if not shapeName then
-			DoNotif("Usage: unshapeesp [Block|Ball|Cylinder|Wedge|CornerWedge|All]", 3)
+cmd.register({
+	name = "propertyesp",
+	aliases = { "propesp", "espproperty", "propertyfinder", "findproperty" },
+	description = "ESP instances with a matching readable property value",
+	usage = "propertyesp <Property> <Value> [class:ClassName]",
+	requiresArguments = true,
+	callback = function(...)
+		local propertyName, valueText, className = NAmanage.PropertyESP_ParseArgs(...)
+		if not propertyName or propertyName == "" or not valueText or valueText == "" then
+			DoNotif("Usage: propertyesp Shape Block or propertyesp Shape=Block", 3)
 			return
 		end
-		removed = NAmanage.PropertyESP_Disable("Shape", shapeName)
-	end
-	if removed and removed > 0 then
-		DoNotif("Disabled Shape ESP.", 2)
-	else
-		DoNotif("Shape ESP is not active.", 2)
-	end
-end, true)
+		NAStuff.ESP_LastPropertyESP = propertyName.." "..valueText
+		if className and className ~= "" then
+			NAStuff.ESP_LastPropertyESP = NAStuff.ESP_LastPropertyESP.." class:"..className
+		end
+		NAmanage.PropertyESP_Enable(propertyName, valueText, className, propertyName.." = "..valueText, function()
+			return NAmanage.GetPartESPColor("ESP_PartColor_Property", Color3.fromRGB(190, 120, 255))
+		end)
+	end,
+})
 
-cmd.add({"esplocator","locator","trackesp"},{"esplocator",""},function()
-	NAmanage.ESP_SetLocatorEnabled(true)
-end)
+cmd.register({
+	name = "unpropertyesp",
+	aliases = { "unpropesp", "unespproperty", "unpropertyfinder", "unfindproperty" },
+	description = "Disable property ESP entries",
+	usage = "unpropertyesp [Property] [Value|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawInput = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		local removed = 0
+		if rawInput == "" or NAmanage.PropertyESP_NormalizeText(rawInput) == "all" then
+			removed = NAmanage.PropertyESP_Disable()
+		else
+			local propertyName, valueText = NAmanage.PropertyESP_ParseArgs(...)
+			removed = NAmanage.PropertyESP_Disable(propertyName, valueText)
+		end
+		if removed > 0 then
+			DoNotif("Disabled "..tostring(removed).." property ESP entr"..(removed == 1 and "y" or "ies")..".", 2)
+		else
+			DoNotif("No matching property ESP entries are active.", 2)
+		end
+	end,
+})
 
-cmd.add({"unesplocator","unlocator","untrackesp"},{"unesplocator",""},function()
-	NAmanage.ESP_SetLocatorEnabled(false)
-end)
+cmd.register({
+	name = "shapeesp",
+	aliases = { "shapesp", "partshapeesp", "shapefinder", "shapefinderesp" },
+	description = "ESP Part instances with the selected Shape",
+	usage = "shapeesp [Block|Ball|Cylinder|Wedge|CornerWedge]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		if rawShape == "" then
+			NAmanage.PropertyESP_OpenPartShapePicker()
+			return
+		end
+		const shapeName = NAmanage.PropertyESP_ResolvePartShape(rawShape)
+		if not shapeName then
+			DoNotif("No matching part shape for: "..rawShape, 3)
+			return
+		end
+		NAmanage.PropertyESP_EnableShape(shapeName)
+	end,
+})
+
+cmd.register({
+	name = "unshapeesp",
+	aliases = { "unshapesp", "unpartshapeesp", "unshapefinder", "unshapefinderesp" },
+	description = "Disable Shape ESP entries",
+	usage = "unshapeesp [shape|All]",
+	requiresArguments = true,
+	callback = function(...)
+		const rawShape = GSub(GSub(Concat({...}, " "), "^%s+", ""), "%s+$", "")
+		local removed
+		if rawShape == "" or NAmanage.PropertyESP_NormalizeText(rawShape) == "all" then
+			removed = NAmanage.PropertyESP_Disable("Shape")
+		else
+			const shapeName = NAmanage.PropertyESP_NormalizePartShape(rawShape)
+			if not shapeName then
+				DoNotif("Usage: unshapeesp [Block|Ball|Cylinder|Wedge|CornerWedge|All]", 3)
+				return
+			end
+			removed = NAmanage.PropertyESP_Disable("Shape", shapeName)
+		end
+		if removed and removed > 0 then
+			DoNotif("Disabled Shape ESP.", 2)
+		else
+			DoNotif("Shape ESP is not active.", 2)
+		end
+	end,
+})
+
+cmd.register({
+	name = "esplocator",
+	aliases = { "locator", "trackesp" },
+	description = "",
+	callback = function()
+		NAmanage.ESP_SetLocatorEnabled(true)
+	end,
+})
+
+cmd.register({
+	name = "unesplocator",
+	aliases = { "unlocator", "untrackesp" },
+	description = "",
+	callback = function()
+		NAmanage.ESP_SetLocatorEnabled(false)
+	end,
+})
 
 originalIO.folderESPMode=function()
 	return (Lower(tostring(NAStuff.ESP_FolderMode or "parts")) == "models") and "models" or "parts"
@@ -2052,283 +2188,341 @@ NAmanage.ModelESP_RefreshActive = function()
 	end
 end
 
-cmd.add({"folderesp","fesp"},{"folderesp {folderName}","Highlights folder contents (parts or models)"},function(...)
-	const rawInput = Concat({...}, " ")
-	const name = Lower(rawInput)
-	if name == "" then
-		return
-	end
-	if NAStuff.folderSearchToken then
-		NAmanage.CancelTokenCancel(NAStuff.folderSearchToken)
-	end
-	const searchToken = NAmanage.NewCancelToken()
-	NAStuff.folderSearchToken = searchToken
-
-	SpawnCall(function()
-		local exactFolder, matches = originalIO.espCollectNameMatches(rawInput, searchToken, function(obj)
-			return obj and obj:IsA("Folder")
-		end)
-
-		if searchToken.cancelled then
+cmd.register({
+	name = "folderesp",
+	aliases = { "fesp" },
+	description = "Highlights folder contents (parts or models)",
+	usage = "folderesp {folderName}",
+	requiresArguments = true,
+	callback = function(...)
+		const rawInput = Concat({...}, " ")
+		const name = Lower(rawInput)
+		if name == "" then
 			return
 		end
-		if NAStuff.folderSearchToken == searchToken then
-			NAStuff.folderSearchToken = nil
+		if NAStuff.folderSearchToken then
+			NAmanage.CancelTokenCancel(NAStuff.folderSearchToken)
 		end
+		const searchToken = NAmanage.NewCancelToken()
+		NAStuff.folderSearchToken = searchToken
 
-		if exactFolder then
-			NAmanage.FolderESP_Enable(exactFolder)
-			return
-		end
+		SpawnCall(function()
+			local exactFolder, matches = originalIO.espCollectNameMatches(rawInput, searchToken, function(obj)
+				return obj and obj:IsA("Folder")
+			end)
 
-		if #matches == 0 then
-			DoNotif(Format("No folders found containing '%s'.", rawInput), 3)
-			return
-		end
+			if searchToken.cancelled then
+				return
+			end
+			if NAStuff.folderSearchToken == searchToken then
+				NAStuff.folderSearchToken = nil
+			end
 
-		originalIO.espSortNameMatches(matches, name)
+			if exactFolder then
+				NAmanage.FolderESP_Enable(exactFolder)
+				return
+			end
 
-		const buttons = {}
-		if #matches > 1 then
-			Insert(buttons, {
-				Text = "All Matches",
-				Callback = function()
-					for _, folder in matches do
-						if folder and folder:IsA("Folder") then
-							NAmanage.FolderESP_Enable(folder)
+			if #matches == 0 then
+				DoNotif(Format("No folders found containing '%s'.", rawInput), 3)
+				return
+			end
+
+			originalIO.espSortNameMatches(matches, name)
+
+			const buttons = {}
+			if #matches > 1 then
+				Insert(buttons, {
+					Text = "All Matches",
+					Callback = function()
+						for _, folder in matches do
+							if folder and folder:IsA("Folder") then
+								NAmanage.FolderESP_Enable(folder)
+							end
 						end
 					end
-				end
-			})
-		end
-		for _, folder in matches do
-			const folderRef = folder
-			Insert(buttons, {
-				Text = originalIO.espDisplayName(folderRef),
-				Callback = function()
-					if folderRef and folderRef:IsA("Folder") then
-						NAmanage.FolderESP_Enable(folderRef)
+				})
+			end
+			for _, folder in matches do
+				const folderRef = folder
+				Insert(buttons, {
+					Text = originalIO.espDisplayName(folderRef),
+					Callback = function()
+						if folderRef and folderRef:IsA("Folder") then
+							NAmanage.FolderESP_Enable(folderRef)
+						end
 					end
-				end
+				})
+			end
+
+			Window({
+				Title = "Folder ESP",
+				Description = "Select folder(s) to highlight. Toggle multi-select in the header to pick several.",
+				Buttons = buttons
 			})
-		end
-
-		Window({
-			Title = "Folder ESP",
-			Description = "Select folder(s) to highlight. Toggle multi-select in the header to pick several.",
-			Buttons = buttons
-		})
-	end)
-end,true)
-
-
-cmd.add({"unfolderesp","unfesp"},{"unfolderesp [folderName]","Disables folder ESP for a folder or all"},function(...)
-	const members = NAStuff.folderESPMembers
-	if type(members) ~= "table" then
-		DoNotif("No folder ESP entries are active.", 2)
-		return
-	end
-
-	const function detachFolder(folder)
-		return NAmanage.FolderESP_Disable(folder)
-	end
-
-	const function collectTrackedFolders()
-		const tracked = {}
-		for folder, _ in members do
-			if typeof(folder) == "Instance" then
-				tracked[#tracked + 1] = folder
-			else
-				members[folder] = nil
-			end
-		end
-		table.sort(tracked, function(a, b)
-			return Lower(a.Name) < Lower(b.Name)
 		end)
-		return tracked
-	end
+	end,
+})
 
-	const function removeAllFolders()
-		const tracked = collectTrackedFolders()
-		local removed = 0
-		for _, folder in tracked do
-			if detachFolder(folder) then
-				removed += 1
-			end
-		end
-		if removed > 0 then
-			DoNotif(Format("Stopped folder ESP for %d folder(s).", removed), 2)
-		else
-			DoNotif("No folder ESP entries were active.", 2)
-		end
-	end
 
-	const trackedFolders = collectTrackedFolders()
-
-	local rawInput = Concat({...}, " ")
-	rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
-	const loweredInput = Lower(rawInput)
-
-	if loweredInput ~= "" then
-		if loweredInput == "all" or loweredInput == "*" then
-			removeAllFolders()
+cmd.register({
+	name = "unfolderesp",
+	aliases = { "unfesp" },
+	description = "Disables folder ESP for a folder or all",
+	usage = "unfolderesp [folderName]",
+	requiresArguments = true,
+	callback = function(...)
+		const members = NAStuff.folderESPMembers
+		if type(members) ~= "table" then
+			DoNotif("No folder ESP entries are active.", 2)
 			return
 		end
 
-		local picked = nil
-		for _, folder in trackedFolders do
-			if Lower(folder.Name) == loweredInput then
-				picked = folder
-				break
+		const function detachFolder(folder)
+			return NAmanage.FolderESP_Disable(folder)
+		end
+
+		const function collectTrackedFolders()
+			const tracked = {}
+			for folder, _ in members do
+				if typeof(folder) == "Instance" then
+					tracked[#tracked + 1] = folder
+				else
+					members[folder] = nil
+				end
+			end
+			table.sort(tracked, function(a, b)
+				return Lower(a.Name) < Lower(b.Name)
+			end)
+			return tracked
+		end
+
+		const function removeAllFolders()
+			const tracked = collectTrackedFolders()
+			local removed = 0
+			for _, folder in tracked do
+				if detachFolder(folder) then
+					removed += 1
+				end
+			end
+			if removed > 0 then
+				DoNotif(Format("Stopped folder ESP for %d folder(s).", removed), 2)
+			else
+				DoNotif("No folder ESP entries were active.", 2)
 			end
 		end
 
-		if not picked then
+		const trackedFolders = collectTrackedFolders()
+
+		local rawInput = Concat({...}, " ")
+		rawInput = (type(rawInput) == "string") and rawInput:gsub("^%s+", ""):gsub("%s+$", "") or ""
+		const loweredInput = Lower(rawInput)
+
+		if loweredInput ~= "" then
+			if loweredInput == "all" or loweredInput == "*" then
+				removeAllFolders()
+				return
+			end
+
+			local picked = nil
 			for _, folder in trackedFolders do
-				if Find(Lower(folder.Name), loweredInput, 1, true) then
+				if Lower(folder.Name) == loweredInput then
 					picked = folder
 					break
 				end
 			end
-		end
 
-		if picked and detachFolder(picked) then
-			DoNotif(Format("Stopped folder ESP for '%s'.", picked.Name), 2)
-		else
-			DoNotif(Format("No folder ESP entry matching '%s'.", rawInput ~= "" and rawInput or loweredInput), 3)
-		end
-		return
-	end
-
-	if #trackedFolders == 0 then
-		DoNotif("No folder ESP entries are active.", 2)
-		return
-	end
-
-	const buttons = {
-		{
-			Text = "All",
-			Callback = removeAllFolders
-		}
-	}
-
-	for _, folder in trackedFolders do
-		const folderRef = folder
-		buttons[#buttons + 1] = {
-			Text = folderRef.Name,
-			Callback = function()
-				if detachFolder(folderRef) then
-					DoNotif(Format("Stopped folder ESP for '%s'.", folderRef.Name), 2)
-				else
-					DoNotif("Folder ESP entry was not active.", 2)
+			if not picked then
+				for _, folder in trackedFolders do
+					if Find(Lower(folder.Name), loweredInput, 1, true) then
+						picked = folder
+						break
+					end
 				end
 			end
+
+			if picked and detachFolder(picked) then
+				DoNotif(Format("Stopped folder ESP for '%s'.", picked.Name), 2)
+			else
+				DoNotif(Format("No folder ESP entry matching '%s'.", rawInput ~= "" and rawInput or loweredInput), 3)
+			end
+			return
+		end
+
+		if #trackedFolders == 0 then
+			DoNotif("No folder ESP entries are active.", 2)
+			return
+		end
+
+		const buttons = {
+			{
+				Text = "All",
+				Callback = removeAllFolders
+			}
 		}
-	end
 
-	Window({
-		Title = "Folder ESP",
-		Description = "Select a folder ESP entry to disable.",
-		Buttons = buttons
-	})
-end,true)
+		for _, folder in trackedFolders do
+			const folderRef = folder
+			buttons[#buttons + 1] = {
+				Text = folderRef.Name,
+				Callback = function()
+					if detachFolder(folderRef) then
+						DoNotif(Format("Stopped folder ESP for '%s'.", folderRef.Name), 2)
+					else
+						DoNotif("Folder ESP entry was not active.", 2)
+					end
+				end
+			}
+		end
+
+		Window({
+			Title = "Folder ESP",
+			Description = "Select a folder ESP entry to disable.",
+			Buttons = buttons
+		})
+	end,
+})
 
 
-cmd.add({"viewpart", "viewp", "vpart"}, {"viewpart {partName} (viewp, vpart)", "Focuses camera on a part, model, or folder"},function(...)
-	const partName = Concat({...}, " "):lower()
-	const ws = Services.Workspace
-	const camera = ws.CurrentCamera
+cmd.register({
+	name = "viewpart",
+	aliases = { "viewp", "vpart" },
+	description = "Focuses camera on a part, model, or folder",
+	usage = "viewpart {partName} (viewp, vpart)",
+	requiresArguments = true,
+	callback = function(...)
+		const partName = Concat({...}, " "):lower()
+		const ws = Services.Workspace
+		const camera = ws.CurrentCamera
 
-	for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
-		if obj.Name:lower() == partName then
-			if obj:IsA("BasePart") then
-				camera.CameraSubject = obj
-				return
-			elseif obj:IsA("Model") or obj:IsA("Folder") then
-				for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
-					camera.CameraSubject = child
+		for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
+			if obj.Name:lower() == partName then
+				if obj:IsA("BasePart") then
+					camera.CameraSubject = obj
 					return
+				elseif obj:IsA("Model") or obj:IsA("Folder") then
+					for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
+						camera.CameraSubject = child
+						return
+					end
 				end
 			end
 		end
-	end
 
-	DebugNotif("No matching part, model, or folder with a BasePart found named '"..partName.."'")
-end,true)
+		DebugNotif("No matching part, model, or folder with a BasePart found named '"..partName.."'")
+	end,
+})
 
-cmd.add({"unviewpart", "unviewp"}, {"unviewpart (unviewp)", "Resets the camera to the local humanoid"}, function()
-	const camera = Services.Workspace.CurrentCamera
-	const humanoid = getHum()
-	if humanoid then
-		camera.CameraSubject = humanoid
-	end
-end)
+cmd.register({
+	name = "unviewpart",
+	aliases = { "unviewp" },
+	description = "Resets the camera to the local humanoid",
+	usage = "unviewpart (unviewp)",
+	callback = function()
+		const camera = Services.Workspace.CurrentCamera
+		const humanoid = getHum()
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end,
+})
 
-cmd.add({"viewpartfind", "viewpfind", "vpartfind"}, {"viewpartfind {name} (viewpfind, vpartfind)", "Focuses camera on a part, model, or folder with name containing the given text"}, function(...)
-	const name = Concat({...}, " "):lower()
-	const ws = Services.Workspace
-	const cam = ws.CurrentCamera
+cmd.register({
+	name = "viewpartfind",
+	aliases = { "viewpfind", "vpartfind" },
+	description = "Focuses camera on a part, model, or folder with name containing the given text",
+	usage = "viewpartfind {name} (viewpfind, vpartfind)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " "):lower()
+		const ws = Services.Workspace
+		const cam = ws.CurrentCamera
 
-	for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
-		if obj.Name:lower():find(name) then
-			if obj:IsA("BasePart") then
-				cam.CameraSubject = obj
-				return
-			elseif obj:IsA("Model") or obj:IsA("Folder") then
-				for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
-					cam.CameraSubject = child
+		for _, obj in NAmanage.QueryDescendants(ws, "Instance") do
+			if obj.Name:lower():find(name) then
+				if obj:IsA("BasePart") then
+					cam.CameraSubject = obj
 					return
+				elseif obj:IsA("Model") or obj:IsA("Folder") then
+					for _, child in NAmanage.QueryDescendants(obj, "BasePart") do
+						cam.CameraSubject = child
+						return
+					end
 				end
 			end
 		end
-	end
 
-	DebugNotif("No part, model, or folder containing '"..name.."' with a BasePart found")
-end, true)
+		DebugNotif("No part, model, or folder containing '"..name.."' with a BasePart found")
+	end,
+})
 
-cmd.add({"unviewpart", "unviewp"}, {"unviewpart (unviewp)", "Resets the camera to the local humanoid"}, function()
-	const cam = Services.Workspace.CurrentCamera
-	const hum = getHum()
-	if hum then
-		cam.CameraSubject = hum
-	end
-end)
+cmd.register({
+	name = "unviewpart",
+	aliases = { "unviewp" },
+	description = "Resets the camera to the local humanoid",
+	usage = "unviewpart (unviewp)",
+	callback = function()
+		const cam = Services.Workspace.CurrentCamera
+		const hum = getHum()
+		if hum then
+			cam.CameraSubject = hum
+		end
+	end,
+})
 
-cmd.add({"console", "debug"}, {"console [roblox|custom] (debug)", "Opens developer console"}, function(mode)
-	const consoleButtons = {
-		{
-			Text = "Roblox Console",
-			Value = "roblox",
-			Callback = function()
-				__lt.cm("StarterGui", "SetCore", "DevConsoleVisible", true)
-			end
-		},
-		{
-			Text = "Custom Console",
-			Value = "custom",
-			Callback = function()
-				NAgui.consoleeee()
-			end
+cmd.register({
+	name = "console",
+	aliases = { "debug" },
+	description = "Opens developer console",
+	usage = "console [roblox|custom] (debug)",
+	callback = function(mode)
+		const consoleButtons = {
+			{
+				Text = "Roblox Console",
+				Value = "roblox",
+				Callback = function()
+					__lt.cm("StarterGui", "SetCore", "DevConsoleVisible", true)
+				end
+			},
+			{
+				Text = "Custom Console",
+				Value = "custom",
+				Callback = function()
+					NAgui.consoleeee()
+				end
+			}
 		}
-	}
 
-	NAmanage.RunPicker({
-		Title = "Select Console",
-		Buttons = consoleButtons
-	}, mode)
-end)
+		NAmanage.RunPicker({
+			Title = "Select Console",
+			Buttons = consoleButtons
+		}, mode)
+	end,
+})
 
-cmd.add({"oldconsole", "olddebug"}, {"oldconsole", "opens old version of the developer console"}, function()
-	NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/OldConsole.lua")
-end)
+cmd.register({
+	name = "oldconsole",
+	aliases = { "olddebug" },
+	description = "opens old version of the developer console",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/OldConsole.lua")
+	end,
+})
 
-cmd.add({"exportconsole", "consoleexport", "conexport"}, {"exportconsole [txt|json] (consoleexport, conexport)", "Exports the current NA Console records with timestamps, duplicate counts, and structured context"}, function(formatName)
-	local ok, path, count = NAmanage.NAConsoleExport(formatName or "txt")
-	if not ok then
-		return DoNotif(tostring(path), 4)
-	end
-	DoNotif("Exported "..tostring(count or 0).." console entries to "..tostring(path), 3)
-end, true)
+cmd.register({
+	name = "exportconsole",
+	aliases = { "consoleexport", "conexport" },
+	description = "Exports the current NA Console records with timestamps, duplicate counts, and structured context",
+	usage = "exportconsole [txt|json] (consoleexport, conexport)",
+	requiresArguments = true,
+	callback = function(formatName)
+		local ok, path, count = NAmanage.NAConsoleExport(formatName or "txt")
+		if not ok then
+			return DoNotif(tostring(path), 4)
+		end
+		DoNotif("Exported "..tostring(count or 0).." console entries to "..tostring(path), 3)
+	end,
+})
 
 NAmanage.HB_Defaults=function()
 	return {
@@ -2507,566 +2701,517 @@ function NAmanage.HitboxUpdateActive(newOpts)
 	updateCfg(NAStuff.HB and NAStuff.HB.N)
 end
 
-cmd.add({"hitbox","hbox"}, {"hitbox <player|npc:filter> [size] [limb]","Resize a selected body part or All"}, function(pArg, sArg, ...)
-	NAStuff.HB = NAStuff.HB or {};
-	NAStuff.HB.P = NAStuff.HB.P or {
-		ps = {},
-		og = {},
-		ca = {},
-		da = {},
-		ac = {},
-		tc = {},
-		addConn = nil,
-		remConn = nil,
-		run = nil,
-		cfg = nil
-	};
-	NAStuff.HB.N = NAStuff.HB.N or {
-		ps = {},
-		og = {},
-		md = {},
-		ac = {},
-		wc = nil,
-		run = nil,
-		cfg = nil
-	};
-	const targets = getPlr(pArg);
-	const hbOpts = NAmanage.GetHitboxOpts();
-	const n = tonumber(sArg) or hbOpts.size or 10;
-	const argL = Lower(pArg or "");
-	const npc = argL == "npc";
-	const selectorMode = ({
-		all = true,
-		others = true,
-		nonteam = true,
-		noteam = true,
-		noteams = true,
-		nonteams = true,
-		notteam = true,
-		enemies = true,
-		enemy = true,
-		team = true,
-		allies = true,
-		ally = true,
-	})[argL] and argL or nil;
-	const glb = selectorMode == "all" or selectorMode == "others";
-	const allowEmpty = npc or selectorMode ~= nil;
-	if #targets == 0 and (not allowEmpty) then
-		DoNotif("No targets found", 2);
-		return;
-	end;
-	const defaultTransparency = math.clamp(tonumber(hbOpts.transparency) or 0.9, 0, 1);
-	const defaultColor = NAmanage.HB_ColorFromOpt(hbOpts.color);
-	const defaultMaterial = Enum.Material[NAmanage.HB_ResolveMaterial(hbOpts.material or "Neon")] or Enum.Material.Neon;
-	const defaultNoCollide = hbOpts.noCollide ~= false;
-	const defaultMassless = hbOpts.massless ~= false;
-	const function GetChar(t)
-		if typeof(t) == "Instance" and t:IsA("Player") then
-			return getPlrChar(t);
-		elseif typeof(t) == "Instance" and t:IsA("Model") then
-			return t;
-		end;
-	end;
-	const limbArg = Concat({...}, " ");
-	const partSet = {
-		All = true
-	};
-	if limbArg ~= "" then partSet[limbArg] = true end;
-	if #targets == 0 then
-		const defaults = {
-			"Head",
-			"UpperTorso",
-			"LowerTorso",
-			"Torso",
-			"LeftUpperArm",
-			"LeftLowerArm",
-			"LeftHand",
-			"RightUpperArm",
-			"RightLowerArm",
-			"RightHand",
-			"LeftUpperLeg",
-			"LeftLowerLeg",
-			"LeftFoot",
-			"RightUpperLeg",
-			"RightLowerLeg",
-			"RightFoot"
+cmd.register({
+	name = "hitbox",
+	aliases = { "hbox" },
+	description = "Resize a selected body part or All",
+	usage = "hitbox <player|npc:filter> [size] [limb]",
+	requiresArguments = true,
+	callback = function(pArg, sArg, ...)
+		NAStuff.HB = NAStuff.HB or {};
+		NAStuff.HB.P = NAStuff.HB.P or {
+			ps = {},
+			og = {},
+			ca = {},
+			da = {},
+			ac = {},
+			tc = {},
+			addConn = nil,
+			remConn = nil,
+			run = nil,
+			cfg = nil
 		};
-		for _, limb in defaults do
-			partSet[limb] = true;
+		NAStuff.HB.N = NAStuff.HB.N or {
+			ps = {},
+			og = {},
+			md = {},
+			ac = {},
+			wc = nil,
+			run = nil,
+			cfg = nil
+		};
+		const targets = getPlr(pArg);
+		const hbOpts = NAmanage.GetHitboxOpts();
+		const n = tonumber(sArg) or hbOpts.size or 10;
+		const argL = Lower(pArg or "");
+		const npc = argL == "npc";
+		const selectorMode = ({
+			all = true,
+			others = true,
+			nonteam = true,
+			noteam = true,
+			noteams = true,
+			nonteams = true,
+			notteam = true,
+			enemies = true,
+			enemy = true,
+			team = true,
+			allies = true,
+			ally = true,
+		})[argL] and argL or nil;
+		const glb = selectorMode == "all" or selectorMode == "others";
+		const allowEmpty = npc or selectorMode ~= nil;
+		if #targets == 0 and (not allowEmpty) then
+			DoNotif("No targets found", 2);
+			return;
 		end;
-	end;
-	for _, t in targets do
-		const c = GetChar(t);
-		if c then
-			for _, p in c:GetChildren() do
-				if p:IsA("BasePart") then
-					partSet[p.Name] = true;
+		const defaultTransparency = math.clamp(tonumber(hbOpts.transparency) or 0.9, 0, 1);
+		const defaultColor = NAmanage.HB_ColorFromOpt(hbOpts.color);
+		const defaultMaterial = Enum.Material[NAmanage.HB_ResolveMaterial(hbOpts.material or "Neon")] or Enum.Material.Neon;
+		const defaultNoCollide = hbOpts.noCollide ~= false;
+		const defaultMassless = hbOpts.massless ~= false;
+		const function GetChar(t)
+			if typeof(t) == "Instance" and t:IsA("Player") then
+				return getPlrChar(t);
+			elseif typeof(t) == "Instance" and t:IsA("Model") then
+				return t;
+			end;
+		end;
+		const limbArg = Concat({...}, " ");
+		const partSet = {
+			All = true
+		};
+		if limbArg ~= "" then partSet[limbArg] = true end;
+		if #targets == 0 then
+			const defaults = {
+				"Head",
+				"UpperTorso",
+				"LowerTorso",
+				"Torso",
+				"LeftUpperArm",
+				"LeftLowerArm",
+				"LeftHand",
+				"RightUpperArm",
+				"RightLowerArm",
+				"RightHand",
+				"LeftUpperLeg",
+				"LeftLowerLeg",
+				"LeftFoot",
+				"RightUpperLeg",
+				"RightLowerLeg",
+				"RightFoot"
+			};
+			for _, limb in defaults do
+				partSet[limb] = true;
+			end;
+		end;
+		for _, t in targets do
+			const c = GetChar(t);
+			if c then
+				for _, p in c:GetChildren() do
+					if p:IsA("BasePart") then
+						partSet[p.Name] = true;
+					end;
 				end;
 			end;
 		end;
-	end;
-	const btns = {};
-	for limb, _ in partSet do
-		Insert(btns, {
-			Text = limb,
-			Callback = function()
-				const sz = Vector3.new(n, n, n);
-				const bc = BrickColor.new(defaultColor);
-				const mat = defaultMaterial;
-				const limbL = Lower(limb);
-				const isAll = limb == "All";
-				const function MatchBp(bp)
-					if isAll then
-						return true;
+		const btns = {};
+		for limb, _ in partSet do
+			Insert(btns, {
+				Text = limb,
+				Callback = function()
+					const sz = Vector3.new(n, n, n);
+					const bc = BrickColor.new(defaultColor);
+					const mat = defaultMaterial;
+					const limbL = Lower(limb);
+					const isAll = limb == "All";
+					const function MatchBp(bp)
+						if isAll then
+							return true;
+						end;
+						return Lower(bp.Name) == limbL;
 					end;
-					return Lower(bp.Name) == limbL;
-				end;
-				const function Cache(D, key, bp)
-					D.og[key] = D.og[key] or {};
-					if not D.og[key][bp] then
-						D.og[key][bp] = {
-							Size = bp.Size,
-							Transparency = bp.Transparency,
-							BrickColor = bp.BrickColor,
-							Material = bp.Material,
-							CanCollide = bp.CanCollide,
-							Massless = bp.Massless
+					const function Cache(D, key, bp)
+						D.og[key] = D.og[key] or {};
+						if not D.og[key][bp] then
+							D.og[key][bp] = {
+								Size = bp.Size,
+								Transparency = bp.Transparency,
+								BrickColor = bp.BrickColor,
+								Material = bp.Material,
+								CanCollide = bp.CanCollide,
+								Massless = bp.Massless
+							};
+						end;
+						if not NAmanage.GetAttr(bp, "NAHB_HasOrig") then
+							const c = bp.BrickColor.Color;
+							NAmanage.SetAttr(bp, "NAHB_HasOrig", true);
+							NAmanage.SetAttr(bp, "NAHB_OSizeX", bp.Size.X);
+							NAmanage.SetAttr(bp, "NAHB_OSizeY", bp.Size.Y);
+							NAmanage.SetAttr(bp, "NAHB_OSizeZ", bp.Size.Z);
+							NAmanage.SetAttr(bp, "NAHB_OTransparency", bp.Transparency);
+							NAmanage.SetAttr(bp, "NAHB_OColorR", c.R);
+							NAmanage.SetAttr(bp, "NAHB_OColorG", c.G);
+							NAmanage.SetAttr(bp, "NAHB_OColorB", c.B);
+							NAmanage.SetAttr(bp, "NAHB_OMaterial", bp.Material.Name);
+							NAmanage.SetAttr(bp, "NAHB_OCanCollide", bp.CanCollide);
+							NAmanage.SetAttr(bp, "NAHB_OMassless", bp.Massless);
+						end;
+					end;
+					const function ApplyBp(D, key, bp)
+						Cache(D, key, bp);
+						const og = D.og[key] and D.og[key][bp] or nil;
+						if bp.Size ~= D.cfg.sz then
+							bp.Size = D.cfg.sz;
+						end;
+						if bp.Transparency ~= D.cfg.tr then
+							bp.Transparency = D.cfg.tr;
+						end;
+						if bp.BrickColor ~= D.cfg.bc then
+							bp.BrickColor = D.cfg.bc;
+						end;
+						if bp.Material ~= D.cfg.mat then
+							bp.Material = D.cfg.mat;
+						end;
+						if D.cfg.noCollide then
+							if bp.CanCollide then
+								bp.CanCollide = false;
+							end;
+						elseif og and bp.CanCollide ~= og.CanCollide then
+							bp.CanCollide = og.CanCollide;
+						end;
+						if D.cfg.massless then
+							if not bp.Massless then
+								bp.Massless = true;
+							end;
+						elseif og and bp.Massless ~= og.Massless then
+							bp.Massless = og.Massless;
+						end;
+					end;
+					if npc then
+						const D = NAStuff.HB.N;
+						if D.run then
+							D.run:Disconnect();
+							D.run = nil;
+						end;
+						NAlib.disconnect("hitbox_npc_loop");
+						if D.wc then
+							D.wc:Disconnect();
+							D.wc = nil;
+						end;
+						for m, c in D.md do
+							if c then
+								c:Disconnect();
+							end;
+							D.md[m] = nil;
+						end;
+						for m, c in D.ac do
+							if c then
+								c:Disconnect();
+							end;
+							D.ac[m] = nil;
+						end;
+						for m, _ in D.ps do
+							D.ps[m] = nil;
+						end;
+						D.cfg = {
+							limb = limb,
+							limbL = limbL,
+							sz = sz,
+							bc = bc,
+							mat = mat,
+							tr = defaultTransparency,
+							noCollide = defaultNoCollide,
+							massless = defaultMassless
 						};
-					end;
-					if not NAmanage.GetAttr(bp, "NAHB_HasOrig") then
-						const c = bp.BrickColor.Color;
-						NAmanage.SetAttr(bp, "NAHB_HasOrig", true);
-						NAmanage.SetAttr(bp, "NAHB_OSizeX", bp.Size.X);
-						NAmanage.SetAttr(bp, "NAHB_OSizeY", bp.Size.Y);
-						NAmanage.SetAttr(bp, "NAHB_OSizeZ", bp.Size.Z);
-						NAmanage.SetAttr(bp, "NAHB_OTransparency", bp.Transparency);
-						NAmanage.SetAttr(bp, "NAHB_OColorR", c.R);
-						NAmanage.SetAttr(bp, "NAHB_OColorG", c.G);
-						NAmanage.SetAttr(bp, "NAHB_OColorB", c.B);
-						NAmanage.SetAttr(bp, "NAHB_OMaterial", bp.Material.Name);
-						NAmanage.SetAttr(bp, "NAHB_OCanCollide", bp.CanCollide);
-						NAmanage.SetAttr(bp, "NAHB_OMassless", bp.Massless);
-					end;
-				end;
-				const function ApplyBp(D, key, bp)
-					Cache(D, key, bp);
-					const og = D.og[key] and D.og[key][bp] or nil;
-					if bp.Size ~= D.cfg.sz then
-						bp.Size = D.cfg.sz;
-					end;
-					if bp.Transparency ~= D.cfg.tr then
-						bp.Transparency = D.cfg.tr;
-					end;
-					if bp.BrickColor ~= D.cfg.bc then
-						bp.BrickColor = D.cfg.bc;
-					end;
-					if bp.Material ~= D.cfg.mat then
-						bp.Material = D.cfg.mat;
-					end;
-					if D.cfg.noCollide then
-						if bp.CanCollide then
-							bp.CanCollide = false;
-						end;
-					elseif og and bp.CanCollide ~= og.CanCollide then
-						bp.CanCollide = og.CanCollide;
-					end;
-					if D.cfg.massless then
-						if not bp.Massless then
-							bp.Massless = true;
-						end;
-					elseif og and bp.Massless ~= og.Massless then
-						bp.Massless = og.Massless;
-					end;
-				end;
-				if npc then
-					const D = NAStuff.HB.N;
-					if D.run then
-						D.run:Disconnect();
-						D.run = nil;
-					end;
-					NAlib.disconnect("hitbox_npc_loop");
-					if D.wc then
-						D.wc:Disconnect();
-						D.wc = nil;
-					end;
-					for m, c in D.md do
-						if c then
-							c:Disconnect();
-						end;
-						D.md[m] = nil;
-					end;
-					for m, c in D.ac do
-						if c then
-							c:Disconnect();
-						end;
-						D.ac[m] = nil;
-					end;
-					for m, _ in D.ps do
-						D.ps[m] = nil;
-					end;
-					D.cfg = {
-						limb = limb,
-						limbL = limbL,
-						sz = sz,
-						bc = bc,
-						mat = mat,
-						tr = defaultTransparency,
-						noCollide = defaultNoCollide,
-						massless = defaultMassless
-					};
-					const function Track(m, bp)
-						if not (bp and bp.Parent) then
-							return;
-						end;
-						if not bp:IsA("BasePart") then
-							return;
-						end;
-						if not MatchBp(bp) then
-							return;
-						end;
-						D.ps[m] = D.ps[m] or {};
-						D.ps[m][bp] = true;
-						ApplyBp(D, m, bp);
-					end;
-					const function Scan(m)
-						if not (m and m.Parent) then
-							return;
-						end;
-						for _, c in m:GetChildren() do
-							if c:IsA("BasePart") then
-								Track(m, c);
-							end;
-						end;
-					end;
-					const function Setup(m)
-						if not (m and m.Parent) then
-							return;
-						end;
-						if D.md[m] then
-							D.md[m]:Disconnect();
-						end;
-						D.md[m] = NAmanage.descAdd(m, function(inst)
-							if inst and inst:IsA("BasePart") then
-								Track(m, inst);
-							end;
-						end, function(inst)
-							return inst and inst:IsA("BasePart")
-						end);
-						if D.ac[m] then
-							D.ac[m]:Disconnect();
-						end;
-						D.ac[m] = m.AncestryChanged:Connect(function(_, parent)
-							if not D.cfg then
+						const function Track(m, bp)
+							if not (bp and bp.Parent) then
 								return;
 							end;
-							if parent and Services.Workspace and m:IsDescendantOf(Services.Workspace) then
+							if not bp:IsA("BasePart") then
+								return;
+							end;
+							if not MatchBp(bp) then
+								return;
+							end;
+							D.ps[m] = D.ps[m] or {};
+							D.ps[m][bp] = true;
+							ApplyBp(D, m, bp);
+						end;
+						const function Scan(m)
+							if not (m and m.Parent) then
+								return;
+							end;
+							for _, c in m:GetChildren() do
+								if c:IsA("BasePart") then
+									Track(m, c);
+								end;
+							end;
+						end;
+						const function Setup(m)
+							if not (m and m.Parent) then
+								return;
+							end;
+							if D.md[m] then
+								D.md[m]:Disconnect();
+							end;
+							D.md[m] = NAmanage.descAdd(m, function(inst)
+								if inst and inst:IsA("BasePart") then
+									Track(m, inst);
+								end;
+							end, function(inst)
+								return inst and inst:IsA("BasePart")
+							end);
+							if D.ac[m] then
+								D.ac[m]:Disconnect();
+							end;
+							D.ac[m] = m.AncestryChanged:Connect(function(_, parent)
+								if not D.cfg then
+									return;
+								end;
+								if parent and Services.Workspace and m:IsDescendantOf(Services.Workspace) then
+									Defer(function()
+										Scan(m);
+									end);
+								end;
+							end);
+							Scan(m);
+						end;
+						const function IsNPC(inst)
+							if inst and inst:IsA("Model") and CheckIfNPC(inst) then
+								return inst;
+							end;
+							const m = inst and inst:FindFirstAncestorWhichIsA("Model") or nil;
+							if m and CheckIfNPC(m) then
+								return m;
+							end;
+							return nil;
+						end;
+						for _, t in targets do
+							const m = GetChar(t);
+							if m then
+								Setup(m);
+							end;
+						end;
+						D.wc = NAmanage.wsAdd(function(inst)
+							const m = IsNPC(inst);
+							if m then
 								Defer(function()
-									Scan(m);
+									if not D.md[m] then
+										Setup(m);
+									end;
 								end);
 							end;
 						end);
-						Scan(m);
-					end;
-					const function IsNPC(inst)
-						if inst and inst:IsA("Model") and CheckIfNPC(inst) then
-							return inst;
-						end;
-						const m = inst and inst:FindFirstAncestorWhichIsA("Model") or nil;
-						if m and CheckIfNPC(m) then
-							return m;
-						end;
-						return nil;
-					end;
-					for _, t in targets do
-						const m = GetChar(t);
-						if m then
-							Setup(m);
-						end;
-					end;
-					D.wc = NAmanage.wsAdd(function(inst)
-						const m = IsNPC(inst);
-						if m then
-							Defer(function()
-								if not D.md[m] then
-									Setup(m);
-								end;
-							end);
-						end;
-					end);
-					local acc = 0;
-					local acc2 = 0;
-					D.run = NAlib.reconnect("hitbox_npc_loop", Services.RunService.Heartbeat:Connect(function(dt)
-						acc += dt;
-						acc2 += dt;
-						if acc >= 0.12 then
-							acc = 0;
-							for m, c in D.md do
-								if not (m and m.Parent) then
-									if c then
-										c:Disconnect();
-									end;
-									D.md[m] = nil;
-									if D.ac[m] then
-										D.ac[m]:Disconnect();
-										D.ac[m] = nil;
-									end;
-									D.ps[m] = nil;
-									D.og[m] = nil;
-								end;
-							end;
-							for m, set in D.ps do
-								if not (m and m.Parent) then
-									D.ps[m] = nil;
-									D.og[m] = nil;
-									if D.md[m] then
-										D.md[m]:Disconnect();
+						local acc = 0;
+						local acc2 = 0;
+						D.run = NAlib.reconnect("hitbox_npc_loop", Services.RunService.Heartbeat:Connect(function(dt)
+							acc += dt;
+							acc2 += dt;
+							if acc >= 0.12 then
+								acc = 0;
+								for m, c in D.md do
+									if not (m and m.Parent) then
+										if c then
+											c:Disconnect();
+										end;
 										D.md[m] = nil;
+										if D.ac[m] then
+											D.ac[m]:Disconnect();
+											D.ac[m] = nil;
+										end;
+										D.ps[m] = nil;
+										D.og[m] = nil;
 									end;
-									if D.ac[m] then
-										D.ac[m]:Disconnect();
-										D.ac[m] = nil;
-									end;
-								else
-									for bp, _ in set do
-										if not (bp and bp.Parent) then
-											set[bp] = nil;
-										elseif MatchBp(bp) then
-											ApplyBp(D, m, bp);
+								end;
+								for m, set in D.ps do
+									if not (m and m.Parent) then
+										D.ps[m] = nil;
+										D.og[m] = nil;
+										if D.md[m] then
+											D.md[m]:Disconnect();
+											D.md[m] = nil;
+										end;
+										if D.ac[m] then
+											D.ac[m]:Disconnect();
+											D.ac[m] = nil;
+										end;
+									else
+										for bp, _ in set do
+											if not (bp and bp.Parent) then
+												set[bp] = nil;
+											elseif MatchBp(bp) then
+												ApplyBp(D, m, bp);
+											end;
 										end;
 									end;
 								end;
 							end;
-						end;
-						if acc2 >= 0.35 then
-							acc2 = 0;
-							for _, ch in Services.Workspace:GetChildren() do
-								if ch:IsA("Model") and CheckIfNPC(ch) and (not D.md[ch]) then
-									Setup(ch);
+							if acc2 >= 0.35 then
+								acc2 = 0;
+								for _, ch in Services.Workspace:GetChildren() do
+									if ch:IsA("Model") and CheckIfNPC(ch) and (not D.md[ch]) then
+										Setup(ch);
+									end;
 								end;
 							end;
+						end));
+					else
+						const D = NAStuff.HB.P;
+						if D.run then
+							D.run:Disconnect();
+							D.run = nil;
 						end;
-					end));
-				else
-					const D = NAStuff.HB.P;
-					if D.run then
-						D.run:Disconnect();
-						D.run = nil;
-					end;
-					NAlib.disconnect("hitbox_player_loop");
-					if D.addConn then
-						D.addConn:Disconnect();
-						D.addConn = nil;
-					end;
-					if D.remConn then
-						D.remConn:Disconnect();
-						D.remConn = nil;
-					end;
-					for k, c in D.ca do
-						if c then
-							c:Disconnect();
+						NAlib.disconnect("hitbox_player_loop");
+						if D.addConn then
+							D.addConn:Disconnect();
+							D.addConn = nil;
 						end;
-						D.ca[k] = nil;
-					end;
-					for k, c in D.da do
-						if c then
-							c:Disconnect();
+						if D.remConn then
+							D.remConn:Disconnect();
+							D.remConn = nil;
 						end;
-						D.da[k] = nil;
-					end;
-					for k, c in D.ac do
-						if c then
-							c:Disconnect();
-						end;
-						D.ac[k] = nil;
-					end;
-					D.tc = D.tc or {};
-					for k, c in D.tc do
-						if c then
-							c:Disconnect();
-						end;
-						D.tc[k] = nil;
-					end;
-					for k, _ in D.ps do
-						D.ps[k] = nil;
-					end;
-					D.cfg = {
-						limb = limb,
-						limbL = limbL,
-						sz = sz,
-						bc = bc,
-						mat = mat,
-						tr = defaultTransparency,
-						noCollide = defaultNoCollide,
-						massless = defaultMassless
-					};
-					D.tc = D.tc or {};
-					D.selectorMode = selectorMode;
-					D.targetSet = {};
-					const function ModeAllows(plr)
-						if not (typeof(plr) == "Instance" and plr:IsA("Player")) then
-							return false;
-						end;
-						if selectorMode == "all" then
-							return true;
-						elseif selectorMode == "others" then
-							return plr ~= Services.Players.LocalPlayer;
-						elseif selectorMode == "nonteam" or selectorMode == "noteam" or selectorMode == "noteams" or selectorMode == "nonteams" or selectorMode == "notteam" or selectorMode == "enemies" or selectorMode == "enemy" then
-							return NAmanage.PlayerArgNonTeam(plr);
-						elseif selectorMode == "team" or selectorMode == "allies" or selectorMode == "ally" then
-							return NAmanage.PlayerArgSameTeam(plr);
-						end;
-						return D.targetSet[plr] == true;
-					end;
-					const function Track(k, bp)
-						if not (bp and bp.Parent) then
-							return;
-						end;
-						if not bp:IsA("BasePart") then
-							return;
-						end;
-						if not MatchBp(bp) then
-							return;
-						end;
-						D.ps[k] = D.ps[k] or {};
-						D.ps[k][bp] = true;
-						ApplyBp(D, k, bp);
-					end;
-					const function Scan(k, ch)
-						if not (ch and ch.Parent) then
-							return;
-						end;
-						for _, c in ch:GetChildren() do
-							if c:IsA("BasePart") then
-								Track(k, c);
+						for k, c in D.ca do
+							if c then
+								c:Disconnect();
 							end;
+							D.ca[k] = nil;
 						end;
-					end;
-					const function SetupChar(k, ch)
-						if D.da[k] then
-							D.da[k]:Disconnect();
-						end;
-						D.da[k] = NAmanage.descAdd(ch, function(inst)
-							if inst and inst:IsA("BasePart") then
-								Track(k, inst);
+						for k, c in D.da do
+							if c then
+								c:Disconnect();
 							end;
-						end, function(inst)
-							return inst and inst:IsA("BasePart")
-						end);
-						if D.ac[k] then
-							D.ac[k]:Disconnect();
+							D.da[k] = nil;
 						end;
-						D.ac[k] = ch.AncestryChanged:Connect(function(_, parent)
-							if not D.cfg then
+						for k, c in D.ac do
+							if c then
+								c:Disconnect();
+							end;
+							D.ac[k] = nil;
+						end;
+						D.tc = D.tc or {};
+						for k, c in D.tc do
+							if c then
+								c:Disconnect();
+							end;
+							D.tc[k] = nil;
+						end;
+						for k, _ in D.ps do
+							D.ps[k] = nil;
+						end;
+						D.cfg = {
+							limb = limb,
+							limbL = limbL,
+							sz = sz,
+							bc = bc,
+							mat = mat,
+							tr = defaultTransparency,
+							noCollide = defaultNoCollide,
+							massless = defaultMassless
+						};
+						D.tc = D.tc or {};
+						D.selectorMode = selectorMode;
+						D.targetSet = {};
+						const function ModeAllows(plr)
+							if not (typeof(plr) == "Instance" and plr:IsA("Player")) then
+								return false;
+							end;
+							if selectorMode == "all" then
+								return true;
+							elseif selectorMode == "others" then
+								return plr ~= Services.Players.LocalPlayer;
+							elseif selectorMode == "nonteam" or selectorMode == "noteam" or selectorMode == "noteams" or selectorMode == "nonteams" or selectorMode == "notteam" or selectorMode == "enemies" or selectorMode == "enemy" then
+								return NAmanage.PlayerArgNonTeam(plr);
+							elseif selectorMode == "team" or selectorMode == "allies" or selectorMode == "ally" then
+								return NAmanage.PlayerArgSameTeam(plr);
+							end;
+							return D.targetSet[plr] == true;
+						end;
+						const function Track(k, bp)
+							if not (bp and bp.Parent) then
 								return;
 							end;
-							if parent and Services.Workspace and ch:IsDescendantOf(Services.Workspace) then
-								Defer(function()
-									const cc = GetChar(k);
-									if cc then
-										Scan(k, cc);
-									end;
-								end);
+							if not bp:IsA("BasePart") then
+								return;
 							end;
-						end);
-						Scan(k, ch);
-					end;
-					const function SetupKey(k)
-						if not (k and typeof(k) == "Instance") then
-							return;
+							if not MatchBp(bp) then
+								return;
+							end;
+							D.ps[k] = D.ps[k] or {};
+							D.ps[k][bp] = true;
+							ApplyBp(D, k, bp);
 						end;
-						D.targetSet[k] = true;
-						const ch = GetChar(k);
-						if ch then
-							SetupChar(k, ch);
-						end;
-						if typeof(k) == "Instance" and k:IsA("Player") and k.CharacterAdded then
-							if D.ca[k] then
-								D.ca[k]:Disconnect();
-							end;
-							D.ca[k] = k.CharacterAdded:Connect(function(c)
-								Defer(function()
-									if c and ModeAllows(k) then
-										SetupChar(k, c);
-									end;
-								end);
-							end);
-							if D.tc[k] then
-								D.tc[k]:Disconnect();
-							end;
-							D.tc[k] = k:GetPropertyChangedSignal("Team"):Connect(function()
-								if ModeAllows(k) then
-									const cc = GetChar(k);
-									if cc then
-										SetupChar(k, cc);
-									end;
-								end;
-							end);
-						end;
-						Defer(function()
-							const cc = GetChar(k);
-							if cc and ModeAllows(k) then
-								Scan(k, cc);
-							end;
-						end);
-					end;
-					for _, t in targets do
-						if selectorMode == nil or ModeAllows(t) then
-							SetupKey(t);
-						end;
-					end;
-					if selectorMode then
-						for _, plr in __lt.cm("Players", "GetPlayers") do
-							if ModeAllows(plr) and not D.ca[plr] then
-								SetupKey(plr);
-							end;
-						end;
-					end;
-					if selectorMode then
-						D.addConn = Services.Players.PlayerAdded:Connect(function(plr)
-							if ModeAllows(plr) then
-								SetupKey(plr);
-							end;
-						end);
-						D.remConn = Services.Players.PlayerRemoving:Connect(function(plr)
-							if D.ca[plr] then
-								D.ca[plr]:Disconnect();
-								D.ca[plr] = nil;
-							end;
-							if D.da[plr] then
-								D.da[plr]:Disconnect();
-								D.da[plr] = nil;
-							end;
-							if D.ac[plr] then
-								D.ac[plr]:Disconnect();
-								D.ac[plr] = nil;
-							end;
-							if D.tc and D.tc[plr] then
-								D.tc[plr]:Disconnect();
-								D.tc[plr] = nil;
-							end;
-							D.ps[plr] = nil;
-							D.og[plr] = nil;
-						end);
-					end;
-					local acc = 0;
-					D.run = NAlib.reconnect("hitbox_player_loop", Services.RunService.Heartbeat:Connect(function(dt)
-						acc += dt;
-						if acc < 0.12 then
-							return;
-						end;
-						acc = 0;
-						for k, set in D.ps do
-							const ch = GetChar(k);
+						const function Scan(k, ch)
 							if not (ch and ch.Parent) then
-								D.ps[k] = nil;
-							else
-								for bp, _ in set do
-									if not (bp and bp.Parent) then
-										set[bp] = nil;
-									elseif MatchBp(bp) then
-										ApplyBp(D, k, bp);
-									end;
+								return;
+							end;
+							for _, c in ch:GetChildren() do
+								if c:IsA("BasePart") then
+									Track(k, c);
 								end;
+							end;
+						end;
+						const function SetupChar(k, ch)
+							if D.da[k] then
+								D.da[k]:Disconnect();
+							end;
+							D.da[k] = NAmanage.descAdd(ch, function(inst)
+								if inst and inst:IsA("BasePart") then
+									Track(k, inst);
+								end;
+							end, function(inst)
+								return inst and inst:IsA("BasePart")
+							end);
+							if D.ac[k] then
+								D.ac[k]:Disconnect();
+							end;
+							D.ac[k] = ch.AncestryChanged:Connect(function(_, parent)
+								if not D.cfg then
+									return;
+								end;
+								if parent and Services.Workspace and ch:IsDescendantOf(Services.Workspace) then
+									Defer(function()
+										const cc = GetChar(k);
+										if cc then
+											Scan(k, cc);
+										end;
+									end);
+								end;
+							end);
+							Scan(k, ch);
+						end;
+						const function SetupKey(k)
+							if not (k and typeof(k) == "Instance") then
+								return;
+							end;
+							D.targetSet[k] = true;
+							const ch = GetChar(k);
+							if ch then
+								SetupChar(k, ch);
+							end;
+							if typeof(k) == "Instance" and k:IsA("Player") and k.CharacterAdded then
+								if D.ca[k] then
+									D.ca[k]:Disconnect();
+								end;
+								D.ca[k] = k.CharacterAdded:Connect(function(c)
+									Defer(function()
+										if c and ModeAllows(k) then
+											SetupChar(k, c);
+										end;
+									end);
+								end);
+								if D.tc[k] then
+									D.tc[k]:Disconnect();
+								end;
+								D.tc[k] = k:GetPropertyChangedSignal("Team"):Connect(function()
+									if ModeAllows(k) then
+										const cc = GetChar(k);
+										if cc then
+											SetupChar(k, cc);
+										end;
+									end;
+								end);
+							end;
+							Defer(function()
+								const cc = GetChar(k);
+								if cc and ModeAllows(k) then
+									Scan(k, cc);
+								end;
+							end);
+						end;
+						for _, t in targets do
+							if selectorMode == nil or ModeAllows(t) then
+								SetupKey(t);
 							end;
 						end;
 						if selectorMode then
@@ -3076,300 +3221,363 @@ cmd.add({"hitbox","hbox"}, {"hitbox <player|npc:filter> [size] [limb]","Resize a
 								end;
 							end;
 						end;
-					end));
-				end;
-			end
-		});
-	end;
-	NAmanage.RunPicker({
-		Title = "Hitbox Menu",
-		Description = "Choose limb to resize",
-		Buttons = btns
-	}, limbArg);
-end, true);
+						if selectorMode then
+							D.addConn = Services.Players.PlayerAdded:Connect(function(plr)
+								if ModeAllows(plr) then
+									SetupKey(plr);
+								end;
+							end);
+							D.remConn = Services.Players.PlayerRemoving:Connect(function(plr)
+								if D.ca[plr] then
+									D.ca[plr]:Disconnect();
+									D.ca[plr] = nil;
+								end;
+								if D.da[plr] then
+									D.da[plr]:Disconnect();
+									D.da[plr] = nil;
+								end;
+								if D.ac[plr] then
+									D.ac[plr]:Disconnect();
+									D.ac[plr] = nil;
+								end;
+								if D.tc and D.tc[plr] then
+									D.tc[plr]:Disconnect();
+									D.tc[plr] = nil;
+								end;
+								D.ps[plr] = nil;
+								D.og[plr] = nil;
+							end);
+						end;
+						local acc = 0;
+						D.run = NAlib.reconnect("hitbox_player_loop", Services.RunService.Heartbeat:Connect(function(dt)
+							acc += dt;
+							if acc < 0.12 then
+								return;
+							end;
+							acc = 0;
+							for k, set in D.ps do
+								const ch = GetChar(k);
+								if not (ch and ch.Parent) then
+									D.ps[k] = nil;
+								else
+									for bp, _ in set do
+										if not (bp and bp.Parent) then
+											set[bp] = nil;
+										elseif MatchBp(bp) then
+											ApplyBp(D, k, bp);
+										end;
+									end;
+								end;
+							end;
+							if selectorMode then
+								for _, plr in __lt.cm("Players", "GetPlayers") do
+									if ModeAllows(plr) and not D.ca[plr] then
+										SetupKey(plr);
+									end;
+								end;
+							end;
+						end));
+					end;
+				end
+			});
+		end;
+		NAmanage.RunPicker({
+			Title = "Hitbox Menu",
+			Description = "Choose limb to resize",
+			Buttons = btns
+		}, limbArg);
+	end,
+});
 
-cmd.add({"unhitbox","unhbox"}, {"unhitbox <player|npc:filter>",""}, function(pArg)
-	NAStuff.HB = NAStuff.HB or {}
-	NAStuff.HB.P = NAStuff.HB.P or {
-		ps = {},
-		og = {},
-		ca = {},
-		da = {},
-		ac = {},
-		tc = {},
-		addConn = nil,
-		remConn = nil,
-		run = nil,
-		cfg = nil
-	}
-	NAStuff.HB.N = NAStuff.HB.N or {
-		ps = {},
-		og = {},
-		md = {},
-		ac = {},
-		wc = nil,
-		run = nil,
-		cfg = nil
-	}
+cmd.register({
+	name = "unhitbox",
+	aliases = { "unhbox" },
+	description = "",
+	usage = "unhitbox <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(pArg)
+		NAStuff.HB = NAStuff.HB or {}
+		NAStuff.HB.P = NAStuff.HB.P or {
+			ps = {},
+			og = {},
+			ca = {},
+			da = {},
+			ac = {},
+			tc = {},
+			addConn = nil,
+			remConn = nil,
+			run = nil,
+			cfg = nil
+		}
+		NAStuff.HB.N = NAStuff.HB.N or {
+			ps = {},
+			og = {},
+			md = {},
+			ac = {},
+			wc = nil,
+			run = nil,
+			cfg = nil
+		}
 
-	const argL = pArg and Lower(pArg) or ""
-	const targets = getPlr(pArg)
-	const npc = argL == "npc"
-	const glb = argL == "" or argL == "all" or argL == "others"
-	const allowEmpty = npc or glb
+		const argL = pArg and Lower(pArg) or ""
+		const targets = getPlr(pArg)
+		const npc = argL == "npc"
+		const glb = argL == "" or argL == "all" or argL == "others"
+		const allowEmpty = npc or glb
 
-	if #targets == 0 and not allowEmpty then
-		DoNotif("No targets found", 2)
-		return
-	end
-
-	const function RestorePart(bp, pr)
-		if not (bp and bp.Parent) then
+		if #targets == 0 and not allowEmpty then
+			DoNotif("No targets found", 2)
 			return
 		end
 
-		const sx = NAmanage.GetAttr(bp, "NAHB_OSizeX")
-		const sy = NAmanage.GetAttr(bp, "NAHB_OSizeY")
-		const sz = NAmanage.GetAttr(bp, "NAHB_OSizeZ")
-		if sx and sy and sz then
-			bp.Size = Vector3.new(sx, sy, sz)
-		elseif pr and pr.Size then
-			bp.Size = pr.Size
-		end
-
-		const tr = NAmanage.GetAttr(bp, "NAHB_OTransparency")
-		if tr ~= nil then
-			bp.Transparency = tr
-		elseif pr and pr.Transparency ~= nil then
-			bp.Transparency = pr.Transparency
-		end
-
-		const cr = NAmanage.GetAttr(bp, "NAHB_OColorR")
-		const cg = NAmanage.GetAttr(bp, "NAHB_OColorG")
-		const cb = NAmanage.GetAttr(bp, "NAHB_OColorB")
-		if cr and cg and cb then
-			bp.BrickColor = BrickColor.new(Color3.new(cr, cg, cb))
-		elseif pr and pr.BrickColor then
-			bp.BrickColor = pr.BrickColor
-		end
-
-		const matName = NAmanage.GetAttr(bp, "NAHB_OMaterial")
-		if matName then
-			const em = Enum.Material[matName]
-			if em then
-				bp.Material = em
+		const function RestorePart(bp, pr)
+			if not (bp and bp.Parent) then
+				return
 			end
-		elseif pr and pr.Material then
-			bp.Material = pr.Material
+
+			const sx = NAmanage.GetAttr(bp, "NAHB_OSizeX")
+			const sy = NAmanage.GetAttr(bp, "NAHB_OSizeY")
+			const sz = NAmanage.GetAttr(bp, "NAHB_OSizeZ")
+			if sx and sy and sz then
+				bp.Size = Vector3.new(sx, sy, sz)
+			elseif pr and pr.Size then
+				bp.Size = pr.Size
+			end
+
+			const tr = NAmanage.GetAttr(bp, "NAHB_OTransparency")
+			if tr ~= nil then
+				bp.Transparency = tr
+			elseif pr and pr.Transparency ~= nil then
+				bp.Transparency = pr.Transparency
+			end
+
+			const cr = NAmanage.GetAttr(bp, "NAHB_OColorR")
+			const cg = NAmanage.GetAttr(bp, "NAHB_OColorG")
+			const cb = NAmanage.GetAttr(bp, "NAHB_OColorB")
+			if cr and cg and cb then
+				bp.BrickColor = BrickColor.new(Color3.new(cr, cg, cb))
+			elseif pr and pr.BrickColor then
+				bp.BrickColor = pr.BrickColor
+			end
+
+			const matName = NAmanage.GetAttr(bp, "NAHB_OMaterial")
+			if matName then
+				const em = Enum.Material[matName]
+				if em then
+					bp.Material = em
+				end
+			elseif pr and pr.Material then
+				bp.Material = pr.Material
+			end
+
+			const cc = NAmanage.GetAttr(bp, "NAHB_OCanCollide")
+			if cc ~= nil then
+				bp.CanCollide = cc
+			elseif pr and pr.CanCollide ~= nil then
+				bp.CanCollide = pr.CanCollide
+			end
+
+			const ml = NAmanage.GetAttr(bp, "NAHB_OMassless")
+			if ml ~= nil then
+				bp.Massless = ml
+			elseif pr and pr.Massless ~= nil then
+				bp.Massless = pr.Massless
+			end
+
+			NAmanage.SetAttr(bp, "NAHB_HasOrig", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeX", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeY", nil)
+			NAmanage.SetAttr(bp, "NAHB_OSizeZ", nil)
+			NAmanage.SetAttr(bp, "NAHB_OTransparency", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorR", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorG", nil)
+			NAmanage.SetAttr(bp, "NAHB_OColorB", nil)
+			NAmanage.SetAttr(bp, "NAHB_OMaterial", nil)
+			NAmanage.SetAttr(bp, "NAHB_OCanCollide", nil)
+			NAmanage.SetAttr(bp, "NAHB_OMassless", nil)
 		end
 
-		const cc = NAmanage.GetAttr(bp, "NAHB_OCanCollide")
-		if cc ~= nil then
-			bp.CanCollide = cc
-		elseif pr and pr.CanCollide ~= nil then
-			bp.CanCollide = pr.CanCollide
-		end
-
-		const ml = NAmanage.GetAttr(bp, "NAHB_OMassless")
-		if ml ~= nil then
-			bp.Massless = ml
-		elseif pr and pr.Massless ~= nil then
-			bp.Massless = pr.Massless
-		end
-
-		NAmanage.SetAttr(bp, "NAHB_HasOrig", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeX", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeY", nil)
-		NAmanage.SetAttr(bp, "NAHB_OSizeZ", nil)
-		NAmanage.SetAttr(bp, "NAHB_OTransparency", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorR", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorG", nil)
-		NAmanage.SetAttr(bp, "NAHB_OColorB", nil)
-		NAmanage.SetAttr(bp, "NAHB_OMaterial", nil)
-		NAmanage.SetAttr(bp, "NAHB_OCanCollide", nil)
-		NAmanage.SetAttr(bp, "NAHB_OMassless", nil)
-	end
-
-	const function RestoreMap(mp)
-		for bp, pr in mp do
-			RestorePart(bp, pr)
-		end
-	end
-
-	const function GetChar(t)
-		if typeof(t) == "Instance" and t:IsA("Player") then
-			return getPlrChar(t)
-		elseif typeof(t) == "Instance" and t:IsA("Model") then
-			return t
-		end
-	end
-
-	const function restoreEntryPlayer(D, k)
-		const ch = GetChar(k)
-		if ch and ch.Parent then
-			const mp = D.og[k]
-			for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
-				const pr = mp and mp[bp] or nil
+		const function RestoreMap(mp)
+			for bp, pr in mp do
 				RestorePart(bp, pr)
 			end
-		elseif D.og[k] then
-			RestoreMap(D.og[k])
 		end
-		D.og[k] = nil
-		D.ps[k] = nil
-		if D.ca[k] then
-			D.ca[k]:Disconnect()
-			D.ca[k] = nil
-		end
-		if D.da[k] then
-			D.da[k]:Disconnect()
-			D.da[k] = nil
-		end
-		if D.ac[k] then
-			D.ac[k]:Disconnect()
-			D.ac[k] = nil
-		end
-		if type(D.tc) == "table" and D.tc[k] then
-			D.tc[k]:Disconnect()
-			D.tc[k] = nil
-		end
-	end
 
-	const function restoreEntryNPC(D, k)
-		const ch = GetChar(k)
-		if ch and ch.Parent then
-			const mp = D.og[k]
-			for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
-				const pr = mp and mp[bp] or nil
-				RestorePart(bp, pr)
+		const function GetChar(t)
+			if typeof(t) == "Instance" and t:IsA("Player") then
+				return getPlrChar(t)
+			elseif typeof(t) == "Instance" and t:IsA("Model") then
+				return t
 			end
-		elseif D.og[k] then
-			RestoreMap(D.og[k])
 		end
-		D.og[k] = nil
-		D.ps[k] = nil
-	end
 
-	const function cleanupPlayers(D)
-		local any = false
-		for _ in D.ps do
-			any = true
-			break
-		end
-		if any then
-			return
-		end
-		for _, c in D.ca do
-			if c then
-				c:Disconnect()
+		const function restoreEntryPlayer(D, k)
+			const ch = GetChar(k)
+			if ch and ch.Parent then
+				const mp = D.og[k]
+				for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
+					const pr = mp and mp[bp] or nil
+					RestorePart(bp, pr)
+				end
+			elseif D.og[k] then
+				RestoreMap(D.og[k])
+			end
+			D.og[k] = nil
+			D.ps[k] = nil
+			if D.ca[k] then
+				D.ca[k]:Disconnect()
+				D.ca[k] = nil
+			end
+			if D.da[k] then
+				D.da[k]:Disconnect()
+				D.da[k] = nil
+			end
+			if D.ac[k] then
+				D.ac[k]:Disconnect()
+				D.ac[k] = nil
+			end
+			if type(D.tc) == "table" and D.tc[k] then
+				D.tc[k]:Disconnect()
+				D.tc[k] = nil
 			end
 		end
-		for _, c in D.da do
-			if c then
-				c:Disconnect()
+
+		const function restoreEntryNPC(D, k)
+			const ch = GetChar(k)
+			if ch and ch.Parent then
+				const mp = D.og[k]
+				for _, bp in NAmanage.QueryDescendants(ch, "BasePart") do
+					const pr = mp and mp[bp] or nil
+					RestorePart(bp, pr)
+				end
+			elseif D.og[k] then
+				RestoreMap(D.og[k])
 			end
+			D.og[k] = nil
+			D.ps[k] = nil
 		end
-		for _, c in D.ac do
-			if c then
-				c:Disconnect()
+
+		const function cleanupPlayers(D)
+			local any = false
+			for _ in D.ps do
+				any = true
+				break
 			end
-		end
-		if type(D.tc) == "table" then
-			for _, c in D.tc do
+			if any then
+				return
+			end
+			for _, c in D.ca do
 				if c then
 					c:Disconnect()
 				end
 			end
+			for _, c in D.da do
+				if c then
+					c:Disconnect()
+				end
+			end
+			for _, c in D.ac do
+				if c then
+					c:Disconnect()
+				end
+			end
+			if type(D.tc) == "table" then
+				for _, c in D.tc do
+					if c then
+						c:Disconnect()
+					end
+				end
+			end
+			D.ca = {}
+			D.da = {}
+			D.ac = {}
+			D.tc = {}
+			if D.addConn then
+				D.addConn:Disconnect()
+				D.addConn = nil
+			end
+			if D.remConn then
+				D.remConn:Disconnect()
+				D.remConn = nil
+			end
+			if D.run then
+				D.run:Disconnect()
+				D.run = nil
+			end
+			NAlib.disconnect("hitbox_player_loop")
+			D.cfg = nil
 		end
-		D.ca = {}
-		D.da = {}
-		D.ac = {}
-		D.tc = {}
-		if D.addConn then
-			D.addConn:Disconnect()
-			D.addConn = nil
-		end
-		if D.remConn then
-			D.remConn:Disconnect()
-			D.remConn = nil
-		end
-		if D.run then
-			D.run:Disconnect()
-			D.run = nil
-		end
-		NAlib.disconnect("hitbox_player_loop")
-		D.cfg = nil
-	end
 
-	const function cleanupNPC(D)
-		local any = false
-		for _ in D.ps do
-			any = true
-			break
+		const function cleanupNPC(D)
+			local any = false
+			for _ in D.ps do
+				any = true
+				break
+			end
+			if any then
+				return
+			end
+			for _, c in D.md do
+				if c then
+					c:Disconnect()
+				end
+			end
+			for _, c in D.ac do
+				if c then
+					c:Disconnect()
+				end
+			end
+			D.md = {}
+			D.ac = {}
+			if D.wc then
+				D.wc:Disconnect()
+				D.wc = nil
+			end
+			if D.run then
+				D.run:Disconnect()
+				D.run = nil
+			end
+			NAlib.disconnect("hitbox_npc_loop")
+			D.cfg = nil
 		end
-		if any then
+
+		if npc then
+			const D = NAStuff.HB.N
+			for k in D.og do
+				restoreEntryNPC(D, k)
+			end
+			for _, t in targets do
+				restoreEntryNPC(D, t)
+			end
+			cleanupNPC(D)
 			return
 		end
-		for _, c in D.md do
-			if c then
-				c:Disconnect()
-			end
-		end
-		for _, c in D.ac do
-			if c then
-				c:Disconnect()
-			end
-		end
-		D.md = {}
-		D.ac = {}
-		if D.wc then
-			D.wc:Disconnect()
-			D.wc = nil
-		end
-		if D.run then
-			D.run:Disconnect()
-			D.run = nil
-		end
-		NAlib.disconnect("hitbox_npc_loop")
-		D.cfg = nil
-	end
 
-	if npc then
-		const D = NAStuff.HB.N
-		for k in D.og do
-			restoreEntryNPC(D, k)
-		end
-		for _, t in targets do
-			restoreEntryNPC(D, t)
-		end
-		cleanupNPC(D)
-		return
-	end
+		const D = NAStuff.HB.P
+		const lp = Services.Players.LocalPlayer
 
-	const D = NAStuff.HB.P
-	const lp = Services.Players.LocalPlayer
-
-	if glb then
-		if argL == "others" then
-			for _, plr in __lt.cm("Players", "GetPlayers") do
-				if plr ~= lp then
+		if glb then
+			if argL == "others" then
+				for _, plr in __lt.cm("Players", "GetPlayers") do
+					if plr ~= lp then
+						restoreEntryPlayer(D, plr)
+					end
+				end
+			else
+				for _, plr in __lt.cm("Players", "GetPlayers") do
 					restoreEntryPlayer(D, plr)
 				end
 			end
-		else
-			for _, plr in __lt.cm("Players", "GetPlayers") do
-				restoreEntryPlayer(D, plr)
-			end
+			cleanupPlayers(D)
+			return
+		end
+
+		for _, t in targets do
+			restoreEntryPlayer(D, t)
 		end
 		cleanupPlayers(D)
-		return
-	end
-
-	for _, t in targets do
-		restoreEntryPlayer(D, t)
-	end
-	cleanupPlayers(D)
-end, true)
+	end,
+})
 
 if type(NAStuff.PST) == "table" and type(NAStuff.PST.conn) == "table" then
 	for _, cs in NAStuff.PST.conn do
@@ -3391,18 +3599,12 @@ NAlib.disconnect("partsizeClean")
 
 NAStuff.PST = {
 	orig = {},
-	exact = {},
-	partial = {},
-	exactSet = {},
-	partialSet = {},
 	sizeE = {},
 	sizeP = {},
-	conn = {},
-	busy = {},
-	pend = {},
 	queue = {},
 	qSet = {},
 	qHead = 1,
+	qTail = 0,
 }
 
 NAmanage.PST_Defaults = function()
@@ -3509,623 +3711,436 @@ NAmanage.SetPartSizeOpt = function(key, value)
 	return opts
 end
 
-NAmanage.PST_AddStore = function(store, set, p)
-	if not (store and set and p) then return end
-	if not set[p] then
-		set[p] = true
-		Insert(store, p)
-	end
-end
+do
+	const pst = NAStuff.PST
+	const world = Services.Workspace
+	const maxWork = IsOnMobile and 24 or 48
+	const maxScan = IsOnMobile and 90 or 180
+	const timeWork = IsOnMobile and 0.001 or 0.002
+	local scan, scanPos, scanAt = nil, 1, 0
+	local opts = NAStuff.PartSizeOptions
+	local color, mat
 
-NAmanage.PST_RemoveStore = function(store, set, p)
-	if not (store and set and p) then return end
-	set[p] = nil
-	for i = #store, 1, -1 do
-		if store[i] == p then
-			table.remove(store, i)
+	const function setStyle(newOpts)
+		opts = newOpts
+		color = opts.changeColor and BrickColor.new(NAmanage.PST_ColorFromOpt(opts.color)).Color or nil
+		mat = opts.changeMaterial and (Enum.Material[opts.material] or Enum.Material.Neon) or nil
+	end
+	setStyle(opts)
+
+	const function active()
+		return next(pst.sizeE) ~= nil or next(pst.sizeP) ~= nil
+	end
+
+	const function target(part)
+		if next(pst.sizeE) then
+			local obj = part
+			while obj do
+				const term = Lower(obj.Name)
+				const size = pst.sizeE[term]
+				if size then
+					return size, "exact", term
+				end
+				obj = obj.Parent
+			end
+		end
+
+		if next(pst.sizeP) then
+			local obj = part
+			while obj do
+				const name = Lower(obj.Name)
+				for term, size in pst.sizeP do
+					if Find(name, term, 1, true) then
+						return size, "partial", term
+					end
+				end
+				obj = obj.Parent
+			end
 		end
 	end
-end
 
-NAmanage.cachePart = function(p)
-	if not (p and p.Parent) then return end
-	if not NAStuff.PST.orig[p] then
-		NAStuff.PST.orig[p] = {
-			Size = p.Size,
-			Transparency = p.Transparency,
-			CanCollide = p.CanCollide,
-			BrickColor = p.BrickColor,
-			Material = p.Material,
-			Massless = p.Massless,
-		}
+	const function queue(part)
+		if pst.qSet[part] then return end
+		pst.qSet[part] = true
+		pst.qTail += 1
+		pst.queue[pst.qTail] = part
 	end
-end
 
-NAmanage.PST_RestoreRaw = function(p)
-	const pr = NAStuff.PST.orig[p]
-	if pr and p and p.Parent then
-		NAStuff.PST.busy[p] = true
+	const function restore(part, rec)
+		pst.orig[part] = nil
+		for _, conn in rec.conns do conn:Disconnect() end
 		NACaller(function()
-			if pr.Size then p.Size = pr.Size end
-			if pr.Transparency ~= nil then p.Transparency = pr.Transparency end
-			if pr.CanCollide ~= nil then p.CanCollide = pr.CanCollide end
-			if pr.BrickColor then p.BrickColor = pr.BrickColor end
-			if pr.Material then p.Material = pr.Material end
-			if pr.Massless ~= nil then p.Massless = pr.Massless end
+			if part.Size ~= rec.size then part.Size = rec.size end
+			if part.Transparency ~= rec.alpha then part.Transparency = rec.alpha end
+			if part.CanCollide ~= rec.collide then part.CanCollide = rec.collide end
+			if part.Color ~= rec.color then part.Color = rec.color end
+			if part.Material ~= rec.mat then part.Material = rec.mat end
+			if part.Massless ~= rec.massless then part.Massless = rec.massless end
 		end)
-		NAStuff.PST.busy[p] = nil
 	end
-	NAStuff.PST.orig[p] = nil
-end
 
-NAmanage.PST_Unwatch = function(p)
-	const cs = NAStuff.PST.conn[p]
-	if type(cs) == "table" then
-		for _, c in cs do
-			if c then pcall(function() c:Disconnect() end) end
+	const function refresh(part, isScan)
+		local rec = pst.orig[part]
+		local size, kind, term
+		if part.Parent and part:IsDescendantOf(world) then
+			size, kind, term = target(part)
 		end
-	elseif cs then
-		pcall(function() cs:Disconnect() end)
-	end
-	NAStuff.PST.conn[p] = nil
-	NAStuff.PST.busy[p] = nil
-	NAStuff.PST.pend[p] = nil
-end
-
-NAmanage.PST_RemovePart = function(p, restore)
-	NAmanage.PST_RemoveStore(NAStuff.PST.exact, NAStuff.PST.exactSet, p)
-	NAmanage.PST_RemoveStore(NAStuff.PST.partial, NAStuff.PST.partialSet, p)
-	if restore then
-		NAmanage.PST_RestoreRaw(p)
-	end
-	NAmanage.PST_Unwatch(p)
-end
-
-NAmanage.PST_MatchExact = function(p)
-	local obj = p
-	while obj do
-		const sz = NAStuff.PST.sizeE[Lower(obj.Name)]
-		if sz then
-			return sz
-		end
-		obj = obj.Parent
-	end
-end
-
-NAmanage.PST_MatchPartial = function(p)
-	local obj = p
-	while obj do
-		const nm = Lower(obj.Name)
-		for term, sz in NAStuff.PST.sizeP do
-			if Find(nm, term, 1, true) then
-				return sz
+		if not size then
+			if rec then
+				restore(part, rec)
+				return true
 			end
+			return false
 		end
-		obj = obj.Parent
-	end
-end
-
-NAmanage.PST_Target = function(p)
-	local sz = NAmanage.PST_MatchExact(p)
-	if sz then
-		return sz, "exact"
-	end
-	sz = NAmanage.PST_MatchPartial(p)
-	if sz then
-		return sz, "partial"
-	end
-end
-
-NAmanage.PST_Apply = function(p, sizeVec)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	NAmanage.cachePart(p)
-	const opts = NAmanage.GetPartSizeOpts()
-	const pr = NAStuff.PST.orig[p]
-	const bc = BrickColor.new(NAmanage.PST_ColorFromOpt(opts.color))
-	const mat = Enum.Material[NAmanage.PST_ResolveMaterial(opts.material or "Neon")] or Enum.Material.Neon
-	NAStuff.PST.busy[p] = true
-	NACaller(function()
-		if p.Size ~= sizeVec then p.Size = sizeVec end
-		if p.Transparency ~= opts.transparency then p.Transparency = opts.transparency end
-		if opts.noCollide then
-			if p.CanCollide then p.CanCollide = false end
-		elseif pr and p.CanCollide ~= pr.CanCollide then
-			p.CanCollide = pr.CanCollide
-		end
-		if opts.massless then
-			if not p.Massless then p.Massless = true end
-		elseif pr and p.Massless ~= pr.Massless then
-			p.Massless = pr.Massless
-		end
-		if opts.changeColor then
-			if p.BrickColor ~= bc then p.BrickColor = bc end
-		elseif pr and p.BrickColor ~= pr.BrickColor then
-			p.BrickColor = pr.BrickColor
-		end
-		if opts.changeMaterial then
-			if p.Material ~= mat then p.Material = mat end
-		elseif pr and p.Material ~= pr.Material then
-			p.Material = pr.Material
-		end
-	end)
-	NAStuff.PST.busy[p] = nil
-end
-
-NAmanage.PST_Refresh = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then
-		NAmanage.PST_RemovePart(p, false)
-		return
-	end
-	local sz, kind = NAmanage.PST_Target(p)
-	if not sz then
-		NAmanage.PST_RemovePart(p, true)
-		return
-	end
-	if kind == "exact" then
-		NAmanage.PST_AddStore(NAStuff.PST.exact, NAStuff.PST.exactSet, p)
-	elseif kind == "partial" then
-		NAmanage.PST_AddStore(NAStuff.PST.partial, NAStuff.PST.partialSet, p)
-	end
-	NAmanage.PST_Apply(p, sz)
-	NAmanage.PST_Watch(p)
-end
-
-NAmanage.PST_Watch = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	if NAStuff.PST.conn[p] then return end
-	const cs = {}
-	cs[1] = p:GetPropertyChangedSignal("Size"):Connect(function()
-		if NAStuff.PST.busy[p] or NAStuff.PST.pend[p] then return end
-		NAStuff.PST.pend[p] = true
-		Defer(function()
-			NAStuff.PST.pend[p] = nil
-			if not (p and p.Parent) then
-				NAmanage.PST_RemovePart(p, false)
-				return
-			end
-			NAmanage.PST_Refresh(p)
-		end)
-	end)
-	cs[2] = p.AncestryChanged:Connect(function(_, parent)
-		if parent then return end
-		Defer(function()
-			if not (p and p.Parent) then
-				NAmanage.PST_RemovePart(p, false)
-			end
-		end)
-	end)
-	NAStuff.PST.conn[p] = cs
-end
-
-NAmanage.resizePart = function(p, sizeVec, store, set)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	NAmanage.PST_AddStore(store, set, p)
-	NAmanage.PST_Apply(p, sizeVec)
-	NAmanage.PST_Watch(p)
-end
-
-NAmanage.PST_Active = function()
-	return next(NAStuff.PST.sizeE) ~= nil or next(NAStuff.PST.sizeP) ~= nil
-end
-
-NAmanage.PST_ClearQueue = function()
-	if type(NAStuff.PST.queue) == "table" then table.clear(NAStuff.PST.queue) end
-	if type(NAStuff.PST.qSet) == "table" then table.clear(NAStuff.PST.qSet) end
-	NAStuff.PST.qHead = 1
-end
-
-NAmanage.PST_StartFlush = function()
-	if NAlib.isConnected("partsizeFlush") then return end
-	NAlib.connect("partsizeFlush", Services.RunService.Heartbeat:Connect(function()
-		if not NAmanage.PST_Active() then
-			NAmanage.PST_ClearQueue()
-			NAlib.disconnect("partsizeFlush")
+		if isScan and rec and rec.request == size and rec.kind == kind and rec.term == term
+			and rec.opts == opts and part.Size == rec.applied then
 			return
 		end
-		const q = NAStuff.PST.queue
-		if type(q) ~= "table" then
-			NAStuff.PST.queue = {}
-			NAStuff.PST.qSet = {}
-			NAStuff.PST.qHead = 1
-			NAlib.disconnect("partsizeFlush")
+		if not rec then
+			rec = {
+				size = part.Size,
+				alpha = part.Transparency,
+				collide = part.CanCollide,
+				color = part.Color,
+				mat = part.Material,
+				massless = part.Massless,
+			}
+			pst.orig[part] = rec
+			rec.conns = {
+				part:GetPropertyChangedSignal("Size"):Connect(function()
+					if not rec.busy and part.Size ~= rec.applied then queue(part) end
+				end),
+				part:GetPropertyChangedSignal("Name"):Connect(function()
+					queue(part)
+				end),
+				part.AncestryChanged:Connect(function()
+					queue(part)
+				end),
+			}
+		end
+
+		const collide = rec.collide and not opts.noCollide
+		const massless = rec.massless or opts.massless
+		const wantCol = color or rec.color
+		const wantMat = mat or rec.mat
+		rec.kind, rec.term, rec.opts = kind, term, opts
+		rec.busy = true
+		NACaller(function()
+			if part.CanCollide ~= collide then part.CanCollide = collide end
+			if part.Massless ~= massless then part.Massless = massless end
+			if part.Size ~= size and (rec.request ~= size or part.Size ~= rec.applied) then
+				part.Size = size
+			end
+			if part.Transparency ~= opts.transparency then part.Transparency = opts.transparency end
+			if part.Color ~= wantCol then part.Color = wantCol end
+			if part.Material ~= wantMat then part.Material = wantMat end
+		end)
+		rec.request, rec.applied = size, part.Size
+		rec.busy = false
+		return true
+	end
+
+	const function clearQueue()
+		table.clear(pst.queue)
+		table.clear(pst.qSet)
+		pst.qHead, pst.qTail = 1, 0
+	end
+
+	const function flush()
+		const deadline = os.clock() + timeWork
+		local work = 0
+		while pst.qHead <= pst.qTail and work < maxWork and os.clock() < deadline do
+			const part = pst.queue[pst.qHead]
+			pst.queue[pst.qHead] = nil
+			pst.qSet[part] = nil
+			pst.qHead += 1
+			work += 1
+			refresh(part)
+		end
+		if pst.qHead > pst.qTail and pst.qTail > 0 then
+			clearQueue()
+		end
+		if not active() then
+			scan = nil
+			if pst.qTail == 0 then NAlib.disconnect("partsizeFlush") end
 			return
 		end
-		local i = tonumber(NAStuff.PST.qHead) or 1
-		const total = #q
-		if i > total then
-			NAmanage.PST_ClearQueue()
-			NAlib.disconnect("partsizeFlush")
+		if work >= maxWork or os.clock() >= deadline then return end
+		if not scan and os.clock() >= scanAt then
+			scan = NAmanage.QueryDescendants(world, "BasePart")
+			scanPos = 1
+		end
+		if not scan then return end
+		local checked = 0
+		while scanPos <= #scan and checked < maxScan and work < maxWork and os.clock() < deadline do
+			const part = scan[scanPos]
+			scanPos += 1
+			checked += 1
+			if not pst.qSet[part] and refresh(part, true) then
+				work += 1
+			end
+		end
+		if scanPos > #scan then
+			scan = nil
+			scanAt = os.clock() + 4
+		end
+	end
+
+	const function updateWatch()
+		if active() then
+			if not NAlib.isConnected("partsizeWatch") then
+				NAlib.connect("partsizeWatch", NAmanage.wsSub({
+					classAdded = "BasePart",
+					added = function(part)
+						if active() then queue(part) end
+					end,
+				}))
+			end
+		else
+			NAlib.disconnect("partsizeWatch")
+		end
+		if (active() or pst.qTail > 0) and not NAlib.isConnected("partsizeFlush") then
+			NAlib.connect("partsizeFlush", Services.RunService.Heartbeat:Connect(flush))
+		end
+	end
+
+	NAmanage.PST_UpdateActive = function(newOpts)
+		setStyle(newOpts)
+		for part in pst.orig do queue(part) end
+		updateWatch()
+	end
+
+	const function addRule(rules, nameArg, sizeArg, invalidName)
+		const term = Lower(tostring(nameArg or "")):match("^%s*(.-)%s*$") or ""
+		if term == "" then DoNotif(invalidName, 2) return end
+		local n = tonumber(sizeArg)
+		if not n or n ~= n then DoNotif("Invalid size", 2) return end
+		n = math.clamp(n, 0.1, 2048)
+		rules[term] = Vector3.new(n, n, n)
+		scanPos, scanAt = 1, 0
+		updateWatch()
+	end
+
+	const function undo(rules, kind, title, desc, command)
+		const buttons = {}
+		const function remove(term)
+			if term then rules[term] = nil else table.clear(rules) end
+			for part, rec in pst.orig do
+				if rec.kind == kind and (not term or rec.term == term) then
+					queue(part)
+				end
+			end
+			updateWatch()
+			if term then
+				DoNotif("Reverted "..command.." for '"..term.."'.", 2)
+			else
+				DoNotif("Cleared all "..kind.."-name partsize changes.", 2)
+			end
+		end
+		for term in rules do
+			Insert(buttons, { Text = term, Callback = function() remove(term) end })
+		end
+		if #buttons == 0 then
+			DoNotif("No "..kind.."-name partsize changes are active.", 2)
 			return
 		end
-		local budget = 48
-		if NAmanage._evtHubBudget then
-			local ok, b = pcall(function()
-				return NAmanage._evtHubBudget(48, { ldSc = 0.45, ldDel = 0 })
-			end)
-			if ok and tonumber(b) then
-				budget = math.clamp(math.floor(b), 8, 128)
-			end
-		end
-		local done = 0
-		while i <= total and done < budget do
-			const p = q[i]
-			q[i] = nil
-			if type(NAStuff.PST.qSet) == "table" then NAStuff.PST.qSet[p] = nil end
-			if p and p.Parent and p:IsA("BasePart") then
-				NAmanage.PST_Refresh(p)
-			end
-			i += 1
-			done += 1
-		end
-		NAStuff.PST.qHead = i
-	end))
-end
+		table.sort(buttons, function(a, b) return a.Text < b.Text end)
+		Insert(buttons, 1, { Text = "All", Callback = function() remove() end })
+		Window({ Title = title, Description = desc, Buttons = buttons })
+	end
 
-NAmanage.PST_Queue = function(p)
-	if not (p and p.Parent and p:IsA("BasePart")) then return end
-	if not NAmanage.PST_Active() then return end
-	if type(NAStuff.PST.queue) ~= "table" then NAStuff.PST.queue = {} end
-	if type(NAStuff.PST.qSet) ~= "table" then NAStuff.PST.qSet = {} end
-	if NAStuff.PST.qSet[p] then return end
-	NAStuff.PST.qSet[p] = true
-	Insert(NAStuff.PST.queue, p)
-	NAmanage.PST_StartFlush()
-end
-
-NAmanage.PST_EnsureWatch = function()
-	if NAlib.isConnected("partsizeWatch") then return end
-	NAlib.connect("partsizeWatch", NAmanage.wsSub({
-		classAdded = "BasePart",
-		added = function(obj)
-			NAmanage.PST_Queue(obj)
+	cmd.register({
+		name = "partsize",
+		aliases = { "psize", "sizepart" },
+		description = "Grow a part or model named exactly <name> to the cube size you choose.",
+		usage = "partsize {name} {size}",
+		requiresArguments = true,
+		callback = function(nameArg, sizeArg)
+			addRule(pst.sizeE, nameArg, sizeArg, "Invalid name")
 		end,
-	}))
-end
+	})
 
-NAmanage.PST_UpdateWatch = function()
-	if NAmanage.PST_Active() then
-		NAmanage.PST_EnsureWatch()
-	else
+	cmd.register({
+		name = "partsizefind",
+		aliases = { "psizefind", "sizefind", "partsizef" },
+		description = "Grow every part or model whose name contains <term> to the cube size you choose.",
+		usage = "partsizefind {term} {size}",
+		requiresArguments = true,
+		callback = function(termArg, sizeArg)
+			addRule(pst.sizeP, termArg, sizeArg, "Invalid term")
+		end,
+	})
+
+	cmd.register({
+		name = "unpartsize",
+		aliases = { "unsizepart", "unpsize" },
+		description = "Undo partsize—return those parts back to their original size and collision.",
+		requiresArguments = true,
+		callback = function()
+			undo(pst.sizeE, "exact", "Undo Exact Partsize", "Select a name to restore original size (future spawns included).", "partsize")
+		end,
+	})
+
+	cmd.register({
+		name = "unpartsizefind",
+		aliases = { "unsizefind", "unpsizefind" },
+		description = "Undo partsizefind—return those resized parts back to their original size and collision.",
+		requiresArguments = true,
+		callback = function()
+			undo(pst.sizeP, "partial", "Undo Partial Partsize", "Select a term to restore original size (future spawns included).", "partsizefind")
+		end,
+	})
+
+	NAmanage.RegisterUnloadCleanup("partsize", function()
 		NAlib.disconnect("partsizeWatch")
 		NAlib.disconnect("partsizeFlush")
-		NAmanage.PST_ClearQueue()
-	end
+		table.clear(pst.sizeE)
+		table.clear(pst.sizeP)
+		clearQueue()
+		scan = nil
+		for part, rec in pst.orig do restore(part, rec) end
+	end)
 end
 
-NAmanage.PST_UpdateActive = function(newOpts)
-	NAStuff.PartSizeOptions = NAmanage.PST_Coerce(newOpts or NAmanage.GetPartSizeOpts())
-	const seen = {}
-	for _, p in NAStuff.PST.exact do
-		if p and not seen[p] then
-			seen[p] = true
-			NAmanage.PST_Refresh(p)
-		end
-	end
-	for _, p in NAStuff.PST.partial do
-		if p and not seen[p] then
-			seen[p] = true
-			NAmanage.PST_Refresh(p)
-		end
-	end
-end
-
-NAmanage.PST_ScanAll = function()
-	for _, obj in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		NAmanage.PST_Queue(obj)
-	end
-end
-
-cmd.add({"partsize","psize","sizepart"},{"partsize {name} {size}", "Grow a part or model named exactly <name> to the cube size you choose."},function(nameArg, sizeArg)
-	const term = Lower(tostring(nameArg or "")):match("^%s*(.-)%s*$") or ""
-	local n = tonumber(sizeArg)
-	if term == "" then DoNotif("Invalid name", 2) return end
-	if not n then DoNotif("Invalid size", 2) return end
-	n = math.clamp(n, 0.1, 10000)
-	NAStuff.PST.sizeE[term] = Vector3.new(n, n, n)
-	NAmanage.PST_ScanAll()
-	NAmanage.PST_UpdateWatch()
-end, true)
-
-cmd.add({"partsizefind","psizefind","sizefind","partsizef"},{"partsizefind {term} {size}", "Grow every part or model whose name contains <term> to the cube size you choose."},function(termArg, sizeArg)
-	const term = Lower(tostring(termArg or "")):match("^%s*(.-)%s*$") or ""
-	local n = tonumber(sizeArg)
-	if term == "" then DoNotif("Invalid term", 2) return end
-	if not n then DoNotif("Invalid size", 2) return end
-	n = math.clamp(n, 0.1, 10000)
-	NAStuff.PST.sizeP[term] = Vector3.new(n, n, n)
-	NAmanage.PST_ScanAll()
-	NAmanage.PST_UpdateWatch()
-end, true)
-
-cmd.add({"unpartsize","unsizepart","unpsize"},{"unpartsize", "Undo partsize—return those parts back to their original size and collision."},function()
-	const parts = NAStuff.PST.exact
-	const sizeMap = NAStuff.PST.sizeE
-
-	const terms = {}
-	for term, _ in sizeMap do
-		Insert(terms, term)
-	end
-
-	const function termMatchesPart(term, part)
-		local obj = part
-		while obj do
-			if Lower(obj.Name) == term then
-				return true
+cmd.register({
+	name = "breakcars",
+	aliases = { "bcars" },
+	description = "Breaks any car",
+	usage = "breakcars (bcars)",
+	callback = function()
+		NAStuff = NAStuff or {}
+		const CONN_KEY = "breakcars"
+		if NAStuff._breakcarsEnabled then
+			NAStuff._breakcarsEnabled = false
+			NAlib.disconnect(CONN_KEY)
+			if NAStuff._breakcarsFolder then
+				pcall(function() NAStuff._breakcarsFolder:Destroy() end)
 			end
-			obj = obj.Parent
+			NAStuff._breakcarsFolder = nil
+			DoNotif("Breakcars disabled", 2, "BreakCars")
+			return
 		end
-		return false
-	end
-
-	const function refreshList(list)
-		for _, p in list do
-			if p then
-				NAmanage.PST_Refresh(p)
-			end
-		end
-		NAmanage.PST_UpdateWatch()
-	end
-
-	const function removeAll()
-		const list = {}
-		for _, p in parts do
-			if p then Insert(list, p) end
-		end
-		table.clear(parts)
-		table.clear(NAStuff.PST.exactSet)
-		table.clear(sizeMap)
-		refreshList(list)
-		DoNotif("Cleared all exact-name partsize changes.", 2)
-	end
-
-	if #terms == 0 then
-		if #parts == 0 then
-			DoNotif("No exact-name partsize changes are active.", 2)
-		else
-			removeAll()
-		end
-		return
-	end
-
-	const function removeByTerm(term)
-		const list = {}
-		sizeMap[term] = nil
-		for i = #parts, 1, -1 do
-			const p = parts[i]
-			if p and termMatchesPart(term, p) then
-				Insert(list, p)
-				NAStuff.PST.exactSet[p] = nil
-				table.remove(parts, i)
-			end
-		end
-		refreshList(list)
-		DoNotif("Reverted partsize for exact name '"..term.."'.", 2)
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Undo Exact Partsize",
-		Description = "Select a name to restore original size (future spawns included).",
-		Buttons = buttons
-	})
-end, true)
-
-cmd.add({"unpartsizefind","unsizefind","unpsizefind"},{"unpartsizefind", "Undo partsizefind—return those resized parts back to their original size and collision."},function()
-	const parts = NAStuff.PST.partial
-	const sizeMap = NAStuff.PST.sizeP
-
-	const terms = {}
-	for term, _ in sizeMap do
-		Insert(terms, term)
-	end
-
-	const function termMatchesPart(term, part)
-		local obj = part
-		while obj do
-			if Find(Lower(obj.Name), term, 1, true) ~= nil then
-				return true
-			end
-			obj = obj.Parent
-		end
-		return false
-	end
-
-	const function refreshList(list)
-		for _, p in list do
-			if p then
-				NAmanage.PST_Refresh(p)
-			end
-		end
-		NAmanage.PST_UpdateWatch()
-	end
-
-	const function removeAll()
-		const list = {}
-		for _, p in parts do
-			if p then Insert(list, p) end
-		end
-		table.clear(parts)
-		table.clear(NAStuff.PST.partialSet)
-		table.clear(sizeMap)
-		refreshList(list)
-		DoNotif("Cleared all partial-name partsize changes.", 2)
-	end
-
-	if #terms == 0 then
-		if #parts == 0 then
-			DoNotif("No partial-name partsize changes are active.", 2)
-		else
-			removeAll()
-		end
-		return
-	end
-
-	const function removeByTerm(term)
-		const list = {}
-		sizeMap[term] = nil
-		for i = #parts, 1, -1 do
-			const p = parts[i]
-			if p and termMatchesPart(term, p) then
-				Insert(list, p)
-				NAStuff.PST.partialSet[p] = nil
-				table.remove(parts, i)
-			end
-		end
-		refreshList(list)
-		DoNotif("Reverted partsizefind for term '"..term.."'.", 2)
-	end
-
-	const buttons = {}
-	Insert(buttons, { Text = "All", Callback = removeAll })
-	for _, t in terms do
-		Insert(buttons, { Text = t, Callback = function() removeByTerm(t) end })
-	end
-
-	Window({
-		Title = "Undo Partial Partsize",
-		Description = "Select a term to restore original size (future spawns included).",
-		Buttons = buttons
-	})
-end, true)
-
-cmd.add({"breakcars", "bcars"}, {"breakcars (bcars)", "Breaks any car"}, function()
-	NAStuff = NAStuff or {}
-	const CONN_KEY = "breakcars"
-	if NAStuff._breakcarsEnabled then
-		NAStuff._breakcarsEnabled = false
+		NAStuff._breakcarsEnabled = true
 		NAlib.disconnect(CONN_KEY)
 		if NAStuff._breakcarsFolder then
 			pcall(function() NAStuff._breakcarsFolder:Destroy() end)
-		end
-		NAStuff._breakcarsFolder = nil
-		DoNotif("Breakcars disabled", 2, "BreakCars")
-		return
-	end
-	NAStuff._breakcarsEnabled = true
-	NAlib.disconnect(CONN_KEY)
-	if NAStuff._breakcarsFolder then
-		pcall(function() NAStuff._breakcarsFolder:Destroy() end)
-		NAStuff._breakcarsFolder = nil
-	end
-
-	DebugNotif("Car breaker loaded, sit on a vehicle and be the driver")
-
-	const Player = Services.Players.LocalPlayer
-	const Mouse = NAmanage.GetMouse(Player)
-
-	const Folder = InstanceNew("Folder")
-	Folder.Parent = Services.Workspace
-	NAStuff._breakcarsFolder = Folder
-	NAlib.connect(CONN_KEY, Folder.AncestryChanged:Connect(function(_, parent)
-		if not parent then
-			NAStuff._breakcarsEnabled = false
 			NAStuff._breakcarsFolder = nil
-			Defer(function()
-				NAlib.disconnect(CONN_KEY)
-			end)
 		end
-	end))
 
-	const Part = InstanceNew("Part")
-	Part.Anchored = true
-	Part.CanCollide = false
-	Part.Transparency = 1
-	Part.Size = Vector3.new(1, 1, 1)
-	Part.Parent = Folder
+		DebugNotif("Car breaker loaded, sit on a vehicle and be the driver")
 
-	const Attachment1 = InstanceNew("Attachment")
-	Attachment1.Parent = Part
+		const Player = Services.Players.LocalPlayer
+		const Mouse = NAmanage.GetMouse(Player)
 
-	const function getBreakcarsTarget()
-		const cf = NAmanage.GetMouseWorldCFrame(Mouse, { Player and Player.Character, Folder }, 2048)
-		if cf then
-			return cf + Vector3.new(0, 5, 0)
+		const Folder = InstanceNew("Folder")
+		Folder.Parent = Services.Workspace
+		NAStuff._breakcarsFolder = Folder
+		NAlib.connect(CONN_KEY, Folder.AncestryChanged:Connect(function(_, parent)
+			if not parent then
+				NAStuff._breakcarsEnabled = false
+				NAStuff._breakcarsFolder = nil
+				Defer(function()
+					NAlib.disconnect(CONN_KEY)
+				end)
+			end
+		end))
+
+		const Part = InstanceNew("Part")
+		Part.Anchored = true
+		Part.CanCollide = false
+		Part.Transparency = 1
+		Part.Size = Vector3.new(1, 1, 1)
+		Part.Parent = Folder
+
+		const Attachment1 = InstanceNew("Attachment")
+		Attachment1.Parent = Part
+
+		const function getBreakcarsTarget()
+			const cf = NAmanage.GetMouseWorldCFrame(Mouse, { Player and Player.Character, Folder }, 2048)
+			if cf then
+				return cf + Vector3.new(0, 5, 0)
+			end
+			return CFrame.new(Part.Position)
 		end
-		return CFrame.new(Part.Position)
-	end
 
-	local UpdatedPosition = getBreakcarsTarget()
+		local UpdatedPosition = getBreakcarsTarget()
 
-	SpawnCall(function()
-		while NAStuff._breakcarsEnabled and Wait() do
-			for _, player in __lt.cm("Players", "GetPlayers") do
-				if player ~= Player then
-					pcall(function() player.MaximumSimulationRadius = 0 end)
-					pcall(function() if opt and opt.hiddenprop then opt.hiddenprop(player, "SimulationRadius", 0) end end)
+		SpawnCall(function()
+			while NAStuff._breakcarsEnabled and Wait() do
+				for _, player in __lt.cm("Players", "GetPlayers") do
+					if player ~= Player then
+						pcall(function() player.MaximumSimulationRadius = 0 end)
+						pcall(function() if opt and opt.hiddenprop then opt.hiddenprop(player, "SimulationRadius", 0) end end)
+					end
 				end
-			end
-			pcall(function() Player.MaximumSimulationRadius = math.pow(math.huge, math.huge) end)
-			pcall(function() if setsimulationradius then setsimulationradius(math.huge) end end)
-		end
-	end)
-
-	const function applyForceToPart(part)
-		if not part:IsA("BasePart") or part.Anchored then return end
-		if part.Name == "Handle" then return end
-		const parent = part.Parent
-		if getPlrHum(parent) or getHead(parent) then return end
-
-		Mouse.TargetFilter = part
-
-		for _, v in part:GetChildren() do
-			if v:IsA("BodyAngularVelocity") or v:IsA("BodyForce") or v:IsA("BodyGyro")
-				or v:IsA("BodyPosition") or v:IsA("BodyThrust") or v:IsA("BodyVelocity")
-				or v:IsA("RocketPropulsion") or v:IsA("Torque") or v:IsA("AlignPosition")
-				or v:IsA("Attachment") then
-				v:Destroy()
-			end
-		end
-
-		part.CanCollide = false
-
-		const torque = InstanceNew("Torque")
-		torque.Torque = Vector3.new(100000, 100000, 100000)
-		torque.Parent = part
-
-		const alignPosition = InstanceNew("AlignPosition")
-		alignPosition.MaxForce = math.huge
-		alignPosition.MaxVelocity = math.huge
-		alignPosition.Responsiveness = 200
-		alignPosition.Parent = part
-
-		const attachment2 = InstanceNew("Attachment")
-		attachment2.Parent = part
-
-		torque.Attachment0 = attachment2
-		alignPosition.Attachment0 = attachment2
-		alignPosition.Attachment1 = Attachment1
-	end
-
-	for _, descendant in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
-		applyForceToPart(descendant)
-	end
-
-	NAlib.connect(CONN_KEY, NAmanage.wsAdd(applyForceToPart))
-
-	NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input, isChatting)
-		if input.KeyCode == Enum.KeyCode.E and not isChatting then
-			UpdatedPosition = getBreakcarsTarget()
-		end
-	end))
-
-	SpawnCall(function()
-		while NAStuff._breakcarsEnabled and Wait() do
-			pcall(function()
-				Attachment1.WorldCFrame = UpdatedPosition
-			end)
-		end
-		pcall(function()
-			if Folder and Folder.Parent then
-				Folder:Destroy()
+				pcall(function() Player.MaximumSimulationRadius = math.pow(math.huge, math.huge) end)
+				pcall(function() if setsimulationradius then setsimulationradius(math.huge) end end)
 			end
 		end)
-	end)
-end)
+
+		const function applyForceToPart(part)
+			if not part:IsA("BasePart") or part.Anchored then return end
+			if part.Name == "Handle" then return end
+			const parent = part.Parent
+			if getPlrHum(parent) or getHead(parent) then return end
+
+			Mouse.TargetFilter = part
+
+			for _, v in part:GetChildren() do
+				if v:IsA("BodyAngularVelocity") or v:IsA("BodyForce") or v:IsA("BodyGyro")
+					or v:IsA("BodyPosition") or v:IsA("BodyThrust") or v:IsA("BodyVelocity")
+					or v:IsA("RocketPropulsion") or v:IsA("Torque") or v:IsA("AlignPosition")
+					or v:IsA("Attachment") then
+					v:Destroy()
+				end
+			end
+
+			part.CanCollide = false
+
+			const torque = InstanceNew("Torque")
+			torque.Torque = Vector3.new(100000, 100000, 100000)
+			torque.Parent = part
+
+			const alignPosition = InstanceNew("AlignPosition")
+			alignPosition.MaxForce = math.huge
+			alignPosition.MaxVelocity = math.huge
+			alignPosition.Responsiveness = 200
+			alignPosition.Parent = part
+
+			const attachment2 = InstanceNew("Attachment")
+			attachment2.Parent = part
+
+			torque.Attachment0 = attachment2
+			alignPosition.Attachment0 = attachment2
+			alignPosition.Attachment1 = Attachment1
+		end
+
+		for _, descendant in NAmanage.QueryDescendants(Services.Workspace, "BasePart") do
+			applyForceToPart(descendant)
+		end
+
+		NAlib.connect(CONN_KEY, NAmanage.wsAdd(applyForceToPart))
+
+		NAlib.connect(CONN_KEY, Services.UserInputService.InputBegan:Connect(function(input, isChatting)
+			if input.KeyCode == Enum.KeyCode.E and not isChatting then
+				UpdatedPosition = getBreakcarsTarget()
+			end
+		end))
+
+		SpawnCall(function()
+			while NAStuff._breakcarsEnabled and Wait() do
+				pcall(function()
+					Attachment1.WorldCFrame = UpdatedPosition
+				end)
+			end
+			pcall(function()
+				if Folder and Folder.Parent then
+					Folder:Destroy()
+				end
+			end)
+		end)
+	end,
+})
 
 NAmanage.NetworkClaimGetState = function()
 	local state = NAStuff._networkClaimState
@@ -4381,1825 +4396,1054 @@ NAmanage.RegisterUnloadCleanup("network_claim_restore", function()
 	NAmanage.NetworkClaimStop(false)
 end, 115)
 
-cmd.add({"netclaim", "claimnetwork", "networkclaim"},{"netclaim [radius|all] (claimnetwork, networkclaim)","Try to acquire network ownership using SimulationRadius, automatic ownership, and awake physics without moving your character"},function(...)
-	NAmanage.NetworkClaimStart(...)
-end,true)
+cmd.register({
+	name = "netclaim",
+	aliases = { "claimnetwork", "networkclaim" },
+	description = "Try to acquire network ownership using SimulationRadius, automatic ownership, and awake physics without moving your character",
+	usage = "netclaim [radius|all] (claimnetwork, networkclaim)",
+	requiresArguments = true,
+	callback = function(...)
+		NAmanage.NetworkClaimStart(...)
+	end,
+})
 
-cmd.add({"unnetclaim", "unclaimnetwork", "unnetworkclaim"},{"unnetclaim (unclaimnetwork, unnetworkclaim)","Stop network ownership attempts and restore changed ownership rules, radius, and physics settings"},function()
-	NAmanage.NetworkClaimStop(true)
-end)
+cmd.register({
+	name = "unnetclaim",
+	aliases = { "unclaimnetwork", "unnetworkclaim" },
+	description = "Stop network ownership attempts and restore changed ownership rules, radius, and physics settings",
+	usage = "unnetclaim (unclaimnetwork, unnetworkclaim)",
+	callback = function()
+		NAmanage.NetworkClaimStop(true)
+	end,
+})
 
-cmd.add({"setsimradius", "ssr", "simrad"},{"setsimradius <number>","Set sim radius using available methods. Usage: setsimradius <radius>"},function(...)
-	const r = tonumber(...)
-	if not r then
-		return DoNotif("Invalid input. Usage: setsimradius <number>")
-	end
-
-	local ok = false
-
-	if setsimulationradius then
-		NACaller(function()
-			setsimulationradius(r)
-			ok = true
-			DebugNotif("SimRadius set with setsimulationradius: "..r)
-		end)
-	end
-
-	if not ok and opt.hiddenprop then
-		if NACaller(function()
-				opt.hiddenprop(LocalPlayer, "SimulationRadius", r)
-			end) then
-			ok = true
-			DebugNotif("SimRadius set with sethiddenproperty: "..r)
+cmd.register({
+	name = "setsimradius",
+	aliases = { "ssr", "simrad" },
+	description = "Set sim radius using available methods. Usage: setsimradius <radius>",
+	usage = "setsimradius <number>",
+	requiresArguments = true,
+	callback = function(...)
+		const r = tonumber(...)
+		if not r then
+			return DoNotif("Invalid input. Usage: setsimradius <number>")
 		end
-	end
 
-	if not ok then
-		if NACaller(function()
-				LocalPlayer.SimulationRadius = r
-			end) then
-			ok = true
-			DebugNotif("SimRadius set directly: "..r)
+		local ok = false
+
+		if setsimulationradius then
+			NACaller(function()
+				setsimulationradius(r)
+				ok = true
+				DebugNotif("SimRadius set with setsimulationradius: "..r)
+			end)
 		end
+
+		if not ok and opt.hiddenprop then
+			if NACaller(function()
+					opt.hiddenprop(LocalPlayer, "SimulationRadius", r)
+				end) then
+				ok = true
+				DebugNotif("SimRadius set with sethiddenproperty: "..r)
+			end
+		end
+
+		if not ok then
+			if NACaller(function()
+					LocalPlayer.SimulationRadius = r
+				end) then
+				ok = true
+				DebugNotif("SimRadius set directly: "..r)
+			end
+		end
+
+		if not ok then
+			DebugNotif("No supported method to set sim radius.")
+		end
+	end,
+})
+
+NAmanage.SetJumpInput = function(mode, enabled)
+	const modes = NAStuff.JumpInputModes or {}
+	NAStuff.JumpInputModes = modes
+	modes[mode] = enabled == true
+	for _, key in { "flyjump", "infjump_jump", "infjump_char", "NAJumpInput", "NAJumpButtons", "NAJumpHold", "NAJumpGui" } do
+		NAlib.disconnect(key)
+	end
+	if not modes.fly and not modes.inf then return end
+
+	const uis = Services.UserInputService
+	const run = Services.RunService
+	const token = NAmanage._runToken
+	local last = -math.huge
+	local native = -math.huge
+	local fallback = -math.huge
+	local held, button, pending
+	const binds = {}
+
+	const function active()
+		return NAmanage.IsActiveRun(token) and not NAStuff._unloading
 	end
 
-	if not ok then
-		DebugNotif("No supported method to set sim radius.")
+	const function launch(now, isFallback)
+		if not active() then return end
+		if now - last < (modes.fly and 0.03 or 0.25) then return end
+		const hum = getHum()
+		if not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then return end
+		last = now
+		if isFallback then fallback = now end
+		NAmanage.LaunchHumanoid(hum)
 	end
-end,true)
 
-cmd.add({"infjump", "infinitejump"}, {"infjump (infinitejump)", "Enables infinite jumping"}, function()
-	Wait()
-	DebugNotif("Infinite Jump Enabled", 2)
+	NAlib.connect("NAJumpInput", uis.JumpRequest:Connect(function()
+		const now = os.clock()
+		native = now
+		pending = nil
+		if now - fallback >= 0.08 then launch(now, false) end
+	end))
 
-	const function doINFJUMPY()
-		NAlib.disconnect("infjump_jump")
+	if not uis.TouchEnabled then return end
 
-		local debounce = false
-		local humanoid = nil
+	const function visible(btn)
+		local obj = btn
+		while obj and obj ~= plr do
+			if obj:IsA("GuiObject") and not obj.Visible then return false end
+			if obj:IsA("LayerCollector") and not obj.Enabled then return false end
+			obj = obj.Parent
+		end
+		return obj == plr
+	end
 
-		while not humanoid do Wait(.1) humanoid = getHum() end
+	const function stopHold()
+		held, button, pending = nil, nil, nil
+		NAlib.disconnect("NAJumpHold")
+	end
 
-		NAlib.connect("infjump_jump", Services.UserInputService.JumpRequest:Connect(function()
-			if not debounce and humanoid:GetState() ~= Enum.HumanoidStateType.Dead then
-				debounce = true
-				NAmanage.LaunchHumanoid(humanoid)
-
-				Delay(0.25, function()
-					debounce = false
-				end)
+	const function startHold()
+		if NAlib.isConnected("NAJumpHold") then return end
+		NAlib.connect("NAJumpHold", run.Heartbeat:Connect(function()
+			if not active() or not button or not visible(button) then
+				stopHold()
+				return
+			end
+			const now = os.clock()
+			if pending and now >= pending then
+				pending = nil
+				if now - native >= 0.08 then launch(now, true) end
+			end
+			if held and held.UserInputState == Enum.UserInputState.End then held = nil end
+			if held and held.UserInputState == Enum.UserInputState.Cancel then held = nil end
+			if held and not pending and now - native >= 0.08 then
+				launch(now, true)
+			elseif not held and not pending then
+				stopHold()
 			end
 		end))
 	end
 
-	NAlib.disconnect("infjump_char")
-	NAlib.connect("infjump_char", plr.CharacterAdded:Connect(function()
-		doINFJUMPY()
-	end))
+	const function bind(btn)
+		if btn.Name ~= "JumpButton" or not btn:IsA("GuiButton") or binds[btn] then return end
+		binds[btn] = NAlib.connect("NAJumpButtons", btn.InputBegan:Connect(function(input)
+			if not active() or input.UserInputType ~= Enum.UserInputType.Touch or not visible(btn) then return end
+			if held or pending then return end
+			held, button = input, btn
+			const now = os.clock()
+			pending = now - native >= 0.08 and now + 0.08 or nil
+			startHold()
+		end))
+	end
 
-	doINFJUMPY()
-end)
-
-cmd.add({"uninfjump", "uninfinitejump"}, {"uninfjump (uninfinitejump)", "Disables infinite jumping"}, function()
-	Wait()
-	DebugNotif("Infinite Jump Disabled", 2)
-
-	NAlib.disconnect("infjump_jump")
-	NAlib.disconnect("infjump_char")
-end)
-
-cmd.add({"flyjump"},{"flyjump","Allows you to hold space to fly up"},function()
-	Wait()
-	DebugNotif("FlyJump Enabled", 3)
-
-	NAlib.disconnect("flyjump")
-	NAlib.connect("flyjump", Services.UserInputService.JumpRequest:Connect(function()
-		const hum = getHum()
-		if hum then
-			NAmanage.LaunchHumanoid(hum)
+	NAlib.connect("NAJumpInput", uis.InputEnded:Connect(function(input)
+		if input == held then
+			held = nil
+			if not pending then stopHold() end
 		end
 	end))
-end)
 
-cmd.add({"unflyjump","noflyjump"},{"unflyjump (noflyjump)","Disables flyjump"},function()
-	Wait()
-	DebugNotif("FlyJump Disabled", 3)
+	const function clearButtons()
+		stopHold()
+		NAlib.disconnect("NAJumpButtons")
+		NAlib.disconnect("NAJumpGui")
+		table.clear(binds)
+	end
 
-	NAlib.disconnect("flyjump")
-end)
+	const function watchGui(gui)
+		clearButtons()
+		if not gui then return end
+		NAlib.connect("NAJumpGui", gui.DescendantAdded:Connect(bind))
+		NAlib.connect("NAJumpGui", gui.DescendantRemoving:Connect(function(obj)
+			const conn = binds[obj]
+			if conn then
+				conn:Disconnect()
+				binds[obj] = nil
+				if obj == button then stopHold() end
+			end
+		end))
+		const first = gui:FindFirstChild("JumpButton", true)
+		if first then bind(first) end
+		for _, obj in gui:GetDescendants() do
+			bind(obj)
+		end
+	end
 
-cmd.add({"xray", "xrayon"}, {"xray (xrayon)", "Enables X-ray vision to see through walls"}, function()
-	Wait()
-	DebugNotif("X-ray enabled")
-	originalIO.togXray(true)
-end)
+	NAlib.connect("NAJumpInput", plr.ChildAdded:Connect(function(obj)
+		if obj:IsA("PlayerGui") then watchGui(obj) end
+	end))
+	NAlib.connect("NAJumpInput", plr.ChildRemoved:Connect(function(obj)
+		if obj:IsA("PlayerGui") then watchGui(plr:FindFirstChildOfClass("PlayerGui")) end
+	end))
+	watchGui(plr:FindFirstChildOfClass("PlayerGui"))
+end
 
-cmd.add({"unxray", "xrayoff"}, {"unxray (xrayoff)", "Disables X-ray vision"}, function()
-	Wait()
-	DebugNotif("X-ray disabled")
-	originalIO.togXray(false)
-end)
+cmd.register({
+	name = "infjump",
+	aliases = { "infinitejump" },
+	description = "Enables infinite jumping",
+	usage = "infjump (infinitejump)",
+	callback = function()
+		Wait()
+		DebugNotif("Infinite Jump Enabled", 2)
+		NAmanage.SetJumpInput("inf", true)
+	end,
+})
+
+cmd.register({
+	name = "uninfjump",
+	aliases = { "uninfinitejump" },
+	description = "Disables infinite jumping",
+	usage = "uninfjump (uninfinitejump)",
+	callback = function()
+		Wait()
+		DebugNotif("Infinite Jump Disabled", 2)
+		NAmanage.SetJumpInput("inf", false)
+	end,
+})
+
+cmd.register({
+	name = "flyjump",
+	description = "Allows you to hold jump to fly up",
+	callback = function()
+		Wait()
+		DebugNotif("FlyJump Enabled", 3)
+		NAmanage.SetJumpInput("fly", true)
+	end,
+})
+
+cmd.register({
+	name = "unflyjump",
+	aliases = { "noflyjump" },
+	description = "Disables flyjump",
+	usage = "unflyjump (noflyjump)",
+	callback = function()
+		Wait()
+		DebugNotif("FlyJump Disabled", 3)
+		NAmanage.SetJumpInput("fly", false)
+	end,
+})
+
+cmd.register({
+	name = "xray",
+	aliases = { "xrayon" },
+	description = "Enables X-ray vision to see through walls",
+	usage = "xray (xrayon)",
+	callback = function()
+		Wait()
+		DebugNotif("X-ray enabled")
+		originalIO.togXray(true)
+	end,
+})
+
+cmd.register({
+	name = "unxray",
+	aliases = { "xrayoff" },
+	description = "Disables X-ray vision",
+	usage = "unxray (xrayoff)",
+	callback = function()
+		Wait()
+		DebugNotif("X-ray disabled")
+		originalIO.togXray(false)
+	end,
+})
 
 NAmanage.Echolocation = NAmanage.Echolocation or {}
 
-NAmanage.Echolocation.GetState = function()
-	local state = NAStuff.EcholocationState
-	if type(state) ~= "table" then
-		state = {
-			enabled = false;
-			token = 0;
-			pulses = {};
-			wavePool = {};
-			highlightPool = {};
-			targetSlots = NAmanage.ensureWeakKeyTable(nil);
-			patchSlots = NAmanage.ensureWeakKeyTable(nil);
-			sourceOrigins = NAmanage.ensureWeakKeyTable(nil);
-			sourceSoundPulseAt = NAmanage.ensureWeakKeyTable(nil);
-			emitterBoundPlayers = NAmanage.ensureWeakKeyTable(nil);
-			soundRecords = NAmanage.ensureWeakKeyTable(nil);
-			soundList = {};
-			soundCursor = 1;
-			nextSoundPoll = 0;
-			config = {};
-			lastStepAt = 0;
-			lastDarknessAt = 0;
-			wasGrounded = nil;
-			airborneAt = 0;
+do
+	const echo = NAmanage.Echolocation
+	const ws = Services.Workspace
+	const lighting = Services.Lighting
+	const run = Services.RunService
+	const gold = math.pi * (3 - math.sqrt(5))
+	const blue = Color3.fromRGB(105, 204, 255)
+	const white = Color3.fromRGB(205, 239, 255)
+	const teal = Color3.fromRGB(94, 255, 215)
+	const state = {
+		enabled = false,
+		token = 0,
+		config = {range = 82, waveSpeed = 88, revealTime = 2.6, maxPulses = 4, maxPoints = 480, rayBudget = 56, audioBudget = 18, stepInterval = 0.48},
+	}
+	NAStuff.EcholocationState = state
+	echo.GetState = function() return state end
+
+	const function safeGet(obj, key)
+		local ok, value = pcall(function() return obj[key] end)
+		if ok then return value end
+	end
+
+	const function setProp(obj, key, value)
+		pcall(function()
+			if obj[key] ~= value then obj[key] = value end
+		end)
+	end
+
+	const function darkness()
+		for key, value in state.dark do setProp(lighting, key, value) end
+	end
+
+	const function captureLighting()
+		if type(NAmanage._ensureL) == "function" then
+			const st = NAmanage._ensureL()
+			for _, name in {"disableTimeLoops", "disableFB", "disableNB", "disableShader", "disableNM", "disableNF"} do
+				if type(st[name]) == "function" then pcall(st[name], true) end
+			end
+		end
+		state.dark = {
+			Brightness = 0, Ambient = Color3.new(), OutdoorAmbient = Color3.new(),
+			ColorShift_Top = Color3.new(), ColorShift_Bottom = Color3.new(),
+			EnvironmentDiffuseScale = 0, EnvironmentSpecularScale = 0,
+			ExposureCompensation = -2, ClockTime = 0, GlobalShadows = false,
+			FogColor = Color3.new(), FogStart = 28, FogEnd = 165,
 		}
-		NAStuff.EcholocationState = state
+		state.backup = {}
+		for key in state.dark do state.backup[key] = safeGet(lighting, key) end
+		darkness()
 	end
-	state.config = type(state.config) == "table" and state.config or {}
-	for key, value in {
-		range = 74;
-		waveSpeed = 92;
-		revealTime = 1.15;
-		queryInterval = 0.055;
-		maxQueryParts = 220;
-		maxRevealPerQuery = 72;
-		maxHighlights = 112;
-		maxWaves = 8;
-		maxActivePulses = 28;
-		maxPulsesPerSource = 3;
-		maxWaveSlotsPerSource = 1;
-		largePartDimension = 36;
-		largePartApparentRatio = 0.9;
-		surfacePatchMaxSize = 12;
-		surfacePatchMinSize = 1.5;
-		surfacePatchCameraRatio = 0.22;
-		surfacePatchThickness = 0.055;
-		movingSourceResetDistance = 5.5;
-		stepBaseInterval = 0.56;
-		soundPollInterval = 0.05;
-		soundPulseCooldown = 0.18;
-		soundSourceMergeCooldown = 0.09;
-		soundEventDebounce = 0.045;
-		soundMinLoudness = 1;
-		soundBaseRange = 20;
-		soundMaxRange = 120;
-		soundChecksPerPoll = 96;
-		audioGraphDepth = 10;
-		maxPatchSlotsPerPart = 6;
-	} do
-		if state.config[key] == nil then
-			state.config[key] = value
-		end
-	end
-	state.pulses = type(state.pulses) == "table" and state.pulses or {}
-	state.wavePool = type(state.wavePool) == "table" and state.wavePool or {}
-	state.highlightPool = type(state.highlightPool) == "table" and state.highlightPool or {}
-	state.targetSlots = NAmanage.ensureWeakKeyTable(state.targetSlots)
-	state.patchSlots = NAmanage.ensureWeakKeyTable(state.patchSlots)
-	state.sourceOrigins = NAmanage.ensureWeakKeyTable(state.sourceOrigins)
-	state.sourceSoundPulseAt = NAmanage.ensureWeakKeyTable(state.sourceSoundPulseAt)
-	state.emitterBoundPlayers = NAmanage.ensureWeakKeyTable(state.emitterBoundPlayers)
-	state.soundRecords = NAmanage.ensureWeakKeyTable(state.soundRecords)
-	state.soundList = type(state.soundList) == "table" and state.soundList or {}
-	state.soundCursor = math.max(1, math.floor(tonumber(state.soundCursor) or 1))
-	state.nextSoundPoll = tonumber(state.nextSoundPoll) or 0
-	return state
-end
 
-NAmanage.Echolocation.SafeSet = function(inst, prop, value)
-	if typeof(inst) ~= "Instance" then
-		return false
+	const function makeAnchor()
+		const part = Instance.new("Part")
+		part.Name = "EchoOrigin"
+		part.Size = Vector3.new(0.1, 0.1, 0.1)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Parent = state.visualRoot
+		return part
 	end
-	local ok = pcall(function()
-		inst[prop] = value
-	end)
-	if not ok and NAlib and type(NAlib.setProperty) == "function" then
-		ok = pcall(NAlib.setProperty, inst, prop, value)
-	end
-	return ok
-end
 
-NAmanage.Echolocation.SafeGet = function(inst, prop)
-	if typeof(inst) ~= "Instance" then
-		return nil
+	const function releasePoint(slot)
+		slot.obj.Visible = false
+		slot.obj.Adornee = nil
+		slot.active = false
+		slot.part = nil
 	end
-	local ok, value = pcall(function()
-		return inst[prop]
-	end)
-	if ok then
-		return value
-	end
-	return nil
-end
 
-NAmanage.Echolocation.DisableConflictingLighting = function()
-	if type(NAmanage._ensureL) ~= "function" then
-		return
-	end
-	local st = NAmanage._ensureL()
-	if type(st) ~= "table" then
-		return
-	end
-	for _, name in { "disableTimeLoops", "disableFB", "disableNB", "disableShader" } do
-		if type(st[name]) == "function" then
-			pcall(st[name])
-		end
-	end
-	if type(st.disableNF) == "function" then
-		pcall(st.disableNF, true)
-	end
-	if type(st.disableNM) == "function" then
-		pcall(st.disableNM)
-	end
-end
-
-NAmanage.Echolocation.CaptureLighting = function()
-	local state = NAmanage.Echolocation.GetState()
-	if not Services.Lighting then
-		return
-	end
-	NAmanage.Echolocation.DisableConflictingLighting()
-	state.lightingTarget = {
-		Brightness = 0;
-		Ambient = Color3.new(0, 0, 0);
-		OutdoorAmbient = Color3.new(0, 0, 0);
-		ColorShift_Top = Color3.new(0, 0, 0);
-		ColorShift_Bottom = Color3.new(0, 0, 0);
-		ExposureCompensation = -3.5;
-		ClockTime = 0;
-		FogColor = Color3.new(0, 0, 0);
-		FogStart = 0;
-		FogEnd = 42;
-		EnvironmentDiffuseScale = 0;
-		EnvironmentSpecularScale = 0;
-		GlobalShadows = false;
-	}
-	state.lightingBackup = {}
-	for prop in state.lightingTarget do
-		local value = NAmanage.Echolocation.SafeGet(Services.Lighting, prop)
-		if value ~= nil then
-			state.lightingBackup[prop] = value
-		end
-	end
-end
-
-NAmanage.Echolocation.ApplyDarkness = function()
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or not Services.Lighting or type(state.lightingTarget) ~= "table" then
-		return
-	end
-	for prop, value in state.lightingTarget do
-		if NAmanage.Echolocation.SafeGet(Services.Lighting, prop) ~= value then
-			NAmanage.Echolocation.SafeSet(Services.Lighting, prop, value)
-		end
-	end
-end
-
-NAmanage.Echolocation.RestoreLighting = function()
-	local state = NAmanage.Echolocation.GetState()
-	if Services.Lighting and type(state.lightingBackup) == "table" then
-		for prop, value in state.lightingBackup do
-			NAmanage.Echolocation.SafeSet(Services.Lighting, prop, value)
-		end
-	end
-	state.lightingBackup = nil
-	state.lightingTarget = nil
-end
-
-NAmanage.Echolocation.EnsureVisualRoot = function()
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(state.visualRoot) == "Instance" and state.visualRoot.Parent then
-		return state.visualRoot
-	end
-	local folder = InstanceNew("Folder")
-	folder.Name = "\0"
-	folder.Parent = Services.Workspace
-	state.visualRoot = folder
-	return folder
-end
-
-NAmanage.Echolocation.UpdateOverlapFilter = function()
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(state.overlap) ~= "OverlapParams" then
-		state.overlap = OverlapParams.new()
-	end
-	pcall(function()
-		state.overlap.FilterType = Enum.RaycastFilterType.Exclude
-		state.overlap.MaxParts = math.max(0, math.floor(tonumber(state.config.maxQueryParts) or 220))
-		state.overlap.RespectCanCollide = false
-		local filter = {}
-		if typeof(state.visualRoot) == "Instance" then
-			filter[#filter + 1] = state.visualRoot
-		end
-		if typeof(state.character) == "Instance" then
-			filter[#filter + 1] = state.character
-		end
-		state.overlap.FilterDescendantsInstances = filter
-	end)
-	return state.overlap
-end
-
-NAmanage.Echolocation.EnsureSelfHighlight = function()
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(state.selfHighlight) ~= "Instance" or not state.selfHighlight.Parent then
-		local root = NAmanage.Echolocation.EnsureVisualRoot()
-		local highlight = InstanceNew("Highlight", root)
-		highlight.Name = "\0"
-		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		highlight.FillColor = Color3.new(1, 1, 1)
-		highlight.OutlineColor = Color3.new(1, 1, 1)
-		highlight.FillTransparency = 0.93
-		highlight.OutlineTransparency = 0.05
-		highlight.Enabled = true
-		state.selfHighlight = highlight
-	end
-	state.selfHighlight.Adornee = state.character
-	return state.selfHighlight
-end
-
-NAmanage.Echolocation.CreateWaveSlot = function()
-	local state = NAmanage.Echolocation.GetState()
-	if #state.wavePool >= math.max(1, math.floor(tonumber(state.config.maxWaves) or 4)) then
-		return nil
-	end
-	local root = NAmanage.Echolocation.EnsureVisualRoot()
-	local part = InstanceNew("Part", root)
-	part.Name = "\0"
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Transparency = 1
-	part.Size = Vector3.new(0.05, 0.05, 0.05)
-	local slot = {
-		active = false;
-		part = part;
-		rings = {};
-	}
-	for i = 1, 3 do
-		local ring = InstanceNew("CylinderHandleAdornment", root)
-		ring.Name = "\0"
-		ring.Adornee = part
-		ring.AlwaysOnTop = true
-		ring.ZIndex = 10
-		ring.Color3 = Color3.new(1, 1, 1)
-		ring.Transparency = 1
-		ring.Height = 0.035
-		ring.Angle = 360
-		ring.Radius = 0.1
-		ring.InnerRadius = 0
-		if i == 2 then
-			ring.CFrame = CFrame.Angles(math.pi * 0.5, 0, 0)
-		elseif i == 3 then
-			ring.CFrame = CFrame.Angles(0, 0, math.pi * 0.5)
-		end
-		pcall(function()
-			ring.AdornCullingMode = Enum.AdornCullingMode.Never
-		end)
-		slot.rings[i] = ring
-	end
-	state.wavePool[#state.wavePool + 1] = slot
-	return slot
-end
-
-NAmanage.Echolocation.AcquireWaveSlot = function(sourceKey)
-	local state = NAmanage.Echolocation.GetState()
-	local perSourceCap = math.max(1, math.floor(tonumber(state.config.maxWaveSlotsPerSource) or 2))
-	local sourceActive = 0
-	local inactive = nil
-	local counts = {}
-	for i = 1, #state.wavePool do
-		local slot = state.wavePool[i]
-		if slot.active ~= true then
-			inactive = inactive or slot
-		else
-			local pulse = slot.pulse
-			local key = type(pulse) == "table" and pulse.sourceKey or nil
-			counts[key or false] = (counts[key or false] or 0) + 1
-			if key == sourceKey then
-				sourceActive += 1
+	const function traceOutline(part, pulse, now)
+		if part == ws.Terrain then return end
+		const size = part.Size
+		if math.max(size.X, size.Y, size.Z) > 24 or size.Magnitude < 0.7 then return end
+		local slot = state.outlineMap[part]
+		if not slot then
+			if now < state.outlineAt then return end
+			state.outlineAt = now + 0.04
+			const index = state.outlineHead
+			state.outlineHead = index % state.outlineCap + 1
+			slot = state.outlines[index]
+			if not slot then
+				const obj = Instance.new("Highlight")
+				obj.Name = "EchoContour"
+				obj.DepthMode = Enum.HighlightDepthMode.Occluded
+				obj.Enabled = false
+				obj.Parent = state.visualRoot
+				slot = {obj = obj}
+				state.outlines[index] = slot
 			end
+			if slot.part then state.outlineMap[slot.part] = nil end
+			slot.part = part
+			state.outlineMap[part] = slot
+			slot.obj.Adornee = part
 		end
+		slot.start = now
+		slot.fade = -1
+		slot.obj.FillColor = pulse.color
+		slot.obj.OutlineColor = white:Lerp(pulse.color, 0.4)
+		slot.obj.FillTransparency = 0.88
+		slot.obj.OutlineTransparency = 0.12
+		slot.obj.Enabled = true
 	end
-	if sourceActive >= perSourceCap then
-		return nil
-	end
-	if inactive then
-		return inactive
-	end
-	if #state.wavePool < math.max(1, math.floor(tonumber(state.config.maxWaves) or 6)) then
-		return NAmanage.Echolocation.CreateWaveSlot()
-	end
-	local donorSlot = nil
-	local donorCount = 1
-	local donorStarted = math.huge
-	for i = 1, #state.wavePool do
-		local slot = state.wavePool[i]
-		local pulse = slot.active == true and slot.pulse or nil
-		if type(pulse) == "table" then
-			local key = pulse.sourceKey
-			local count = counts[key or false] or 0
-			local started = tonumber(pulse.started) or 0
-			if key ~= sourceKey and count > 1 and (count > donorCount or (count == donorCount and started < donorStarted)) then
-				donorSlot = slot
-				donorCount = count
-				donorStarted = started
-			end
+
+	const function point(hit, pulse, now)
+		const part = hit.part
+		if not part.Parent then return true end
+		const pool = state.points
+		local slot = pool[state.pointHead]
+		if not slot then
+			if state.allocLeft <= 0 then return false end
+			state.allocLeft -= 1
+			const obj = Instance.new("BoxHandleAdornment")
+			obj.Name = "EchoReturn"
+			obj.AlwaysOnTop = false
+			obj.Visible = false
+			obj.Parent = state.visualRoot
+			slot = {obj = obj}
+			pool[state.pointHead] = slot
 		end
-	end
-	if donorSlot then
-		local donorPulse = donorSlot.pulse
-		if type(donorPulse) == "table" and donorPulse.slot == donorSlot then
-			donorPulse.slot = nil
-		end
-		NAmanage.Echolocation.ReleaseWaveSlot(donorSlot)
-		return donorSlot
-	end
-	return nil
-end
-
-NAmanage.Echolocation.ReleaseWaveSlot = function(slot)
-	if type(slot) ~= "table" then
-		return
-	end
-	slot.active = false
-	slot.pulse = nil
-	for i = 1, #(slot.rings or {}) do
-		pcall(function()
-			slot.rings[i].Transparency = 1
-		end)
-	end
-end
-
-NAmanage.Echolocation.CreateHighlightSlot = function()
-	local state = NAmanage.Echolocation.GetState()
-	if #state.highlightPool >= math.max(1, math.floor(tonumber(state.config.maxHighlights) or 112)) then
-		return nil
-	end
-	local root = NAmanage.Echolocation.EnsureVisualRoot()
-	local highlight = InstanceNew("Highlight", root)
-	highlight.Name = "\0"
-	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	highlight.FillColor = Color3.new(1, 1, 1)
-	highlight.OutlineColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = 1
-	highlight.OutlineTransparency = 1
-	highlight.Enabled = false
-	local slot = {
-		active = false;
-		highlight = highlight;
-		patch = nil;
-		mode = nil;
-	}
-	state.highlightPool[#state.highlightPool + 1] = slot
-	return slot
-end
-
-NAmanage.Echolocation.EnsurePatchVisual = function(slot)
-	if type(slot) ~= "table" then
-		return nil
-	end
-	if typeof(slot.patch) == "Instance" and slot.patch.Parent then
-		return slot.patch
-	end
-	local root = NAmanage.Echolocation.EnsureVisualRoot()
-	local patch = InstanceNew("BoxHandleAdornment", root)
-	patch.Name = "\0"
-	patch.AlwaysOnTop = true
-	patch.ZIndex = 9
-	patch.Color3 = Color3.new(1, 1, 1)
-	patch.Transparency = 1
-	patch.Size = Vector3.new(0.05, 0.05, 0.05)
-	pcall(function()
-		patch.AdornCullingMode = Enum.AdornCullingMode.Never
-	end)
-	slot.patch = patch
-	return patch
-end
-
-NAmanage.Echolocation.ReleaseHighlightSlot = function(slot)
-	local state = NAmanage.Echolocation.GetState()
-	if type(slot) ~= "table" then
-		return
-	end
-	if slot.lookupKind == "patch" and typeof(slot.lookupTarget) == "Instance" then
-		local sourceMap = state.patchSlots[slot.lookupTarget]
-		if type(sourceMap) == "table" then
-			local lookupKey = slot.lookupSourceKey ~= nil and slot.lookupSourceKey or false
-			if sourceMap[lookupKey] == slot then
-				sourceMap[lookupKey] = nil
-			end
-			if next(sourceMap) == nil then
-				state.patchSlots[slot.lookupTarget] = nil
-			end
-		end
-	elseif slot.target and state.targetSlots[slot.target] == slot then
-		state.targetSlots[slot.target] = nil
-	end
-	slot.target = nil
-	slot.sourceKey = nil
-	slot.lookupKind = nil
-	slot.lookupTarget = nil
-	slot.lookupSourceKey = nil
-	slot.active = false
-	slot.started = 0
-	slot.lastTouched = 0
-	slot.revealDuration = 0
-	slot.expires = 0
-	slot.mode = nil
-	slot.patchPart = nil
-	slot.patchOrigin = nil
-	if typeof(slot.highlight) == "Instance" then
-		pcall(function()
-			slot.highlight.Enabled = false
-			slot.highlight.Adornee = nil
-			slot.highlight.FillTransparency = 1
-			slot.highlight.OutlineTransparency = 1
-		end)
-	end
-	if typeof(slot.patch) == "Instance" then
-		pcall(function()
-			slot.patch.Adornee = nil
-			slot.patch.Transparency = 1
-		end)
-	end
-end
-
-NAmanage.Echolocation.RefreshMovingSource = function(sourceKey, origin)
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or typeof(sourceKey) ~= "Instance" or not sourceKey.Parent or typeof(origin) ~= "Vector3" then
-		return false
-	end
-	local record = state.sourceOrigins[sourceKey]
-	if type(record) ~= "table" then
-		record = { origin = origin; }
-		state.sourceOrigins[sourceKey] = record
-		return false
-	end
-	local previous = record.origin
-	if typeof(previous) ~= "Vector3" then
-		record.origin = origin
-		return false
-	end
-	local resetDistance = math.max(1, tonumber(state.config.movingSourceResetDistance) or 5.5)
-	if (origin - previous).Magnitude < resetDistance then
-		return false
-	end
-	record.origin = origin
-	record.lastMovedAt = os.clock()
-	return true
-end
-
-NAmanage.Echolocation.GetPhysicalSourceKey = function(sourceObject, fallback)
-	if typeof(sourceObject) == "Instance" and sourceObject.Parent then
-		if tostring(sourceObject.ClassName or "") == "Attachment" then
-			local parent = sourceObject.Parent
-			if parent and parent:IsA("BasePart") then
-				return parent
-			end
-		end
-		if sourceObject:IsA("BasePart") or sourceObject:IsA("Model") then
-			return sourceObject
-		end
-	end
-	return typeof(fallback) == "Instance" and fallback or nil
-end
-
-NAmanage.Echolocation.ResolveTarget = function(part)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part.Parent then
-		return nil, false
-	end
-	if typeof(state.visualRoot) == "Instance" and part:IsDescendantOf(state.visualRoot) then
-		return nil, false
-	end
-	if typeof(state.character) == "Instance" and part:IsDescendantOf(state.character) then
-		return nil, false
-	end
-	local camera = Services.Workspace.CurrentCamera
-	if camera and part:IsDescendantOf(camera) then
-		return nil, false
-	end
-	local model = part:FindFirstAncestorOfClass("Model")
-	if model and model ~= state.character then
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			return model, true
-		end
-	end
-	return part, false
-end
-
-NAmanage.Echolocation.ShouldUseSurfacePatch = function(part)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part.Parent then
-		return false
-	end
-	local size = part.Size
-	local maxDimension = math.max(size.X, size.Y, size.Z)
-	if maxDimension >= math.max(8, tonumber(state.config.largePartDimension) or 36) then
+		state.pointHead = state.pointHead % state.pointCap + 1
+		const obj = slot.obj
+		const size = math.clamp(0.48 + hit.dist * 0.022, 0.5, 2.2) * (pulse.kind == "sound" and (0.65 + pulse.power * 0.65) or 1)
+		obj.Adornee = hit.anchor
+		obj.CFrame = hit.cf
+		obj.Size = Vector3.new(size * 1.35, size, 0.075)
+		obj.Color3 = pulse.color:Lerp(white, math.clamp(1 - hit.dist / pulse.range, 0, 0.65))
+		obj.Transparency = pulse.kind == "sound" and (0.27 * (1 - pulse.power)) or 0.015
+		slot.baseAlpha = obj.Transparency
+		obj.Visible = true
+		slot.part, slot.active, slot.start = part, true, now
+		slot.life = state.config.revealTime * (pulse.kind == "sound" and (0.45 + pulse.power * 0.85) or 1)
+		slot.fade = -1
+		traceOutline(part, pulse, now)
+		state.stats.hits += 1
 		return true
 	end
-	local camera = Services.Workspace.CurrentCamera
-	if not camera then
-		return false
-	end
-	local cameraPosition = camera.CFrame.Position
-	local closest = nil
-	pcall(function()
-		closest = part:GetClosestPointOnSurface(cameraPosition)
-	end)
-	if typeof(closest) ~= "Vector3" then
-		closest = part.Position
-	end
-	local distance = math.max(0.5, (cameraPosition - closest).Magnitude)
-	return (maxDimension / distance) >= math.max(0.2, tonumber(state.config.largePartApparentRatio) or 0.9)
-end
 
-NAmanage.Echolocation.GetSurfacePatch = function(part, origin)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or not part.Parent then
-		return nil, nil
+	const function getRing(index)
+		local slot = state.rings[index]
+		if slot then return slot end
+		const anchor = makeAnchor()
+		const ring = Instance.new("CylinderHandleAdornment")
+		ring.Name = "EchoWave"
+		ring.Adornee = anchor
+		ring.AlwaysOnTop = false
+		ring.Visible = false
+		ring.Height = 0.12
+		ring.Angle = 360
+		ring.CFrame = CFrame.Angles(math.pi * 0.5, 0, 0)
+		ring.Parent = state.visualRoot
+		const tail = ring:Clone()
+		tail.Name = "EchoWaveTail"
+		tail.Height = 0.065
+		tail.Parent = state.visualRoot
+		slot = {anchor = anchor, obj = ring, tail = tail}
+		state.rings[index] = slot
+		return slot
 	end
-	origin = typeof(origin) == "Vector3" and origin or part.Position
-	local size = part.Size
-	local half = size * 0.5
-	local localOrigin = part.CFrame:PointToObjectSpace(origin)
-	local localSurface = Vector3.new(
-		math.clamp(localOrigin.X, -half.X, half.X),
-		math.clamp(localOrigin.Y, -half.Y, half.Y),
-		math.clamp(localOrigin.Z, -half.Z, half.Z)
-	)
-	local inside = math.abs(localOrigin.X) <= half.X and math.abs(localOrigin.Y) <= half.Y and math.abs(localOrigin.Z) <= half.Z
-	if inside then
-		local dx = half.X - math.abs(localOrigin.X)
-		local dy = half.Y - math.abs(localOrigin.Y)
-		local dz = half.Z - math.abs(localOrigin.Z)
-		if dx <= dy and dx <= dz then
-			localSurface = Vector3.new(localOrigin.X >= 0 and half.X or -half.X, localOrigin.Y, localOrigin.Z)
-		elseif dy <= dz then
-			localSurface = Vector3.new(localOrigin.X, localOrigin.Y >= 0 and half.Y or -half.Y, localOrigin.Z)
-		else
-			localSurface = Vector3.new(localOrigin.X, localOrigin.Y, localOrigin.Z >= 0 and half.Z or -half.Z)
-		end
-	else
-		local closest = nil
-		pcall(function()
-			closest = part:GetClosestPointOnSurface(origin)
-		end)
-		if typeof(closest) == "Vector3" then
-			localSurface = part.CFrame:PointToObjectSpace(closest)
-		end
-	end
-	local nx = half.X > 0 and math.abs(math.abs(localSurface.X) - half.X) or math.huge
-	local ny = half.Y > 0 and math.abs(math.abs(localSurface.Y) - half.Y) or math.huge
-	local nz = half.Z > 0 and math.abs(math.abs(localSurface.Z) - half.Z) or math.huge
-	local axis = "X"
-	if ny <= nx and ny <= nz then
-		axis = "Y"
-	elseif nz <= nx and nz <= ny then
-		axis = "Z"
-	end
-	if axis == "X" then
-		localSurface = Vector3.new(localSurface.X >= 0 and half.X or -half.X, math.clamp(localSurface.Y, -half.Y, half.Y), math.clamp(localSurface.Z, -half.Z, half.Z))
-	elseif axis == "Y" then
-		localSurface = Vector3.new(math.clamp(localSurface.X, -half.X, half.X), localSurface.Y >= 0 and half.Y or -half.Y, math.clamp(localSurface.Z, -half.Z, half.Z))
-	else
-		localSurface = Vector3.new(math.clamp(localSurface.X, -half.X, half.X), math.clamp(localSurface.Y, -half.Y, half.Y), localSurface.Z >= 0 and half.Z or -half.Z)
-	end
-	local worldSurface = part.CFrame:PointToWorldSpace(localSurface)
-	local camera = Services.Workspace.CurrentCamera
-	local cameraDistance = camera and (camera.CFrame.Position - worldSurface).Magnitude or 30
-	local minSpan = math.max(0.5, tonumber(state.config.surfacePatchMinSize) or 1.5)
-	local maxSpan = math.max(minSpan, tonumber(state.config.surfacePatchMaxSize) or 12)
-	local ratio = math.max(0.05, tonumber(state.config.surfacePatchCameraRatio) or 0.22)
-	local span = math.clamp(cameraDistance * ratio, minSpan, maxSpan)
-	local thickness = math.max(0.015, tonumber(state.config.surfacePatchThickness) or 0.055)
-	local patchSize
-	if axis == "X" then
-		patchSize = Vector3.new(thickness, math.min(size.Y, span), math.min(size.Z, span))
-	elseif axis == "Y" then
-		patchSize = Vector3.new(math.min(size.X, span), thickness, math.min(size.Z, span))
-	else
-		patchSize = Vector3.new(math.min(size.X, span), math.min(size.Y, span), thickness)
-	end
-	return CFrame.new(localSurface), patchSize
-end
 
-NAmanage.Echolocation.ApplySlotVisual = function(slot, target, isCharacter, hitPart, origin)
-	if type(slot) ~= "table" or typeof(target) ~= "Instance" then
-		return
+	const function endPulse(index)
+		const pulse = state.pulses[index]
+		if not pulse then return end
+		if pulse.tween then
+			pulse.tween:Cancel()
+			pulse.tween:Destroy()
+		end
+		if pulse.tailTween then
+			pulse.tailTween:Cancel()
+			pulse.tailTween:Destroy()
+		end
+		pulse.ring.obj.Visible = false
+		pulse.ring.tail.Visible = false
+		state.pulses[index] = nil
+		state.count -= 1
 	end
-	local previousMode = slot.mode
-	local previousPatchPart = slot.patchPart
-	local patchPart = nil
-	if isCharacter ~= true then
-		if typeof(hitPart) == "Instance" and hitPart:IsA("BasePart") and hitPart.Parent then
-			patchPart = hitPart
-		elseif target:IsA("BasePart") then
-			patchPart = target
-		end
-	end
-	local usePatch = patchPart and NAmanage.Echolocation.ShouldUseSurfacePatch(patchPart)
-	slot.mode = usePatch and "patch" or "highlight"
-	slot.patchPart = usePatch and patchPart or nil
-	slot.patchOrigin = usePatch and origin or nil
-	if usePatch then
-		local patch = NAmanage.Echolocation.EnsurePatchVisual(slot)
-		local relativeCFrame, patchSize = NAmanage.Echolocation.GetSurfacePatch(patchPart, origin)
-		local samePatch = previousMode == "patch"
-			and previousPatchPart == patchPart
-			and patch
-			and patch.Adornee == patchPart
-		if typeof(slot.highlight) == "Instance" then
-			pcall(function()
-				slot.highlight.Enabled = false
-				slot.highlight.Adornee = nil
-			end)
-		end
-		if patch and relativeCFrame and patchSize then
-			pcall(function()
-				patch.Adornee = patchPart
-				if samePatch then
-					patch.CFrame = patch.CFrame:Lerp(relativeCFrame, 0.55)
-					patch.Size = patch.Size:Lerp(patchSize, 0.55)
-				else
-					patch.CFrame = relativeCFrame
-					patch.Size = patchSize
-					patch.Transparency = 1
-				end
-			end)
-		end
-	else
-		if typeof(slot.patch) == "Instance" then
-			pcall(function()
-				slot.patch.Adornee = nil
-				slot.patch.Transparency = 1
-			end)
-		end
-		if typeof(slot.highlight) == "Instance" then
-			local sameHighlight = previousMode == "highlight"
-				and slot.highlight.Adornee == target
-				and slot.highlight.Enabled == true
-			pcall(function()
-				slot.highlight.Adornee = target
-				if not sameHighlight then
-					slot.highlight.FillTransparency = 1
-					slot.highlight.OutlineTransparency = 1
-				end
-				slot.highlight.Enabled = true
-			end)
-		end
-	end
-end
 
-NAmanage.Echolocation.TouchTarget = function(target, isCharacter, strength, sourceKey, hitPart, origin)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(target) ~= "Instance" or not target.Parent then
-		return
-	end
-	local patchPart = nil
-	if isCharacter ~= true then
-		if typeof(hitPart) == "Instance" and hitPart:IsA("BasePart") and hitPart.Parent then
-			patchPart = hitPart
-		elseif target:IsA("BasePart") then
-			patchPart = target
+	const function character()
+		const player = Services.Players.LocalPlayer
+		const char = player and player.Character
+		if char ~= state.character then
+			state.character, state.hum, state.root, state.ground = char, nil, nil, nil
+			state.self.Adornee = char
+			state.self.Enabled = char ~= nil
+			state.stepAt = 0
+			state.params.FilterDescendantsInstances = char and {state.visualRoot, char} or {state.visualRoot}
 		end
-	end
-	local wantsPatch = patchPart ~= nil and NAmanage.Echolocation.ShouldUseSurfacePatch(patchPart)
-	local sourceLookupKey = sourceKey ~= nil and sourceKey or false
-	local slot
-	local sourceMap
-	if wantsPatch then
-		sourceMap = state.patchSlots[patchPart]
-		if type(sourceMap) ~= "table" then
-			sourceMap = {}
-			state.patchSlots[patchPart] = sourceMap
+		if not char or not char.Parent then return end
+		if not state.hum or not state.hum.Parent then state.hum = char:FindFirstChildOfClass("Humanoid") end
+		if not state.root or not state.root.Parent then
+			state.root = char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart or getRoot(char)
 		end
-		slot = sourceMap[sourceLookupKey]
-	else
-		slot = state.targetSlots[target]
+		if state.root and state.root:IsA("BasePart") then return state.root, state.hum end
 	end
-	local now = os.clock()
-	local revealDuration = (tonumber(state.config.revealTime) or 1.15) * math.clamp(tonumber(strength) or 1, 0.75, 1.5)
-	if type(slot) == "table" and slot.active == true then
-		if type(slot.started) ~= "number" then
-			slot.started = now
-		end
-		slot.lastTouched = now
-		slot.revealDuration = math.max(tonumber(slot.revealDuration) or 0, revealDuration)
-		slot.expires = math.max(tonumber(slot.expires) or 0, now + revealDuration)
-		slot.isCharacter = isCharacter == true
-		slot.sourceKey = sourceKey
-		NAmanage.Echolocation.ApplySlotVisual(slot, target, isCharacter, hitPart, origin)
-		return
-	end
-	if wantsPatch and type(sourceMap) == "table" then
-		local patchCount = 0
-		local oldestSlot = nil
-		local oldestTouched = math.huge
-		for _, existing in sourceMap do
-			if type(existing) == "table" and existing.active == true then
-				patchCount += 1
-				local touched = tonumber(existing.lastTouched) or 0
-				if touched < oldestTouched then
-					oldestTouched = touched
-					oldestSlot = existing
-				end
+
+	echo.Emit = function(origin, radius, strength, source, kind)
+		if not state.enabled or typeof(origin) ~= "Vector3" then return false end
+		kind = kind or (strength and strength >= 1.4 and "manual" or "step")
+		const power = math.clamp(tonumber(strength) or 1, 0.05, 1)
+		const rank = kind == "manual" and 4 or kind == "sound" and (1.5 + power) or kind == "idle" and 0 or 2
+		const now = os.clock()
+		if kind ~= "idle" then state.lastActive = now end
+		const cooldowns = kind == "sound" and state.soundCooldowns or state.cooldowns
+		if source and now - (cooldowns[source] or -math.huge) < (kind == "sound" and 0.12 or 0.2) then return false end
+		local index, oldest
+		for i = 1, state.config.maxPulses do
+			const p = state.pulses[i]
+			if not p then index = i; break end
+			if p.rank < rank or (p.rank == rank and (kind ~= "sound" or now - p.start > 0.25)) then
+				if not oldest or p.rank < oldest.rank or (p.rank == oldest.rank and p.start < oldest.start) then index, oldest = i, p end
 			end
 		end
-		if patchCount >= math.max(1, math.floor(tonumber(state.config.maxPatchSlotsPerPart) or 6)) and oldestSlot then
-			NAmanage.Echolocation.ReleaseHighlightSlot(oldestSlot)
+		if not index then return false end
+		if state.pulses[index] then endPulse(index) end
+		if source then cooldowns[source] = now end
+		radius = math.clamp(tonumber(radius) or state.config.range, 8, 140)
+		const ring = getRing(index)
+		const color = kind == "manual" and white or kind == "sound" and teal:Lerp(white, power * 0.65) or blue
+		const groundHit = ws:Raycast(origin + Vector3.new(0, 0.3, 0), Vector3.new(0, -16, 0), state.params)
+		const ringPos = groundHit and groundHit.Position + groundHit.Normal * 0.23 or origin
+		local ringCF = CFrame.new(ringPos)
+		if groundHit then
+			const n = groundHit.Normal
+			const ref = math.abs(n.Y) > 0.98 and Vector3.xAxis or Vector3.yAxis
+			const right = ref:Cross(n).Unit
+			ringCF = CFrame.fromMatrix(ringPos, right, n, right:Cross(n))
 		end
+		ring.anchor.CFrame = ringCF
+		ring.obj.Color3 = color
+		ring.obj.InnerRadius = 0
+		ring.obj.Radius = 0.5
+		ring.obj.Transparency = kind == "sound" and (0.32 * (1 - power)) or 0.025
+		ring.obj.Visible = true
+		ring.tail.Color3 = color
+		ring.tail.InnerRadius = 0
+		ring.tail.Radius = 0.4
+		ring.tail.Transparency = kind == "sound" and (0.72 - power * 0.35) or 0.55
+		ring.tail.Visible = true
+		const samples = kind == "manual" and 360 or kind == "idle" and 80 or kind == "sound" and math.floor(100 + 180 * power) or 180
+		const dur = radius / state.config.waveSpeed
+		const tween = Services.TweenService:Create(ring.obj, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+			Radius = radius, InnerRadius = math.max(0, radius - math.clamp(radius * 0.026, 0.65, 2.2)), Transparency = 0.72,
+		})
+		const tailRadius = radius * 0.87
+		const tailTween = Services.TweenService:Create(ring.tail, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+			Radius = tailRadius, InnerRadius = math.max(0, tailRadius - 2.5), Transparency = 0.94,
+		})
+		tween:Play()
+		tailTween:Play()
+		state.pulses[index] = {
+			origin = origin, range = radius, start = now, duration = dur, tween = tween, tailTween = tailTween,
+			ground = groundHit and groundHit.Position.Y or nil,
+			samples = math.floor(samples * state.quality), cursor = 0, hits = {}, ring = ring,
+			kind = kind, rank = rank, color = color, phase = now * 2.4, power = power, source = source,
+		}
+		state.count += 1
+		state.stats.pulses += 1
+		return true
 	end
-	for i = 1, #state.highlightPool do
-		if state.highlightPool[i].active ~= true then
-			slot = state.highlightPool[i]
-			break
-		end
-	end
-	if type(slot) ~= "table" or slot.active == true then
-		slot = NAmanage.Echolocation.CreateHighlightSlot()
-	end
-	if not slot then
-		return
-	end
-	slot.active = true
-	slot.target = target
-	slot.started = now
-	slot.lastTouched = now
-	slot.revealDuration = revealDuration
-	slot.expires = now + revealDuration
-	slot.isCharacter = isCharacter == true
-	slot.sourceKey = sourceKey
-	if wantsPatch then
-		sourceMap = state.patchSlots[patchPart]
-		if type(sourceMap) ~= "table" then
-			sourceMap = {}
-			state.patchSlots[patchPart] = sourceMap
-		end
-		slot.lookupKind = "patch"
-		slot.lookupTarget = patchPart
-		slot.lookupSourceKey = sourceLookupKey
-		sourceMap[sourceLookupKey] = slot
-	else
-		slot.lookupKind = "highlight"
-		slot.lookupTarget = target
-		slot.lookupSourceKey = nil
-		state.targetSlots[target] = slot
-	end
-	NAmanage.Echolocation.ApplySlotVisual(slot, target, isCharacter, hitPart, origin)
-end
 
-NAmanage.Echolocation.UpdateHighlights = function(now)
-	local state = NAmanage.Echolocation.GetState()
-	for i = 1, #state.highlightPool do
-		local slot = state.highlightPool[i]
-		if slot.active == true then
-			if typeof(slot.target) ~= "Instance" or not slot.target.Parent or now >= (tonumber(slot.expires) or 0) then
-				NAmanage.Echolocation.ReleaseHighlightSlot(slot)
-			else
-				local started = tonumber(slot.started) or now
-				local revealDuration = math.max(0.05, tonumber(slot.revealDuration) or ((tonumber(slot.expires) or now) - started))
-				local age = math.max(0, now - started)
-				local remaining = math.max(0, (tonumber(slot.expires) or now) - now)
-				local fadeIn = math.clamp(age / 0.07, 0, 1)
-				local fadeOutWindow = math.clamp(revealDuration * 0.42, 0.18, 0.55)
-				local fadeOut = math.clamp(remaining / fadeOutWindow, 0, 1)
-				local opacity = math.min(fadeIn, fadeOut)
-				if slot.mode == "patch" and typeof(slot.patch) == "Instance" then
-					if typeof(slot.patchPart) == "Instance" and slot.patchPart.Parent then
-						pcall(function()
-							slot.patch.Transparency = math.clamp(1 - (0.82 * opacity), 0.12, 1)
-						end)
-					else
-						NAmanage.Echolocation.ReleaseHighlightSlot(slot)
-					end
-				elseif typeof(slot.highlight) == "Instance" then
-					local fillTarget = slot.isCharacter and 0.68 or 0.88
-					local outlineTarget = slot.isCharacter and 0.02 or 0.08
-					pcall(function()
-						slot.highlight.FillTransparency = 1 - ((1 - fillTarget) * opacity)
-						slot.highlight.OutlineTransparency = 1 - ((1 - outlineTarget) * opacity)
-					end)
-				end
-			end
+
+	const function cast(pulse)
+		const i = pulse.cursor
+		pulse.cursor = i + 1
+		const k = i * 73 % pulse.samples
+		const v = 2 * (k + 0.5) / pulse.samples - 1
+		const y = math.sign(v) * v * v
+		const az = k * gold + pulse.phase
+		const flat = math.sqrt(math.max(0, 1 - y * y))
+		local dir = Vector3.new(math.cos(az) * flat, y, math.sin(az) * flat)
+		if pulse.ground and i % 3 == 0 then
+			const r = pulse.range * (0.12 + 0.83 * math.sqrt((k + 0.5) / pulse.samples))
+			const down = pulse.origin.Y - pulse.ground + 0.18
+			if down > 0 then dir = Vector3.new(math.cos(az) * r, -down, math.sin(az) * r).Unit end
+		end
+		const hit = ws:Raycast(pulse.origin, dir * pulse.range, state.params)
+		state.stats.rays += 1
+		if hit and hit.Instance:IsA("BasePart") then
+			const part = hit.Instance
+			const n = hit.Normal
+			const up = math.abs(n.Y) > 0.98 and Vector3.xAxis or Vector3.yAxis
+			const right = up:Cross(n).Unit
+			const anchor = part == ws.Terrain and state.anchor or part
+			const cf = CFrame.fromMatrix(hit.Position + n * 0.095, right, n:Cross(right), n)
+			pulse.hits[#pulse.hits + 1] = {
+				part = part, anchor = anchor, cf = anchor.CFrame:ToObjectSpace(cf),
+				dist = hit.Distance, at = pulse.start + hit.Distance / state.config.waveSpeed,
+			}
 		end
 	end
-end
 
-NAmanage.Echolocation.IsPartReachedByPulse = function(part, pulse)
-	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or type(pulse) ~= "table" or typeof(pulse.origin) ~= "Vector3" then
-		return false
-	end
-	local radius = math.max(0.25, tonumber(pulse.radius) or 0.25)
-	local tolerance = math.clamp(radius * 0.025, 0.2, 1.25)
-	local size = part.Size
-	local maxDimension = math.max(size.X, size.Y, size.Z)
-	local className = tostring(part.ClassName or "")
-	local needsExact = maxDimension >= math.max(8, tonumber(NAmanage.Echolocation.GetState().config.largePartDimension) or 36)
-		or className == "MeshPart"
-		or part:IsA("PartOperation")
-	if needsExact then
-		local closest = nil
-		pcall(function()
-			closest = part:GetClosestPointOnSurface(pulse.origin)
-		end)
-		if typeof(closest) == "Vector3" then
-			return (closest - pulse.origin).Magnitude <= radius + tolerance
-		end
-	end
-	local centerDistance = (part.Position - pulse.origin).Magnitude
-	local halfDiagonal = size.Magnitude * 0.5
-	local nearestApprox = math.max(0, centerDistance - halfDiagonal)
-	return nearestApprox <= radius + tolerance
-end
-
-NAmanage.Echolocation.QueryPulse = function(pulse)
-	local state = NAmanage.Echolocation.GetState()
-	if type(pulse) ~= "table" or not state.enabled then
-		return
-	end
-	local overlap = NAmanage.Echolocation.UpdateOverlapFilter()
-	local ok, parts = pcall(function()
-		return Services.Workspace:GetPartBoundsInRadius(pulse.origin, math.max(0.25, tonumber(pulse.radius) or 0.25), overlap)
-	end)
-	if not ok or type(parts) ~= "table" then
-		return
-	end
-	local revealed = 0
-	local maxReveal = math.max(1, math.floor(tonumber(state.config.maxRevealPerQuery) or 72))
-	for i = 1, #parts do
-		local part = parts[i]
-		if NAmanage.Echolocation.IsPartReachedByPulse(part, pulse) then
-			local target, isCharacter = NAmanage.Echolocation.ResolveTarget(part)
-			if target and not pulse.seen[target] then
-				pulse.seen[target] = true
-				NAmanage.Echolocation.TouchTarget(target, isCharacter, pulse.strength, pulse.sourceKey, part, pulse.origin)
-				revealed += 1
-				if revealed >= maxReveal then
+	const function updatePulses(now)
+		local budget = state.rayBudget
+		const deadline = os.clock() + 0.0015
+		local used = 0
+		while budget > 0 and state.count > 0 do
+			local worked = false
+			for _ = 1, state.config.maxPulses do
+				const i = state.castHead
+				state.castHead = i % state.config.maxPulses + 1
+				const p = state.pulses[i]
+				if p and p.cursor < p.samples then
+					cast(p)
+					budget -= 1
+					used += 1
+					worked = true
 					break
 				end
 			end
+			if not worked or (used % 8 == 0 and os.clock() >= deadline) then break end
 		end
-	end
-end
-
-NAmanage.Echolocation.RemovePulseAt = function(index)
-	local state = NAmanage.Echolocation.GetState()
-	index = math.floor(tonumber(index) or 0)
-	if index < 1 or index > #state.pulses then
-		return nil
-	end
-	local pulse = table.remove(state.pulses, index)
-	if type(pulse) == "table" then
-		NAmanage.Echolocation.ReleaseWaveSlot(pulse.slot)
-		pulse.slot = nil
-	end
-	return pulse
-end
-
-NAmanage.Echolocation.TrimPulseCapacity = function(sourceKey)
-	local state = NAmanage.Echolocation.GetState()
-	local maxActivePulses = math.max(4, math.floor(tonumber(state.config.maxActivePulses) or 28))
-	local perSourceCap = math.max(1, math.floor(tonumber(state.config.maxPulsesPerSource) or 3))
-	if sourceKey ~= nil then
-		local sourceCount = 0
-		for i = 1, #state.pulses do
-			local pulse = state.pulses[i]
-			if type(pulse) == "table" and pulse.sourceKey == sourceKey then
-				sourceCount += 1
-			end
-		end
-		if sourceCount >= perSourceCap then
-			return false
-		end
-	end
-	if #state.pulses < maxActivePulses then
-		return true
-	end
-	local counts = {}
-	for i = 1, #state.pulses do
-		local pulse = state.pulses[i]
-		if type(pulse) == "table" then
-			local key = pulse.sourceKey or false
-			counts[key] = (counts[key] or 0) + 1
-		end
-	end
-	local removeIndex = nil
-	local donorCount = 1
-	local donorStarted = math.huge
-	for i = 1, #state.pulses do
-		local pulse = state.pulses[i]
-		if type(pulse) == "table" then
-			local key = pulse.sourceKey or false
-			local count = counts[key] or 0
-			local started = tonumber(pulse.started) or 0
-			if key ~= (sourceKey or false) and count > 1 and (count > donorCount or (count == donorCount and started < donorStarted)) then
-				removeIndex = i
-				donorCount = count
-				donorStarted = started
-			end
-		end
-	end
-	if removeIndex then
-		NAmanage.Echolocation.RemovePulseAt(removeIndex)
-		return #state.pulses < maxActivePulses
-	end
-	return false
-end
-
-NAmanage.Echolocation.Emit = function(origin, maxRadius, strength, sourceKey)
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or typeof(origin) ~= "Vector3" then
-		return false
-	end
-	if typeof(sourceKey) == "Instance" then
-		NAmanage.Echolocation.RefreshMovingSource(sourceKey, origin)
-	end
-	if NAmanage.Echolocation.TrimPulseCapacity(sourceKey) ~= true then
-		return false
-	end
-	local slot = NAmanage.Echolocation.AcquireWaveSlot(sourceKey)
-	local radius = math.clamp(tonumber(maxRadius) or tonumber(state.config.range) or 74, 12, 180)
-	local waveSpeed = math.max(20, tonumber(state.config.waveSpeed) or 92)
-	local now = os.clock()
-	local pulse = {
-		origin = origin;
-		started = now;
-		duration = radius / waveSpeed;
-		maxRadius = radius;
-		radius = 0.1;
-		lastRadius = 0;
-		strength = math.clamp(tonumber(strength) or 1, 0.5, 1.5);
-		sourceKey = sourceKey;
-		nextQuery = 0;
-		seen = NAmanage.ensureWeakKeyTable(nil);
-		slot = slot;
-	}
-	if type(slot) == "table" then
-		slot.active = true
-		slot.pulse = pulse
-		pcall(function()
-			slot.part.CFrame = CFrame.new(origin)
-		end)
-	end
-	state.pulses[#state.pulses + 1] = pulse
-	return true
-end
-
-NAmanage.Echolocation.UpdatePulses = function(now)
-	local state = NAmanage.Echolocation.GetState()
-	for i = #state.pulses, 1, -1 do
-		local pulse = state.pulses[i]
-		local progress = math.clamp((now - pulse.started) / math.max(0.05, pulse.duration), 0, 1)
-		pulse.radius = math.max(0.1, pulse.maxRadius * progress)
-		local ringThickness = math.clamp(pulse.radius * 0.012, 0.08, 0.28)
-		local ringTransparency = math.clamp(0.1 + progress * 0.72, 0.1, 0.9)
-		if type(pulse.slot) == "table" then
-			for ringIndex = 1, #(pulse.slot.rings or {}) do
-				local ring = pulse.slot.rings[ringIndex]
-				pcall(function()
-					ring.Radius = pulse.radius
-					ring.InnerRadius = math.max(0, pulse.radius - ringThickness)
-					ring.Transparency = math.clamp(ringTransparency + ((ringIndex - 1) * 0.04), 0, 0.96)
-				end)
-			end
-		end
-		if now >= (tonumber(pulse.nextQuery) or 0) then
-			pulse.nextQuery = now + math.max(0.025, tonumber(state.config.queryInterval) or 0.055)
-			NAmanage.Echolocation.QueryPulse(pulse)
-		end
-		if progress >= 1 then
-			NAmanage.Echolocation.ReleaseWaveSlot(pulse.slot)
-			table.remove(state.pulses, i)
-		end
-	end
-end
-
-
-NAmanage.Echolocation.GetWorldPosition = function(inst)
-	if typeof(inst) ~= "Instance" then
-		return nil
-	end
-	local className = tostring(inst.ClassName or "")
-	if className == "Attachment" then
-		local ok, value = pcall(function()
-			return inst.WorldPosition
-		end)
-		if ok and typeof(value) == "Vector3" then
-			return value
-		end
-	elseif inst:IsA("BasePart") then
-		return inst.Position
-	elseif className == "Camera" then
-		local ok, value = pcall(function()
-			return inst.CFrame.Position
-		end)
-		if ok and typeof(value) == "Vector3" then
-			return value
-		end
-	elseif inst:IsA("Model") then
-		local root = getRoot(inst)
-		if root then
-			return root.Position
-		end
-		local ok, pivot = pcall(function()
-			return inst:GetPivot()
-		end)
-		if ok and typeof(pivot) == "CFrame" then
-			return pivot.Position
-		end
-	end
-	return nil
-end
-
-NAmanage.Echolocation.ResolveClassicSoundOrigin = function(sound)
-	const RawWorkspace = __lt.gs("Workspace")
-	if typeof(sound) ~= "Instance" or tostring(sound.ClassName or "") ~= "Sound" or not sound.Parent then
-		return nil, nil
-	end
-	local current = sound.Parent
-	while typeof(current) == "Instance" and current ~= RawWorkspace do
-		local className = tostring(current.ClassName or "")
-		if className == "Attachment" or current:IsA("BasePart") then
-			return NAmanage.Echolocation.GetWorldPosition(current), current
-		end
-		current = current.Parent
-	end
-	local tool = sound:FindFirstAncestorOfClass("Tool")
-	if tool then
-		local handle = tool:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			return handle.Position, handle
-		end
-	end
-	local model = sound:FindFirstAncestorOfClass("Model")
-	if model and model:IsDescendantOf(Services.Workspace) then
-		local position = NAmanage.Echolocation.GetWorldPosition(model)
-		if position then
-			return position, model
-		end
-	end
-	return nil, nil
-end
-
-NAmanage.Echolocation.ResolveEmitterOrigin = function(emitter)
-	if typeof(emitter) ~= "Instance" or tostring(emitter.ClassName or "") ~= "AudioEmitter" or not emitter.Parent then
-		return nil, nil
-	end
-	local positionType = NAmanage.Echolocation.SafeGet(emitter, "PositionType")
-	if positionType ~= nil and tostring(positionType):find("Instance", 1, true) then
-		local positionInstance = NAmanage.Echolocation.SafeGet(emitter, "PositionInstance")
-		local position = NAmanage.Echolocation.GetWorldPosition(positionInstance)
-		if position then
-			return position, positionInstance
-		end
-	end
-	local parent = emitter.Parent
-	local position = NAmanage.Echolocation.GetWorldPosition(parent)
-	if position then
-		return position, parent
-	end
-	return nil, nil
-end
-
-NAmanage.Echolocation.FindAudioPlayers = function(node, depth, visited, out, playingOnly)
-	if typeof(node) ~= "Instance" or (tonumber(depth) or 0) > math.max(2, tonumber(NAmanage.Echolocation.GetState().config.audioGraphDepth) or 10) then
-		return out or {}
-	end
-	visited = type(visited) == "table" and visited or {}
-	out = type(out) == "table" and out or {}
-	if visited[node] then
-		return out
-	end
-	visited[node] = true
-	if tostring(node.ClassName or "") == "AudioPlayer" then
-		if playingOnly ~= true or NAmanage.Echolocation.SafeGet(node, "IsPlaying") == true then
-			out[#out + 1] = node
-		end
-		return out
-	end
-	local okMethod, getWires = pcall(function()
-		return node.GetConnectedWires
-	end)
-	if not okMethod or type(getWires) ~= "function" then
-		return out
-	end
-	local ok, wires = pcall(getWires, node, "Input")
-	if not ok or type(wires) ~= "table" then
-		return out
-	end
-	for i = 1, #wires do
-		local wire = wires[i]
-		if typeof(wire) == "Instance" then
-			local source = NAmanage.Echolocation.SafeGet(wire, "SourceInstance")
-			NAmanage.Echolocation.FindAudioPlayers(source, (tonumber(depth) or 0) + 1, visited, out, playingOnly)
-		end
-	end
-	return out
-end
-
-NAmanage.Echolocation.FindPlayingAudioPlayers = function(node)
-	return NAmanage.Echolocation.FindAudioPlayers(node, 0, {}, {}, true)
-end
-
-NAmanage.Echolocation.FindPlayingAudioPlayer = function(node, depth, visited)
-	local players = NAmanage.Echolocation.FindAudioPlayers(node, depth or 0, visited or {}, {}, true)
-	return players[1]
-end
-
-NAmanage.Echolocation.GetEmitterDistanceCap = function(emitter)
-	if typeof(emitter) ~= "Instance" or tostring(emitter.ClassName or "") ~= "AudioEmitter" then
-		return nil
-	end
-	local ok, curve = pcall(function()
-		return emitter:GetDistanceAttenuation()
-	end)
-	if not ok or type(curve) ~= "table" then
-		return nil
-	end
-	local maxDistance = nil
-	for distance, volume in curve do
-		local d = tonumber(distance)
-		local v = tonumber(volume)
-		if d and v and v > 0 and (not maxDistance or d > maxDistance) then
-			maxDistance = d
-		end
-	end
-	return maxDistance
-end
-
-NAmanage.Echolocation.SourcePulseAllowed = function(sourceKey, now, moved)
-	local state = NAmanage.Echolocation.GetState()
-	if sourceKey == nil then
-		return true
-	end
-	now = tonumber(now) or os.clock()
-	local last = tonumber(state.sourceSoundPulseAt[sourceKey]) or 0
-	local cooldown = math.max(0.03, tonumber(state.config.soundSourceMergeCooldown) or 0.09)
-	if moved ~= true and now - last < cooldown then
-		return false
-	end
-	state.sourceSoundPulseAt[sourceKey] = now
-	return true
-end
-
-NAmanage.Echolocation.RevealSourceObject = function(sourceObject, strength, sourceKey, origin)
-	if typeof(sourceObject) ~= "Instance" or not sourceObject.Parent then
-		return
-	end
-	local target
-	local hitPart
-	local isCharacter = false
-	if sourceObject:IsA("BasePart") then
-		hitPart = sourceObject
-		target, isCharacter = NAmanage.Echolocation.ResolveTarget(sourceObject)
-	elseif sourceObject:IsA("Model") then
-		target = sourceObject
-		isCharacter = sourceObject:FindFirstChildOfClass("Humanoid") ~= nil
-		hitPart = sourceObject.PrimaryPart or sourceObject:FindFirstChildWhichIsA("BasePart", true)
-	elseif tostring(sourceObject.ClassName or "") == "Attachment" then
-		local parent = sourceObject.Parent
-		if parent and parent:IsA("BasePart") then
-			hitPart = parent
-			target, isCharacter = NAmanage.Echolocation.ResolveTarget(parent)
-		end
-	end
-	if target then
-		NAmanage.Echolocation.TouchTarget(target, isCharacter, strength, sourceKey, hitPart, origin)
-	end
-end
-
-NAmanage.Echolocation.EmitClassicSound = function(sound, now, force)
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or typeof(sound) ~= "Instance" or tostring(sound.ClassName or "") ~= "Sound" or not sound.Parent then
-		return false
-	end
-	local record = state.soundRecords[sound]
-	if type(record) ~= "table" then
-		return false
-	end
-	local playing = NAmanage.Echolocation.SafeGet(sound, "IsPlaying") == true or NAmanage.Echolocation.SafeGet(sound, "Playing") == true
-	local wasPlaying = record.playing == true
-	record.playing = playing
-	if playing and not wasPlaying then
-		force = true
-	end
-	if not playing and force ~= true then
-		return false
-	end
-	local origin, sourceObject = NAmanage.Echolocation.ResolveClassicSoundOrigin(sound)
-	if typeof(origin) ~= "Vector3" then
-		return false
-	end
-	local sourceKey = NAmanage.Echolocation.GetPhysicalSourceKey(sourceObject, sound) or sound
-	local sourceMoved = NAmanage.Echolocation.RefreshMovingSource(sourceKey, origin)
-	now = tonumber(now) or os.clock()
-	local loudness = math.max(0, tonumber(NAmanage.Echolocation.SafeGet(sound, "PlaybackLoudness")) or 0)
-	local volume = math.max(0, tonumber(NAmanage.Echolocation.SafeGet(sound, "Volume")) or 1)
-	local minLoudness = math.max(0, tonumber(state.config.soundMinLoudness) or 1)
-	local normalized = math.clamp(loudness / 1000, 0, 1)
-	local cooldown = math.max(0.08, tonumber(state.config.soundPulseCooldown) or 0.18)
-	local quietFallback = force ~= true and loudness < minLoudness and playing and volume > 0
-	if quietFallback then
-		cooldown = math.max(0.45, cooldown * 2.5)
-		normalized = math.clamp(volume / 4, 0.05, 0.25)
-	elseif force == true and normalized <= 0 then
-		normalized = math.clamp(volume / 2, 0.08, 0.45)
-	else
-		cooldown = math.clamp(cooldown - (normalized * 0.07), 0.09, 0.5)
-	end
-	if force ~= true and sourceMoved ~= true and now - (tonumber(record.lastPulse) or 0) < cooldown then
-		return false
-	end
-	if NAmanage.Echolocation.SourcePulseAllowed(sourceKey, now, sourceMoved) ~= true then
-		NAmanage.Echolocation.RevealSourceObject(sourceObject, math.clamp(0.82 + (normalized * 0.68), 0.82, 1.5), sourceKey, origin)
-		return false
-	end
-	local minRange = math.max(12, tonumber(state.config.soundBaseRange) or 20)
-	local maxRange = math.max(minRange, tonumber(state.config.soundMaxRange) or 120)
-	local radius = minRange + (math.sqrt(normalized) * (maxRange - minRange))
-	local rolloff = tonumber(NAmanage.Echolocation.SafeGet(sound, "RollOffMaxDistance"))
-	if rolloff and rolloff > 0 then
-		radius = math.min(radius, math.max(12, rolloff))
-	end
-	radius = math.clamp(radius, 12, maxRange)
-	local strength = math.clamp(0.82 + (normalized * 0.68), 0.82, 1.5)
-	record.lastPulse = now
-	record.lastLoudness = loudness
-	record.sourceKey = sourceKey
-	NAmanage.Echolocation.RevealSourceObject(sourceObject, strength, sourceKey, origin)
-	return NAmanage.Echolocation.Emit(origin, radius, strength, sourceKey)
-end
-
-NAmanage.Echolocation.EmitAudioEmitter = function(emitter, now, force)
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or typeof(emitter) ~= "Instance" or tostring(emitter.ClassName or "") ~= "AudioEmitter" or not emitter.Parent then
-		return false
-	end
-	local record = state.soundRecords[emitter]
-	if type(record) ~= "table" then
-		return false
-	end
-	local players = NAmanage.Echolocation.FindPlayingAudioPlayers(emitter)
-	if #players <= 0 then
-		record.playing = false
-		return false
-	end
-	local wasPlaying = record.playing == true
-	record.playing = true
-	if not wasPlaying then
-		force = true
-	end
-	now = tonumber(now) or os.clock()
-	local origin, sourceObject = NAmanage.Echolocation.ResolveEmitterOrigin(emitter)
-	if typeof(origin) ~= "Vector3" then
-		return false
-	end
-	local sourceKey = NAmanage.Echolocation.GetPhysicalSourceKey(sourceObject, emitter) or emitter
-	local sourceMoved = NAmanage.Echolocation.RefreshMovingSource(sourceKey, origin)
-	local cooldown = math.max(0.14, (tonumber(state.config.soundPulseCooldown) or 0.18) * 1.35)
-	if force ~= true and sourceMoved ~= true and now - (tonumber(record.lastPulse) or 0) < cooldown then
-		return false
-	end
-	local combined = 0
-	for i = 1, #players do
-		local volume = math.max(0, tonumber(NAmanage.Echolocation.SafeGet(players[i], "Volume")) or 1)
-		combined += math.clamp(volume / 2, 0.05, 1)
-	end
-	local normalized = math.clamp(combined / math.max(1, math.sqrt(#players)), 0.12, 1)
-	if NAmanage.Echolocation.SourcePulseAllowed(sourceKey, now, sourceMoved) ~= true then
-		NAmanage.Echolocation.RevealSourceObject(sourceObject, math.clamp(0.85 + normalized * 0.55, 0.85, 1.4), sourceKey, origin)
-		return false
-	end
-	local minRange = math.max(12, tonumber(state.config.soundBaseRange) or 20)
-	local maxRange = math.max(minRange, tonumber(state.config.soundMaxRange) or 120)
-	local radius = math.clamp(minRange + math.sqrt(normalized) * (maxRange - minRange), 12, maxRange)
-	local emitterCap = NAmanage.Echolocation.GetEmitterDistanceCap(emitter)
-	if emitterCap and emitterCap > 0 then
-		radius = math.min(radius, math.max(12, emitterCap))
-	end
-	local strength = math.clamp(0.85 + normalized * 0.55, 0.85, 1.4)
-	record.lastPulse = now
-	record.playerCount = #players
-	record.sourceKey = sourceKey
-	NAmanage.Echolocation.RevealSourceObject(sourceObject, strength, sourceKey, origin)
-	return NAmanage.Echolocation.Emit(origin, radius, strength, sourceKey)
-end
-
-NAmanage.Echolocation.BindEmitterAudioPlayers = function(emitter)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(emitter) ~= "Instance" or tostring(emitter.ClassName or "") ~= "AudioEmitter" or not emitter.Parent then
-		return
-	end
-	local bound = state.emitterBoundPlayers[emitter]
-	if type(bound) ~= "table" then
-		bound = NAmanage.ensureWeakKeyTable(nil)
-		state.emitterBoundPlayers[emitter] = bound
-	end
-	local players = NAmanage.Echolocation.FindAudioPlayers(emitter, 0, {}, {}, false)
-	for i = 1, #players do
-		local player = players[i]
-		if typeof(player) == "Instance" and not bound[player] then
-			bound[player] = true
-			local okSignal, signal = pcall(function()
-				return player:GetPropertyChangedSignal("IsPlaying")
-			end)
-			if okSignal and signal then
-				NAlib.connect("echolocation_audio_events", signal:Connect(function()
-					if NAmanage.Echolocation.GetState().enabled and NAmanage.Echolocation.SafeGet(player, "IsPlaying") == true then
-						Defer(function()
-							if emitter.Parent and NAmanage.Echolocation.GetState().enabled then
-								NAmanage.Echolocation.EmitAudioEmitter(emitter, os.clock(), true)
-							end
-						end)
-					end
-				end))
-			end
-			local okLoop, looped = pcall(function()
-				return player.Looped
-			end)
-			if okLoop and looped then
-				NAlib.connect("echolocation_audio_events", looped:Connect(function()
-					if emitter.Parent and NAmanage.Echolocation.GetState().enabled then
-						NAmanage.Echolocation.EmitAudioEmitter(emitter, os.clock(), true)
-					end
-				end))
-			end
-		end
-	end
-end
-
-NAmanage.Echolocation.TrackAudioSource = function(inst)
-	local state = NAmanage.Echolocation.GetState()
-	if typeof(inst) ~= "Instance" or not inst.Parent then
-		return false
-	end
-	local className = tostring(inst.ClassName or "")
-	if className ~= "Sound" and className ~= "AudioEmitter" then
-		return false
-	end
-	if state.soundRecords[inst] then
-		if className == "AudioEmitter" then
-			NAmanage.Echolocation.BindEmitterAudioPlayers(inst)
-		end
-		return true
-	end
-	local record = {
-		instance = inst;
-		kind = className;
-		lastPulse = 0;
-		lastLoudness = 0;
-		lastEventAt = 0;
-		playing = false;
-	}
-	state.soundRecords[inst] = record
-	state.soundList[#state.soundList + 1] = record
-	if className == "Sound" then
-		local function trigger()
-			local currentState = NAmanage.Echolocation.GetState()
-			if not currentState.enabled or not inst.Parent then
-				return
-			end
-			local now = os.clock()
-			local eventDebounce = math.max(0.02, tonumber(currentState.config.soundEventDebounce) or 0.045)
-			if now - (tonumber(record.lastEventAt) or 0) < eventDebounce then
-				return
-			end
-			record.lastEventAt = now
-			Defer(function()
-				if inst.Parent and NAmanage.Echolocation.GetState().enabled then
-					NAmanage.Echolocation.EmitClassicSound(inst, os.clock(), true)
-				end
-			end)
-		end
-		local okPlayed, played = pcall(function()
-			return inst.Played
-		end)
-		if okPlayed and played then
-			NAlib.connect("echolocation_sound_events", played:Connect(trigger))
-		end
-		local okPlaying, playingSignal = pcall(function()
-			return inst:GetPropertyChangedSignal("Playing")
-		end)
-		if okPlaying and playingSignal then
-			NAlib.connect("echolocation_sound_events", playingSignal:Connect(function()
-				if NAmanage.Echolocation.SafeGet(inst, "Playing") == true then
-					trigger()
-				end
-			end))
-		end
-	else
-		NAmanage.Echolocation.BindEmitterAudioPlayers(inst)
-		local okWiring, wiringChanged = pcall(function()
-			return inst.WiringChanged
-		end)
-		if okWiring and wiringChanged then
-			NAlib.connect("echolocation_audio_events", wiringChanged:Connect(function()
-				if inst.Parent and NAmanage.Echolocation.GetState().enabled then
-					NAmanage.Echolocation.BindEmitterAudioPlayers(inst)
-					Defer(function()
-						NAmanage.Echolocation.EmitAudioEmitter(inst, os.clock(), true)
-					end)
-				end
-			end))
-		end
-	end
-	return true
-end
-
-NAmanage.Echolocation.InitializeAudioSources = function()
-	local state = NAmanage.Echolocation.GetState()
-	NAlib.disconnect("echolocation_sound_events")
-	NAlib.disconnect("echolocation_audio_events")
-	NAlib.disconnect("echolocation_source_added")
-	state.soundRecords = NAmanage.ensureWeakKeyTable(nil)
-	state.emitterBoundPlayers = NAmanage.ensureWeakKeyTable(nil)
-	state.sourceSoundPulseAt = NAmanage.ensureWeakKeyTable(nil)
-	state.soundList = {}
-	state.soundCursor = 1
-	state.nextSoundPoll = 0
-	local classic = NAmanage.QueryDescendants(Services.Workspace, "Sound")
-	for i = 1, #classic do
-		NAmanage.Echolocation.TrackAudioSource(classic[i])
-	end
-	local emitters = NAmanage.QueryDescendants(Services.Workspace, "AudioEmitter")
-	for i = 1, #emitters do
-		NAmanage.Echolocation.TrackAudioSource(emitters[i])
-	end
-	NAlib.reconnect("echolocation_source_added", Services.Workspace.DescendantAdded:Connect(function(inst)
-		if not NAmanage.Echolocation.GetState().enabled or typeof(inst) ~= "Instance" then
-			return
-		end
-		local className = tostring(inst.ClassName or "")
-		if className == "Sound" or className == "AudioEmitter" then
-			NAmanage.Echolocation.TrackAudioSource(inst)
-			Defer(function()
-				local currentState = NAmanage.Echolocation.GetState()
-				if not currentState.enabled or not inst.Parent then
-					return
-				end
-				if className == "Sound" then
-					NAmanage.Echolocation.EmitClassicSound(inst, os.clock(), false)
+		state.allocLeft = state.mobile and 6 or 12
+		local revealBudget = state.mobile and 24 or 40
+		for i = 1, state.config.maxPulses do
+			const p = state.pulses[i]
+			if not p then continue end
+			const t = math.clamp((now - p.start) / p.duration, 0, 1)
+			local j = 1
+			while j <= #p.hits and revealBudget > 0 do
+				const hit = p.hits[j]
+				if hit.at <= now then
+					if not point(hit, p, now) then break end
+					p.hits[j] = p.hits[#p.hits]
+					p.hits[#p.hits] = nil
+					revealBudget -= 1
 				else
-					NAmanage.Echolocation.EmitAudioEmitter(inst, os.clock(), false)
+					j += 1
 				end
-			end)
-		end
-	end))
-end
-
-NAmanage.Echolocation.UpdateAudioSources = function(now)
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled or now < (tonumber(state.nextSoundPoll) or 0) then
-		return
-	end
-	state.nextSoundPoll = now + math.max(0.02, tonumber(state.config.soundPollInterval) or 0.05)
-	local list = state.soundList
-	local count = #list
-	if count <= 0 then
-		return
-	end
-	local checks = math.min(count, math.max(1, math.floor(tonumber(state.config.soundChecksPerPoll) or 48)))
-	local cursor = math.clamp(math.floor(tonumber(state.soundCursor) or 1), 1, math.max(1, count))
-	for _ = 1, checks do
-		if cursor > #list then
-			cursor = 1
-		end
-		local record = list[cursor]
-		local inst = type(record) == "table" and record.instance or nil
-		if typeof(inst) ~= "Instance" or not inst.Parent or not inst:IsDescendantOf(Services.Workspace) then
-			if typeof(inst) == "Instance" then
-				state.soundRecords[inst] = nil
 			end
-			table.remove(list, cursor)
-			if #list <= 0 then
-				cursor = 1
-				break
+			if (t >= 1 and p.cursor >= p.samples and #p.hits == 0) or now - p.start > p.duration + 1.5 then
+				endPulse(i)
+			end
+		end
+	end
+
+	const function fade(now)
+		for _, slot in state.points do
+			if not slot.active then continue end
+			const age = (now - slot.start) / slot.life
+			if age >= 1 or not slot.part.Parent then
+				releasePoint(slot)
+			else
+				const level = math.floor(math.max(0, (age - 0.32) / 0.68) * 16)
+				if level ~= slot.fade then
+					slot.fade = level
+					slot.obj.Transparency = slot.baseAlpha + (1 - slot.baseAlpha) * level / 17
+				end
+			end
+		end
+		for _, slot in state.outlines do
+			if not slot.part then continue end
+			const age = (now - slot.start) / 1.65
+			if age >= 1 or not slot.part.Parent then
+				state.outlineMap[slot.part] = nil
+				slot.part = nil
+				slot.obj.Enabled = false
+				slot.obj.Adornee = nil
+			else
+				const level = math.floor(math.max(0, (age - 0.22) / 0.78) * 12)
+				if level ~= slot.fade then
+					slot.fade = level
+					slot.obj.OutlineTransparency = 0.12 + level * (0.88 / 12)
+					slot.obj.FillTransparency = 0.88 + level * 0.01
+				end
+			end
+		end
+	end
+
+	const function originOf(inst)
+		if inst.ClassName == "AudioEmitter" then
+			const posInst = safeGet(inst, "PositionInstance")
+			if typeof(posInst) == "Instance" then
+				if posInst:IsA("Attachment") then return posInst.WorldPosition, posInst.Parent end
+				if posInst:IsA("BasePart") then return posInst.Position, posInst end
+			end
+		end
+		local obj = inst.Parent
+		while obj and obj ~= ws do
+			if obj:IsA("Attachment") then return obj.WorldPosition, obj.Parent end
+			if obj:IsA("BasePart") then return obj.Position, obj end
+			if obj:IsA("Model") then
+				const root = obj.PrimaryPart or obj:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") then return root.Position, root end
+			end
+			obj = obj.Parent
+		end
+	end
+
+	const function audioPlayers(emitter)
+		const out, seen, queue = {}, {}, {emitter}
+		local head = 1
+		while head <= #queue and head <= 24 do
+			const node = queue[head]
+			head += 1
+			if seen[node] then continue end
+			seen[node] = true
+			if node.ClassName == "AudioPlayer" then
+				out[#out + 1] = node
+			else
+				local ok, wires = pcall(function() return node:GetConnectedWires("Input") end)
+				if ok and type(wires) == "table" then
+					for _, wire in wires do
+						const src = safeGet(wire, "SourceInstance")
+						if src and not seen[src] and #queue < 24 then queue[#queue + 1] = src end
+					end
+				end
+			end
+		end
+		return out
+	end
+
+	const function queueSound(rec)
+		const now = os.clock()
+		if not state.enabled or now - (rec.eventAt or -math.huge) < 0.045 then return end
+		rec.eventAt = now
+		rec.nextAt = 0
+		if not state.pending[rec] and state.pendingCount < 64 then
+			state.pending[rec] = now
+			state.pendingCount += 1
+		end
+	end
+
+	const function emitSound(rec, now, force)
+		if not state.enabled or not rec.inst.Parent or (not force and now < rec.nextAt) then return false end
+		const inst = rec.inst
+		if rec.classic and not force and not inst.IsPlaying then return false end
+		const origin, source = originOf(inst)
+		if not origin then return false end
+		const cam = ws.CurrentCamera
+		const listener = cam and cam.CFrame.Position or state.root and state.root.Position
+		if not listener then return false end
+		const dist = (origin - listener).Magnitude
+		if dist > 140 then return false end
+		local loud, volume, cap, atten = 0, 0, 140, 1
+		if rec.classic then
+			volume = inst.Volume
+			local group = inst.SoundGroup
+			for _ = 1, 8 do
+				if not group or not group:IsA("SoundGroup") then break end
+				volume *= group.Volume
+				group = group.Parent
+			end
+			if volume <= 0.001 then return false end
+			loud = inst.PlaybackLoudness
+			cap = inst.RollOffMaxDistance
+			const minDist = math.max(1, inst.RollOffMinDistance)
+			if dist >= cap then return false end
+			if dist > minDist then
+				const mode = inst.RollOffMode.Name
+				const t = math.clamp((dist - minDist) / math.max(1, cap - minDist), 0, 1)
+				if mode == "Linear" then atten = 1 - t
+				elseif mode == "LinearSquare" then atten = (1 - t)^2
+				else
+					atten = minDist / dist
+					if mode == "InverseTapered" then atten *= 1 - t*t end
+				end
 			end
 		else
-			if record.kind == "Sound" then
-				NAmanage.Echolocation.EmitClassicSound(inst, now, false)
-			elseif record.kind == "AudioEmitter" then
-				NAmanage.Echolocation.EmitAudioEmitter(inst, now)
+			if not rec.players or now >= rec.graphAt then
+				rec.players = audioPlayers(inst)
+				rec.graphAt = now + 1
+				local ok, curve = pcall(function() return inst:GetDistanceAttenuation() end)
+				rec.curve = ok and curve or nil
 			end
-			cursor += 1
-		end
-	end
-	state.soundCursor = cursor
-end
-
-NAmanage.Echolocation.GetFootOrigin = function(root, humanoid)
-	if not root then
-		return nil
-	end
-	local offset = 2.5
-	if humanoid then
-		offset = math.max(1.5, (tonumber(humanoid.HipHeight) or 2) + ((root.Size and root.Size.Y or 2) * 0.5))
-	end
-	return root.Position - Vector3.new(0, offset, 0)
-end
-
-NAmanage.Echolocation.UpdateCharacter = function(now)
-	local state = NAmanage.Echolocation.GetState()
-	local player = Services.Players and Services.Players.LocalPlayer
-	local character = player and player.Character or nil
-	if character ~= state.character then
-		state.character = character
-		state.wasGrounded = nil
-		state.airborneAt = now
-		state.lastStepAt = 0
-		NAmanage.Echolocation.UpdateOverlapFilter()
-		NAmanage.Echolocation.EnsureSelfHighlight()
-	end
-	if not character or not character.Parent then
-		return
-	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local root = getRoot(character)
-	if not humanoid or not root or humanoid.Health <= 0 then
-		return
-	end
-	local currentFootOrigin = NAmanage.Echolocation.GetFootOrigin(root, humanoid) or root.Position
-	NAmanage.Echolocation.RefreshMovingSource(root, currentFootOrigin)
-	if typeof(state.selfHighlight) == "Instance" then
-		state.selfHighlight.Adornee = character
-	end
-	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-	if state.wasGrounded == nil then
-		state.wasGrounded = grounded
-	end
-	if not grounded and state.wasGrounded == true then
-		state.airborneAt = now
-	elseif grounded and state.wasGrounded == false then
-		local airTime = now - (tonumber(state.airborneAt) or now)
-		if airTime >= 0.16 then
-			local origin = NAmanage.Echolocation.GetFootOrigin(root, humanoid)
-			if origin then
-				NAmanage.Echolocation.Emit(origin, math.min(110, (tonumber(state.config.range) or 74) * 1.2), 1.25, root)
-				state.lastStepAt = now
+			for _, player in rec.players do
+				if player.Parent and safeGet(player, "IsPlaying") then
+					volume = math.max(volume, tonumber(safeGet(player, "Volume")) or 0)
+				end
+			end
+			if volume <= 0.001 then return false end
+			if rec.curve and next(rec.curve) and tostring(safeGet(inst, "DistanceAttenuationMode")) == "Enum.DistanceAttenuationMode.Custom" then
+				local lo, hi, lv, hv = -math.huge, math.huge, 1, 1
+				for d, v in rec.curve do
+					if d <= dist and d > lo then lo, lv = d, v end
+					if d >= dist and d < hi then hi, hv = d, v end
+				end
+				atten = lo == -math.huge and hv or hi == math.huge and lv or lo == hi and lv or lv + (hv - lv) * (dist - lo) / (hi - lo)
+			else
+				atten = math.min(1, 12 / math.max(12, dist))
 			end
 		end
-	end
-	state.wasGrounded = grounded
-	if not grounded or humanoid.MoveDirection.Magnitude <= 0.05 then
-		return
-	end
-	local velocity = root.AssemblyLinearVelocity
-	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	if speed < 1 then
-		speed = humanoid.MoveDirection.Magnitude * math.max(tonumber(humanoid.WalkSpeed) or 16, 1)
-	end
-	if speed < 1 then
-		return
-	end
-	local interval = math.clamp((tonumber(state.config.stepBaseInterval) or 0.56) * (16 / math.max(speed, 6)), 0.22, 0.68)
-	if now - (tonumber(state.lastStepAt) or 0) < interval then
-		return
-	end
-	state.lastStepAt = now
-	local origin = NAmanage.Echolocation.GetFootOrigin(root, humanoid)
-	if origin then
-		local radius = math.clamp((tonumber(state.config.range) or 74) + ((speed - 16) * 0.8), 54, 105)
-		NAmanage.Echolocation.Emit(origin, radius, math.clamp(0.85 + (speed / 80), 0.9, 1.25), root)
-	end
-end
-
-NAmanage.Echolocation.Update = function()
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled then
-		return
-	end
-	local now = os.clock()
-	NAmanage.Echolocation.UpdateCharacter(now)
-	NAmanage.Echolocation.UpdateAudioSources(now)
-	NAmanage.Echolocation.UpdatePulses(now)
-	NAmanage.Echolocation.UpdateHighlights(now)
-	if now - (tonumber(state.lastDarknessAt) or 0) >= 0.2 then
-		state.lastDarknessAt = now
-		NAmanage.Echolocation.ApplyDarkness()
-	end
-end
-
-NAmanage.Echolocation.Start = function(notify)
-	local state = NAmanage.Echolocation.GetState()
-	if state.enabled then
-		if notify ~= false then
-			DoNotif("Echolocation is already enabled", 2)
+		const amp = loud > 0 and math.clamp(loud / 500, 0.04, 1) or 0.32
+		const energy = math.clamp(volume * (0.35 + amp * 0.65), 0, 2)
+		const power = math.clamp(math.sqrt(energy) * math.sqrt(math.max(0, atten)), 0, 1)
+		if power < 0.045 then return false end
+		const radius = math.min(cap, 10 + power * 110)
+		if radius < 8 then return false end
+		const previous = rec.power or 0
+		if not force and rec.emittedAt and now - rec.emittedAt < 1.15 and power < previous + 0.16 then return false end
+		if echo.Emit(origin, radius, power, source or inst, "sound") then
+			rec.nextAt = now + math.clamp(0.68 - power * 0.35, 0.28, 0.68)
+			rec.emittedAt, rec.power = now, power
+			state.stats.sounds += 1
+			return true
 		end
+		return false
+	end
+
+	const function removeAudio(inst)
+		const rec = state.audioMap[inst]
+		if not rec then return end
+		for _, con in rec.conns or {} do con:Disconnect() end
+		if state.pending[rec] then state.pending[rec] = nil; state.pendingCount -= 1 end
+		const list = state.audio
+		const last = list[#list]
+		if last ~= rec then
+			list[rec.index] = last
+			last.index = rec.index
+		end
+		list[#list] = nil
+		state.audioMap[inst] = nil
+	end
+
+	const function trackAudio(inst)
+		if state.audioMap[inst] or #state.audio >= 2048 then return end
+		const classic = inst.ClassName == "Sound"
+		if not classic and inst.ClassName ~= "AudioEmitter" then return end
+		const rec = {inst = inst, classic = classic, index = #state.audio + 1, nextAt = 0, graphAt = 0}
+		state.audio[rec.index] = rec
+		state.audioMap[inst] = rec
+		if classic then
+			const function started()
+				if state.enabled and state.audioMap[inst] == rec then queueSound(rec) end
+			end
+			rec.conns = {
+				inst.Played:Connect(started),
+				inst.Resumed:Connect(started),
+				inst.DidLoop:Connect(started),
+				inst:GetPropertyChangedSignal("Playing"):Connect(function()
+					if inst.Playing then started() end
+				end),
+			}
+			if inst.IsPlaying then started() end
+		end
+	end
+
+	const function updateAudio(now)
+		local budget = state.mobile and 3 or 6
+		for rec, at in state.pending do
+			if budget <= 0 then break end
+			if now - at < 0.035 then continue end
+			if now - at > 0.8 or not rec.inst.Parent or rec.inst.Volume <= 0 then
+				state.pending[rec] = nil
+				state.pendingCount -= 1
+			elseif emitSound(rec, now, true) then
+				state.pending[rec] = nil
+				state.pendingCount -= 1
+			end
+			budget -= 1
+		end
+		const list = state.audio
+		for _ = 1, math.min(#list, state.config.audioBudget) do
+			if state.audioHead > #list then state.audioHead = 1 end
+			const rec = list[state.audioHead]
+			if not rec then break end
+			if not rec.inst.Parent then
+				removeAudio(rec.inst)
+			else
+				if not state.pending[rec] then emitSound(rec, now, false) end
+				state.audioHead += 1
+			end
+		end
+	end
+
+
+	const function footOrigin(root, hum)
+		const depth = math.max(4, (hum and hum.HipHeight or 2) + root.Size.Y * 0.5 + 2)
+		const hit = ws:Raycast(root.Position, Vector3.new(0, -depth, 0), state.params)
+		return hit and (hit.Position + hit.Normal * 0.4) or root.Position - Vector3.new(0, depth - 2, 0)
+	end
+
+	const function updateCharacter(now)
+		const root, hum = character()
+		if not root or (hum and hum.Health <= 0) then return end
+		local ground
+		if hum then
+			ground = hum.FloorMaterial ~= Enum.Material.Air
+		else
+			ground = ws:Raycast(root.Position, Vector3.new(0, -math.max(4, root.Size.Y), 0), state.params) ~= nil
+		end
+		if ground and state.ground == false then
+			if now - state.airAt > 0.15 then
+				echo.Emit(footOrigin(root, hum), state.config.range * 1.15, 1.25, root, "landing")
+				state.stepAt = now
+			end
+		elseif not ground and state.ground ~= false then
+			state.airAt = now
+		end
+		state.ground = ground
+		if not ground then return end
+		const vel = root.AssemblyLinearVelocity
+		const speed = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
+		if speed < 2 or (hum and hum.MoveDirection.Magnitude < 0.05) then return end
+		const interval = math.clamp(state.config.stepInterval * 16 / math.max(speed, 6), 0.28, 0.65)
+		if now - state.stepAt >= interval then
+			state.stepAt = now
+			echo.Emit(footOrigin(root, hum), math.clamp(state.config.range + (speed - 16) * 0.6, 42, 100), 1, root, "step")
+		end
+	end
+
+	echo.Stop = function(notify)
+		if not state.enabled then return false end
+		state.enabled = false
+		state.token += 1
+		for _, con in state.conns do con:Disconnect() end
+		for _, rec in state.audio do for _, con in rec.conns or {} do con:Disconnect() end end
+		for i = 1, state.config.maxPulses do endPulse(i) end
+		for key, value in state.backup do setProp(lighting, key, value) end
+		if state.visualRoot then state.visualRoot:Destroy() end
+		for _, key in {"conns", "audio", "audioMap", "points", "rings", "pulses", "cooldowns", "soundCooldowns", "pending", "backup", "dark", "outlines", "outlineMap"} do
+			table.clear(state[key])
+		end
+		state.visualRoot, state.params, state.character, state.root, state.hum = nil, nil, nil, nil, nil
+		state.anchor, state.self = nil, nil
+		state.count = 0
+		if notify ~= false then DoNotif("Echolocation disabled and Lighting restored.", 3, "Echolocation") end
 		return true
 	end
-	state.enabled = true
-	state.token = (tonumber(state.token) or 0) + 1
-	state.pulses = {}
-	state.sourceOrigins = NAmanage.ensureWeakKeyTable(nil)
-	state.sourceSoundPulseAt = NAmanage.ensureWeakKeyTable(nil)
-	state.patchSlots = NAmanage.ensureWeakKeyTable(nil)
-	state.lastStepAt = 0
-	state.lastDarknessAt = 0
-	state.wasGrounded = nil
-	state.airborneAt = os.clock()
-	NAmanage.Echolocation.EnsureVisualRoot()
-	NAmanage.Echolocation.CaptureLighting()
-	state.character = Services.Players and Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character or nil
-	NAmanage.Echolocation.UpdateOverlapFilter()
-	NAmanage.Echolocation.EnsureSelfHighlight()
-	NAmanage.Echolocation.InitializeAudioSources()
-	NAmanage.Echolocation.ApplyDarkness()
-	NAlib.reconnect("echolocation_runtime", Services.RunService.Heartbeat:Connect(function()
-		NAmanage.Echolocation.Update()
-	end))
-	local root = state.character and getRoot(state.character) or nil
-	if root then
-		NAmanage.Echolocation.Emit(root.Position, math.min(90, tonumber(state.config.range) or 74), 1.1, root)
+
+	const function start(notify)
+		if state.enabled then return true end
+		state.enabled = true
+		state.token += 1
+		const token = state.token
+		state.mobile = IsOnMobile == true
+		state.quality = state.mobile and 0.62 or 1
+		state.pointCap = state.mobile and 240 or state.config.maxPoints
+		state.rayBudget = state.mobile and 28 or state.config.rayBudget
+		state.count, state.pointHead, state.castHead, state.audioHead = 0, 1, 1, 1
+		state.stepAt, state.airAt, state.soundAt = 0, 0, 0
+		state.lastActive, state.idleAt = os.clock(), os.clock()
+		state.ground = nil
+		state.points, state.rings, state.pulses = {}, {}, {}
+		state.outlines, state.outlineMap = {}, {}
+		state.outlineHead, state.outlineAt = 1, 0
+		state.outlineCap = state.mobile and 6 or 12
+		state.audio, state.audioMap, state.conns = {}, {}, {}
+		state.backup, state.dark = {}, {}
+		state.cooldowns = setmetatable({}, {__mode = "k"})
+		state.soundCooldowns = setmetatable({}, {__mode = "k"})
+		state.pending, state.pendingCount = {}, 0
+		state.stats = {rays = 0, hits = 0, pulses = 0, sounds = 0, maxTick = 0}
+		state.visualRoot = Instance.new("Folder")
+		state.visualRoot.Name = "NA_Echolocation"
+		state.visualRoot.Parent = ws
+		state.anchor = makeAnchor()
+		state.self = Instance.new("Highlight")
+		state.self.Name = "EchoSelf"
+		state.self.DepthMode = Enum.HighlightDepthMode.Occluded
+		state.self.FillColor = blue
+		state.self.OutlineColor = white
+		state.self.FillTransparency = 0.96
+		state.self.OutlineTransparency = 0.22
+		state.self.Enabled = false
+		state.self.Parent = state.visualRoot
+		state.params = RaycastParams.new()
+		state.params.FilterType = Enum.RaycastFilterType.Exclude
+		state.params.FilterDescendantsInstances = {state.visualRoot}
+		state.params.IgnoreWater = false
+		captureLighting()
+		const root = character()
+		state.conns[1] = ws.DescendantAdded:Connect(function(inst)
+			if state.enabled then trackAudio(inst) end
+		end)
+		state.conns[2] = ws.DescendantRemoving:Connect(function(inst)
+			if state.enabled then removeAudio(inst) end
+		end)
+		Spawn(function()
+			local ok, list = pcall(function() return ws:QueryDescendants("Sound, AudioEmitter") end)
+			if ok and type(list) == "table" then
+				for i, inst in list do
+					if not state.enabled or state.token ~= token then return end
+					if inst:IsDescendantOf(ws) then trackAudio(inst) end
+					if i % 64 == 0 then Wait() end
+				end
+			else
+				const stack = {{items = ws:GetChildren(), index = 1}}
+				local count = 0
+				while #stack > 0 do
+					if not state.enabled or state.token ~= token then return end
+					const frame = stack[#stack]
+					const inst = frame.items[frame.index]
+					if not inst then
+						stack[#stack] = nil
+					else
+						frame.index += 1
+						if inst.Parent then
+							trackAudio(inst)
+							const children = inst:GetChildren()
+							if #children > 0 then stack[#stack + 1] = {items = children, index = 1} end
+						end
+						count += 1
+						if count % 128 == 0 then Wait() end
+					end
+				end
+			end
+		end)
+		local nextTick, nextFade, nextAudio, nextDark = 0, 0, 0, 0
+		state.conns[3] = run.Heartbeat:Connect(function()
+			const now = os.clock()
+			if not state.enabled or now < nextTick then return end
+			if not state.visualRoot or not state.visualRoot.Parent then echo.Stop(false); return end
+			nextTick = now + 1 / 30
+			const t = os.clock()
+			updateCharacter(now)
+			if state.root and state.root.Parent and state.count == 0 and now - state.lastActive > 2.8 and now - state.idleAt > 3.2 then
+				state.idleAt = now
+				echo.Emit(state.root.Position, 30, 0.65, nil, "idle")
+			end
+			updatePulses(now)
+			if now >= nextFade then nextFade = now + 1 / 15; fade(now) end
+			if now >= nextAudio then nextAudio = now + 0.07; updateAudio(now) end
+			if now >= nextDark then nextDark = now + 0.6; darkness() end
+			state.stats.maxTick = math.max(state.stats.maxTick, os.clock() - t)
+		end)
+		if root then echo.Emit(root.Position, state.config.range, 1.5, nil, "manual") end
+		if notify ~= false then DoNotif("Echolocation enabled. Movement, landings and spatial sounds emit pulses.", 3, "Echolocation") end
+		return true
 	end
-	if notify ~= false then
-		DoNotif("Echolocation enabled. Movement, landings, and spatial game sounds now emit pings.", 3, "Echolocation")
+
+	echo.Start = function(notify)
+		local ok, result = pcall(start, notify)
+		if not ok then
+			pcall(echo.Stop, false)
+			error(result, 0)
+		end
+		return result
 	end
-	return true
 end
 
-NAmanage.Echolocation.Stop = function(notify)
-	local state = NAmanage.Echolocation.GetState()
-	local hadState = state.enabled == true or state.lightingBackup ~= nil or typeof(state.visualRoot) == "Instance"
-	state.enabled = false
-	state.token = (tonumber(state.token) or 0) + 1
-	NAlib.disconnect("echolocation_runtime")
-	NAlib.disconnect("echolocation_source_added")
-	NAlib.disconnect("echolocation_sound_events")
-	NAlib.disconnect("echolocation_audio_events")
-	NAmanage.Echolocation.RestoreLighting()
-	if typeof(state.visualRoot) == "Instance" then
-		pcall(function()
-			state.visualRoot:Destroy()
-		end)
-	end
-	state.visualRoot = nil
-	state.selfHighlight = nil
-	state.overlap = nil
-	state.character = nil
-	state.pulses = {}
-	state.wavePool = {}
-	state.highlightPool = {}
-	state.targetSlots = NAmanage.ensureWeakKeyTable(nil)
-	state.patchSlots = NAmanage.ensureWeakKeyTable(nil)
-	state.sourceOrigins = NAmanage.ensureWeakKeyTable(nil)
-	state.sourceSoundPulseAt = NAmanage.ensureWeakKeyTable(nil)
-	state.emitterBoundPlayers = NAmanage.ensureWeakKeyTable(nil)
-	state.soundRecords = NAmanage.ensureWeakKeyTable(nil)
-	state.soundList = {}
-	state.soundCursor = 1
-	state.nextSoundPoll = 0
-	state.wasGrounded = nil
-	state.airborneAt = 0
-	state.lastStepAt = 0
-	if notify ~= false and hadState then
-		DoNotif("Echolocation disabled and Lighting restored.", 3, "Echolocation")
-	end
-	return hadState
-end
 
 NAmanage.RegisterUnloadCleanup("echolocation_restore", function()
 	NAmanage.Echolocation.Stop(false)
 end, 120)
 
-cmd.add({"echolocation", "echo", "echolocate"}, {"echolocation (echo, echolocate)", "[BETA] Darkens the world and reveals geometry and entities from movement, landings, and spatial Sound/AudioEmitter sources"}, function()
-	NAmanage.Echolocation.Start(true)
-end)
+cmd.register({
+	name = "echolocation",
+	aliases = { "echo", "echolocate" },
+	description = "Reveals surfaces with expanding echolocation pulses from movement, landings and spatial sounds",
+	usage = "echolocation (echo, echolocate)",
+	callback = function()
+		NAmanage.Echolocation.Start(true)
+	end,
+})
 
-cmd.add({"unecholocation", "unecho", "noecho"}, {"unecholocation (unecho, noecho)", "Disable echolocation and restore Lighting"}, function()
-	NAmanage.Echolocation.Stop(true)
-end)
+cmd.register({
+	name = "unecholocation",
+	aliases = { "unecho", "noecho" },
+	description = "Disable echolocation and restore Lighting",
+	usage = "unecholocation (unecho, noecho)",
+	callback = function()
+		NAmanage.Echolocation.Stop(true)
+	end,
+})
 
-cmd.add({"echoping", "eping", "sonarping"}, {"echoping (eping, sonarping)", "Emit a strong manual echolocation ping"}, function()
-	local state = NAmanage.Echolocation.GetState()
-	if not state.enabled then
-		DoNotif("Enable echolocation first", 2, "Echolocation")
-		return
-	end
-	local character = Services.Players and Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character or nil
-	local root = character and getRoot(character) or nil
-	if not root then
-		DoNotif("Character root unavailable", 2, "Echolocation")
-		return
-	end
-	NAmanage.Echolocation.Emit(root.Position, math.min(140, (tonumber(state.config.range) or 74) * 1.45), 1.5)
-end)
+cmd.register({
+	name = "echoping",
+	aliases = { "eping", "sonarping" },
+	description = "Emit a strong manual echolocation ping",
+	usage = "echoping (eping, sonarping)",
+	callback = function()
+		local state = NAmanage.Echolocation.GetState()
+		if not state.enabled then
+			DoNotif("Enable echolocation first", 2, "Echolocation")
+			return
+		end
+		local character = Services.Players and Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character or nil
+		local root = character and getRoot(character) or nil
+		if not root then
+			DoNotif("Character root unavailable", 2, "Echolocation")
+			return
+		end
+		NAmanage.Echolocation.Emit(root.Position, math.min(140, (tonumber(state.config.range) or 74) * 1.45), 1.5)
+	end,
+})
 
 NAmanage._ensureL=function()
 	const st = _na_env._LState or {}
@@ -6221,31 +5465,8 @@ NAmanage._ensureL=function()
 		end
 		st.disableNF = function(force)
 			const nf = st.nf
-			if not nf then return end
-			if not force and nf.sticky then return end
-			const wasEnabled = nf.enabled
-			if wasEnabled then
-				nf.enabled = false
-			end
-			if force then nf.sticky = false end
-			if not wasEnabled then return end
-			if not ((st.fb and st.fb.enabled) or (st.nb and st.nb.enabled)) then
-				if st.safeSet then
-					if nf.baselineFogEnd~=nil then st.safeSet(Services.Lighting,"FogEnd",nf.baselineFogEnd) end
-					if st.safeGet(Services.Lighting,"FogStart")~=nil and nf.baselineFogStart~=nil then st.safeSet(Services.Lighting,"FogStart",nf.baselineFogStart) end
-				end
-			end
-			const cache = nf.cache
-			if cache then
-				for inst,saved in cache do
-					if inst and inst.Parent and saved then
-						for p,v in saved do
-							st.safeSet(inst,p,v)
-						end
-					end
-					cache[inst] = nil
-				end
-			end
+			if not nf or (not force and nf.sticky) then return end
+			if type(nf.stop) == "function" then nf.stop() end
 		end
 		st.disableFB = function()
 			if st.fb and st.fb.enabled then
@@ -6299,3 +5520,5 @@ NAmanage._ensureL=function()
 	end
 	return st
 end
+
+NAmanage._routeParts[18] = { 71, 76, 79, 70, 120, 68, 72, 72, 78, 71, 66, 69, 116 }

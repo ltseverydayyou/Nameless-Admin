@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 local __lt = (function()
 	local globalEnv = (getgenv and getgenv()) or _G or {};
 	local sharedEnv = rawget(_G, "shared");
@@ -12,7 +20,7 @@ local __lt = (function()
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	local resolver = loader(game:HttpGet("https://ltseverydayyou.github.io/ServiceResolver.luau"), "@ServiceResolver.luau");
+	local resolver = loader(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"), "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
 	end;
@@ -40,7 +48,7 @@ local __NAUIProtector = (function()
 		return nil;
 	end;
 	local okSource, source = pcall(function()
-		return game:HttpGet("https://ltseverydayyou.github.io/UIprotector.luau");
+		return game:HttpGet("https://ltseverydayyou.gitlab.io/UIprotector.luau");
 	end);
 	if not okSource or type(source) ~= "string" or source == "" then
 		return nil;
@@ -324,14 +332,14 @@ local App = {
 			name = "Nameless Admin",
 			label = "Stable",
 			path = "Source.lua",
-			headRaw = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua"
+			headRaw = "https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
 		},
 		test = {
 			key = "test",
 			name = "NA Testing",
 			label = "Development",
 			path = "NA testing.lua",
-			headRaw = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NA%20testing.lua"
+			headRaw = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
 		}
 	},
 	Theme = {
@@ -585,15 +593,10 @@ function App:formatDate(value)
 end
 
 function App:rawUrl(channel, sha)
-	if not sha then
+	if not sha or sha == (self.State.latestShas or {})[channel.key] then
 		return channel.headRaw
 	end
-	return "https://raw.githubusercontent.com/"
-		.. self.Repo
-		.. "/"
-		.. sha
-		.. "/"
-		.. channel.path:gsub(" ", "%%20")
+	return nil
 end
 
 function App:copy(value)
@@ -605,33 +608,26 @@ end
 
 function App:fetchCommits(channel, count)
 	local ok, result = pcall(function()
-		local url = "https://api.github.com/repos/"
-			.. self.Repo
-			.. "/commits?path="
-			.. __lt.cm("HttpService", "UrlEncode", channel.path)
-			.. "&sha="
-			.. self.Branch
-			.. "&per_page="
-			.. tostring(count)
-		local response = game:HttpGet(url)
-		return __lt.cm("HttpService", "JSONDecode", response)
+		local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-" .. channel.key .. ".json?_=" .. tostring(os.time())
+		return __lt.cm("HttpService", "JSONDecode", game:HttpGet(url))
 	end)
 	if not ok or type(result) ~= "table" then
-		return nil, "Unable to reach GitHub"
+		return nil, "Unable to reach release archive"
 	end
 	if #result == 0 then
 		return nil, "No commits were returned"
 	end
 	local commits = {}
-	for _, item in result do
-		local commit = item.commit or {}
-		local author = commit.author or {}
+	for i, item in result do
+		if i > count then break end
 		table.insert(commits, {
-			sha = item.sha,
-			date = author.date or "N/A",
-			msg = commit.message or "No commit message"
+			sha = item.id,
+			date = item.authored_date or "N/A",
+			msg = item.message or "No commit message"
 		})
 	end
+	self.State.latestShas = self.State.latestShas or {}
+	self.State.latestShas[channel.key] = commits[1] and commits[1].sha
 	return commits
 end
 
@@ -806,7 +802,9 @@ function App:createCommitCard(channel, commit, index)
 
 	bind(copyButton.MouseButton1Click, function()
 		self:pulse(copyButton)
-		local copied = self:copy(self:rawUrl(channel, commit.sha))
+		local raw = self:rawUrl(channel, commit.sha)
+		if not raw then self:toast("Historical source is private", "muted"); return end
+		local copied = self:copy(raw)
 		self:toast(copied and "Raw URL copied" or "Clipboard API unavailable", copied and nil or "muted")
 	end)
 
@@ -940,6 +938,11 @@ end
 
 function App:loadCommit(channel, commit, button)
 	local raw = self:rawUrl(channel, commit.sha)
+	if not raw then
+		if button and button.Parent then button.Text = "PRIVATE"; button.Active = true end
+		self:toast("Historical source is private", "muted")
+		return
+	end
 	if self.Options.copyRaw then
 		self:copy(raw)
 	end
@@ -1053,7 +1056,7 @@ function App:openChannel(channel, forceRefresh)
 			}
 			self:buildCards(channel, commits)
 			self:setStatus(err or "Fetch failed", false)
-			self:toast("GitHub fetch failed; latest is still available", "muted")
+			self:toast("Release archive unavailable; latest is still available", "muted")
 			return
 		end
 		self.State.cache[cacheKey] = commits

@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.Notepad_Init = function()
 	if not (NAUIMANAGER and NAUIMANAGER.NotepadFrame and NAUIMANAGER.NotepadContainer) then
 		return false
@@ -73,7 +81,7 @@ NAmanage.Notepad_Init = function()
 		const maxW = math.max(1, math.floor(wide - padX * 2 + 0.5))
 		const maxH = math.max(1, math.floor(tall - padY * 2 + 0.5))
 		const small = IsOnMobile or wide < 900 or tall < 620
-		const baseW, baseH = 720, 455
+		const baseW, baseH = 690, 425
 		local capW = small and math.floor(maxW * 0.90 + 0.5) or math.min(baseW, maxW)
 		local capH = small and math.floor(maxH * 0.90 + 0.5) or math.min(baseH, maxH)
 		capW = math.max(1, capW)
@@ -618,6 +626,7 @@ NAmanage.Notepad_Init = function()
 
 	const notepadLineScroll = InstanceNew("ScrollingFrame")
 	notepadLineScroll.Name = "LineScrollProxy"
+	notepadLineScroll:SetAttribute("NACustomScrollSkip", true)
 	notepadLineScroll.Active = false
 	notepadLineScroll.BackgroundTransparency = 1
 	notepadLineScroll.BorderSizePixel = 0
@@ -629,118 +638,11 @@ NAmanage.Notepad_Init = function()
 	notepadLineScroll.Visible = false
 	notepadLineScroll.Parent = main
 
-	const function makeNotepadScrollBar(parent, name, axis)
-		const horizontal = axis == "X"
-		const bar = InstanceNew("Frame")
-		bar.Name = name
-		bar.BackgroundColor3 = col.bg3
-		bar.BorderSizePixel = 0
-		bar.Visible = false
-		bar.ZIndex = 35
-		bar.Parent = parent
-		skin(bar, 7, 1)
-
-		const upButton = InstanceNew("TextButton")
-		upButton.Name = horizontal and "Left" or "Up"
-		upButton.AutoButtonColor = false
-		upButton.BackgroundColor3 = col.bg2
-		upButton.BorderSizePixel = 0
-		upButton.Font = Enum.Font.GothamBold
-		upButton.Text = horizontal and "<" or "^"
-		upButton.TextColor3 = col.tx
-		upButton.TextSize = 10
-		upButton.ZIndex = 36
-		upButton.Parent = bar
-		skin(upButton, 5, 1)
-
-		const downButton = InstanceNew("TextButton")
-		downButton.Name = horizontal and "Right" or "Down"
-		downButton.AutoButtonColor = false
-		downButton.BackgroundColor3 = col.bg2
-		downButton.BorderSizePixel = 0
-		downButton.Font = Enum.Font.GothamBold
-		downButton.Text = horizontal and ">" or "v"
-		downButton.TextColor3 = col.tx
-		downButton.TextSize = 10
-		downButton.ZIndex = 36
-		downButton.Parent = bar
-		skin(downButton, 5, 1)
-
-		const track = InstanceNew("Frame")
-		track.Name = "Track"
-		track.BackgroundColor3 = col.bg
-		track.BorderSizePixel = 0
-		track.ZIndex = 36
-		track.Parent = bar
-		skin(track, 5, 1)
-
-		const thumb = InstanceNew("Frame")
-		thumb.Name = "Thumb"
-		thumb.BackgroundColor3 = col.sub
-		thumb.BorderSizePixel = 0
-		thumb.ZIndex = 37
-		thumb.Parent = track
-		skin(thumb, 5, 1)
-
-		if horizontal then
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(0, 16, 1, 0)
-			downButton.AnchorPoint = Vector2.new(1, 0)
-			downButton.Position = UDim2.new(1, 0, 0, 0)
-			downButton.Size = UDim2.new(0, 16, 1, 0)
-			track.Position = UDim2.new(0, 18, 0, 0)
-			track.Size = UDim2.new(1, -36, 1, 0)
-		else
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(1, 0, 0, 16)
-			downButton.AnchorPoint = Vector2.new(0, 1)
-			downButton.Position = UDim2.new(0, 0, 1, 0)
-			downButton.Size = UDim2.new(1, 0, 0, 16)
-			track.Position = UDim2.new(0, 0, 0, 18)
-			track.Size = UDim2.new(1, 0, 1, -36)
-		end
-
-		return {
-			bar = bar,
-			upButton = upButton,
-			downButton = downButton,
-			track = track,
-			thumb = thumb,
-		}
-	end
-
-	const notepadVScroll = makeNotepadScrollBar(main, "CustomScrollBar", "Y")
-	const notepadHScroll = makeNotepadScrollBar(main, "CustomHorizontalScrollBar", "X")
 	local notepadGetVisibleLines
 	local notepadGetTotalLines
 	local notepadGetViewLine
 	local notepadSetViewLine
-	const function layoutNotepadScrollBar(_, target, widgets)
-		const bar = widgets and widgets.bar
-		if not (target and bar and bar.Parent) then
-			return
-		end
-		const parentPos = bar.Parent.AbsolutePosition
-		const relX = math.floor(target.AbsolutePosition.X - parentPos.X + 0.5)
-		const relY = math.floor(target.AbsolutePosition.Y - parentPos.Y + 0.5)
-		const w = math.floor(target.AbsoluteSize.X + 0.5)
-		const h = math.floor(target.AbsoluteSize.Y + 0.5)
-		if bar == notepadHScroll.bar then
-			bar.Position = UDim2.new(0, relX, 0, relY + h - 16)
-			bar.Size = UDim2.new(0, math.max(48, w - 18), 0, 16)
-		else
-			bar.Position = UDim2.new(0, relX + w - 16, 0, relY)
-			bar.Size = UDim2.new(0, 16, 0, math.max(48, h - 18))
-		end
-	end
-
-	const notepadVerticalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("notepad_editor_v", {
-		getWidgets = function()
-			return notepadVScroll
-		end,
-		getTarget = function()
-			return body
-		end,
+	const notepadVerticalScroll = NAmanage.CreateCustomScrollbar(body, {
 		getVisibleSpace = function()
 			return notepadGetVisibleLines and notepadGetVisibleLines() or 1
 		end,
@@ -755,26 +657,9 @@ NAmanage.Notepad_Init = function()
 				notepadSetViewLine(math.floor((tonumber(pos) or 0) + 1.5))
 			end
 		end,
-		layoutForTarget = layoutNotepadScrollBar,
 		step = 3,
 	})
-	const notepadHorizontalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("notepad_editor_h", {
-		axis = "X",
-		getWidgets = function()
-			return notepadHScroll
-		end,
-		getTarget = function()
-			return body
-		end,
-		layoutForTarget = layoutNotepadScrollBar,
-		step = 96,
-	})
-	if notepadVerticalScroll and notepadVerticalScroll.install then
-		notepadVerticalScroll.install()
-	end
-	if notepadHorizontalScroll and notepadHorizontalScroll.install then
-		notepadHorizontalScroll.install()
-	end
+	const notepadHorizontalScroll = NAmanage.CreateCustomScrollbar(body, { axis = "X", step = 96 })
 
 	const box = InstanceNew("TextBox")
 	box.BackgroundTransparency = 1
@@ -914,7 +799,7 @@ NAmanage.Notepad_Init = function()
 	fmt.strikeLine.Parent = fmt.strike
 
 	fmt.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X + 8, 0, 0)
+		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X / math.max(0.01, NAmanage.GetUIScaleFactor(fmt.scroll)) + 8, 0, 0)
 	end)
 
 	fmt.positionPopup = function(popup, anchorButton)
@@ -1638,7 +1523,7 @@ NAmanage.Notepad_Init = function()
 		const fmtH = compact and 28 or 30
 		fmt.bar.Position = UDim2.new(0, inner, 0, inner + toolH + 6)
 		fmt.bar.Size = UDim2.new(1, -inner * 2, 0, fmtH)
-		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X + 8, 0, 0)
+		fmt.scroll.CanvasSize = UDim2.new(0, fmt.layout.AbsoluteContentSize.X / math.max(0.01, NAmanage.GetUIScaleFactor(fmt.scroll)) + 8, 0, 0)
 		const bodyTop = inner + toolH + fmtH + 14
 		body.Position = UDim2.new(0, inner, 0, bodyTop)
 		body.Size = UDim2.new(1, -inner * 2, 1, -(bodyTop + (compact and 36 or 40)))
@@ -1774,7 +1659,7 @@ NAmanage.Notepad_Init = function()
 		const widthService = Services.TextService or TextServiceRef
 		if widthService and widthService.GetTextSize then
 			local ok, measured = pcall(function()
-				return widthService:GetTextSize("M", box.TextSize, box.Font, Vector2.new(1000, 1000)).Y
+				return NAmanage.MeasureTextSafe(widthService, "M", box.TextSize, box.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y
 			end)
 			if ok and type(measured) == "number" then
 				return math.max(1, math.ceil(measured))
@@ -1792,7 +1677,7 @@ NAmanage.Notepad_Init = function()
 			local width = 0
 			if Services.TextService and Services.TextService.GetTextSize then
 				local ok, res = pcall(function()
-					return Services.TextService:GetTextSize((line ~= "" and line or " "), box.TextSize, box.Font, Vector2.new(10000, 10000)).X
+					return NAmanage.MeasureTextSafe(Services.TextService, (line ~= "" and line or " "), box.TextSize, box.Font, Vector2.new(10000, 10000), Enum.Font.Code).X
 				end)
 				if ok and type(res) == "number" then
 					width = res
@@ -1808,14 +1693,14 @@ NAmanage.Notepad_Init = function()
 		if lines <= 0 then
 			lines = 1
 		end
-		const viewWidth = math.max(1, (body.AbsoluteSize.X or 0) - 18)
+		const viewWidth = math.max(1, NAmanage.GetLogicalWindowSize(body).X - 18)
 		const w = math.max(viewWidth, longest + 12)
-		const h = math.max(math.max(body.AbsoluteSize.Y - 30, 1), lines * lineHeight + 18)
+		const h = math.max(math.max(NAmanage.GetLogicalWindowSize(body).Y - 30, 1), lines * lineHeight + 18)
 		return w, h
 	end
 
 	const function getNotepadViewportHeight()
-		local h = (body.AbsoluteSize.Y or 0) - 30
+		local h = NAmanage.GetLogicalWindowSize(body).Y - 30
 		if NAmanage.virtView then
 			h = NAmanage.virtView(notepadLineScroll, h, notepadLineScroll.CanvasSize.Y.Offset, getNotepadLineHeight() * 3)
 		end
@@ -1848,19 +1733,19 @@ NAmanage.Notepad_Init = function()
 	const function updEditorSize()
 		local w, h = measureNotepadText((box.RichText and box.ContentText) or box.Text or "")
 		if box.RichText and box.TextBounds then
-			w = math.max(w, math.ceil(box.TextBounds.X + 18))
-			h = math.max(h, math.ceil(box.TextBounds.Y + 18))
+			w = math.max(w, math.ceil(box.TextBounds.X / math.max(0.01, NAmanage.GetUIScaleFactor(box)) + 18))
+			h = math.max(h, math.ceil(box.TextBounds.Y / math.max(0.01, NAmanage.GetUIScaleFactor(box)) + 18))
 		end
 		notepadLineHeight = getNotepadLineHeight()
 		const fullHeight = math.max(getNotepadViewportHeight(), math.max(#chunks, 1) * notepadLineHeight + 18)
 		local _, visibleLines = getNotepadWindowMetrics()
 		const virtualTotal = math.max(#chunks + 1, visibleLines)
 		const maxTopY = math.max(0, (virtualTotal - visibleLines) * notepadLineHeight)
-		const proxyHeight = math.max(fullHeight + notepadLineHeight + 16, (body.AbsoluteSize.Y or 0) + maxTopY + notepadLineHeight)
+		const proxyHeight = math.max(fullHeight + notepadLineHeight + 16, NAmanage.GetLogicalWindowSize(body).Y + maxTopY + notepadLineHeight)
 		box.Position = UDim2.new(0, 8, 0, 8)
 		box.Size = UDim2.new(0, w, 0, h)
-		const canvasWidth = math.max(body.AbsoluteSize.X or 1, 8 + w + 2)
-		body.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(body.AbsoluteSize.Y, 1))
+		const canvasWidth = math.max(NAmanage.GetLogicalWindowSize(body).X, 8 + w + 2)
+		body.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(NAmanage.GetLogicalWindowSize(body).Y, 1))
 		notepadLineScroll.Position = body.Position
 		notepadLineScroll.Size = body.Size
 		notepadLineScroll.CanvasSize = UDim2.new(0, 0, 0, proxyHeight)
@@ -1983,11 +1868,11 @@ NAmanage.Notepad_Init = function()
 				setStatus("Selected "..n, col.sub)
 			end)
 		end
-		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y + 8)
+		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(list)) + 8)
 	end
 
 	listLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y + 8)
+		list.CanvasSize = UDim2.new(0, 0, 0, listLay.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(list)) + 8)
 	end)
 
 	const function loadFile(n)
@@ -2234,6 +2119,8 @@ NAmanage.Notepad_Init = function()
 	body.InputChanged:Connect(handleNotepadWheel)
 	box.InputChanged:Connect(handleNotepadWheel)
 	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshNotepadViewport)
+	NAmanage.TrackScaledScroll(body, refreshNotepadViewport)
+	NAmanage.TrackScaledScroll(notepadLineScroll, refreshNotepadViewport)
 	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		updateNotepadLayout()
 		refreshNotepadViewport()
@@ -2516,29 +2403,48 @@ end
 
 NAmanage.SubplaceViewer_ClearTeleportGui = function(gui)
 	const state = NAmanage.SubplaceViewer
-	state.teleportGuiToken += 1
 	const target = gui or state.teleportGui
+	if gui and gui ~= state.teleportGui and gui ~= state.teleportHandoffGui then
+		pcall(function() gui.Enabled = false; gui:Destroy() end)
+		return
+	end
+	state.teleportGuiToken += 1
+	const handoff = state.teleportHandoffGui
+	state.teleportGui = nil
+	state.teleportHandoffGui = nil
+	const gs = NAmanage.GameTeleportGui
+	if type(gs) == "table" then
+		gs.lastGui = nil
+		gs.prearmedGui = nil
+		gs.inFlight = false
+		gs.lastPlaceId = nil
+		gs.lastAt = 0
+	end
 	if target then
+		pcall(function() target.Enabled = false end)
 		pcall(function() target:Destroy() end)
 	end
-	if state.teleportHandoffGui then
-		pcall(function() state.teleportHandoffGui:Destroy() end)
-		state.teleportHandoffGui = nil
-	end
-	if state.teleportGui == target or gui == nil then
-		state.teleportGui = nil
-	end
-	local gs = NAmanage.GameTeleportGui
-	if type(gs) == "table" then
-		if gs.lastGui == target then gs.lastGui = nil end
-		if gs.prearmedGui and (gs.prearmedGui == target or not state.teleportHandoffGui) then
-			gs.prearmedGui = nil
-			gs.inFlight = false
-		end
+	if handoff and handoff ~= target then
+		pcall(function() handoff.Enabled = false end)
+		pcall(function() handoff:Destroy() end)
 	end
 	if Services.TeleportService then
 		pcall(Services.TeleportService.SetTeleportGui, Services.TeleportService, nil)
 	end
+end
+
+NAmanage.TeleportGui_Watch = function(gui)
+	const state = NAmanage.SubplaceViewer
+	const token = state.teleportGuiToken
+	Delay(25, function()
+		if token ~= state.teleportGuiToken or state.teleportGui ~= gui then return end
+		if type(NAmanage.TeleportGui_Cancel) == "function" then
+			NAmanage.TeleportGui_Cancel()
+		else
+			NAmanage.SubplaceViewer_ClearTeleportGui(gui)
+		end
+		DoNotif("Teleport timed out. Loading screen dismissed.", 4, "Teleport")
+	end)
 end
 
 NAmanage.TeleportGui_GetViewportSize = function(gui)
@@ -2821,7 +2727,7 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	const destinationThumbnail = NAmanage.TeleportGui_GetBackdrop(destinationId)
 	const destinationIconImage = NAmanage.TeleportGui_GetIcon(destinationId)
 
-	ui.gui = Instance.new("ScreenGui")
+	ui.gui = NAmanage.TrackOwnedInstance(Instance.new("ScreenGui"))
 	ui.gui.Name = "NATeleportGui"
 	ui.gui.IgnoreGuiInset = true
 	ui.gui.ResetOnSpawn = false
@@ -3285,6 +3191,7 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	state.teleportGui = ui.gui
 	state.teleportGuiToken += 1
 	const token = state.teleportGuiToken
+	NAmanage.TeleportGui_Watch(ui.gui)
 
 	const finalTopX = tonumber(ui.topBrand:GetAttribute("FinalX")) or sidePad
 	const finalTopY = tonumber(ui.topBrand:GetAttribute("FinalY")) or topPad
@@ -3366,6 +3273,62 @@ NAmanage.SubplaceViewer_CreateTeleportGui = function(placeId, placeName, action,
 	return ui.gui
 end
 
+NAmanage.SubplaceViewer.accessResults = {}
+NAmanage.SubplaceViewer.universeInfo = nil
+
+NAmanage.SubplaceViewer_AccessText = function(id)
+	const state = NAmanage.SubplaceViewer
+	const info = state.universeInfo
+	local kind = "Place type unknown"
+	local privacy = "Universe privacy unknown"
+	if info then
+		kind = id == info.rootPlaceId and "Start place" or "Subplace"
+		if info.isArchived == true then
+			privacy = "Universe archived"
+		elseif info.isActive == false then
+			privacy = "Universe inactive"
+		elseif info.privacyType == "Public" then
+			privacy = "Public universe"
+		elseif info.privacyType == "Private" then
+			privacy = "Private universe"
+		end
+	end
+	const known = state.accessResults[id]
+	const access = known and (known.." (last attempt)") or (id == game.PlaceId and "Current session: joined" or "Teleport access: unknown")
+	return kind.."  |  "..privacy.."\n"..access
+end
+
+NAmanage.SubplaceViewer_ClassifyAccess = function(result, message)
+	const code = typeof(result) == "EnumItem" and result.Name or tostring(result or "")
+	const msg = Lower(tostring(message or ""))
+	if msg:find("server%-initiated") or msg:find("server initiated", 1, true) or msg:find("secure teleport", 1, true) or msg:find("client%-initiated teleport") then
+		return "Server teleport required"
+	end
+	if msg:find("private place", 1, true) or msg:find("place is private", 1, true) then
+		return "Private place reported"
+	end
+	if code == "Unauthorized" or msg:find("unauthorized", 1, true) or msg:find("not authorized", 1, true) or msg:find("restricted place", 1, true) or msg:find("access denied", 1, true) or msg:find("not permitted to teleport", 1, true) then
+		return "Access denied"
+	end
+	return nil
+end
+
+NAmanage.SubplaceViewer_RecordAccess = function(placeId, result, message)
+	const state = NAmanage.SubplaceViewer
+	const id = tonumber(placeId)
+	const label = NAmanage.SubplaceViewer_ClassifyAccess(result, message)
+	if not id or not label then return false end
+	state.accessResults[id] = label
+	const ui = state.ui
+	const row = ui and ui.list and ui.list:FindFirstChild("Place_"..tostring(id))
+	const status = row and row:FindFirstChild("AccessStatus")
+	if status then
+		status.Text = NAmanage.SubplaceViewer_AccessText(id)
+		status.TextColor3 = Color3.fromRGB(255, 158, 126)
+	end
+	return true
+end
+
 NAmanage.SubplaceViewer_PerformTeleport = function(placeId, placeName, action, serverId, detail)
 	const lp = (Services.Players and Services.Players.LocalPlayer) or player
 	const meta = {
@@ -3374,10 +3337,19 @@ NAmanage.SubplaceViewer_PerformTeleport = function(placeId, placeName, action, s
 		action = action;
 		detail = detail;
 	}
+	const state = NAmanage.SubplaceViewer
+	state.accessPending = { id = tonumber(placeId); at = os.clock() }
+	local ok, err
 	if type(serverId) == "string" and serverId ~= "" then
-		return NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { placeId, serverId, lp }, meta)
+		ok, err = NAmanage.TeleportServiceCall("TeleportToPlaceInstance", { placeId, serverId, lp }, meta)
+	else
+		ok, err = NAmanage.TeleportServiceCall("Teleport", { placeId, lp }, meta)
 	end
-	return NAmanage.TeleportServiceCall("Teleport", { placeId, lp }, meta)
+	if not ok then
+		NAmanage.SubplaceViewer_RecordAccess(placeId, nil, err)
+		state.accessPending = nil
+	end
+	return ok, err
 end
 
 NAmanage.SubplaceViewer_HandleArrivingTeleportGui = function()
@@ -3546,6 +3518,7 @@ NAmanage.TeleportGui_Cancel = function()
 	NAStuff.teleportTransitionSince = nil
 	NAStuff.teleportTransitionToken = nil
 	NAStuff._qotQueued = false
+	NAStuff._qotAprilQueued = false
 	NAStuff.RjreWaitingForTeleport = false
 	NAmanage.TeleportGui_Clear()
 	if type(NAmanage.GameTeleportGui_Disarm) == "function" then
@@ -3566,7 +3539,7 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 	local tp = Services.TeleportService
 	if not tp then
 		local okTp, resolvedTp = pcall(function()
-			return game.TeleportService or game:GetService("TeleportService")
+			return SafeGetService("TeleportService")
 		end)
 		if okTp and resolvedTp then
 			Services.TeleportService = resolvedTp
@@ -3597,8 +3570,8 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 	local ok, result = pcall(function()
 		return fn(tp, Unpack(args))
 	end)
-	if not ok then
-		NAmanage.TeleportGui_Clear(gui)
+	if not ok or result == false then
+		if gui then NAmanage.TeleportGui_Clear(gui) end
 		if fallbackToken then
 			local fallbackOk, fallbackResult = NAmanage.TryExperienceFallback("TeleportService call error: "..tostring(result), fallbackToken)
 			if fallbackOk then
@@ -3607,6 +3580,7 @@ NAmanage.TeleportServiceCall = function(method, args, meta)
 			return false, tostring(result).." | ExperienceService fallback: "..tostring(fallbackResult)
 		end
 	end
+	if ok and result == false then return false, "TeleportService rejected teleport" end
 	return ok, result
 end
 
@@ -3797,6 +3771,8 @@ NAmanage.GameTeleportGui_OnTeleport = function(tpState, placeId, spawnName)
 			NAmanage.TeleportGui_ResolveDestinationIcon(visible, placeId)
 			pcall(NAmanage.TeleportGui_BindResponsiveLayout, visible)
 			teleportState.teleportGui = visible
+			teleportState.teleportGuiToken += 1
+			NAmanage.TeleportGui_Watch(visible)
 			state.lastGui = visible
 		else
 			visible:Destroy()
@@ -3843,8 +3819,8 @@ NAmanage.SubplaceViewer_ApplyResponsive = function(center)
 	end
 	const ok = NAmanage.ExecutorWindowSizing.Apply(frame, {
 		key = "SubplaceViewer";
-		baseWidth = 780;
-		baseHeight = 530;
+		baseWidth = 725;
+		baseHeight = 475;
 		minWidth = 560;
 		minHeight = 360;
 		mobileMinWidth = 320;
@@ -3947,6 +3923,38 @@ NAmanage.SubplaceViewer_HttpJson = function(url)
 	local decodedOk, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
 	if not decodedOk then return nil, data end
 	return data
+end
+
+NAmanage.SubplaceViewer_FetchUniverseInfo = function(token)
+	const state = NAmanage.SubplaceViewer
+	const uid = tonumber(game.GameId)
+	if not uid or uid <= 0 then return end
+	for _, base in { "https://develop.roblox.com", "https://develop.roproxy.com" } do
+		if token ~= state.fetchToken then return end
+		local ok, body = pcall(_na_boot.httpGet, base.."/v1/universes/"..tostring(uid), { maxAttempts = 1; timeout = 6 })
+		if ok and type(body) == "string" then
+			local decoded, data = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
+			if decoded and type(data) == "table" and tonumber(data.id) == uid and tonumber(data.rootPlaceId) and tonumber(data.rootPlaceId) > 0 then
+				if token ~= state.fetchToken then return end
+				state.universeInfo = {
+					rootPlaceId = tonumber(data.rootPlaceId);
+					privacyType = data.privacyType;
+					isActive = data.isActive;
+					isArchived = data.isArchived;
+					source = base;
+				}
+				local ui = state.ui
+				if state.viewMode == "places" and ui and ui.list then
+					for _, place in state.places do
+						const row = ui.list:FindFirstChild("Place_"..tostring(place.PlaceId))
+						const status = row and row:FindFirstChild("AccessStatus")
+						if status then status.Text = NAmanage.SubplaceViewer_AccessText(place.PlaceId) end
+					end
+				end
+				return
+			end
+		end
+	end
 end
 
 NAmanage.SubplaceViewer_ApplyPlaceIcon = function(place)
@@ -4307,7 +4315,7 @@ NAmanage.SubplaceViewer_RenderServerResults = function(place, servers, token, re
 		button.TextColor3 = Color3.fromRGB(245, 246, 250)
 		button.TextTransparency = enabled and 0 or 0.45
 		button.TextSize = 12
-		button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		button.FontFace = NAmanage.uiBoldFont
 		button.Active = enabled
 		button.AutoButtonColor = enabled
 		Instance.new("UICorner", button).CornerRadius = UDim.new(0, 5)
@@ -4483,7 +4491,6 @@ NAmanage.ServerList_GetUI = function()
 		pageLast = container and container:FindFirstChild("Pager") and container:FindFirstChild("Pager"):FindFirstChild("Last");
 		status = container and container:FindFirstChild("Status");
 		list = container and container:FindFirstChild("List");
-		scrollBar = container and container:FindFirstChild("CustomScrollBar");
 	}
 	return state.ui
 end
@@ -4514,7 +4521,7 @@ NAmanage.ServerList_EnsurePager = function()
 			button.Text = text
 			button.TextColor3 = Color3.fromRGB(245, 246, 250)
 			button.TextSize = 12
-			button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+			button.FontFace = NAmanage.uiBoldFont
 			Instance.new("UICorner", button).CornerRadius = UDim.new(0, 5)
 			return button
 		end
@@ -4529,10 +4536,7 @@ NAmanage.ServerList_EnsurePager = function()
 	ui.status.Position = UDim2.new(0, 10, 0, 78)
 	ui.list.Position = UDim2.new(0, 8, 0, 104)
 	ui.list.Size = UDim2.new(1, -32, 1, -112)
-	if ui.scrollBar then
-		ui.scrollBar.Position = UDim2.new(1, -14, 0, 104)
-		ui.scrollBar.Size = UDim2.new(0, 10, 1, -112)
-	end
+
 	ui.pager = pager
 	ui.pageFirst = pager:FindFirstChild("First")
 	ui.pagePrev = pager:FindFirstChild("Prev")
@@ -4575,8 +4579,8 @@ NAmanage.ServerList_ApplyResponsive = function(center)
 	if NAmanage.ExecutorWindowSizing and type(NAmanage.ExecutorWindowSizing.Apply) == "function" then
 		return NAmanage.ExecutorWindowSizing.Apply(ui.frame, {
 			key = "ServerList";
-			baseWidth = 820;
-			baseHeight = 560;
+			baseWidth = 750;
+			baseHeight = 500;
 			minWidth = 620;
 			minHeight = 420;
 			mobileMinWidth = 340;
@@ -4862,7 +4866,7 @@ NAmanage.ServerList_Render = function()
 		join.Text = server.current == true and "Current" or "Join"
 		join.TextColor3 = Color3.fromRGB(245, 245, 250)
 		join.TextSize = 13
-		join.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		join.FontFace = NAmanage.uiBoldFont
 		join.AutoButtonColor = server.current ~= true
 		Instance.new("UICorner", join).CornerRadius = UDim.new(0, 6)
 		if server.current ~= true then
@@ -5017,11 +5021,11 @@ NAmanage.ServerList_Toggle = function()
 	const state = NAmanage.ServerList
 	const ui = state.ui or NAmanage.ServerList_GetUI()
 	if not (ui and ui.frame) then return false end
-	if ui.frame.Visible then
-		ui.frame.Visible = false
+	if NAgui.isWindowOpen(ui.frame) then
+		NAgui.closeWindow(ui.frame)
 		return true
 	end
-	ui.frame.Visible = true
+	NAgui.setWindowVisible(ui.frame, true)
 	NAmanage.ServerList_ApplyResponsive(true)
 	if ui.placeId and tostring(ui.placeId.Text or "") == "" then ui.placeId.Text = tostring(game.PlaceId) end
 	const pid = tonumber(ui.placeId and ui.placeId.Text) or tonumber(game.PlaceId)
@@ -5071,7 +5075,7 @@ NAmanage.SubplaceViewer_Render = function()
 		const compact = state.compact == true
 		const phone = state.phone == true
 		const iconSize = compact and (phone and 54 or 60) or 72
-		const rowHeight = compact and (phone and 176 or 182) or 126
+		const rowHeight = compact and (phone and 216 or 222) or 142
 		local row = Instance.new("Frame", ui.list)
 		row.Name = "Place_"..tostring(place.PlaceId)
 		row.LayoutOrder = index
@@ -5095,17 +5099,32 @@ NAmanage.SubplaceViewer_Render = function()
 		label.TextColor3 = Color3.fromRGB(230,230,240)
 		label.TextSize = phone and 13 or 14
 		label.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+		const access = Instance.new("TextLabel", row)
+		access.Name = "AccessStatus"
+		access.BackgroundTransparency = 1
+		access.TextXAlignment = Enum.TextXAlignment.Left
+		access.TextYAlignment = Enum.TextYAlignment.Center
+		access.TextWrapped = true
+		access.TextSize = phone and 11 or 12
+		access.FontFace = label.FontFace
+		const known = state.accessResults[place.PlaceId]
+		access.Text = NAmanage.SubplaceViewer_AccessText(place.PlaceId)
+		access.TextColor3 = known and Color3.fromRGB(255, 158, 126) or Color3.fromRGB(185, 185, 200)
 		local actions = Instance.new("Frame", row)
 		actions.Name = "Actions"
 		actions.BackgroundTransparency = 1
 		if compact then
 			label.Position = UDim2.new(0, iconSize + 18, 0, 7)
 			label.Size = UDim2.new(1, -(iconSize + 26), 0, iconSize + 2)
-			actions.Position = UDim2.new(0, 8, 0, iconSize + 16)
+			access.Position = UDim2.new(0, 8, 0, iconSize + 10)
+			access.Size = UDim2.new(1, -16, 0, 40)
+			actions.Position = UDim2.new(0, 8, 0, iconSize + 56)
 			actions.Size = UDim2.new(1, -16, 0, 100)
 		else
 			label.Position = UDim2.new(0, 90, 0, 7)
-			label.Size = UDim2.new(0.52, -98, 1, -14)
+			label.Size = UDim2.new(0.52, -98, 1, -56)
+			access.Position = UDim2.new(0, 8, 1, -46)
+			access.Size = UDim2.new(0.52, -16, 0, 41)
 			actions.Position = UDim2.new(0.52, 0, 0, 7)
 			actions.Size = UDim2.new(0.48, -8, 1, -14)
 		end
@@ -5132,10 +5151,9 @@ NAmanage.SubplaceViewer_Render = function()
 			return b
 		end
 		const isFavorite = state.favorites[tostring(place.PlaceId)] == true
-		local favorite = makeAction("Favorite", isFavorite and "<b>star</b>" or "star", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
-		favorite.RichText = true
+		local favorite = makeAction("Favorite", "", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
 		favorite.TextSize = phone and 17 or 18
-		favorite.FontFace = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+		NAmanage.SetIcon(favorite, "star", {color = isFavorite and Color3.fromRGB(255, 214, 139) or nil, bold = isFavorite})
 		local join = makeAction("Join", isCurrent and "Server Hop" or "Join", 2, isCurrent and Color3.fromRGB(55,126,255) or nil)
 		local rejoin
 		if isCurrent then rejoin = makeAction("Rejoin", "Rejoin", 3, Color3.fromRGB(55,126,255)) end
@@ -5192,6 +5210,8 @@ NAmanage.SubplaceViewer_Fetch = function(force)
 	state.loading = true
 	state.fetchToken += 1
 	const token = state.fetchToken
+	state.universeInfo = nil
+	Spawn(function() NAmanage.SubplaceViewer_FetchUniverseInfo(token) end)
 	if ui and ui.status then ui.status.Text = "Fetching universe subplaces..." end
 	Spawn(function()
 		local places = {}
@@ -5230,6 +5250,13 @@ NAmanage.SubplaceViewer_Init = function()
 	const ui = NAmanage.SubplaceViewer_GetUI()
 	if state.initialized or not (ui and ui.frame) then return ui ~= nil end
 	state.initialized = true
+	NAlib.disconnect("NASubplaceViewerAccess")
+	NAlib.connect("NASubplaceViewerAccess", Services.TeleportService.TeleportInitFailed:Connect(function(plr, result, message, placeId)
+		const pending = state.accessPending
+		if plr ~= Services.Players.LocalPlayer or not pending or pending.id ~= tonumber(placeId) or os.clock() - pending.at > 120 then return end
+		state.accessPending = nil
+		NAmanage.SubplaceViewer_RecordAccess(placeId, result, message)
+	end))
 	NAmanage.SubplaceViewer_LoadFavorites()
 	if ui.sort then ui.sort.Text = state.sort == "id" and "Sort: ID" or "Sort: Name" end
 	NAmanage.SubplaceViewer_ApplyResponsive(false)
@@ -5315,8 +5342,8 @@ NAmanage.SubplaceViewer_Toggle = function(forceState)
 	if not (ui and ui.frame) then DoNotif("Subplace Viewer UI unavailable.", 3) return false end
 	NAmanage.SubplaceViewer_Init()
 	local visible = forceState
-	if type(visible) ~= "boolean" then visible = not ui.frame.Visible end
-	ui.frame.Visible = visible
+	if type(visible) ~= "boolean" then visible = not NAgui.isWindowOpen(ui.frame) end
+	NAgui.setWindowVisible(ui.frame, visible)
 	if visible then
 		if NAmanage.centerFrame then pcall(NAmanage.centerFrame, ui.frame) end
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, ui.frame) end
@@ -5335,14 +5362,15 @@ NAmanage.Notepad_Toggle = function(forceState)
 	const frame = NAUIMANAGER.NotepadFrame
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not frame.Visible
+		nextState = not NAgui.isWindowOpen(frame)
 	end
 	if frame.Visible and nextState == false and type(NAmanage.Notepad_SaveFrameSize) == "function" then
 		pcall(NAmanage.Notepad_SaveFrameSize)
 	end
-	frame.Visible = nextState
-	if frame.Visible then
-		if NAmanage.centerFrame then
+	const restoring = NAmanage.GetAttr(frame, "NAMenuMinimized") == true
+	NAgui.setWindowVisible(frame, nextState)
+	if nextState then
+		if NAmanage.centerFrame and not restoring then
 			pcall(NAmanage.centerFrame, frame)
 		end
 		if type(NAStuff.NotepadRefresh) == "function" then
@@ -5354,14 +5382,14 @@ end
 
 NAmanage.StandardWindowResponsive = type(NAmanage.StandardWindowResponsive) == "table" and NAmanage.StandardWindowResponsive or {}
 NAmanage.StandardWindowResponsive.configs = {
-	ChatLogs = { frame = "chatLogsFrame"; baseWidth = 600; baseHeight = 400; minWidth = 420; minHeight = 280; mobileMinWidth = 300; mobileMinHeight = 260; };
-	Console = { frame = "NAconsoleFrame"; baseWidth = 560; baseHeight = 380; minWidth = 400; minHeight = 270; mobileMinWidth = 280; mobileMinHeight = 220; };
-	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 640; baseHeight = 470; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
-	Waypoints = { frame = "WaypointFrame"; baseWidth = 640; baseHeight = 430; minWidth = 460; minHeight = 300; mobileMinWidth = 320; mobileMinHeight = 270; };
-	Binders = { frame = "BindersFrame"; baseWidth = 560; baseHeight = 390; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
-	Plugins = { frame = "PluginsFrame"; baseWidth = 620; baseHeight = 440; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
+	ChatLogs = { frame = "chatLogsFrame"; baseWidth = 560; baseHeight = 365; minWidth = 420; minHeight = 280; mobileMinWidth = 300; mobileMinHeight = 260; };
+	Console = { frame = "NAconsoleFrame"; baseWidth = 530; baseHeight = 345; minWidth = 400; minHeight = 270; mobileMinWidth = 280; mobileMinHeight = 220; };
+	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 600; baseHeight = 420; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
+	Waypoints = { frame = "WaypointFrame"; baseWidth = 590; baseHeight = 390; minWidth = 460; minHeight = 300; mobileMinWidth = 320; mobileMinHeight = 270; };
+	Binders = { frame = "BindersFrame"; baseWidth = 530; baseHeight = 365; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
+	Plugins = { frame = "PluginsFrame"; baseWidth = 585; baseHeight = 390; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Music = { frame = "MusicFrame"; baseWidth = 620; baseHeight = 450; minWidth = 420; minHeight = 290; mobileMinWidth = 300; mobileMinHeight = 240; };
-	Purchases = { frame = "PurchaseFrame"; baseWidth = 820; baseHeight = 640; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
+	Purchases = { frame = "PurchaseFrame"; baseWidth = 750; baseHeight = 580; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
 }
 NAmanage.StandardWindowResponsive.Apply = function(center)
 	for key, config in NAmanage.StandardWindowResponsive.configs do
@@ -5470,8 +5498,9 @@ NAStartupUI("Menu:ServerList", 0.105, function() if NAUIMANAGER.ServerListFrame 
 
 NAStartupUI("Resize:ChatLogs", 0.1, function() if NAUIMANAGER.chatLogsFrame then NAgui.resizeable(NAUIMANAGER.chatLogsFrame) end end)
 NAStartupUI("Resize:NAChat", 0.105, function()
-	if NAUIMANAGER.NAchatFrame then
-		NAgui.resizeable(NAUIMANAGER.NAchatFrame, Vector2.new(520, 360), Vector2.new(1400, 920))
+	const frame = NAUIMANAGER.NAchatFrame
+	if frame then
+		NAgui.resizeable(frame, NAmanage.NAChat_GetResizeBounds)
 	end
 end)
 NAStartupUI("Resize:Console", 0.11, function() if NAUIMANAGER.NAconsoleFrame then NAgui.resizeable(NAUIMANAGER.NAconsoleFrame) end end)
@@ -5511,7 +5540,7 @@ NAStartupUI("Resize:Commands", 0.12, function()
 end)
 NAStartupUI("Resize:CommandKeybinds", 0.13, function()
 	if NAUIMANAGER.CommandKeybindsFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(640, 470, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(600, 420, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
 		NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 920))
 	end
 end)
@@ -5533,19 +5562,19 @@ NAStartupUI("Resize:Music", 0.3, function()
 end)
 NAStartupUI("Resize:ScriptHub", 0.31, function()
 	if NAUIMANAGER.ScriptHubFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(760, 520, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(710, 475, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
 		NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)
 NAStartupUI("Resize:SubplaceViewer", 0.2, function()
 	if NAUIMANAGER.SubplaceViewerFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(780, 530, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(725, 475, { minWidth = 560; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 230; })
 		NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)
 NAStartupUI("Resize:ServerList", 0.205, function()
 	if NAUIMANAGER.ServerListFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(820, 560, { minWidth = 620; minHeight = 420; mobileMinWidth = 340; mobileMinHeight = 300; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(750, 500, { minWidth = 620; minHeight = 420; mobileMinWidth = 340; mobileMinHeight = 300; })
 		NAgui.resizeable(NAUIMANAGER.ServerListFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(5000, 5000))
 	end
 end)
@@ -5567,7 +5596,7 @@ end)
 NAStuff.ExecutorStartupDeferred = true
 NAStuff.NotepadStartupDeferred = true
 if NAmanage.pulseLoadingUI then
-	NAmanage.pulseLoadingUI("deferring heavy panels", 0.985)
+	NAmanage.pulseLoadingUI("deferring heavy panels", 0.99)
 end
 if NAStuff.ExecutorPrewarmAfterLoad == true then
 	Defer(function()
@@ -5603,7 +5632,7 @@ if NAStuff.uiBootHidden and NAStuff.NASCREENGUI and NAStuff.NASCREENGUI:IsA("Scr
 	NAStuff.uiBootHidden = false
 end
 if NAmanage.pulseLoadingUI then
-	NAmanage.pulseLoadingUI("starting icon and quick controls", 0.99)
+	NAmanage.pulseLoadingUI("starting icon and quick controls", 0.995)
 end
 
 --[[ CMDS COMMANDS SEARCH FUNCTION ]]--
@@ -5632,6 +5661,113 @@ NAgui.sanitizeCommandInfo=function(info)
 	return searchableInfo
 end
 
+NAmanage.Commands_InitCategories = function()
+	const frame = NAUIMANAGER and NAUIMANAGER.commandsFrame
+	const filter = NAUIMANAGER and NAUIMANAGER.commandsFilter
+	const list = NAUIMANAGER and NAUIMANAGER.commandsList
+	const cont = frame and frame:FindFirstChild("Container")
+	const button = cont and cont:FindFirstChild("CategoryFilter")
+	const menu = cont and cont:FindFirstChild("CategoryMenu")
+	const empty = cont and cont:FindFirstChild("NoCommands")
+	if not (filter and list and button and button:IsA("TextButton")
+		and menu and menu:IsA("ScrollingFrame") and empty and empty:IsA("TextLabel")) then
+		return nil
+	end
+	local ui = NAStuff.CommandCategoriesUI
+	if ui and ui.button == button and ui.menu == menu and ui.empty == empty then
+		return ui
+	end
+	ui = {button = button; menu = menu; empty = empty; rows = {}; counts = {}}
+	for _, cat in NAmanage.CommandCategories do
+		const row = menu:FindFirstChild(cat)
+		if not (row and row:IsA("TextButton")) then return nil end
+		ui.rows[cat] = row
+	end
+	NAlib.disconnect("NA_CommandCategories")
+	menu.Visible = false
+	empty.Visible = false
+	const arrow = button:FindFirstChild("Arrow")
+	NAlib.connect("NA_CommandCategories", menu:GetPropertyChangedSignal("Visible"):Connect(function()
+		if menu.Visible then
+			ui.listShown = list.Visible
+			list.Visible = false
+		else
+			list.Visible = ui.listShown ~= false
+		end
+		if arrow then arrow.Text = menu.Visible and "^" or "v" end
+		empty.Visible = ui.noMatch == true and not menu.Visible
+	end))
+	NAStuff.CommandCategoriesUI = ui
+	NAStuff.CommandCategory = NAStuff.CommandCategory or "All"
+	for cat, row in ui.rows do
+		NAlib.connect("NA_CommandCategories", row.Activated:Connect(function()
+			NAStuff.CommandCategory = cat
+			menu.Visible = false
+			NAgui.filterCommandList(filter.Text)
+		end))
+	end
+	NAlib.connect("NA_CommandCategories", button.Activated:Connect(function()
+		menu.Visible = not menu.Visible
+	end))
+	NAlib.connect("NA_CommandCategories", filter.Focused:Connect(function()
+		menu.Visible = false
+	end))
+	for _, obj in {frame, cont} do
+		NAlib.connect("NA_CommandCategories", obj:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not obj.Visible then menu.Visible = false end
+		end))
+	end
+	NAlib.connect("NA_CommandCategories", Services.UserInputService.InputBegan:Connect(function(input)
+		if not menu.Visible then return end
+		if input.KeyCode == Enum.KeyCode.Escape then
+			menu.Visible = false
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			const point = input.Position
+			for _, obj in {button, menu} do
+				const pos, size = obj.AbsolutePosition, obj.AbsoluteSize
+				if point.X >= pos.X and point.X <= pos.X + size.X and point.Y >= pos.Y and point.Y <= pos.Y + size.Y then
+					return
+				end
+			end
+			menu.Visible = false
+		end
+	end))
+	NAlib.connect("NA_CommandCategories", cont.Destroying:Connect(function()
+		if NAStuff.CommandCategoriesUI == ui then
+			NAStuff.CommandCategoriesUI = nil
+			NAlib.disconnect("NA_CommandCategories")
+		end
+	end))
+	if NAmanage.cmdResp then NAmanage.cmdResp(false) end
+	return ui
+end
+
+NAmanage.Commands_UpdateCategories = function(entries, count)
+	const ui = NAmanage.Commands_InitCategories()
+	if not ui then return end
+	if ui.entries ~= entries then
+		ui.entries = entries
+		const counts = {All = #entries}
+		for _, entry in entries do
+			const cat = entry.meta and entry.meta.category or "Utility"
+			counts[cat] = (counts[cat] or 0) + 1
+		end
+		ui.counts = counts
+	end
+	local cat = NAStuff.CommandCategory or "All"
+	if not ui.rows[cat] then
+		cat = "All"
+		NAStuff.CommandCategory = cat
+	end
+	ui.button.Text = (cat == "All" and "All categories" or cat).." ("..tostring(ui.counts[cat] or 0)..")"
+	for key, row in ui.rows do
+		row.Text = (key == "All" and "All categories" or key).." ("..tostring(ui.counts[key] or 0)..")"
+		row.BackgroundTransparency = key == cat and 0.9 or 1
+	end
+	ui.noMatch = count == 0
+	ui.empty.Visible = ui.noMatch and not ui.menu.Visible
+end
+
 NAgui.filterCommandList = function(rawText)
 	const state = NAmanage.ensureCommandListState and NAmanage.ensureCommandListState()
 	if not (state and NAUIMANAGER.commandsList) then return end
@@ -5643,10 +5779,13 @@ NAgui.filterCommandList = function(rawText)
 		return
 	end
 
+	NAmanage.Commands_UpdateCategories(entries)
+	const category = NAStuff.CommandCategory or "All"
 	const lowImpact = (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI()) or IsOnMobile == true
 	const yieldEvery = lowImpact and 60 or 180
-	if searchText == "" and state.staticMode ~= true then
+	if searchText == "" and category == "All" and state.staticMode ~= true then
 		state.filteredEntries = entries
+		NAmanage.Commands_UpdateCategories(entries, #entries)
 		NAUIMANAGER.commandsList.CanvasPosition = Vector2.new(0, 0)
 		NAmanage.syncVisibleCommandRows(state)
 		return
@@ -5688,13 +5827,15 @@ NAgui.filterCommandList = function(rawText)
 					end
 				end
 			end
-			if matches then
+			if matches and (category == "All" or meta.category == category) then
 				filtered[#filtered + 1] = entry
 			end
 		end
 	end
 
+	if state.filterGen ~= rev or NAStuff.CommandListState ~= state then return end
 	state.filteredEntries = filtered
+	NAmanage.Commands_UpdateCategories(entries, #filtered)
 	NAUIMANAGER.commandsList.CanvasPosition = Vector2.new(0, 0)
 	if state.staticMode then
 		const labels = state.staticLabels or {}
@@ -5710,7 +5851,7 @@ NAgui.filterCommandList = function(rawText)
 			const label = labels[i]
 			const entry = entries[i]
 			if label and entry then
-				const visible = searchText == "" or filteredMap[entry] == true
+				const visible = filteredMap[entry] == true
 				if visible then
 					if label.Parent ~= NAUIMANAGER.commandsList then
 						label.Parent = NAUIMANAGER.commandsList
@@ -5745,3 +5886,5 @@ NAlib.connect("commands_filter_text", NAUIMANAGER.commandsFilter:GetPropertyChan
 		end
 	end)
 end))
+
+NAmanage._routeParts[24] = { 73, 75, 72, 123, 69, 115, 72, 120, 73, 122, 74, 73, 117 }

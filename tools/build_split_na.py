@@ -17,6 +17,10 @@ import hashlib
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+try:
+    from .source_notices import stamped
+except ImportError:
+    from source_notices import stamped
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -290,10 +294,11 @@ def _git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(header + data).hexdigest()
 
 
-def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
+def render_manifest(parts: list[tuple[str, bytes]], loader_version: str, deferred: bytes | None = None) -> bytes:
     digest = hashlib.sha256(b"adler32-v1\0")
     fingerprints: dict[str, str] = {}
-    for name, data in parts:
+    entries = parts + ([("deferred.lua", deferred)] if deferred is not None else [])
+    for name, data in entries:
         digest.update(f"{name}\0".encode("utf-8"))
         digest.update(data)
         fingerprints[name] = _git_blob_sha(data)
@@ -308,10 +313,16 @@ def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
     for name, fingerprint in fingerprints.items():
         manifest.append(f'\t\t["{name}"] = "{fingerprint}";')
     manifest.extend(["\t};", "\tintegrity = {"])
-    for name, data in parts:
+    for name, data in entries:
         manifest.append(f'\t\t["{name}"] = {{{len(data)}, {zlib.adler32(data)}}};')
     manifest.extend(["\t};", "}", "", "return meta", ""])
-    (COMMON / "manifest.lua").write_bytes("\r\n".join(manifest).encode("utf-8"))
+    return stamped("\r\n".join(manifest).encode("utf-8"))
+
+
+def write_manifest(parts: list[tuple[str, bytes]], loader_version: str) -> None:
+    from build_deferred_na import build
+    deferred = build()["data"]
+    (COMMON / "manifest.lua").write_bytes(render_manifest(parts, loader_version, deferred))
 
 
 def loader_digest() -> str:
@@ -323,11 +334,79 @@ def loader_digest() -> str:
     return "loader-" + digest.hexdigest()[:16]
 
 
-def refresh_metadata() -> None:
+def render_command_register(source: str) -> bytes:
+    if not source.startswith("cmd.register = function("):
+        raise ValueError("expected the cmd.register implementation")
+    lines = source.splitlines()
+    tokens = tokenize(lines)
+    locals_ = (
+        "def name aliases info callback needsArgs keys seen autoSuffix primary "
+        "renamed i alias final changed key meta data target"
+    ).split()
+    glyphs = str.maketrans("01", "lI")
+    names = {name: "l" + f"{i:05b}".translate(glyphs) for i, name in enumerate(locals_, 1)}
+    record_keys = {"patched", "sfwRestricted", "argumentHint", "category"}
+    plain_string = re.compile(r'"([^"\\]*)"')
+
+    def encode(value: str) -> str:
+        return '"' + "".join(f"\\x{byte:02X}" for byte in value.encode("utf-8")) + '"'
+
+    for i in range(len(tokens) - 1, 3, -1):
+        token, prev = tokens[i], tokens[i - 1]
+        line = lines[token.line - 1]
+        start = token.column - 1
+        end = start + len(token.value)
+        replacement = names.get(token.value)
+        if prev.value in (".", ":"):
+            if prev.value == ":" or prev.line != token.line or not IDENTIFIER_RE.fullmatch(token.value):
+                continue
+            start = prev.column - 1
+            replacement = "[" + encode(token.value) + "]"
+        elif prev.value in ("{", ",", ";") and token.value in record_keys and tokens[i + 1].value == "=":
+            replacement = "[" + encode(token.value) + "]"
+        elif token.value == "<string>":
+            match = plain_string.match(line, start)
+            if match and match[1]:
+                end = match.end()
+                replacement = encode(match[1])
+        if replacement is not None:
+            lines[token.line - 1] = line[:start] + replacement + line[end:]
+    return ("\r\n".join(lines) + "\r\n").encode("utf-8")
+
+
+def sync_command_register(check: bool) -> bool:
+    path = COMMON / "part-005.lua"
+    source = (ROOT / "tools" / "command_register.luau").read_text(encoding="utf-8")
+    begin = b"-- BEGIN GENERATED COMMAND REGISTER\r\n"
+    end = b"-- END GENERATED COMMAND REGISTER\r\n"
+    before, marker, rest = path.read_bytes().partition(begin)
+    current, closing, after = rest.partition(end)
+    if not marker or not closing:
+        raise ValueError("missing generated cmd.register markers")
+    expected = render_command_register(source)
+    if check:
+        return current == expected
+    if current != expected:
+        path.write_bytes(before + begin + expected + end + after)
+    return True
+
+
+def refresh_metadata(check: bool = False) -> bool:
+    if not sync_command_register(check):
+        return False
     paths = sorted(COMMON.glob("part-*.lua"))
     if not paths or [path.name for path in paths] != [f"part-{i:03d}.lua" for i in range(1, len(paths) + 1)]:
         raise ValueError("split chunks must be nonempty and numbered consecutively")
-    write_manifest([(path.name, path.read_bytes()) for path in paths], loader_digest())
+    from build_deferred_na import build
+    deferred = build(check=check)["data"]
+    expected = render_manifest([(path.name, path.read_bytes()) for path in paths], loader_digest(), deferred)
+    manifest = COMMON / "manifest.lua"
+    if check:
+        if not manifest.is_file() or manifest.read_bytes() != expected:
+            return False
+    else:
+        manifest.write_bytes(expected)
+    return True
 
 
 def write_chunks(chunks: list[list[str]], loader_version: str) -> None:
@@ -337,7 +416,7 @@ def write_chunks(chunks: list[list[str]], loader_version: str) -> None:
     parts: list[tuple[str, bytes]] = []
     for index, chunk in enumerate(chunks, start=1):
         name = f"part-{index:03d}.lua"
-        data = ("\r\n".join(chunk).rstrip() + "\r\n").encode("utf-8")
+        data = stamped(("\r\n".join(chunk).rstrip() + "\r\n").encode("utf-8"))
         (COMMON / name).write_bytes(data)
         parts.append((name, data))
     write_manifest(parts, loader_version)
@@ -348,11 +427,14 @@ local __NA_SPLIT_CONFIG = {{
 	sourceTag = __NA_SPLIT_SOURCE_TAG;
 }}
 
+local __NARootResolver
+
 {prefix}
 
 local __NA_SPLIT_LOAD_TOKEN = {{}}
 local __NA_GLOBAL_STATE_KEY = "__NamelessAdminRuntimeState"
 local __NA_SPLIT_SESSION = tostring(game.PlaceId).."_"..tostring(game.JobId)
+local __NA_SPLIT_FALLBACK_REG = {{}}
 local function __NA_SPLIT_ROOT()
 	local reg
 	local get = rawget(__NARootHost, "getreg") or getreg
@@ -363,12 +445,16 @@ local function __NA_SPLIT_ROOT()
 	if type(reg) ~= "table" and type(dbg) == "table" and type(dbg.getregistry) == "function" then
 		pcall(function() reg = dbg.getregistry() end)
 	end
-	if type(reg) ~= "table" then reg = __NARootHost end
+	if type(reg) ~= "table" then reg = __NA_SPLIT_FALLBACK_REG end
 	local root = rawget(reg, "__nameless_admin_private")
 	local state = type(root) == "table" and rawget(root, __NA_GLOBAL_STATE_KEY)
 	if type(root) ~= "table" or (type(state) == "table" and state.session ~= nil and state.session ~= __NA_SPLIT_SESSION) then
 		root = {{}}
-		rawset(reg, "__nameless_admin_private", root)
+		local ok = pcall(rawset, reg, "__nameless_admin_private", root)
+		if not ok or rawget(reg, "__nameless_admin_private") ~= root then
+			reg = __NA_SPLIT_FALLBACK_REG
+			rawset(reg, "__nameless_admin_private", root)
+		end
 	end
 	return root, reg
 end
@@ -396,27 +482,102 @@ if __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
 	return
 end
 
-local function __NA_SPLIT_WAIT_READY()
-	if type(task) ~= "table" or type(task.wait) ~= "function" then
-		return false, "task.wait unavailable during startup"
+local function __NA_SPLIT_RESOLVER()
+	local function valid(sr)
+		return type(sr) == "table" and type(sr.cs) == "function" and type(sr.gs) == "function"
+			and type(sr.cv) == "function" and type(sr.cm) == "function"
 	end
+	local function accept(sr, source)
+		if not valid(sr) then return nil end
+		__NARootResolver = sr
+		__NA_SPLIT_CONFIG.serviceResolver = sr
+		__NA_SPLIT_CONFIG.resolverSource = source
+		rawset(__NA_GLOBAL_ENV, "serviceResolver", sr)
+		return sr
+	end
+	if valid(__NARootResolver) then return __NARootResolver end
+	local cached = rawget(__NA_GLOBAL_ENV, "serviceResolver")
+	if valid(cached) then return accept(cached) end
+	local url = "https://ltseverydayyou.gitlab.io/ServiceResolver.luau"
+	local loader = rawget(__NARootHost, "loadstring") or loadstring or load
+	local setter = rawget(__NARootHost, "setfenv") or setfenv
+	if type(loader) ~= "function" or type(setter) ~= "function" then
+		error("ServiceResolver private loader unavailable", 0)
+	end
+	local lastErr
+	local function compile(source)
+		if type(source) ~= "string" or source == "" then return nil end
+		local ok, chunk = pcall(loader, source, "@ServiceResolver.luau")
+		if not ok or type(chunk) ~= "function" then lastErr = chunk; return nil end
+		local base = type(getfenv) == "function" and getfenv(1) or __NARootHost
+		local env = setmetatable({{ game = game }}, {{ __index = function(_, key)
+			local value = __NARootHost[key]
+			if value ~= nil then return value end
+			return base[key]
+		end }})
+		env._G, env.shared = env, {{}}
+		env.getgenv = function() return env end
+		local bound, err = pcall(setter, chunk, env)
+		if not bound then lastErr = err; return nil end
+		local ran, sr = pcall(chunk)
+		if ran and valid(sr) then return accept(sr, source) end
+		lastErr = ran and "ServiceResolver returned an invalid API" or sr
+		return nil
+	end
+	if type(readfile) == "function" then
+		for _, root in {{ "NA-split-gitlab/common/", "Nameless-Admin/NA-split-gitlab/common/", "Nameless Admin/NA-split-gitlab/common/" }} do
+			for _, suffix in {{ "", ".backup" }} do
+				local ok, data = pcall(readfile, root..".modules/serviceResolver.cache"..suffix)
+				local prefix = url.."\n"
+				if ok and type(data) == "string" and data:sub(1, #prefix) == prefix then
+					local sr = compile(data:sub(#prefix + 1))
+					if sr then return sr end
+				end
+			end
+		end
+	end
+	local req = rawget(__NARootHost, "request") or rawget(__NARootHost, "http_request") or request or http_request
+		or (type(syn) == "table" and syn.request)
+	if type(req) == "function" then
+		local ok, res = pcall(req, {{ Url = url; Method = "GET"; Timeout = 5; }})
+		local status = type(res) == "table" and tonumber(res.StatusCode or res.statusCode or res.Status)
+		local source = type(res) == "table" and (res.Body or res.body) or (type(res) == "string" and res)
+		if ok and (not status or (status >= 200 and status < 400)) then
+			local sr = compile(source)
+			if sr then return sr end
+		end
+		if not ok then lastErr = res end
+	end
+	local ok, source = pcall(function() return game:HttpGet(url) end)
+	if ok then
+		local sr = compile(source)
+		if sr then return sr end
+	else lastErr = source end
+	error("ServiceResolver unavailable: "..tostring(lastErr or "no valid cached or downloaded source"), 0)
+end
+
+local function __NA_SPLIT_WAIT_READY()
+	local ok, sr = pcall(__NA_SPLIT_RESOLVER)
+	if not ok then return false, tostring(sr) end
 	local deadline = os.clock() + 90
 	local function waitFor(check, stage)
-		while os.clock() < deadline do
+		while true do
 			local ok, ready = pcall(check)
 			if ok and ready then return true end
-			task.wait(0.15)
+			if os.clock() >= deadline then return false, stage.." readiness timed out" end
+			if type(task) ~= "table" or type(task.wait) ~= "function" then
+				return false, "task.wait unavailable while waiting for "..stage
+			end
+			task.wait(0.03)
 		end
-		return false, stage.." readiness timed out"
 	end
-	local ready, err = waitFor(function() return game:IsLoaded() end, "game")
-	if not ready then return false, err end
-	local players = game:GetService("Players")
-	ready, err = waitFor(function() return players.LocalPlayer end, "LocalPlayer")
+	local players = sr.cs("Players", sr.cr)
+	local world = sr.cs("Workspace", sr.cr)
+	local ready, err = waitFor(function() return players.LocalPlayer end, "LocalPlayer")
 	if not ready then return false, err end
 	ready, err = waitFor(function() return players.LocalPlayer:FindFirstChildOfClass("PlayerGui") end, "PlayerGui")
 	if not ready then return false, err end
-	ready, err = waitFor(function() return workspace.CurrentCamera end, "CurrentCamera")
+	ready, err = waitFor(function() return world.CurrentCamera end, "CurrentCamera")
 	if not ready then return false, err end
 	return true
 end
@@ -483,7 +644,7 @@ local function __NA_SPLIT_SET_STAGE(stage)
 	__NA_GLOBAL_STATE.updated = os.clock()
 end
 
-if type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
+if __NA_SPLIT_REG ~= __NA_SPLIT_FALLBACK_REG and type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_STATE) then
 	if rawget(__NARootHost, "__NA_SPLIT_LOADING") ~= nil and __NA_GLOBAL_PREVIOUS_STATE == nil then
 		rawset(__NARootHost, "__NA_SPLIT_LOADING", nil)
 		rawset(__NARootHost, "NA_LOADED", nil)
@@ -492,14 +653,14 @@ if type(__NARootHost) == "table" and not __NA_SPLIT_ACTIVE(__NA_GLOBAL_PREVIOUS_
 end
 local __NA_SPLIT_HOST_LOADING = type(__NARootHost) == "table" and rawget(__NARootHost, "__NA_SPLIT_LOADING") or nil
 local __NA_SPLIT_HOST_LOADED = type(__NARootHost) == "table" and (rawget(__NARootHost, "ltseverydayyou_NA") or rawget(__NARootHost, "NA_LOADED"))
-if __NA_SPLIT_HOST_LOADING or __NA_SPLIT_HOST_LOADED then
+local __NA_SPLIT_PUBLIC_BRIDGE = rawget(__NARootHost, "NA_MCP")
+if __NA_SPLIT_HOST_LOADING or __NA_SPLIT_HOST_LOADED or (type(__NA_SPLIT_PUBLIC_BRIDGE) == "table" and __NA_SPLIT_PUBLIC_BRIDGE.ready == true) then
 	if type(__NA_GLOBAL_ENV) == "table" and rawget(__NA_GLOBAL_ENV, __NA_GLOBAL_STATE_KEY) == __NA_GLOBAL_STATE then
 		rawset(__NA_GLOBAL_ENV, __NA_GLOBAL_STATE_KEY, nil)
 	end
 	return
 end
 if type(__NARootHost) == "table" then
-	rawset(__NARootHost, __NA_GLOBAL_STATE_KEY, __NA_GLOBAL_STATE)
 	rawset(__NARootHost, "__NA_SPLIT_LOADING", __NA_SPLIT_LOAD_TOKEN)
 	if rawget(__NARootHost, "__NA_SPLIT_LOADING") ~= __NA_SPLIT_LOAD_TOKEN then
 		return
@@ -551,17 +712,29 @@ end
 __NA_SPLIT_SET_STAGE("manifest")
 local __NA_SPLIT_REMOTE_ROOT = rawget(__NARootHost, "__NA_SPLIT_BASE_URL")
 if type(__NA_SPLIT_REMOTE_ROOT) ~= "string" or __NA_SPLIT_REMOTE_ROOT == "" then
-	__NA_SPLIT_REMOTE_ROOT = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NA-split/common/"
+	__NA_SPLIT_REMOTE_ROOT = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA-split/common/"
 end
 if __NA_SPLIT_REMOTE_ROOT:sub(-1) ~= "/" then
 	__NA_SPLIT_REMOTE_ROOT ..= "/"
 end
 
+local __NA_SPLIT_LIMITED = type(hookfunction) ~= "function" or type(getconnections) ~= "function"
+local __NA_SPLIT_FAST = __NA_SPLIT_LIMITED
+pcall(function()
+	local input = type(cloneref) == "function" and cloneref(game:GetService("UserInputService")) or game:GetService("UserInputService")
+	if input.TouchEnabled then
+		local ok, plat = pcall(input.GetPlatform, input)
+		__NA_SPLIT_FAST = __NA_SPLIT_FAST or (ok and (plat == Enum.Platform.Android or plat == Enum.Platform.IOS))
+			or not (input.KeyboardEnabled or input.MouseEnabled)
+	end
+end)
+
 local __NA_SPLIT_LOCAL_ROOTS = {{
-	"NA-split/common/";
-	"Nameless-Admin/NA-split/common/";
-	"Nameless Admin/NA-split/common/";
+	"NA-split-gitlab/common/";
+	"Nameless-Admin/NA-split-gitlab/common/";
+	"Nameless Admin/NA-split-gitlab/common/";
 }}
+
 local __NA_SPLIT_REMOTE_QUERY = ""
 
 local function __NA_SPLIT_READ_LOCAL(root, name)
@@ -572,8 +745,8 @@ local function __NA_SPLIT_READ_LOCAL(root, name)
 	return ok and type(data) == "string" and data ~= "" and data or nil
 end
 
-local function __NA_SPLIT_READ_REMOTE(name, fresh)
-	local url = __NA_SPLIT_REMOTE_ROOT..name..__NA_SPLIT_REMOTE_QUERY
+local function __NA_SPLIT_READ_REMOTE(name, fresh, base)
+	local url = (base or __NA_SPLIT_REMOTE_ROOT)..name..__NA_SPLIT_REMOTE_QUERY
 	if fresh then
 		url ..= (url:find("?", 1, true) and "&" or "?").."na_retry="..tostring(os.time()).."_"..tostring(math.floor(os.clock() * 1000000))
 	end
@@ -637,22 +810,112 @@ local function __NA_SPLIT_PART_FINGERPRINT(meta, partName)
 	return nil
 end
 
+local function __NA_SPLIT_SHA1(data)
+	local band, bor, bxor, rol, swap = bit32.band, bit32.bor, bit32.bxor, bit32.lrotate, bit32.byteswap
+	local read = buffer.readu32
+	local len = #data
+	local size = math.ceil((len + 9) / 64) * 64
+	local buf = buffer.create(size)
+	buffer.writestring(buf, 0, data)
+	buffer.writeu8(buf, len, 128)
+	buffer.writeu32(buf, size - 8, swap(math.floor(len / 536870912)))
+	buffer.writeu32(buf, size - 4, swap((len * 8) % 4294967296))
+	local w = table.create(80, 0)
+	local h0, h1, h2, h3, h4 = 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0
+	local deadline = os.clock() + 0.008
+	for off = 0, size - 1, 64 do
+		for i = 1, 16 do w[i] = swap(read(buf, off + (i - 1) * 4)) end
+		for i = 17, 80 do w[i] = rol(bxor(w[i-3], w[i-8], w[i-14], w[i-16]), 1) end
+		local a, b, c, d, e = h0, h1, h2, h3, h4
+		for i = 1, 20 do
+			local t = band(rol(a, 5) + bxor(d, band(b, bxor(c, d))) + e + 0x5A827999 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 21, 40 do
+			local t = band(rol(a, 5) + bxor(b, c, d) + e + 0x6ED9EBA1 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 41, 60 do
+			local t = band(rol(a, 5) + bor(band(b, c), band(d, bor(b, c))) + e + 0x8F1BBCDC + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		for i = 61, 80 do
+			local t = band(rol(a, 5) + bxor(b, c, d) + e + 0xCA62C1D6 + w[i], 0xffffffff)
+			a, b, c, d, e = t, a, rol(b, 30), c, d
+		end
+		h0, h1, h2, h3, h4 = band(h0+a, 0xffffffff), band(h1+b, 0xffffffff), band(h2+c, 0xffffffff), band(h3+d, 0xffffffff), band(h4+e, 0xffffffff)
+		if off % 4096 == 0 and os.clock() >= deadline then
+			__NA_SPLIT_YIELD()
+			deadline = os.clock() + 0.008
+		end
+	end
+	return string.format("%08x%08x%08x%08x%08x", h0, h1, h2, h3, h4)
+end
+
+local __NA_SPLIT_FAST_HASH
+do
+	local name = type(__NARootExecutorInfo) == "function" and __NARootExecutorInfo() or ""
+	if type(name) == "string" and name:lower():find("solara", 1, true) then
+		local ok, valid = pcall(function()
+			return __NA_SPLIT_SHA1("") == "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+				and __NA_SPLIT_SHA1("abc") == "a9993e364706816aba3e25717850c26c9cd0d89d"
+				and __NA_SPLIT_SHA1(string.char(0, 1, 127, 128, 255, 13, 10, 90)) == "b524451e4442a2b1e84c59884e22562549c682e6"
+		end)
+		if ok and valid then __NA_SPLIT_FAST_HASH = __NA_SPLIT_SHA1 end
+	end
+end
+
+local __NA_SPLIT_HASH
+do
+	local lib = rawget(__NARootHost, "crypt") or crypt
+	local hash = type(lib) == "table" and lib.hash
+	if type(hash) == "function" then
+		local ok, sum = pcall(hash, string.char(0, 1, 127, 128, 255, 13, 10, 90), "sha1")
+		if ok and type(sum) == "string" and sum:lower() == "b524451e4442a2b1e84c59884e22562549c682e6" then
+			__NA_SPLIT_HASH = hash
+		end
+	end
+end
+
 local function __NA_SPLIT_PART_VALID(source, meta, name)
 	if type(source) ~= "string" or source == "" then return false end
 	local checks = type(meta) == "table" and meta.integrity or nil
 	if checks == nil then return true end
 	local check = type(checks) == "table" and checks[name] or nil
 	if type(check) ~= "table" or #source ~= check[1] or type(check[2]) ~= "number" then return false end
+	local fp = __NA_SPLIT_PART_FINGERPRINT(meta, name)
+	if __NA_SPLIT_FAST_HASH and fp then
+		local ok, sum = pcall(__NA_SPLIT_FAST_HASH, "blob "..#source.."\0"..source)
+		if ok and type(sum) == "string" and #sum == 40 and sum:match("^%x+$") then
+			return sum:lower() == fp:lower()
+		end
+		__NA_SPLIT_FAST_HASH = nil
+	end
+	if __NA_SPLIT_HASH and fp then
+		local ok, sum = pcall(__NA_SPLIT_HASH, "blob "..#source.."\0"..source, "sha1")
+		if ok and type(sum) == "string" and #sum == 40 and sum:match("^%x+$") then
+			return sum:lower() == fp:lower()
+		end
+		__NA_SPLIT_HASH = nil
+	end
 	local a, b = 1, 0
 	local nextYield = os.clock() + 0.004
 	for start = 1, #source, 4096 do
-		for index = start, math.min(start + 4095, #source) do
-			a += string.byte(source, index)
+		local stop = math.min(start + 4095, #source)
+		local index = start
+		while index + 7 <= stop do
+			local x1, x2, x3, x4, x5, x6, x7, x8 = string.byte(source, index, index + 7)
+			b += 8 * a + 8 * x1 + 7 * x2 + 6 * x3 + 5 * x4 + 4 * x5 + 3 * x6 + 2 * x7 + x8
+			a += x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8
+			index += 8
+		end
+		for pos = index, stop do
+			a += string.byte(source, pos)
 			b += a
 		end
 		a %= 65521
 		b %= 65521
-		if start + 4095 < #source and os.clock() >= nextYield then
+		if stop < #source and os.clock() >= nextYield then
 			__NA_SPLIT_YIELD()
 			nextYield = os.clock() + 0.004
 		end
@@ -663,16 +926,8 @@ end
 local function __NA_SPLIT_LOCAL_PART(root, meta, name)
 	local fingerprint = __NA_SPLIT_PART_FINGERPRINT(meta, name)
 	if fingerprint then
-		local path = root..".parts/"..fingerprint..".lua"
-		local exists = true
-		if type(isfile) == "function" then
-			local ok, value = pcall(isfile, path)
-			exists = ok and value
-		end
-		if exists then
-			local source = __NA_SPLIT_READ_LOCAL(root..".parts/", fingerprint..".lua")
-			if __NA_SPLIT_PART_VALID(source, meta, name) then return source end
-		end
+		local source = __NA_SPLIT_READ_LOCAL(root..".parts/", fingerprint..".lua")
+		if __NA_SPLIT_PART_VALID(source, meta, name) then return source end
 	end
 	local source = __NA_SPLIT_READ_LOCAL(root, name)
 	return __NA_SPLIT_PART_VALID(source, meta, name) and source or nil
@@ -794,8 +1049,10 @@ local function __NA_SPLIT_CACHE_REMOTE()
 	for _, value in __NA_SPLIT_REMOTE_META.parts or {{}} do keep[value] = true end
 	for _, path in files do
 		local name = tostring(path):gsub("\\", "/"):match("/([%x]+)%.lua$")
-		if name and #name == 40 and not keep[name] then pcall(delfile, path) end
-		__NA_SPLIT_YIELD()
+		if name and #name == 40 and not keep[name] then
+			pcall(delfile, path)
+			__NA_SPLIT_YIELD()
+		end
 	end
 end
 
@@ -838,15 +1095,15 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 
 	local host = (type(getgenv) == "function" and getgenv()) or _G or {{}}
 	local state = type(host) == "table" and rawget(host, "__NamelessAdminRuntimeState") or nil
-	local sourceTag = type(state) == "table" and state.source or nil
+	local sourceTag = __NA_SPLIT_SOURCE_TAG
 	if sourceTag ~= "Source.lua" and sourceTag ~= "NA testing.lua" then
 		return
 	end
 
 	local roots = {{
-		"NA-split/";
-		"Nameless-Admin/NA-split/";
-		"Nameless Admin/NA-split/";
+		"NA-split-gitlab/";
+		"Nameless-Admin/NA-split-gitlab/";
+		"Nameless Admin/NA-split-gitlab/";
 	}}
 	local root = roots[1]
 	if type(isfile) == "function" then
@@ -871,7 +1128,7 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 	end
 
 	local remoteName = sourceTag:gsub(" ", "%%20")
-	local loaderRoot = __NA_SPLIT_REMOTE_ROOT:gsub("NA%-split/common/$", "")
+	local loaderRoot = __NA_SPLIT_REMOTE_ROOT:gsub("NA%-split/[^/]+/$", "")
 	if loaderRoot == __NA_SPLIT_REMOTE_ROOT then return end
 	local url = loaderRoot..remoteName.."?na_loader="..meta.loader_version
 	local requestFn = type(host) == "table" and (rawget(host, "request") or rawget(host, "http_request")) or nil
@@ -926,6 +1183,43 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 end
 
 
+local function __NA_SPLIT_CLEAR_LEGACY()
+	if type(isfolder) ~= "function" or type(delfolder) ~= "function" then return 0 end
+	local function clean(root, path, depth)
+		if depth > 16 then return end
+		local ok, exists = pcall(isfolder, path)
+		if not ok or not exists then return end
+		if type(listfiles) == "function" then
+			local listed, items = pcall(listfiles, path)
+			if listed and type(items) == "table" then
+				for _, entry in items do
+					local name = tostring(entry):gsub("\\", "/"):gsub("^%./", ""):gsub("/+$", "")
+					if name:sub(1, #root + 1) == root.."/"
+						and not name:find("/../", 1, true) and name:sub(-3) ~= "/.." then
+						local valid, isDir = pcall(isfolder, name)
+						if valid and isDir then
+							clean(root, name, depth + 1)
+						elseif type(delfile) == "function" then
+							pcall(delfile, name)
+						end
+					end
+				end
+			end
+		end
+		pcall(delfolder, path)
+	end
+	local removed = 0
+	for _, root in {{ "NA-split", "Nameless-Admin/NA-split", "Nameless Admin/NA-split" }} do
+		local ok, exists = pcall(isfolder, root)
+		if ok and exists then
+			clean(root, root, 0)
+			local checked, remains = pcall(isfolder, root)
+			if checked and not remains then removed += 1 end
+		end
+	end
+	return removed
+end
+
 local function __NA_SPLIT_MODULE_PATH(key)
 	if type(key) ~= "string" or not key:match("^[%w_-]+$") then return nil end
 	return __NA_SPLIT_CACHE_ROOT..".modules/"..key..".cache"
@@ -946,7 +1240,8 @@ end
 local function __NA_SPLIT_READ_MODULE(key, url)
 	local path = __NA_SPLIT_MODULE_PATH(key)
 	if not path or type(readfile) ~= "function" then return nil end
-	for _, name in {{ path, path..".backup" }} do
+	local paths = {{path, path..".backup"}}
+	for _, name in paths do
 		local ok, data = pcall(readfile, name)
 		local source = ok and __NA_SPLIT_MODULE_SOURCE(data, url)
 		if source then return source end
@@ -980,16 +1275,170 @@ local function __NA_SPLIT_SAVE_MODULE(key, url, source)
 end
 
 local __NA_SPLIT_ENV
+local __NA_LAZY_FILES = {{}}
+local __NA_LAZY_ORDER = {{}}
+local __NA_MODULE_REFRESH = {{}}
+
+local __NA_SPLIT_DEFER
+
+local function __NA_SPLIT_REMEMBER(name, source)
+	if __NA_LAZY_FILES[name] then return end
+	__NA_LAZY_FILES[name] = source
+	__NA_LAZY_ORDER[#__NA_LAZY_ORDER + 1] = name
+	while #__NA_LAZY_ORDER > 4 do
+		__NA_LAZY_FILES[table.remove(__NA_LAZY_ORDER, 1)] = nil
+	end
+end
+
+local function __NA_SPLIT_LAZY_SOURCE(name)
+	if __NA_LAZY_FILES[name] then return __NA_LAZY_FILES[name] end
+	local source = __NA_SPLIT_PENDING_CACHE[name]
+	if not source then
+		local meta = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+		if type(meta) ~= "table" then error("Missing common source manifest", 0) end
+		source = __NA_SPLIT_READ_PART(name)
+	end
+	__NA_SPLIT_REMEMBER(name, source)
+	return source
+end
+
+local function __NA_SPLIT_READ_DEFER()
+	local meta = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+	if not __NA_SPLIT_LIMITED or not __NA_SPLIT_PART_FINGERPRINT(meta, "deferred.lua") then return end
+	local ok, source = pcall(__NA_SPLIT_READ_PART, "deferred.lua")
+	if not ok then return end
+	local valid, chunk = pcall(__NA_SPLIT_LOAD_PART, source, "NA-split/common/deferred.lua", {{}})
+	if not valid then return end
+	local ran, data = pcall(chunk)
+	if ran and type(data) == "table" then
+		__NA_SPLIT_DEFER = data
+		__NA_SPLIT_CACHE_PART("deferred.lua")
+	end
+end
+
+local function __NA_SPLIT_PREPARE(source, name)
+	local rows = __NA_SPLIT_DEFER and __NA_SPLIT_DEFER[name]
+	if type(rows) ~= "table" or #rows == 0 then return source end
+	local out, pos = {{}}, 1
+	for _, row in rows do
+		if type(row) ~= "table" then return source end
+		local first, last, cut, line, prefix = table.unpack(row, 1, 5)
+		if type(first) ~= "number" or type(last) ~= "number" or type(cut) ~= "number"
+			or type(line) ~= "number" or type(prefix) ~= "string" or first < pos or last < first or last > #source
+			or first % 1 ~= 0 or last % 1 ~= 0 or cut % 1 ~= 0 or line % 1 ~= 0
+			or (cut ~= 0 and (cut < first or cut > last)) then return source end
+		out[#out + 1] = source:sub(pos, first - 1)
+		local label = "NA-split/common/"..name..":"..tostring(line)
+		local args = string.format("%q, %d, %d, %d, %q", name, first, last, cut, label)
+		local groups = row[6]
+		if groups ~= nil then
+			if type(groups) ~= "table" or #groups < 2 then return source end
+			local entries, prev = {{}}, nil
+			for _, group in groups do
+				if type(group) ~= "table" then return source end
+				local a, b, l = table.unpack(group, 1, 3)
+				if type(a) ~= "number" or type(b) ~= "number" or type(l) ~= "number"
+					or a % 1 ~= 0 or b % 1 ~= 0 or l % 1 ~= 0 or a <= first or b >= last or b < a
+					or (prev and a ~= prev + 1) then return source end
+				entries[#entries + 1] = string.format("{{%d, %d, %d}}", a, b, l)
+				prev = b
+			end
+			args ..= ", {{"..table.concat(entries, ",").."}}"
+		end
+		out[#out + 1] = prefix.."__NA_SPLIT_LAZY("..args..")"
+		pos = last + 1
+	end
+	out[#out + 1] = source:sub(pos)
+	__NA_SPLIT_REMEMBER(name, source)
+	return table.concat(out)
+end
+
+local function __NA_SPLIT_LAZY(name, first, last, cut, label, groups)
+	if groups then
+		return function()
+			local source = __NA_SPLIT_LAZY_SOURCE(name)
+			local env = __NA_SPLIT_ENV
+			local boot = type(env) == "table" and rawget(env, "_na_boot")
+			env = type(boot) == "table" and boot.runtimeEnv or env
+			for _, group in groups do
+				if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
+				local a, b, line = table.unpack(group, 1, 3)
+				local chunk = __NA_SPLIT_LOAD_PART(source:sub(a, b), "NA-split/common/"..name..":"..line, env)
+				chunk()
+				__NA_SPLIT_YIELD()
+			end
+		end
+	end
+	local fn, busy
+	return function(...)
+		while busy and coroutine.status(busy) ~= "dead" do task.wait() end
+		if not fn then
+			busy = coroutine.running()
+			local ok, result = pcall(function()
+				local source = __NA_SPLIT_LAZY_SOURCE(name)
+				local body = cut > 0 and "function"..source:sub(cut, last) or source:sub(first, last)
+				local env = __NA_SPLIT_ENV
+				local boot = type(env) == "table" and rawget(env, "_na_boot")
+				env = type(boot) == "table" and boot.runtimeEnv or env
+				local chunk = __NA_SPLIT_LOAD_PART("return "..body, label, env)
+				local value = chunk()
+				if type(value) ~= "function" then error("Invalid deferred function: "..label, 0) end
+				return value
+			end)
+			busy = nil
+			if not ok then error(result, 0) end
+			fn = result
+		end
+		return fn(...)
+	end
+end
+
+local __NA_MODULE_ACTIVE = false
+local __NA_MODULE_READY = false
+
+local function __NA_SPLIT_REFRESH_MODULES()
+	__NA_MODULE_READY = true
+	if __NA_MODULE_ACTIVE or not __NA_SPLIT_REMOTE_META or next(__NA_MODULE_REFRESH) == nil then return end
+	local manage = __NA_SPLIT_ENV and __NA_SPLIT_ENV.NAmanage
+	if type(manage) ~= "table" or type(manage.RunAfterSettingsBuild) ~= "function" then return end
+	__NA_MODULE_ACTIVE = true
+	manage.RunAfterSettingsBuild(0.2, function()
+		while __NA_SPLIT_OWNS() do
+			local key, record = next(__NA_MODULE_REFRESH)
+			if key == nil then break end
+			__NA_MODULE_REFRESH[key] = nil
+			local ok, source = pcall(record.fetch)
+			if ok and type(source) == "string" and __NA_SPLIT_OWNS() then
+				pcall(__NA_SPLIT_SAVE_MODULE, key, record.url, source)
+			end
+			__NA_SPLIT_ENV.Wait()
+		end
+		table.clear(__NA_MODULE_REFRESH)
+		__NA_MODULE_ACTIVE = false
+	end)
+end
+
+local function __NA_SPLIT_QUEUE_REFRESH(key, url, fetch)
+	if type(fetch) == "function" then
+		__NA_MODULE_REFRESH[key] = {{url = url, fetch = fetch}}
+		if __NA_MODULE_READY then __NA_SPLIT_REFRESH_MODULES() end
+	end
+end
+
 local function __NA_SPLIT_RUN()
+	__NA_SPLIT_READ_DEFER()
 	__NA_SPLIT_CONFIG.state = __NA_GLOBAL_STATE
 	__NA_SPLIT_CONFIG.privateRoot = __NA_GLOBAL_ENV
 	__NA_SPLIT_CONFIG.privateRegistry = __NA_SPLIT_REG
 	__NA_SPLIT_CONFIG.cacheRoot = __NA_SPLIT_CACHE_ROOT
 	__NA_SPLIT_CONFIG.offline = __NA_SPLIT_REMOTE_META == nil
+	__NA_SPLIT_CONFIG.fastStart = true
+	__NA_SPLIT_CONFIG.moduleRefresh = __NA_SPLIT_QUEUE_REFRESH
 	__NA_SPLIT_CONFIG.moduleRead = __NA_SPLIT_READ_MODULE
 	__NA_SPLIT_CONFIG.moduleWrite = __NA_SPLIT_SAVE_MODULE
 	local environment = setmetatable({{
 		__NA_SPLIT_CONFIG = __NA_SPLIT_CONFIG;
+		__NA_SPLIT_LAZY = __NA_SPLIT_LAZY;
 		NACaller = __NARootNACaller;
 		__NARootHost = __NARootHost;
 		__NARootPreviousNACaller = __NARootPreviousNACaller;
@@ -1032,7 +1481,7 @@ local function __NA_SPLIT_RUN()
 		__NA_SPLIT_SET_STAGE(partName)
 		local source = __NA_SPLIT_READ_PART(partName)
 		if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
-		local chunk = __NA_SPLIT_LOAD_PART(source, "NA-split/common/"..partName, environment)
+		local chunk = __NA_SPLIT_LOAD_PART(__NA_SPLIT_PREPARE(source, partName), "NA-split/common/"..partName, environment)
 		local okRun, runError = xpcall(chunk, __NA_SPLIT_FORMAT_ERROR)
 		chunk = nil
 		source = nil
@@ -1072,6 +1521,11 @@ local function __NA_SPLIT_RUN()
 	__NA_GLOBAL_STATE.details.stage = "cache"
 	__NA_SPLIT_CACHE_REMOTE()
 	pcall(__NA_SPLIT_CACHE_LOADER, __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META)
+	local saved = __NA_SPLIT_LOAD_MANIFEST(__NA_SPLIT_READ_LOCAL(__NA_SPLIT_CACHE_ROOT, "manifest.lua"), __NA_SPLIT_CACHE_ROOT.."manifest.lua")
+	local expected = __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META
+	if __NA_SPLIT_CACHE_OK and saved and expected and saved.version == expected.version then
+		pcall(__NA_SPLIT_CLEAR_LEGACY)
+	end
 end
 
 local function __NA_SPLIT_ABORT()
@@ -1174,6 +1628,7 @@ end
 
 if __NARootResult[1] then
 	__NA_SPLIT_RELEASE(not __NA_SPLIT_CONFIG.duplicate)
+	if not __NA_SPLIT_CONFIG.duplicate then __NA_SPLIT_REFRESH_MODULES() end
 	return table.unpack(__NARootResult, 2, __NARootResult.n)
 end
 
@@ -1187,6 +1642,8 @@ def write_boots(source_lines: list[str], chunk_count: int) -> str:
         '"NA Source: NA testing.lua"',
         '"NA Source: "..__NA_SPLIT_SOURCE_TAG',
     )
+    prefix = prefix.replace('local __NARootResolver\n', '', 1)
+    prefix = prefix.replace('local uis = game:GetService("UserInputService")', 'local uis = __NARootResolver and __NARootResolver.cs("UserInputService", __NARootResolver.cr)')
     host_line = 'local __NARootHost = (getgenv and getgenv()) or _G or {}'
     unwrap = (
         'local __naPrev = type(__NARootHost) == "table" and rawget(__NARootHost, "_na_boot") or nil\n'
@@ -1204,9 +1661,27 @@ def write_boots(source_lines: list[str], chunk_count: int) -> str:
             prefix=prefix if name == "Source.lua" else prefix,
             chunk_count=chunk_count,
         )
-        data = boot.replace("\n", "\r\n").encode("utf-8")
+        data = stamped(boot.replace("\n", "\r\n").encode("utf-8"))
         (ROOT / name).write_bytes(data)
     return loader_digest()
+
+
+def refresh_loaders(check: bool = False) -> bool:
+    source = (ROOT / "Source.lua").read_text(encoding="utf-8")
+    first = source.index("--!nonstrict")
+    last = source.index("\nlocal __NA_SPLIT_LOAD_TOKEN", first)
+    prefix = source[first:last].rstrip()
+    count = len(list(COMMON.glob("part-*.lua")))
+    matches = True
+    for name, testing in (("Source.lua", "false"), ("NA testing.lua", "true")):
+        text = BOOT_LOADER.format(source_tag=name, testing=testing, prefix=prefix, chunk_count=count)
+        data = stamped(text.replace("\n", "\r\n").encode("utf-8"))
+        path = ROOT / name
+        if check:
+            matches = path.read_bytes() == data and matches
+        else:
+            path.write_bytes(data)
+    return matches
 
 
 def main() -> None:
@@ -1217,8 +1692,15 @@ def main() -> None:
         help="monolithic source file to split (default: Source.lua)",
     )
     parser.add_argument("--refresh-metadata", action="store_true", help="refresh fingerprints after editing split chunks")
+    parser.add_argument("--check-metadata", action="store_true", help="verify the split manifest matches all chunks and loaders")
     args = parser.parse_args()
+    if args.check_metadata:
+        if refresh_loaders(check=True) and refresh_metadata(check=True):
+            print("split manifest matches all chunks and loader versions")
+            return
+        raise SystemExit("split manifest is outdated; run python tools/build_split_na.py --refresh-metadata")
     if args.refresh_metadata:
+        refresh_loaders()
         refresh_metadata()
         print(f"refreshed metadata for {len(list(COMMON.glob('part-*.lua')))} chunks")
         return

@@ -300,20 +300,22 @@
     {
       "name": "ibtools",
       "aliases": [
-        "ibtools"
+        "ibtools",
+        "btools"
       ],
-      "usage": "ibtools",
-      "args": "",
-      "desc": "Load the iBuild Tools helper tool"
+      "usage": "ibtools [ui|tools]",
+      "args": "[ui|tools]",
+      "desc": "Delete, anchor, or change collision on parts using a GUI or backpack tool"
     },
     {
       "name": "unibtools",
       "aliases": [
-        "unibtools"
+        "unibtools",
+        "unbtools"
       ],
       "usage": "unibtools",
       "args": "",
-      "desc": "Remove the iBuild Tools helper tool"
+      "desc": "Close iBuild Tools and remove its tool"
     },
     {
       "name": "setfflag",
@@ -460,9 +462,9 @@
         "commandloop",
         "cmdloop"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "commandloop <command> {arguments} (cmdloop)",
+      "args": "<command>",
+      "desc": "Run a command on loop"
     },
     {
       "name": "stoploop",
@@ -484,7 +486,7 @@
       ],
       "usage": "scripthub (hub)",
       "args": "",
-      "desc": "Open the built-in Script Hub using RScripts, RoScripts, RobloxScripts, HaxHell, and ScriptBlox"
+      "desc": "Open the built-in Script Hub using ScriptBlox, RobloxScripts, RoScripts, RScripts, and HaxHell"
     },
     {
       "name": "gamescripts",
@@ -812,7 +814,7 @@
       ],
       "usage": "fpsping (pingfps)",
       "args": "",
-      "desc": "Shows the legacy FPS and ping panel"
+      "desc": "Shows FPS and ping in one strip"
     },
     {
       "name": "stats",
@@ -1159,15 +1161,6 @@
       "usage": "unchardebug (uncdebug)",
       "args": "",
       "desc": "disable character debug"
-    },
-    {
-      "name": "naked",
-      "aliases": [
-        "naked"
-      ],
-      "usage": "naked",
-      "args": "",
-      "desc": "no clothing gang"
     },
     {
       "name": "somersault",
@@ -2766,11 +2759,12 @@
     {
       "name": "telekinesis",
       "aliases": [
-        "telekinesis"
+        "telekinesis",
+        "tk"
       ],
-      "usage": "telekinesis",
-      "args": "",
-      "desc": "tool that controls unanchored parts (depending if you have ownership of that part)"
+      "usage": "telekinesis [ui|tools]",
+      "args": "[ui|tools]",
+      "desc": "Move unanchored parts using on-screen controls or a backpack tool"
     },
     {
       "name": "triggerbot",
@@ -3036,8 +3030,8 @@
         "getuserfromid",
         "guid"
       ],
-      "usage": "getuserfromid (guid)",
-      "args": "",
+      "usage": "getuserfromid <id> (guid)",
+      "args": "<id>",
       "desc": "Copy a user's Username by ID"
     },
     {
@@ -3456,6 +3450,24 @@
       "desc": "Highlight NPCs without labels; independent of player chams"
     },
     {
+      "name": "npca",
+      "aliases": [
+        "npca"
+      ],
+      "usage": "npca <npc name|filter>",
+      "args": "<npc name|filter>",
+      "desc": "Add NPCs to the current NPC ESP or Chams filter"
+    },
+    {
+      "name": "npcr",
+      "aliases": [
+        "npcr"
+      ],
+      "usage": "npcr <npc name|filter>",
+      "args": "<npc name|filter>",
+      "desc": "Remove NPCs from the current NPC ESP or Chams filter"
+    },
+    {
       "name": "unnpcesp",
       "aliases": [
         "unnpcesp",
@@ -3628,7 +3640,7 @@
       ],
       "usage": "raknetdesync (rkdesync,rkds,rkd)",
       "args": "",
-      "desc": "Enables RakNet desync using raknet.desync(true)"
+      "desc": "Enables RakNet desync (requires supported executor and enabled RakNet setting)"
     },
     {
       "name": "unraknetdesync",
@@ -3640,7 +3652,7 @@
       ],
       "usage": "unraknetdesync (unrkdesync,unrkds,unrkd)",
       "args": "",
-      "desc": "Disables RakNet desync using raknet.desync(false)"
+      "desc": "Disables RakNet desync and removes NA's send hook"
     },
     {
       "name": "runanim",
@@ -3866,7 +3878,7 @@
       ],
       "usage": "saveinstance (savegame)",
       "args": "",
-      "desc": "Saves the game with SaveInstance 420 Edition using your saved options"
+      "desc": "Saves the game with SynSaveInstance using your saved options"
     },
     {
       "name": "admin",
@@ -3985,9 +3997,9 @@
         "serverhop",
         "shop"
       ],
-      "usage": "serverhop [default/advanced] (shop)",
-      "args": "[default/advanced]",
-      "desc": "serverhop using Roblox's default handling or NA's advanced RoValra method"
+      "usage": "serverhop [auto/rovalra/betterblox/roblox/default] (shop)",
+      "args": "[auto/rovalra/betterblox/roblox/default]",
+      "desc": "Choose automatic regions, RoValra, BetterBLOX, or Roblox server selection"
     },
     {
       "name": "smallserverhop",
@@ -3995,9 +4007,9 @@
         "smallserverhop",
         "sshop"
       ],
-      "usage": "smallserverhop [legacy/rovalra] (sshop)",
-      "args": "[legacy/rovalra]",
-      "desc": "serverhop to a small server using Roblox data or RoValra"
+      "usage": "smallserverhop [auto/rovalra/betterblox/roblox] (sshop)",
+      "args": "[auto/rovalra/betterblox/roblox]",
+      "desc": "Find a small server using your chosen location API or Roblox data"
     },
     {
       "name": "pingserverhop",
@@ -4005,9 +4017,9 @@
         "pingserverhop",
         "pshop"
       ],
-      "usage": "pingserverhop [legacy/rovalra] (pshop)",
-      "args": "[legacy/rovalra]",
-      "desc": "serverhop by Roblox-reported ping or RoValra estimated latency"
+      "usage": "pingserverhop [auto/rovalra/betterblox/roblox] (pshop)",
+      "args": "[auto/rovalra/betterblox/roblox]",
+      "desc": "Find a public server near you, with Roblox's reported ping as a fallback"
     },
     {
       "name": "oldserverhop",
@@ -4055,9 +4067,9 @@
         "regionhop",
         "rhop"
       ],
-      "usage": "regionhop <region/city> (rhop)",
-      "args": "<region/city>",
-      "desc": "serverhop to a public server in a requested RoValra region"
+      "usage": "regionhop <city/region/country/code> [auto/rovalra/betterblox] (rhop)",
+      "args": "<city/region/country/code> [auto/rovalra/betterblox]",
+      "desc": "Join a public server by city, region, country, or country code"
     },
     {
       "name": "autorejoin",
@@ -4096,6 +4108,28 @@
       "usage": "fly [speed]",
       "args": "[speed]",
       "desc": "Enable flight"
+    },
+    {
+      "name": "superfly",
+      "aliases": [
+        "superfly",
+        "smoothfly",
+        "sfly"
+      ],
+      "usage": "superfly [speed]",
+      "args": "[speed]",
+      "desc": "Enable momentum-based flight with camera steering"
+    },
+    {
+      "name": "unsuperfly",
+      "aliases": [
+        "unsuperfly",
+        "unsmoothfly",
+        "unsfly"
+      ],
+      "usage": "unsuperfly",
+      "args": "",
+      "desc": "Disable smooth flight"
     },
     {
       "name": "unfly",
@@ -4211,24 +4245,6 @@
       "desc": "Allow your parts to be anchored"
     },
     {
-      "name": "antibang",
-      "aliases": [
-        "antibang"
-      ],
-      "usage": "antibang",
-      "args": "",
-      "desc": "prevents users to bang you (still WORK IN PROGRESS)"
-    },
-    {
-      "name": "unantibang",
-      "aliases": [
-        "unantibang"
-      ],
-      "usage": "unantibang",
-      "args": "",
-      "desc": "disables antibang"
-    },
-    {
       "name": "orbit",
       "aliases": [
         "orbit"
@@ -4315,6 +4331,26 @@
       "usage": "nohats (drophats)",
       "args": "",
       "desc": "Drop all of your hats"
+    },
+    {
+      "name": "serverreset",
+      "aliases": [
+        "serverreset",
+        "sreset"
+      ],
+      "usage": "serverreset (sreset)",
+      "args": "",
+      "desc": "Request a server-side reset for your character"
+    },
+    {
+      "name": "signalclick",
+      "aliases": [
+        "signalclick",
+        "clicksignal"
+      ],
+      "usage": "signalclick (clicksignal)",
+      "args": "",
+      "desc": "Click the in-range ClickDetector you are aiming at using signal replication"
     },
     {
       "name": "instantrespawn",
@@ -4765,6 +4801,16 @@
       "usage": "chat <text> (message)",
       "args": "<text>",
       "desc": "Chats for you, useful if you're muted"
+    },
+    {
+      "name": "morse",
+      "aliases": [
+        "morse",
+        "morsecode"
+      ],
+      "usage": "morse <text>",
+      "args": "<text>",
+      "desc": "Encode text as Morse code and send it in Roblox chat"
     },
     {
       "name": "uwuify",
@@ -5792,80 +5838,6 @@
       "desc": "Wave to a player or NPC"
     },
     {
-      "name": "headbang",
-      "aliases": [
-        "headbang",
-        "mouthbang",
-        "headfuck",
-        "mouthfuck",
-        "facebang",
-        "facefuck",
-        "hb",
-        "mb"
-      ],
-      "usage": "headbang <player> (mouthbang,headfuck,mouthfuck,facebang,facefuck,hb,mb)",
-      "args": "<player>",
-      "desc": "Bang them in the mouth because you are gay"
-    },
-    {
-      "name": "unheadbang",
-      "aliases": [
-        "unheadbang",
-        "unmouthbang",
-        "unhb",
-        "unmb"
-      ],
-      "usage": "unheadbang (unmouthbang,unhb,unmb)",
-      "args": "",
-      "desc": "Stops headbang"
-    },
-    {
-      "name": "jerkuser",
-      "aliases": [
-        "jerkuser",
-        "jorkuser",
-        "handjob",
-        "hjob",
-        "handj"
-      ],
-      "usage": "jerkuser <player> (jorkuser, handjob, hjob, handj)",
-      "args": "<player>",
-      "desc": "Lay under them and vibe"
-    },
-    {
-      "name": "unjerkuser",
-      "aliases": [
-        "unjerkuser",
-        "unjorkuser",
-        "unhandjob",
-        "unhjob",
-        "unhandj"
-      ],
-      "usage": "unjerkuser (unjorkuser, unhandjob, unhjob, unhandj)",
-      "args": "",
-      "desc": "Stop the jerk user action"
-    },
-    {
-      "name": "suck",
-      "aliases": [
-        "suck",
-        "dicksuck"
-      ],
-      "usage": "suck <player> <number>",
-      "args": "<player> <number>",
-      "desc": "suck it"
-    },
-    {
-      "name": "unsuck",
-      "aliases": [
-        "unsuck",
-        "undicksuck"
-      ],
-      "usage": "unsuck",
-      "args": "",
-      "desc": "no more fun"
-    },
-    {
       "name": "improvetextures",
       "aliases": [
         "improvetextures"
@@ -6026,26 +5998,6 @@
       "desc": "Disables multitool mode"
     },
     {
-      "name": "bang",
-      "aliases": [
-        "bang",
-        "fuck"
-      ],
-      "usage": "bang <player> <number> (fuck)",
-      "args": "<player> <number>",
-      "desc": "fucks the player by attaching to them"
-    },
-    {
-      "name": "unbang",
-      "aliases": [
-        "unbang",
-        "unfuck"
-      ],
-      "usage": "unbang (unfuck)",
-      "args": "",
-      "desc": "Unbangs the player"
-    },
-    {
       "name": "carpet",
       "aliases": [
         "carpet"
@@ -6081,57 +6033,6 @@
       "usage": "unclimb",
       "args": "",
       "desc": "Disables climb"
-    },
-    {
-      "name": "inversebang",
-      "aliases": [
-        "inversebang",
-        "ibang",
-        "inverseb"
-      ],
-      "usage": "inversebang <player> <number>",
-      "args": "<player> <number>",
-      "desc": "you're the one getting fucked today ;)"
-    },
-    {
-      "name": "uninversebang",
-      "aliases": [
-        "uninversebang",
-        "unibang",
-        "uninverseb"
-      ],
-      "usage": "uninversebang",
-      "args": "",
-      "desc": "no more fun"
-    },
-    {
-      "name": "suslay",
-      "aliases": [
-        "suslay",
-        "laysus"
-      ],
-      "usage": "suslay (laysus)",
-      "args": "",
-      "desc": "Lay down in a suspicious way"
-    },
-    {
-      "name": "unsuslay",
-      "aliases": [
-        "unsuslay"
-      ],
-      "usage": "unsuslay",
-      "args": "",
-      "desc": "Stand up from the sussy lay"
-    },
-    {
-      "name": "jerk",
-      "aliases": [
-        "jerk",
-        "jork"
-      ],
-      "usage": "jerk (jork)",
-      "args": "",
-      "desc": "jorking it"
     },
     {
       "name": "hug",
@@ -6652,9 +6553,9 @@
       "aliases": [
         "spin"
       ],
-      "usage": "",
+      "usage": "spin {amount}",
       "args": "",
-      "desc": ""
+      "desc": "Makes your character spin as fast as you want"
     },
     {
       "name": "unspin",
@@ -7053,6 +6954,30 @@
       "desc": "Sets all proximity prompts MaxActivationDistance to math.huge"
     },
     {
+      "name": "holdinteract",
+      "aliases": [
+        "holdinteract",
+        "holdautointeract",
+        "holdprompts",
+        "holdpp"
+      ],
+      "usage": "holdinteract (holdautointeract,holdprompts,holdpp)",
+      "args": "",
+      "desc": "Hold a prompt's assigned key or gamepad button to keep interacting with visible prompts, respecting their hold duration"
+    },
+    {
+      "name": "unholdinteract",
+      "aliases": [
+        "unholdinteract",
+        "unholdautointeract",
+        "unholdprompts",
+        "unholdpp"
+      ],
+      "usage": "unholdinteract (unholdautointeract,unholdprompts,unholdpp)",
+      "args": "",
+      "desc": "Stops hold auto interact and cancels active prompt holds"
+    },
+    {
       "name": "instantproximityprompts",
       "aliases": [
         "instantproximityprompts",
@@ -7061,7 +6986,7 @@
       ],
       "usage": "instantproximityprompts (instantpp,ipp)",
       "args": "",
-      "desc": "Sets proximity prompt HoldDuration values to 0"
+      "desc": "Fires a proximity prompt as soon as you begin holding it"
     },
     {
       "name": "uninstantproximityprompts",
@@ -7072,7 +6997,75 @@
       ],
       "usage": "uninstantproximityprompts (uninstantpp,unipp)",
       "args": "",
-      "desc": "Restores tracked proximity prompt HoldDuration values"
+      "desc": "Stops firing prompts when a hold begins"
+    },
+    {
+      "name": "multiprompts",
+      "aliases": [
+        "multiprompts",
+        "multiproximityprompts",
+        "multipp"
+      ],
+      "usage": "multiprompts (multiproximityprompts,multipp)",
+      "args": "",
+      "desc": "Trigger one prompt to fire the other visible prompts in your viewport"
+    },
+    {
+      "name": "unmultiprompts",
+      "aliases": [
+        "unmultiprompts",
+        "unmultiproximityprompts",
+        "unmultipp"
+      ],
+      "usage": "unmultiprompts (unmultiproximityprompts,unmultipp)",
+      "args": "",
+      "desc": "Stops firing multiple prompts and restores prompt exclusivity"
+    },
+    {
+      "name": "promptwalls",
+      "aliases": [
+        "promptwalls",
+        "proximitypromptwalls",
+        "ppwalls"
+      ],
+      "usage": "promptwalls (proximitypromptwalls,ppwalls)",
+      "args": "",
+      "desc": "Keeps proximity prompt line-of-sight checks disabled within interaction range"
+    },
+    {
+      "name": "unpromptwalls",
+      "aliases": [
+        "unpromptwalls",
+        "unproximitypromptwalls",
+        "unppwalls"
+      ],
+      "usage": "unpromptwalls (unproximitypromptwalls,unppwalls)",
+      "args": "",
+      "desc": "Restores the original proximity prompt wall checks"
+    },
+    {
+      "name": "promptdistance",
+      "aliases": [
+        "promptdistance",
+        "proximitypromptdistance",
+        "ppdistance",
+        "pprange"
+      ],
+      "usage": "promptdistance [multiplier] (proximitypromptdistance,ppdistance,pprange)",
+      "args": "[multiplier]",
+      "desc": "Multiplies prompt activation distances and keeps the range applied; default 2x"
+    },
+    {
+      "name": "unpromptdistance",
+      "aliases": [
+        "unpromptdistance",
+        "unproximitypromptdistance",
+        "unppdistance",
+        "unpprange"
+      ],
+      "usage": "unpromptdistance (unproximitypromptdistance,unppdistance,unpprange)",
+      "args": "",
+      "desc": "Restores the original proximity prompt activation distances"
     },
     {
       "name": "fastprompts",
@@ -7095,28 +7088,6 @@
       "usage": "unfastprompts (unfastproximityprompts,unfastpp)",
       "args": "",
       "desc": "Restores tracked proximity prompt HoldDuration values"
-    },
-    {
-      "name": "promptwalls",
-      "aliases": [
-        "promptwalls",
-        "proximitypromptwalls",
-        "ppwalls"
-      ],
-      "usage": "promptwalls (proximitypromptwalls,ppwalls)",
-      "args": "",
-      "desc": "Allows proximity prompts to be used through walls"
-    },
-    {
-      "name": "unpromptwalls",
-      "aliases": [
-        "unpromptwalls",
-        "unproximitypromptwalls",
-        "unppwalls"
-      ],
-      "usage": "unpromptwalls (unproximitypromptwalls,unppwalls)",
-      "args": "",
-      "desc": "Restores the original proximity prompt wall checks"
     },
     {
       "name": "enableproximitypromptservice",
@@ -7470,9 +7441,9 @@
         "remove",
         "del"
       ],
-      "usage": "",
+      "usage": "delete {partname} (remove, del)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from the workspace"
     },
     {
       "name": "deletefind",
@@ -7481,9 +7452,9 @@
         "removefind",
         "delfind"
       ],
-      "usage": "",
+      "usage": "deletefind {partname} (removefind, delfind)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a name containing the given text from the workspace"
     },
     {
       "name": "deletelighting",
@@ -7515,9 +7486,9 @@
         "autoremove",
         "autodel"
       ],
-      "usage": "",
+      "usage": "autodelete {partname} (autoremove, autodel)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from the workspace on loop"
     },
     {
       "name": "unautodelete",
@@ -7526,9 +7497,9 @@
         "unautoremove",
         "unautodel"
       ],
-      "usage": "",
+      "usage": "unautodelete {partname} (unautoremove, unautodel)",
       "args": "",
-      "desc": ""
+      "desc": "Disables autodelete"
     },
     {
       "name": "autodeletefind",
@@ -7537,9 +7508,9 @@
         "autoremovefind",
         "autodelfind"
       ],
-      "usage": "",
+      "usage": "autodeletefind {name} (autoremovefind, autodelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Auto removes parts with names containing text"
     },
     {
       "name": "unautodeletefind",
@@ -7559,9 +7530,9 @@
         "removeclass",
         "dc"
       ],
-      "usage": "",
+      "usage": "deleteclass {ClassName} (removeclass, dc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from the workspace"
     },
     {
       "name": "autodeleteclass",
@@ -7570,9 +7541,9 @@
         "autoremoveclass",
         "autodc"
       ],
-      "usage": "",
+      "usage": "autodeleteclass {ClassName} (autoremoveclass, autodc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from the workspace on loop"
     },
     {
       "name": "unautodeleteclass",
@@ -7581,9 +7552,9 @@
         "unautoremoveclass",
         "unautodc"
       ],
-      "usage": "",
+      "usage": "unautodeleteclass {ClassName} (unautoremoveclass, unautodc)",
       "args": "",
-      "desc": ""
+      "desc": "Disables autodeleteclass"
     },
     {
       "name": "chardelete",
@@ -7595,9 +7566,9 @@
         "cremove",
         "cdel"
       ],
-      "usage": "",
+      "usage": "chardelete {partname} (charremove, chardel, cdelete, cremove, cdel)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain name from your character"
     },
     {
       "name": "chardeletefind",
@@ -7609,9 +7580,9 @@
         "cremovefind",
         "cdelfind"
       ],
-      "usage": "",
+      "usage": "chardeletefind {name} (charremovefind, chardelfind, cdeletefind, cremovefind, cdelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Removes parts in your character with names containing text"
     },
     {
       "name": "chardeleteclass",
@@ -7621,9 +7592,9 @@
         "chardeleteclassname",
         "cdc"
       ],
-      "usage": "",
+      "usage": "chardeleteclass {ClassName} (charremoveclass, chardeleteclassname, cdc)",
       "args": "",
-      "desc": ""
+      "desc": "Removes any part with a certain classname from your character"
     },
     {
       "name": "gotopartnext",
@@ -7672,9 +7643,9 @@
         "topart",
         "toprt"
       ],
-      "usage": "",
+      "usage": "gotopart {partname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to each matching part by name once"
     },
     {
       "name": "tweengotopart",
@@ -7695,9 +7666,9 @@
         "topartfind",
         "toprtfind"
       ],
-      "usage": "",
+      "usage": "gotopartfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each part containing name once"
     },
     {
       "name": "tweengotopartfind",
@@ -7707,9 +7678,9 @@
         "ttopartfind",
         "ttoprtfind"
       ],
-      "usage": "",
+      "usage": "tweengotopartfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Tweens to each part containing name once"
     },
     {
       "name": "gotopartclass",
@@ -7719,9 +7690,9 @@
         "gotopartc",
         "gotoprtc"
       ],
-      "usage": "",
+      "usage": "gotopartclass {classname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each part of class once"
     },
     {
       "name": "bringpart",
@@ -7730,9 +7701,9 @@
         "bpart",
         "bprt"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringpart {partname} [distance] (bpart, bprt)",
+      "args": "[distance]",
+      "desc": "Brings a part to your character by name"
     },
     {
       "name": "bringpartfind",
@@ -7741,9 +7712,9 @@
         "bpartfind",
         "bprtfind"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringpartfind {name} [distance] (bpartfind, bprtfind)",
+      "args": "[distance]",
+      "desc": "Brings all parts containing name to your character"
     },
     {
       "name": "bringmodel",
@@ -7751,9 +7722,9 @@
         "bringmodel",
         "bmodel"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringmodel {modelname} [distance] (bmodel)",
+      "args": "[distance]",
+      "desc": "Brings a model to your character by name"
     },
     {
       "name": "bringmodelfind",
@@ -7761,9 +7732,9 @@
         "bringmodelfind",
         "bmodelfind"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringmodelfind {name} [distance] (bmodelfind)",
+      "args": "[distance]",
+      "desc": "Brings all models whose name contains the given text to your character"
     },
     {
       "name": "bringfolder",
@@ -7771,9 +7742,9 @@
         "bringfolder",
         "bfldr"
       ],
-      "usage": "",
-      "args": "",
-      "desc": ""
+      "usage": "bringfolder {folderName} [partName] [distance] (bfldr)",
+      "args": "[partName] [distance]",
+      "desc": "Brings all parts in a folder or a specified part"
     },
     {
       "name": "gotomodel",
@@ -7781,9 +7752,9 @@
         "gotomodel",
         "tomodel"
       ],
-      "usage": "",
+      "usage": "gotomodel {modelname}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each model with name once"
     },
     {
       "name": "gotomodelfind",
@@ -7791,9 +7762,9 @@
         "gotomodelfind",
         "tomodelfind"
       ],
-      "usage": "",
+      "usage": "gotomodelfind {name}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports to each model containing name once"
     },
     {
       "name": "gotomodelfind",
@@ -7801,9 +7772,9 @@
         "gotomodelfind",
         "tomodelfind"
       ],
-      "usage": "",
+      "usage": "gotomodelfind {name} (tomodelfind)",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to a model whose name contains the given text"
     },
     {
       "name": "gotofolder",
@@ -7811,18 +7782,18 @@
         "gotofolder",
         "gofldr"
       ],
-      "usage": "",
+      "usage": "gotofolder {folderName}",
       "args": "",
-      "desc": ""
+      "desc": "Teleports you to all parts in a folder"
     },
     {
       "name": "swim",
       "aliases": [
         "swim"
       ],
-      "usage": "",
+      "usage": "swim {speed}",
       "args": "",
-      "desc": ""
+      "desc": "Swim in the air"
     },
     {
       "name": "unswim",
@@ -8022,7 +7993,7 @@
         "esppart",
         "partesp"
       ],
-      "usage": "",
+      "usage": "pesp {partname}",
       "args": "",
       "desc": ""
     },
@@ -8044,7 +8015,7 @@
         "partespfind",
         "esppartfind"
       ],
-      "usage": "",
+      "usage": "pespfind {partname}",
       "args": "",
       "desc": ""
     },
@@ -8201,9 +8172,9 @@
         "folderesp",
         "fesp"
       ],
-      "usage": "",
+      "usage": "folderesp {folderName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights folder contents (parts or models)"
     },
     {
       "name": "unfolderesp",
@@ -8222,9 +8193,9 @@
         "viewp",
         "vpart"
       ],
-      "usage": "",
+      "usage": "viewpart {partName} (viewp, vpart)",
       "args": "",
-      "desc": ""
+      "desc": "Focuses camera on a part, model, or folder"
     },
     {
       "name": "unviewpart",
@@ -8243,9 +8214,9 @@
         "viewpfind",
         "vpartfind"
       ],
-      "usage": "",
+      "usage": "viewpartfind {name} (viewpfind, vpartfind)",
       "args": "",
-      "desc": ""
+      "desc": "Focuses camera on a part, model, or folder with name containing the given text"
     },
     {
       "name": "unviewpart",
@@ -8315,9 +8286,9 @@
         "psize",
         "sizepart"
       ],
-      "usage": "",
+      "usage": "partsize {name} {size}",
       "args": "",
-      "desc": ""
+      "desc": "Grow a part or model named exactly <name> to the cube size you choose."
     },
     {
       "name": "partsizefind",
@@ -8327,9 +8298,9 @@
         "sizefind",
         "partsizef"
       ],
-      "usage": "",
+      "usage": "partsizefind {term} {size}",
       "args": "",
-      "desc": ""
+      "desc": "Grow every part or model whose name contains <term> to the cube size you choose."
     },
     {
       "name": "unpartsize",
@@ -8423,7 +8394,7 @@
       ],
       "usage": "flyjump",
       "args": "",
-      "desc": "Allows you to hold space to fly up"
+      "desc": "Allows you to hold jump to fly up"
     },
     {
       "name": "unflyjump",
@@ -8464,7 +8435,7 @@
       ],
       "usage": "echolocation (echo, echolocate)",
       "args": "",
-      "desc": "[BETA] Darkens the world and reveals geometry and entities from movement, landings, and spatial Sound/AudioEmitter sources"
+      "desc": "Reveals surfaces with expanding echolocation pulses from movement, landings and spatial sounds"
     },
     {
       "name": "unecholocation",
@@ -8567,36 +8538,39 @@
       "name": "loopnoeffect",
       "aliases": [
         "loopnoeffect",
+        "loopnoeffects",
         "lnoeffect",
         "loopne",
         "lne"
       ],
       "usage": "loopnoeffect",
       "args": "",
-      "desc": "Keeps Lighting and CurrentCamera effects disabled"
+      "desc": "Keeps effects and fog disabled until unloopnoeffect"
     },
     {
       "name": "unloopnoeffect",
       "aliases": [
         "unloopnoeffect",
+        "unloopnoeffects",
         "unlnoeffect",
         "unloopne",
         "unlne"
       ],
       "usage": "unloopnoeffect",
       "args": "",
-      "desc": "Restores Lighting and CurrentCamera effects"
+      "desc": "Stops disabling effects and restores their previous settings"
     },
     {
       "name": "noeffect",
       "aliases": [
         "noeffect",
+        "noeffects",
         "cleareffects",
         "disableeffects"
       ],
       "usage": "noeffect",
       "args": "",
-      "desc": "Disables Lighting and CurrentCamera effects"
+      "desc": "Disables Lighting and CurrentCamera effects and fog once"
     },
     {
       "name": "loopnofog",
@@ -8608,7 +8582,7 @@
       ],
       "usage": "loopnofog",
       "args": "",
-      "desc": "See clearly forever!"
+      "desc": "Keeps fog and haze disabled, including effects added later"
     },
     {
       "name": "unloopnofog",
@@ -8621,7 +8595,7 @@
       ],
       "usage": "unloopnofog",
       "args": "",
-      "desc": "No more sight."
+      "desc": "Stops clearing fog and restores the previous settings"
     },
     {
       "name": "nofog",
@@ -8879,11 +8853,22 @@
     {
       "name": "fpscap",
       "aliases": [
-        "fpscap"
+        "fpscap",
+        "fpslimit"
       ],
       "usage": "fpscap <number>",
       "args": "<number>",
-      "desc": "Sets the fps cap to whatever you want"
+      "desc": "Set the FPS cap. Use 0 for unlimited"
+    },
+    {
+      "name": "unfpscap",
+      "aliases": [
+        "unfpscap",
+        "unfpslimit"
+      ],
+      "usage": "unfpscap",
+      "args": "",
+      "desc": "Release Nameless Admin's FPS override on Arceus V5"
     },
     {
       "name": "toolinvisible",
@@ -9180,70 +9165,6 @@
       "usage": "unantierror",
       "args": "",
       "desc": "Disables Anti Error"
-    },
-    {
-      "name": "boobs",
-      "aliases": [
-        "boobs",
-        "boobies"
-      ],
-      "usage": "boobs <size> (boobies)",
-      "args": "<size>",
-      "desc": "Boobs"
-    },
-    {
-      "name": "unboobs",
-      "aliases": [
-        "unboobs",
-        "unboobies",
-        "noboobs",
-        "noboobies"
-      ],
-      "usage": "unboobs (unboobies,noboobs,noboobies)",
-      "args": "",
-      "desc": "Boobs"
-    },
-    {
-      "name": "ass",
-      "aliases": [
-        "ass",
-        "booty"
-      ],
-      "usage": "ass <size> (booty)",
-      "args": "<size>",
-      "desc": "Ass"
-    },
-    {
-      "name": "unass",
-      "aliases": [
-        "unass",
-        "noass"
-      ],
-      "usage": "unass (noass)",
-      "args": "",
-      "desc": "Ass"
-    },
-    {
-      "name": "penis",
-      "aliases": [
-        "penis",
-        "pp"
-      ],
-      "usage": "penis <length> (pp)",
-      "args": "<length>",
-      "desc": "penis"
-    },
-    {
-      "name": "unpenis",
-      "aliases": [
-        "unpenis",
-        "unpp",
-        "nopenis",
-        "nopp"
-      ],
-      "usage": "unpenis (unpp,nopenis,nopp)",
-      "args": "",
-      "desc": "penis"
     },
     {
       "name": "flingnpcs",
@@ -9695,9 +9616,9 @@
         "modelesp",
         "mesp"
       ],
-      "usage": "",
+      "usage": "modelesp {modelName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights matching models and keeps tracking future matches"
     },
     {
       "name": "modelespfind",
@@ -9707,9 +9628,9 @@
         "mfindesp",
         "modelfindesp"
       ],
-      "usage": "",
+      "usage": "modelespfind {modelName}",
       "args": "",
-      "desc": ""
+      "desc": "Highlights models containing the name and keeps tracking future matches"
     },
     {
       "name": "unmodelespfind",
@@ -9895,6 +9816,115 @@
       "usage": "nadisguise <roblox username|off> (nachatdisguise)",
       "args": "<roblox username|off>",
       "desc": "Disguise your NA Chat appearance as another Roblox user"
+    },
+    {
+      "name": "actionrecorder",
+      "aliases": [
+        "actionrecorder",
+        "recorder",
+        "macros"
+      ],
+      "usage": "actionrecorder",
+      "args": "",
+      "desc": "Record, edit, save, and replay actions"
+    },
+    {
+      "name": "interactionbrowser",
+      "aliases": [
+        "interactionbrowser",
+        "interactions"
+      ],
+      "usage": "interactionbrowser",
+      "args": "",
+      "desc": "Browse and manage loaded prompts, click detectors, touches, and game buttons"
+    },
+    {
+      "name": "gameprofiles",
+      "aliases": [
+        "gameprofiles",
+        "profiles"
+      ],
+      "usage": "gameprofiles",
+      "args": "",
+      "desc": "Save and apply setups for different games"
+    },
+    {
+      "name": "assetbrowser",
+      "aliases": [
+        "assetbrowser",
+        "assets"
+      ],
+      "usage": "assetbrowser",
+      "args": "",
+      "desc": "Browse loaded assets, look up Roblox asset IDs, and preview media including videos"
+    },
+    {
+      "name": "recordactions",
+      "aliases": [
+        "recordactions"
+      ],
+      "usage": "recordactions",
+      "args": "",
+      "desc": "Start capturing actions in the Action Recorder"
+    },
+    {
+      "name": "stopactions",
+      "aliases": [
+        "stopactions"
+      ],
+      "usage": "stopactions",
+      "args": "",
+      "desc": "Stop recorder playback, capture, and interaction repeats"
+    },
+    {
+      "name": "playrecord",
+      "aliases": [
+        "playrecord"
+      ],
+      "usage": "playrecord <name|id|JSON> [repeats]",
+      "args": "<name|id|JSON> [repeats]",
+      "desc": "Play a recording saved for this place"
+    },
+    {
+      "name": "applyprofile",
+      "aliases": [
+        "applyprofile",
+        "loadprofile"
+      ],
+      "usage": "applyprofile <name|id>",
+      "args": "<name|id>",
+      "desc": "Apply a saved profile assigned to this game"
+    },
+    {
+      "name": "emotes",
+      "aliases": [
+        "emotes",
+        "emotepicker",
+        "emotewheel"
+      ],
+      "usage": "emotes",
+      "args": "",
+      "desc": "Browse catalog emotes, play them, and choose your eight wheel slots"
+    },
+    {
+      "name": "restoreemotes",
+      "aliases": [
+        "restoreemotes"
+      ],
+      "usage": "restoreemotes",
+      "args": "",
+      "desc": "Restore the emote wheel you had before using the picker"
+    },
+    {
+      "name": "animationpicker",
+      "aliases": [
+        "animationpicker",
+        "animpicker",
+        "animpackpicker"
+      ],
+      "usage": "animationpicker",
+      "args": "",
+      "desc": "Browse animation packs and save a full pack or mix individual movement types"
     },
     {
       "name": "renderstreamedregions",

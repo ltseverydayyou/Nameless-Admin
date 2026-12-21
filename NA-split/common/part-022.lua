@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 	local settingsList, settingsTabName = NAgui.getSettingsTarget()
 	if not settingsList then return end
@@ -193,6 +201,7 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 	title = dropdown:FindFirstChild("Title")
 	selected = dropdown:FindFirstChild("Selected")
 	toggle = dropdown:FindFirstChild("Toggle")
+	if toggle and toggle:IsA("ImageButton") then NAmanage.SetImageIcon(toggle, "chevron-down") end
 	local interact = dropdown:FindFirstChild("Interact")
 	local list = dropdown:FindFirstChild("List")
 	local listLayout = list and list:FindFirstChildWhichIsA("UIListLayout")
@@ -226,18 +235,24 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 		listLayout = InstanceNew("UIListLayout")
 		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		listLayout.Padding = UDim.new(0, 5)
+		listLayout.Padding = UDim.new(0, 3)
 		listLayout.Parent = list
 	end
 
-	collapsedHeight = tonumber((opts and opts.CollapsedHeight) or (opts and opts.collapsedHeight)) or 45
+	collapsedHeight = tonumber((opts and opts.CollapsedHeight) or (opts and opts.collapsedHeight)) or dropdown.Size.Y.Offset
 	openHeight = tonumber((opts and opts.OpenHeight) or (opts and opts.openHeight)) or 180
-	collapsedHeight = math.max(36, math.floor(collapsedHeight + 0.5))
+	collapsedHeight = math.max(28, math.floor(collapsedHeight + 0.5))
 	openHeight = math.max(collapsedHeight + 20, math.floor(openHeight + 0.5))
 
 	list.Visible = false
-	list.Position = UDim2.new(0, 5, 0, 38)
-	list.Size = UDim2.new(1, -10, 1, -42)
+	list.Position = UDim2.new(0, 5, 0, collapsedHeight + 2)
+	list.Size = UDim2.new(1, -10, 1, -collapsedHeight - 6)
+	if title then
+		title.Position = UDim2.new(title.Position.X.Scale, title.Position.X.Offset, 0, collapsedHeight * 0.5)
+	end
+	if toggle then
+		toggle.Position = UDim2.new(toggle.Position.X.Scale, toggle.Position.X.Offset, 0, collapsedHeight * 0.5)
+	end
 	list.ScrollBarImageTransparency = 1
 	dropdown.Size = UDim2.new(1, -10, 0, collapsedHeight)
 	interact.AnchorPoint = Vector2.new(0, 0)
@@ -324,10 +339,10 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 		if busy then return end
 		busy = true
 		list.Visible = true
-		__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.5, Enum.EasingStyle.Exponential), {Size = UDim2.new(1, -10, 0, openHeight)}):Play()
-		__lt.cm("TweenService", "Create", list, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {ScrollBarImageTransparency = 0.7}):Play()
+		NAgui.motion(dropdown, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(1, -10, 0, openHeight)}):Play()
+		NAgui.motion(list, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {ScrollBarImageTransparency = 0.7}):Play()
 		if toggle then
-			__lt.cm("TweenService", "Create", toggle, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Rotation = 0}):Play()
+			NAgui.motion(toggle, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Rotation = 0}):Play()
 		end
 		eachOptionRow(function(row)
 			const rowStroke = row:FindFirstChild("UIStroke")
@@ -335,12 +350,12 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 			const optionValue = row:GetAttribute("DropdownValue") or row.Name
 			if rowStroke and rowStroke:IsA("UIStroke") then
 				if not Discover(DropdownSettings.CurrentOption, optionValue) then
-					__lt.cm("TweenService", "Create", rowStroke, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {Transparency = 0}):Play()
+					NAgui.motion(rowStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 0}):Play()
 				end
 			end
-			__lt.cm("TweenService", "Create", row, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0}):Play()
+			NAgui.motion(row, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
 			if rowTitle and rowTitle:IsA("TextLabel") then
-				__lt.cm("TweenService", "Create", rowTitle, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {TextTransparency = 0}):Play()
+				NAgui.motion(rowTitle, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
 			end
 		end)
 		Wait(0.05)
@@ -350,36 +365,36 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 	const function closeDropdown()
 		if busy then return end
 		busy = true
-		__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.5, Enum.EasingStyle.Exponential), {Size = UDim2.new(1, -10, 0, collapsedHeight)}):Play()
+		NAgui.motion(dropdown, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(1, -10, 0, collapsedHeight)}):Play()
 		eachOptionRow(function(row)
 			const rowStroke = row:FindFirstChild("UIStroke")
 			const rowTitle = row:FindFirstChild("Title")
-			__lt.cm("TweenService", "Create", row, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundTransparency = 1}):Play()
+			NAgui.motion(row, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
 			if rowStroke and rowStroke:IsA("UIStroke") then
-				__lt.cm("TweenService", "Create", rowStroke, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {Transparency = 1}):Play()
+				NAgui.motion(rowStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 1}):Play()
 			end
 			if rowTitle and rowTitle:IsA("TextLabel") then
-				__lt.cm("TweenService", "Create", rowTitle, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {TextTransparency = 1}):Play()
+				NAgui.motion(rowTitle, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {TextTransparency = 1}):Play()
 			end
 		end)
-		__lt.cm("TweenService", "Create", list, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {ScrollBarImageTransparency = 1}):Play()
+		NAgui.motion(list, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {ScrollBarImageTransparency = 1}):Play()
 		if toggle then
-			__lt.cm("TweenService", "Create", toggle, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Rotation = 180}):Play()
+			NAgui.motion(toggle, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Rotation = 180}):Play()
 		end
-		Wait(0.35)
+		Wait(0.22)
 		list.Visible = false
 		busy = false
 	end
 
 	const function toggleDropdown()
-		__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Exponential), {BackgroundColor3 = hoverColor}):Play()
+		NAgui.motion(dropdown, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = hoverColor}):Play()
 		if uiStroke and uiStroke:IsA("UIStroke") then
-			__lt.cm("TweenService", "Create", uiStroke, TweenInfo.new(0.2, Enum.EasingStyle.Exponential), {Transparency = 1}):Play()
+			NAgui.motion(uiStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 1}):Play()
 		end
 		Wait(0.08)
-		__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Exponential), {BackgroundColor3 = baseColor}):Play()
+		NAgui.motion(dropdown, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = baseColor}):Play()
 		if uiStroke and uiStroke:IsA("UIStroke") then
-			__lt.cm("TweenService", "Create", uiStroke, TweenInfo.new(0.2, Enum.EasingStyle.Exponential), {Transparency = 0}):Play()
+			NAgui.motion(uiStroke, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 0}):Play()
 		end
 		if list.Visible then
 			closeDropdown()
@@ -396,7 +411,7 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 
 	const function makeFallbackTemplate()
 		const row = InstanceNew("Frame")
-		row.Size = UDim2.new(1, -8, 0, 32)
+		row.Size = UDim2.new(1, -8, 0, 28)
 		row.BackgroundColor3 = unselectedColor
 		row.BorderSizePixel = 0
 		const c = InstanceNew("UICorner")
@@ -430,9 +445,9 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 			DropdownSettings.Callback(payload)
 		end)
 		if not ok then
-			__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundColor3 = Color3.fromRGB(85, 0, 0)}):Play()
+			NAgui.motion(dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = Color3.fromRGB(85, 0, 0)}):Play()
 			if uiStroke and uiStroke:IsA("UIStroke") then
-				__lt.cm("TweenService", "Create", uiStroke, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {Transparency = 1}):Play()
+				NAgui.motion(uiStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 1}):Play()
 			end
 			if title and title:IsA("TextLabel") then
 				title.Text = "Callback Error"
@@ -442,9 +457,9 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 			if title and title:IsA("TextLabel") then
 				title.Text = DropdownSettings.Name
 			end
-			__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundColor3 = baseColor}):Play()
+			NAgui.motion(dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = baseColor}):Play()
 			if uiStroke and uiStroke:IsA("UIStroke") then
-				__lt.cm("TweenService", "Create", uiStroke, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {Transparency = 0}):Play()
+				NAgui.motion(uiStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Transparency = 0}):Play()
 			end
 		end
 	end
@@ -552,11 +567,11 @@ NAgui.addDropdown = function(label, values, defaultValue, callback, opts)
 
 	NAlib.connect(connKey, dropdown.MouseEnter:Connect(function()
 		if not list.Visible then
-			__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundColor3 = hoverColor}):Play()
+			NAgui.motion(dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = hoverColor}):Play()
 		end
 	end))
 	NAlib.connect(connKey, dropdown.MouseLeave:Connect(function()
-		__lt.cm("TweenService", "Create", dropdown, TweenInfo.new(0.3, Enum.EasingStyle.Exponential), {BackgroundColor3 = baseColor}):Play()
+		NAgui.motion(dropdown, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {BackgroundColor3 = baseColor}):Play()
 	end))
 
 	function DropdownSettings:Set(NewOption)
@@ -689,7 +704,7 @@ NAStuff.TopbarButtonShape = NAmanage.Topbar_SanitizeButtonShape(NAStuff.TopbarBu
 NAmanage.Topbar_PlayTween=function(key,instance,info,props)
 	NAmanage._tweens=NAmanage._tweens or {}
 	if NAmanage._tweens[key] then NAmanage._tweens[key]:Cancel() end
-	const t=__lt.cm("TweenService", "Create", instance,info,props)
+	const t=NAgui.motion(instance,info,props)
 	NAmanage._tweens[key]=t
 	t:Play()
 	return t
@@ -753,14 +768,16 @@ NAmanage.MenuScroll_UpdateHint=function(app)
 	if not visible then return end
 	local arrow
 	if pos >= maxPos - 1 then
-		arrow = horiz and "←" or "↑"
+		arrow = horiz and "arrow-left" or "arrow-up"
 	elseif pos > 1 then
-		arrow = horiz and "↔" or "↕"
+		arrow = horiz and "move-horizontal" or "move-vertical"
 	else
-		arrow = horiz and "→" or "↓"
+		arrow = horiz and "arrow-right" or "arrow-down"
 	end
-	const text = "Scroll "..arrow
-	if hint.Text ~= text then hint.Text = text end
+	if app.hintIcon ~= arrow then
+		app.hintIcon = arrow
+		NAmanage.SetIcon(hint, arrow, {text = "Scroll"})
+	end
 end
 
 NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
@@ -768,6 +785,7 @@ NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
 	if app.hint then app.hint:Destroy() end
 	const hint = InstanceNew("TextButton", parent)
 	app.hint = hint
+	app.hintIcon = nil
 	hint.Name = "ScrollHint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, 0)
@@ -778,7 +796,7 @@ NAmanage.MenuScroll_BuildHint=function(app, key, parent, z)
 	hint.Font = Enum.Font.GothamMedium
 	hint.TextSize = 11
 	hint.TextColor3 = Color3.fromRGB(230, 230, 240)
-	hint.Text = "Scroll ↓"
+	hint.Text = "Scroll"
 	hint.Visible = false
 	hint.ZIndex = z
 	MouseButtonFix(hint, function()
@@ -1030,7 +1048,7 @@ NAmanage.Topbar_AnimateIcon=function(iconText)
 	const ti=TweenInfo.new(0.1,Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
 	const ti2=TweenInfo.new(0.1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
 	NAmanage.Topbar_PlayTween("icon_shrink",TopBarApp.icon,ti,{TextSize=0}).Completed:Wait()
-	TopBarApp.icon.Text=iconText or ""
+	NAmanage.SetIcon(TopBarApp.icon, iconText)
 	TopBarApp.icon.TextSize=0
 	NAmanage.Topbar_PlayTween("icon_grow",TopBarApp.icon,ti2,{TextSize=24})
 end
@@ -1059,12 +1077,12 @@ NAmanage.Topbar_UpdateToggleVisual=function(open, opts)
 		if TopBarApp.tGlass then NAmanage.Topbar_PlayTween("tglass_bg",TopBarApp.tGlass,ti,{BackgroundTransparency=bgTarget}) end
 		if TopBarApp.tStroke then NAmanage.Topbar_PlayTween("tglass_stroke",TopBarApp.tStroke,ti,{Transparency=strokeT}) end
 	end
-	const CLOSED_ICON="three-bars-horizontal"
-	const OPENED_ICON="twitter"
+	const CLOSED_ICON="menu"
+	const OPENED_ICON="x"
 	if not opts.skipIcon then
 		if opts.instant == true then
 			if TopBarApp.icon then
-				TopBarApp.icon.Text = open and OPENED_ICON or CLOSED_ICON
+				NAmanage.SetIcon(TopBarApp.icon, open and OPENED_ICON or CLOSED_ICON)
 				TopBarApp.icon.TextSize = 24
 			end
 		elseif open then
@@ -1150,23 +1168,6 @@ NAmanage.Topbar_Toggle=function()
 	NAmanage.Topbar_SetOpen(not TopBarApp.isOpen)
 end
 
-NAmanage.Topbar_ButtonIconFont = function(active)
-	const path = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-	const weight = active and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-	const cache = type(NAStuff.BuilderIconFontCache) == "table" and NAStuff.BuilderIconFontCache or {}
-	NAStuff.BuilderIconFontCache = cache
-	const key = path.."|"..tostring(weight)
-	if cache[key] then
-		return cache[key]
-	end
-	local ok, font = pcall(Font.new, path, weight, Enum.FontStyle.Normal)
-	if ok and font then
-		cache[key] = font
-		return font
-	end
-	return TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
-end
-
 NAmanage.Topbar_DefFrame = function(def)
 	if type(def) ~= "table" then
 		return nil
@@ -1227,17 +1228,9 @@ NAmanage.Topbar_UpdateButtonVisuals = function(opts)
 		const def = TopBarApp.childDefs and TopBarApp.childDefs[btn]
 		const active = NAmanage.Topbar_ButtonActive(def)
 		if typeof(icon) == "Instance" then
-			if opts.skipFont ~= true then
-				const font = NAmanage.Topbar_ButtonIconFont(active)
-				if font then
-					pcall(function()
-						icon.FontFace = font
-					end)
-				end
-			end
-			pcall(function()
-				icon.TextTransparency = active and 0 or 0.08
-			end)
+			const alpha = active and 0 or 0.08
+			if icon.TextTransparency ~= alpha then icon.TextTransparency = alpha end
+			NAmanage.SetIconBold(icon, active)
 		end
 		const bg = TopBarApp.childBacks and TopBarApp.childBacks[btn]
 		if typeof(bg) == "Instance" then
@@ -1264,7 +1257,7 @@ NAmanage.Topbar_WatchButtonState = function(def)
 		end)
 	end))
 	pcall(function()
-		NAlib.connect("tb_button_active", frame:GetAttributeChangedSignal("NAMenuMinimized"):Connect(function()
+		NAlib.connect("tb_button_active", frame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")):Connect(function()
 			Defer(function()
 				if NAmanage.Topbar_UpdateButtonVisuals then
 					NAmanage.Topbar_UpdateButtonVisuals()
@@ -1272,22 +1265,6 @@ NAmanage.Topbar_WatchButtonState = function(def)
 			end)
 		end))
 	end)
-end
-
-NAmanage.SideSwipe_ButtonIconFont = function(active)
-	if NAmanage.Topbar_ButtonIconFont then
-		const font = NAmanage.Topbar_ButtonIconFont(active)
-		if font then
-			return font
-		end
-	end
-	const path = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-	const weight = active and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-	local ok, font = pcall(Font.new, path, weight, Enum.FontStyle.Normal)
-	if ok and font then
-		return font
-	end
-	return TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
 end
 
 NAmanage.SideSwipe_ButtonActive = function(def)
@@ -1309,17 +1286,9 @@ NAmanage.SideSwipe_UpdateButtonVisuals = function(opts)
 		const def = SideSwipeApp.childDefs and SideSwipeApp.childDefs[btn]
 		const active = NAmanage.SideSwipe_ButtonActive(def)
 		if typeof(icon) == "Instance" then
-			if opts.skipFont ~= true then
-				const font = NAmanage.SideSwipe_ButtonIconFont(active)
-				if font then
-					pcall(function()
-						icon.FontFace = font
-					end)
-				end
-			end
-			pcall(function()
-				icon.TextTransparency = active and 0 or 0.08
-			end)
+			const alpha = active and 0 or 0.08
+			if icon.TextTransparency ~= alpha then icon.TextTransparency = alpha end
+			NAmanage.SetIconBold(icon, active)
 		end
 		const bg = SideSwipeApp.childBacks and SideSwipeApp.childBacks[btn]
 		if typeof(bg) == "Instance" then
@@ -1355,7 +1324,7 @@ NAmanage.SideSwipe_WatchButtonState = function(def)
 		end
 	end))
 	pcall(function()
-		NAlib.connect("ss_button_active", frame:GetAttributeChangedSignal("NAMenuMinimized"):Connect(function()
+		NAlib.connect("ss_button_active", frame:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")):Connect(function()
 			if NAmanage.SideSwipe_SyncButtonVisuals then
 				NAmanage.SideSwipe_SyncButtonVisuals()
 			end
@@ -1374,6 +1343,7 @@ NAmanage.Topbar_Rebuild=function(opts)
 	NAlib.disconnect("tb_hint")
 	if TopBarApp.scroll then TopBarApp.scroll:Destroy() TopBarApp.scroll=nil end
 	TopBarApp.scroll=InstanceNew("ScrollingFrame",TopBarApp.panel)
+	TopBarApp.scroll:SetAttribute("NACustomScrollSkip", true)
 	TopBarApp.scroll.BackgroundTransparency=1
 	TopBarApp.scroll.BorderSizePixel=0
 	TopBarApp.scroll.Size=UDim2.new(1,0,1,0)
@@ -1447,18 +1417,7 @@ NAmanage.Topbar_Rebuild=function(opts)
 		ic.Size=UDim2.new(0.65,0,0.65,0)
 		ic.Position=UDim2.new(0.5,0,0.5,0)
 		ic.AnchorPoint=Vector2.new(0.5,0.5)
-		local iconFont = nil
-		if opts.skipFont == true then
-			iconFont = TopBarApp.icon and TopBarApp.icon.FontFace or nil
-		else
-			iconFont = NAmanage.Topbar_ButtonIconFont(false) or TopBarApp.icon.FontFace
-		end
-		if iconFont then
-			ic.FontFace=iconFont
-		else
-			ic.Font=Enum.Font.GothamBold
-		end
-		ic.Text=def.icon or def.name or ""
+		NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
 		ic.TextColor3=Color3.new(1,1,1)
 		ic.TextScaled=false
 		ic.TextSize=24
@@ -1693,7 +1652,7 @@ NAmanage.Commands_SetVisible = function(visible, opts)
 		return false
 	end
 	visible = visible == true
-	frame.Visible = visible
+	NAgui.setWindowVisible(frame, visible)
 	if visible then
 		if opts.resetCanvas ~= false and NAUIMANAGER.commandsList then
 			NAUIMANAGER.commandsList.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -1723,7 +1682,7 @@ NAmanage.Commands_Toggle = function()
 	if not frame then
 		return false
 	end
-	if frame.Visible then
+	if NAgui.isWindowOpen(frame) then
 		return NAmanage.Commands_SetVisible(false, { refresh = false })
 	end
 	return NAmanage.Commands_SetVisible(true, { refresh = true; center = true; resetCanvas = true })
@@ -1733,8 +1692,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 	return {
 		{name="settings",icon="gear",activeFrame="SettingsFrame",func=function()
 			if NAUIMANAGER.SettingsFrame then
-				NAUIMANAGER.SettingsFrame.Visible=not NAUIMANAGER.SettingsFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.SettingsFrame)
+				NAgui.toggleWindow(NAUIMANAGER.SettingsFrame)
 			end
 		end},
 		{name="cmds",icon="list-bulleted",activeFrame="commandsFrame",func=function()
@@ -1744,10 +1702,9 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAgui.commands()
 			end
 		end},
-		{name="chatlogs",icon="speech-bubble-align-center",activeFrame="chatLogsFrame",func=function()
+		{name="chatlogs",icon="message-square-text",fallback="speech-bubble-align-center",activeFrame="chatLogsFrame",func=function()
 			if NAUIMANAGER.chatLogsFrame then
-				NAUIMANAGER.chatLogsFrame.Visible=not NAUIMANAGER.chatLogsFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.chatLogsFrame)
+				NAgui.toggleWindow(NAUIMANAGER.chatLogsFrame)
 			end
 		end},
 		{name="nachat",icon="we-chat",activeFrame="NAchatFrame",func=function()
@@ -1755,31 +1712,22 @@ NAmanage.Topbar_BuildBaseButtons=function()
 			if not frame then
 				return
 			end
-			if frame.Visible then
-				frame.Visible = false
+			if NAgui.isWindowOpen(frame) then
+				NAgui.closeWindow(frame)
 			elseif NAgui and type(NAgui.nachat) == "function" then
 				NAgui.nachat()
 			else
-				frame.Visible = true
-				NAmanage.centerFrame(frame)
+				NAgui.setWindowVisible(frame, true)
 			end
 		end},
-		{name="console",icon="pencil-square",activeFrame="NAconsoleFrame",func=function()
+		{name="console",icon="terminal",fallback="pencil-square",activeFrame="NAconsoleFrame",func=function()
 			if NAUIMANAGER.NAconsoleFrame then
-				NAUIMANAGER.NAconsoleFrame.Visible=not NAUIMANAGER.NAconsoleFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.NAconsoleFrame)
+				NAgui.toggleWindow(NAUIMANAGER.NAconsoleFrame)
 			end
 		end},
 		{name="waypp",icon="location-pin",activeFrame="WaypointFrame",func=function()
 			if NAUIMANAGER.WaypointFrame then
-				NAUIMANAGER.WaypointFrame.Visible=not NAUIMANAGER.WaypointFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.WaypointFrame)
-			end
-		end},
-		{name="bindd",icon="hammer-code",activeFrame="BindersFrame",func=function()
-			if NAUIMANAGER.BindersFrame then
-				NAUIMANAGER.BindersFrame.Visible=not NAUIMANAGER.BindersFrame.Visible
-				NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
+				NAgui.toggleWindow(NAUIMANAGER.WaypointFrame)
 			end
 		end},
 		{name="executor",icon="code",activeFrame="ExecutorFrame",func=function()
@@ -1795,8 +1743,8 @@ NAmanage.Topbar_BuildBaseButtons=function()
 		{name="ckeybinds",icon="xbox-a",activeFrame="CommandKeybindsFrame",func=function()
 			const frame = NAUIMANAGER and NAUIMANAGER.CommandKeybindsFrame
 			if frame then
-				if frame.Visible then
-					frame.Visible = false
+				if NAgui.isWindowOpen(frame) then
+					NAgui.closeWindow(frame)
 				else
 					NAgui.commandkeybinds()
 				end
@@ -1807,6 +1755,17 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				NAmanage.PluginsWindow_Toggle()
 			elseif NAgui and NAgui.plugins then
 				NAgui.plugins()
+			end
+		end},
+		{name="emotes",icon="smile",fallback="square-face-waving-hand",activeFrame="EmotePickerFrame",func=function()
+			if NAmanage.OpenEmotePicker then NAmanage.OpenEmotePicker() end
+		end},
+		{name="animations",icon="clapperboard",fallback="person-walking",activeFrame="AnimationPickerFrame",func=function()
+			if NAmanage.OpenAnimationPicker then NAmanage.OpenAnimationPicker() end
+		end},
+		{name="bindd",icon="link-2",fallback="hammer-code",activeFrame="BindersFrame",func=function()
+			if NAUIMANAGER.BindersFrame then
+				NAgui.toggleWindow(NAUIMANAGER.BindersFrame)
 			end
 		end},
 		{name="music",icon="music-note",activeFrame="MusicFrame",func=function()
@@ -1823,7 +1782,7 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Purchase UI unavailable.", 3, "Purchases")
 			end
 		end},
-		{name="scripthub",icon="cloud",activeFrame="ScriptHubFrame",func=function()
+		{name="scripthub",icon="folder-code",fallback="cloud",activeFrame="ScriptHubFrame",func=function()
 			if NAmanage and NAmanage.ScriptHub_Toggle then
 				NAmanage.ScriptHub_Toggle()
 			else
@@ -1837,7 +1796,19 @@ NAmanage.Topbar_BuildBaseButtons=function()
 				DoNotif("Subplace Viewer UI unavailable.", 3, "Subplace Viewer")
 			end
 		end},
-		{name="serverlist",icon="grid",activeFrame="ServerListFrame",func=function()
+		{name="recorder",icon="circle-dot",fallback="frame-record",activeFrame="ActionRecorderFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("ActionRecorder") end
+		end},
+		{name="interactions",icon="mouse-pointer-click",fallback="cursor",activeFrame="InteractionBrowserFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("InteractionBrowser") end
+		end},
+		{name="profiles",icon="folder-cog",fallback="gear",activeFrame="GameProfilesFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("GameProfiles") end
+		end},
+		{name="assets",icon="package-search",fallback="image-stacked",activeFrame="AssetBrowserFrame",func=function()
+			if NAmanage.OpenWindowTool then NAmanage.OpenWindowTool("AssetBrowser") end
+		end},
+		{name="serverlist",icon="server",fallback="grid",activeFrame="ServerListFrame",func=function()
 			if NAmanage and NAmanage.ServerList_Toggle then
 				NAmanage.ServerList_Toggle()
 			else
@@ -1968,8 +1939,7 @@ NAmanage.Topbar_Init=function(opts)
 		TopBarApp.icon.ZIndex=112
 		const startupLite = type(NAmanage.IsStartupBuilding) == "function" and NAmanage.IsStartupBuilding()
 		NAmanage.MarkExternalLagProbe("topbar_icon_font_start")
-		TopBarApp.icon.FontFace=Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json",Enum.FontWeight.Bold,Enum.FontStyle.Normal)
-		TopBarApp.icon.Text = "three-bars-horizontal"
+		NAmanage.SetIcon(TopBarApp.icon, "menu")
 		NAmanage.MarkExternalLagProbe("topbar_icon_font_done")
 		TopBarApp.icon.TextColor3=Color3.new(1,1,1)
 		TopBarApp.icon.TextScaled=false
@@ -2204,125 +2174,147 @@ end
 
 NAmanage.SideSwipe_Rebuild=function(opts)
 	opts = opts or {}
-	NAmanage.MarkExternalLagProbe("sideswipe_rebuild_start")
-	if not (SideSwipeApp.panel and SideSwipeApp.underlay) then return end
-	SideSwipeApp.childIcons = NAmanage.ensureWeakTable(nil, "k")
-	SideSwipeApp.childBacks = NAmanage.ensureWeakTable(nil, "k")
-	SideSwipeApp.childDefs = NAmanage.ensureWeakTable(nil, "k")
-	NAlib.disconnect("ss_button_active")
-	NAlib.disconnect("ss_canvas")
-	NAlib.disconnect("ss_hint")
-	if SideSwipeApp.scroll then SideSwipeApp.scroll:Destroy() end
-	for _, c in SideSwipeApp.underlay:GetChildren() do
-		const keep = c:IsA("UIStroke") or c:IsA("UICorner")
-		if not keep then
-			c:Destroy()
-		end
+	const app = SideSwipeApp
+	if not (app and app.panel and app.underlay) or NAStuff._unloading == true then return false end
+	if app.rebuilding then
+		app.rebuildOpts = opts
+		return false
 	end
-	SideSwipeApp.scroll = InstanceNew("ScrollingFrame", SideSwipeApp.underlay)
-	SideSwipeApp.scroll.BackgroundTransparency = 1
-	SideSwipeApp.scroll.BorderSizePixel = 0
-	SideSwipeApp.scroll.Size = UDim2.new(1, 0, 1, 0)
-	SideSwipeApp.scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	SideSwipeApp.scroll.ScrollBarThickness = math.clamp(math.floor((tonumber(NAStuff.SideSwipeScrollBarThickness) or 4) + 0.5), 0, 12)
-	SideSwipeApp.scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
-	SideSwipeApp.scroll.Active = true
-	SideSwipeApp.scroll.ScrollingEnabled = true
-	SideSwipeApp.scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	NAmanage.MenuScroll_BuildHint(SideSwipeApp, "ss_hint", SideSwipeApp.underlay, 521)
-	const pad = InstanceNew("UIPadding", SideSwipeApp.scroll)
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	if SideSwipeApp.layout then SideSwipeApp.layout:Destroy() end
-	const list = InstanceNew("UIListLayout", SideSwipeApp.scroll)
-	list.FillDirection = Enum.FillDirection.Vertical
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.VerticalAlignment = Enum.VerticalAlignment.Top
-	list.Padding = UDim.new(0, math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32))
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	SideSwipeApp.layout = list
-	const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
-	const buttons = NAmanage.SideSwipe_GetButtons()
-	for i, def in buttons do
-		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_button:"..tostring(def.name or i))
-		const btn = InstanceNew("TextButton", SideSwipeApp.scroll)
-		btn.Name = (def.name or ("btn"..i)).."Swipe"
-		btn.Size = UDim2.new(1, -6, 0, tile)
-		btn.BackgroundTransparency = 1
-		btn.BorderSizePixel = 0
-		btn.LayoutOrder = i
-		btn.Text = ""
-		btn.TextTransparency = 1
-		btn.AutoButtonColor = false
-		btn.ZIndex = 520
-		const bg = InstanceNew("Frame", btn)
-		bg.ZIndex = 518
-		bg.Size = UDim2.new(1, 0, 1, 0)
-		bg.BackgroundColor3 = Color3.fromRGB(25,25,28)
-		bg.BackgroundTransparency = NAStuff.SideSwipeButtonTransparency or 0.16
-		bg.BorderSizePixel = 0
-		const cr = InstanceNew("UICorner", bg)
-		cr.CornerRadius = UDim.new(0, 6)
-		const stroke = InstanceNew("UIStroke", bg)
-		stroke.Thickness = 1
-		stroke.Color = NAUISTROKER or Color3.fromRGB(148,93,255)
-		stroke.Transparency = 0.15
-		NAgui.RegisterColoredStroke(stroke)
-		const ic = InstanceNew("TextLabel", bg)
-		ic.ZIndex = 519
-		ic.BackgroundTransparency = 1
-		ic.Size = UDim2.new(0.65, 0, 0.65, 0)
-		ic.Position = UDim2.new(0.5, 0, 0.5, 0)
-		ic.AnchorPoint = Vector2.new(0.5, 0.5)
-		local iconFont = nil
-		if opts.skipFont == true then
-			iconFont = TopBarApp and TopBarApp.icon and TopBarApp.icon.FontFace or nil
-		else
-			iconFont = (NAmanage.SideSwipe_ButtonIconFont and NAmanage.SideSwipe_ButtonIconFont(false)) or (TopBarApp.icon and TopBarApp.icon.FontFace)
-			if not iconFont then
-				local okFont, fallbackFont = pcall(Font.new, "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-				if okFont then
-					iconFont = fallbackFont
+	app.rebuilding = true
+	const panel, underlay = app.panel, app.underlay
+	const cancelled = {}
+	const function valid()
+		return SideSwipeApp == app and app.panel == panel and app.underlay == underlay
+			and panel.Parent ~= nil and underlay.Parent ~= nil and NAStuff._unloading ~= true
+	end
+	const function new(class, parent)
+		if not valid() then error(cancelled, 0) end
+		const inst = InstanceNew(class)
+		if not valid() then
+			inst:Destroy()
+			error(cancelled, 0)
+		end
+		inst.Parent = parent
+		return inst
+	end
+	const ok, err = pcall(function()
+		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_start")
+		if not valid() then error(cancelled, 0) end
+		app.childIcons = NAmanage.ensureWeakTable(nil, "k")
+		app.childBacks = NAmanage.ensureWeakTable(nil, "k")
+		app.childDefs = NAmanage.ensureWeakTable(nil, "k")
+		NAlib.disconnect("ss_button_active")
+		NAlib.disconnect("ss_canvas")
+		NAlib.disconnect("ss_hint")
+		if app.scroll then app.scroll:Destroy() end
+		for _, c in app.underlay:GetChildren() do
+			const keep = c:IsA("UIStroke") or c:IsA("UICorner")
+			if not keep then
+				c:Destroy()
+			end
+		end
+		app.scroll = new("ScrollingFrame", app.underlay)
+		app.scroll:SetAttribute("NACustomScrollSkip", true)
+		app.scroll.BackgroundTransparency = 1
+		app.scroll.BorderSizePixel = 0
+		app.scroll.Size = UDim2.new(1, 0, 1, 0)
+		app.scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+		app.scroll.ScrollBarThickness = math.clamp(math.floor((tonumber(NAStuff.SideSwipeScrollBarThickness) or 4) + 0.5), 0, 12)
+		app.scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+		app.scroll.Active = true
+		app.scroll.ScrollingEnabled = true
+		app.scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+		NAmanage.MenuScroll_BuildHint(app, "ss_hint", app.underlay, 521)
+		const pad = new("UIPadding", app.scroll)
+		pad.PaddingTop = UDim.new(0, 8)
+		pad.PaddingBottom = UDim.new(0, 8)
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		if app.layout then app.layout:Destroy() end
+		const list = new("UIListLayout", app.scroll)
+		list.FillDirection = Enum.FillDirection.Vertical
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Top
+		list.Padding = UDim.new(0, math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonSpacing) or 8) + 0.5), 0, 32))
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		app.layout = list
+		const tile = math.clamp(math.floor((tonumber(NAStuff.SideSwipeButtonHeight) or 48) + 0.5), 32, 96)
+		const buttons = NAmanage.SideSwipe_GetButtons()
+		for i, def in buttons do
+			NAmanage.MarkExternalLagProbe("sideswipe_rebuild_button:"..tostring(def.name or i))
+			const btn = new("TextButton", app.scroll)
+			btn.Name = (def.name or ("btn"..i)).."Swipe"
+			btn.Size = UDim2.new(1, -6, 0, tile)
+			btn.BackgroundTransparency = 1
+			btn.BorderSizePixel = 0
+			btn.LayoutOrder = i
+			btn.Text = ""
+			btn.TextTransparency = 1
+			btn.AutoButtonColor = false
+			btn.ZIndex = 520
+			const bg = new("Frame", btn)
+			bg.ZIndex = 518
+			bg.Size = UDim2.new(1, 0, 1, 0)
+			bg.BackgroundColor3 = Color3.fromRGB(25,25,28)
+			bg.BackgroundTransparency = NAStuff.SideSwipeButtonTransparency or 0.16
+			bg.BorderSizePixel = 0
+			const cr = new("UICorner", bg)
+			cr.CornerRadius = UDim.new(0, 6)
+			const stroke = new("UIStroke", bg)
+			stroke.Thickness = 1
+			stroke.Color = NAUISTROKER or Color3.fromRGB(148,93,255)
+			stroke.Transparency = 0.15
+			NAgui.RegisterColoredStroke(stroke)
+			const ic = new("TextLabel", bg)
+			ic.ZIndex = 519
+			ic.BackgroundTransparency = 1
+			ic.Size = UDim2.new(0.65, 0, 0.65, 0)
+			ic.Position = UDim2.new(0.5, 0, 0.5, 0)
+			ic.AnchorPoint = Vector2.new(0.5, 0.5)
+			NAmanage.SetIcon(ic, def.icon or def.name, {fallback = def.fallback})
+			ic.TextColor3 = Color3.new(1,1,1)
+			ic.TextScaled = false
+			ic.TextSize = 24
+			app.childIcons[btn] = ic
+			app.childBacks[btn] = bg
+			app.childDefs[btn] = def
+			if opts.skipWatch ~= true and NAmanage.SideSwipe_WatchButtonState then
+				NAmanage.SideSwipe_WatchButtonState(def)
+			end
+			const function fireSideSwipeButton()
+				if type(def.func) == "function" then
+					def.func()
+				end
+				if NAmanage.SideSwipe_SyncButtonVisuals then
+					NAmanage.SideSwipe_SyncButtonVisuals()
 				end
 			end
+			MouseButtonFix(btn, fireSideSwipeButton)
 		end
-		if iconFont then
-			ic.FontFace = iconFont
-		else
-			ic.Font = Enum.Font.GothamBold
+		const function update()
+			NAmanage.SideSwipe_UpdateCanvas()
 		end
-		ic.Text = def.icon or def.name or ""
-		ic.TextColor3 = Color3.new(1,1,1)
-		ic.TextScaled = false
-		ic.TextSize = 24
-		SideSwipeApp.childIcons[btn] = ic
-		SideSwipeApp.childBacks[btn] = bg
-		SideSwipeApp.childDefs[btn] = def
-		if opts.skipWatch ~= true and NAmanage.SideSwipe_WatchButtonState then
-			NAmanage.SideSwipe_WatchButtonState(def)
+		if not valid() then error(cancelled, 0) end
+		NAlib.disconnect("ss_canvas")
+		NAlib.connect("ss_canvas", app.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(update))
+		update()
+		if opts.skipVisual ~= true and NAmanage.SideSwipe_UpdateButtonVisuals then
+			NAmanage.SideSwipe_UpdateButtonVisuals()
 		end
-		const function fireSideSwipeButton()
-			if type(def.func) == "function" then
-				def.func()
+		NAmanage.MarkExternalLagProbe("sideswipe_rebuild_done")
+	end)
+	app.rebuilding = nil
+	const pending = app.rebuildOpts
+	app.rebuildOpts = nil
+	if pending and SideSwipeApp == app and NAStuff._unloading ~= true then
+		Defer(function()
+			if SideSwipeApp == app and NAStuff._unloading ~= true then
+				NAmanage.SideSwipe_Rebuild(pending)
 			end
-			if NAmanage.SideSwipe_SyncButtonVisuals then
-				NAmanage.SideSwipe_SyncButtonVisuals()
-			end
-		end
-		MouseButtonFix(btn, fireSideSwipeButton)
+		end)
 	end
-	const function update()
-		NAmanage.SideSwipe_UpdateCanvas()
-	end
-	NAlib.disconnect("ss_canvas")
-	NAlib.connect("ss_canvas", SideSwipeApp.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(update))
-	update()
-	if opts.skipVisual ~= true and NAmanage.SideSwipe_UpdateButtonVisuals then
-		NAmanage.SideSwipe_UpdateButtonVisuals()
-	end
-	NAmanage.MarkExternalLagProbe("sideswipe_rebuild_done")
+	if not ok and err ~= cancelled and valid() then error(err, 0) end
+	return ok
 end
 
 NAmanage.SideSwipe_DeferActiveRefresh = NAmanage.SideSwipe_DeferActiveRefresh or function()
@@ -2378,11 +2370,11 @@ NAmanage.SideSwipe_SetOpen=function(state)
 	SideSwipeApp.panel.AnchorPoint = anchor
 	SideSwipeApp.panel.Position = UDim2.new(0, startX, 0, y)
 	const ease = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	const tween = __lt.cm("TweenService", "Create", SideSwipeApp.panel, ease, { Position = UDim2.new(0, targetX, 0, y) })
+	const tween = NAgui.motion(SideSwipeApp.panel, ease, { Position = UDim2.new(0, targetX, 0, y) })
 	if SideSwipeApp.underlay then
 		const basePanelTransparency = math.clamp(tonumber(NAStuff.SideSwipePanelTransparency) or 0.35, 0, 1)
 		const underGoal = SideSwipeApp.isOpen and math.max(0, basePanelTransparency - 0.27) or basePanelTransparency
-		__lt.cm("TweenService", "Create", SideSwipeApp.underlay, TweenInfo.new(0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = underGoal }):Play()
+		NAgui.motion(SideSwipeApp.underlay, TweenInfo.new(0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = underGoal }):Play()
 	end
 	tween:Play()
 	local completedConn
@@ -2652,7 +2644,7 @@ NAgui._bindMenuCleanup = NAgui._bindMenuCleanup or function(menu)
 	return key, cleanup
 end
 
-NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback)
+NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback, cancelled)
 	if not (key and tween and tween.Completed) then
 		if type(callback) == "function" then
 			callback()
@@ -2660,7 +2652,7 @@ NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback)
 		return nil
 	end
 	local conn
-	conn = NAlib.connect(key, tween.Completed:Connect(function()
+	conn = NAlib.connect(key, tween.Completed:Connect(function(state)
 		if conn then
 			pcall(function() conn:Disconnect() end)
 			conn = nil
@@ -2668,8 +2660,10 @@ NAgui._menuCompleted = NAgui._menuCompleted or function(key, tween, callback)
 		if NAmanage and NAmanage.prnCon then
 			NAmanage.prnCon(key)
 		end
-		if type(callback) == "function" then
+		if state == Enum.PlaybackState.Completed and type(callback) == "function" then
 			callback()
+		elseif state ~= Enum.PlaybackState.Completed and type(cancelled) == "function" then
+			cancelled()
 		end
 	end))
 	return conn
@@ -2693,11 +2687,9 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	}
 
 	const function setGlyph()
-		pcall(function()
-			const iconWeight = maximized and Enum.FontWeight.Bold or Enum.FontWeight.Regular
-			button.FontFace = Font.new(BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", iconWeight, Enum.FontStyle.Normal)
-			button.Text = "square-corner-line"
-		end)
+		if button:IsA("TextButton") then
+			NAmanage.SetIcon(button, maximized and "minimize-2" or "square", {bold = maximized})
+		end
 	end
 	const function saveRestoreGeometry()
 		const position = menu.Position
@@ -2750,36 +2742,39 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 		if type(options.setBusy) == "function" then pcall(options.setBusy, busy) end
 	end
 	const function applyMaximizedGeometry()
-		if not maximized or not menu.Parent then return end
+		if not maximized or not menu.Parent or NAmanage.GetAttr(menu, "NAMenuMinimized") == true then return end
 		local position, size = getMaximizedGeometry()
 		menu.Position = position
 		menu.Size = size
 	end
 	const function toggleMaximize()
 		if isBusy() then return end
+		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
 		const nextState = not maximized
-		if nextState then
-			if type(options.prepareMaximize) == "function" then pcall(options.prepareMaximize) end
-			saveRestoreGeometry()
-		end
 		local targetPosition, targetSize
-		if nextState then
-			targetPosition, targetSize = getMaximizedGeometry()
-		else
+		if not nextState then
 			targetPosition, targetSize = getRestoreGeometry()
 			if not (targetPosition and targetSize) then return end
+		end
+		if type(options.prepareMaximize) == "function" then options.prepareMaximize() end
+		if nextState then
+			saveRestoreGeometry()
+			targetPosition, targetSize = getMaximizedGeometry()
 		end
 		maximized = nextState
 		NAmanage.SetAttr(menu, "NAMenuMaximized", maximized)
 		setGlyph()
 		setBusy(true)
-		NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quart", "Out", 0.35, {
+		const tween = NAgui.motion(menu, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			Position = targetPosition;
 			Size = targetSize;
-		}), function()
+		})
+		const function finish()
 			setBusy(false)
-			if type(options.onComplete) == "function" then pcall(options.onComplete, maximized) end
-		end)
+			if type(options.onComplete) == "function" then options.onComplete(maximized) end
+		end
+		NAgui._menuCompleted(menuConnName, tween, finish, finish)
+		tween:Play()
 	end
 
 	if maximized then
@@ -2801,421 +2796,450 @@ NAgui._bindMenuMaximize = function(menu, menuConnName, options)
 	return {
 		Toggle = toggleMaximize;
 		IsMaximized = function() return maximized end;
+		GetGeometry = getMaximizedGeometry;
 	}
 end
 
-NAgui.menu = function(menu)
-	if not menu then return end
-	const menuConnName = NAgui._bindMenuCleanup(menu)
-	if menu:IsA("Frame") then menu.AnchorPoint = Vector2.new(0, 0) end
-	pcall(function()
-		if menu:IsA("GuiObject") then
-			menu.ClipsDescendants = true
+NAgui.makeWindowBubble = function(frame, label, slot, restore)
+	const bubble = InstanceNew("TextButton", frame.Parent)
+	bubble.Name = label.."Restore"
+	bubble.AnchorPoint = Vector2.new(1, 1)
+	bubble.Position = UDim2.new(1, -14 - slot * 48, 1, -66)
+	bubble.Size = UDim2.fromOffset(42, 42)
+	bubble.BackgroundColor3 = Color3.fromRGB(35, 32, 47)
+	bubble.TextColor3 = Color3.fromRGB(245, 245, 250)
+	bubble.Font = Enum.Font.GothamBold
+	bubble.TextSize = 13
+	bubble.Text = label
+	bubble.BorderSizePixel = 0
+	bubble.ZIndex = 50
+	bubble.Visible = false
+	InstanceNew("UICorner", bubble).CornerRadius = UDim.new(0.5, 0)
+	const stroke = InstanceNew("UIStroke", bubble)
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Transparency = 0.25
+	local start
+	bubble.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			start = bubble.AbsolutePosition
 		end
 	end)
+	bubble.Activated:Connect(function()
+		const moved = start and (bubble.AbsolutePosition - start).Magnitude >= 5
+		start = nil
+		if not moved and bubble.Visible then restore() end
+	end)
+	NAgui.draggerV2(bubble)
+	return bubble
+end
+
+NAgui._menuBubbleGroups = {}
+
+NAgui.layoutMenuBubbles = function(group)
+	const parent = group.parent
+	const cfg = NAmanage.NASettingsEnsure()
+	const dim, step = cfg.minWinSize, cfg.minWinSize + cfg.minWinGap
+	const scale = math.max(0.01, NAmanage.GetUIScaleFactor(parent))
+	const w, h = parent.AbsoluteSize.X / scale, parent.AbsoluteSize.Y / scale
+	if w <= 0 or h <= 0 then return end
+	const px = math.min(cfg.minWinInset, math.max(0, (w - dim) * 0.5))
+	const py = math.min(cfg.minWinInset, math.max(0, (h - dim) * 0.5))
+	const vert, horiz = cfg.minWinPlace:match("^(%S+) (%S+)$")
+	const cols = horiz == "Center" and (2 * math.max(0, math.floor((w * 0.5 - px - dim * 0.5) / step)) + 1)
+		or math.max(1, math.floor((w - px * 2 - dim) / step) + 1)
+	const rows = vert == "Middle" and (2 * math.max(0, math.floor((h * 0.5 - py - dim * 0.5) / step)) + 1)
+		or math.max(1, math.floor((h - py * 2 - dim) / step) + 1)
+	const used, pending = {}, {}
+	const function put(rec, x, y)
+		x = math.clamp(x, math.min(dim * 0.5, w * 0.5), math.max(w - dim * 0.5, w * 0.5))
+		y = math.clamp(y, 0, math.max(0, h - dim))
+		const goal = UDim2.fromScale(x / w, y / h)
+		if rec.button.Position ~= goal then rec.button.Position = goal end
+		used[#used + 1] = {x - dim * 0.5, y, x + dim * 0.5, y + dim}
+	end
+	for btn, rec in group.items do
+		if btn.Parent and btn.Visible then
+			if rec.moved then
+				const pos = btn.Position
+				put(rec, pos.X.Scale * w + pos.X.Offset, pos.Y.Scale * h + pos.Y.Offset)
+			else
+				pending[#pending + 1] = rec
+			end
+		end
+	end
+	table.sort(pending, function(a, b) return a.order < b.order end)
+	const function alt(i)
+		return math.ceil(i * 0.5) * (i % 2 == 1 and 1 or -1) * step
+	end
+	for _, rec in pending do
+		local x, y
+		for i = 0, cols * rows - 1 do
+			const col, row = i % cols, math.floor(i / cols)
+			x = horiz == "Left" and (px + dim * 0.5 + col * step)
+				or horiz == "Right" and (w - px - dim * 0.5 - col * step)
+				or (w * 0.5 + alt(col))
+			y = vert == "Top" and (py + row * step)
+				or vert == "Bottom" and (h - py - dim - row * step)
+				or ((h - dim) * 0.5 + alt(row))
+			local free = true
+			for _, rect in used do
+				if x + dim * 0.5 + cfg.minWinGap > rect[1] + 0.01 and x - dim * 0.5 - cfg.minWinGap < rect[3] - 0.01
+					and y + dim + cfg.minWinGap > rect[2] + 0.01 and y - cfg.minWinGap < rect[4] - 0.01 then
+					free = false
+					break
+				end
+			end
+			if free then break end
+		end
+		put(rec, x or w * 0.5, y or py)
+	end
+end
+
+NAgui.styleMenuBubble = function(rec, cfg)
+	const btn = rec.button
+	const dim = cfg.minWinSize
+	const size = UDim2.fromOffset(dim, dim)
+	if btn.Size ~= size then btn.Size = size end
+	const rad = UDim.new(0, cfg.minWinCorner)
+	if rec.corner.CornerRadius ~= rad then rec.corner.CornerRadius = rad end
+	if btn.BackgroundTransparency ~= cfg.minWinBg then btn.BackgroundTransparency = cfg.minWinBg end
+	if btn.TextTransparency ~= cfg.minWinIconAlpha then btn.TextTransparency = cfg.minWinIconAlpha end
+	if rec.stroke.Transparency ~= cfg.minWinStroke then rec.stroke.Transparency = cfg.minWinStroke end
+	if rec.stroke.Thickness ~= cfg.minWinThickness then rec.stroke.Thickness = cfg.minWinThickness end
+	const iconSize = math.min(cfg.minWinIconSize, dim - 4)
+	if rec.iconSize ~= iconSize then
+		rec.iconSize = iconSize
+		btn.TextSize = iconSize
+		NAmanage.SetIcon(btn, rec.icon, {fallback = rec.fallback, size = iconSize})
+	end
+end
+
+NAgui.applyMenuBubbles = function(reset)
+	const cfg = NAmanage.NASettingsEnsure()
+	for _, group in NAgui._menuBubbleGroups do
+		for btn, rec in group.items do
+			if btn.Parent then
+				if reset then rec.moved = false end
+				NAgui.styleMenuBubble(rec, cfg)
+			end
+		end
+		NAgui.layoutMenuBubbles(group)
+	end
+end
+
+NAgui.makeMenuBubble = function(frame, label, icon, fallback, restore)
+	const parent = frame.Parent
+	const bubble = InstanceNew("TextButton", parent)
+	bubble.Name = label.."Restore"
+	bubble.AnchorPoint = Vector2.new(0.5, 0)
+	bubble.Position = UDim2.new(0.5, 0, 0, 12)
+	bubble.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
+	bubble.AutoButtonColor = false
+	bubble.TextColor3 = Color3.fromRGB(245, 245, 250)
+	bubble.Font = Enum.Font.GothamBold
+	bubble.Text = ""
+	bubble:SetAttribute("NAIcon", icon)
+	bubble.BorderSizePixel = 0
+	bubble.ZIndex = 100
+	bubble.Visible = false
+	bubble:SetAttribute("NAWindowBubble", true)
+	const corner = InstanceNew("UICorner", bubble)
+	const stroke = InstanceNew("UIStroke", bubble)
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	NAgui.RegisterColoredStroke(stroke)
+	local group = NAgui._menuBubbleGroups[parent]
+	if not group then
+		group = {parent = parent, items = {}, next = 0}
+		NAgui._menuBubbleGroups[parent] = group
+		const active = group
+		group.resize = parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			NAgui.layoutMenuBubbles(active)
+		end)
+		const scaler = parent:FindFirstChildOfClass("UIScale")
+		if scaler then
+			group.scale = scaler:GetPropertyChangedSignal("Scale"):Connect(function()
+				NAgui.layoutMenuBubbles(active)
+			end)
+		end
+	end
+	const rec = {button = bubble, icon = icon, fallback = fallback, corner = corner, stroke = stroke, moved = false, order = 0}
+	group.items[bubble] = rec
+	NAgui.styleMenuBubble(rec, NAmanage.NASettingsEnsure())
+	bubble:GetPropertyChangedSignal("Visible"):Connect(function()
+		if bubble.Visible then
+			group.next += 1
+			rec.order = group.next
+			NAgui.layoutMenuBubbles(group)
+		end
+	end)
+	const destroyed = frame.Destroying:Connect(function() bubble:Destroy() end)
+	bubble.Destroying:Connect(function()
+		if group.items[bubble] ~= rec then return end
+		group.items[bubble] = nil
+		if destroyed then pcall(function() destroyed:Disconnect() end) end
+		if next(group.items) == nil then
+			if NAgui._menuBubbleGroups[parent] == group then
+				NAgui._menuBubbleGroups[parent] = nil
+			end
+			const resize, scale = group.resize, group.scale
+			group.resize, group.scale = nil, nil
+			if resize then pcall(function() resize:Disconnect() end) end
+			if scale then pcall(function() scale:Disconnect() end) end
+		end
+	end)
+	MouseButtonFix(bubble, function(start)
+		if bubble.Visible and (bubble.AbsolutePosition - start).Magnitude < 5 then restore() end
+	end, {
+		onPress = function()
+			if bubble.Visible then return bubble.AbsolutePosition end
+		end;
+		onFinish = function(start)
+			if bubble.Parent and bubble.Visible and (bubble.AbsolutePosition - start).Magnitude >= 5 then rec.moved = true end
+		end;
+	})
+	NAgui.draggerV2(bubble)
+	return bubble
+end
+
+NAgui.menu = function(menu, reuse)
+	if not menu then return end
+	const key = NAgui._getMenuCleanupKey(menu)
+	if reuse and NAgui._menuCleanups[key] then return end
+	const menuConnName = NAgui._bindMenuCleanup(menu)
+	const motion = NAgui.bindWindowMotion(menu, menuConnName)
+	if menu:IsA("Frame") then menu.AnchorPoint = Vector2.new(0, 0) end
+	menu.ClipsDescendants = true
+	const topbar = menu:FindFirstChild("Topbar")
+	const body = menu:FindFirstChild("Container")
+	const tabs = menu == (NAUIMANAGER and NAUIMANAGER.NAchatFrame) and menu:FindFirstChild("Tabs")
+	const tr = tabs and topbar and topbar:FindFirstChild("Translation")
 	const exitButton = menu:FindFirstChild("Exit", true)
 	const minimizeButton = menu:FindFirstChild("Minimize", true)
+	const constraints = {}
 	local minimized = false
 	local isAnimating = false
-	const sizeXAttr = "NAMenuStoredSizeX"
-	const sizeYAttr = "NAMenuStoredSizeY"
-	const function setStoredSize(x, y)
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, sizeXAttr, tonumber(x) or 0)
-			NAmanage.SetAttr(menu, sizeYAttr, tonumber(y) or 0)
-		end
-	end
-	const function getStoredSize()
-		local storedX, storedY
-		if menu and menu.GetAttribute then
-			storedX = tonumber(NAmanage.GetAttr(menu, sizeXAttr))
-			storedY = tonumber(NAmanage.GetAttr(menu, sizeYAttr))
-		end
-		storedX = storedX or menu.Size.X.Offset
-		storedY = storedY or menu.Size.Y.Offset
-		return math.max(1, storedX), math.max(1, storedY)
-	end
+	local restoreSize
+	local maximize
+	local bubble
+
 	const function getScale()
-		local s = (NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale)) or 1
-		if not s or s <= 0 then
-			s = 1
-		end
-		return s
-	end
-	const function getMenuSize()
-		local x = tonumber(menu.Size.X.Offset) or 0
-		local y = tonumber(menu.Size.Y.Offset) or 0
-		if x <= 0 or y <= 0 then
-			const s = getScale()
-			const abs = menu.AbsoluteSize
-			if x <= 0 then
-				x = math.floor(((abs and abs.X) or 1) / s + 0.5)
-			end
-			if y <= 0 then
-				y = math.floor(((abs and abs.Y) or 1) / s + 0.5)
-			end
-		end
-		return math.max(1, x), math.max(1, y)
+		const scale = NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale)
+		return scale and scale > 0 and scale or 1
 	end
 	const function getMiniHeight()
 		if menu == (NAUIMANAGER and NAUIMANAGER.ServerListFrame) then return 35 end
-		local h = 35
-		const top = menu:FindFirstChild("Topbar")
-		if top and top:IsA("GuiObject") then
-			const y = tonumber(top.Size.Y.Offset) or 0
-			if y > 0 then
-				h = y
-			elseif top.AbsoluteSize and top.AbsoluteSize.Y > 0 then
-				h = math.floor((top.AbsoluteSize.Y / getScale()) + 0.5)
-			end
-		end
-		return math.max(30, h)
-	end
-	const function setBodyVisible(value)
-		const body = menu:FindFirstChild("Container")
-		if body and body:IsA("GuiObject") then
-			body.Visible = value == true
-		end
-	end
-	const minimizedConstraintSizes = {}
-	const function setMinimizeConstraints(value)
-		for _, child in menu:GetChildren() do
-			if child:IsA("UISizeConstraint") then
-				if value == true then
-					if minimizedConstraintSizes[child] == nil then
-						minimizedConstraintSizes[child] = child.MinSize
-					end
-					const original = minimizedConstraintSizes[child]
-					child.MinSize = Vector2.new(original.X, math.min(original.Y, getMiniHeight()))
-				elseif minimizedConstraintSizes[child] ~= nil then
-					child.MinSize = minimizedConstraintSizes[child]
-					minimizedConstraintSizes[child] = nil
-				end
-			end
-		end
-	end
-	const function setMinAtt(value)
-		minimized = value
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, "NAMenuMinimized", value)
-		end
-	end
-	setMinAtt(false)
-	setBodyVisible(true)
-
-	const function toggleMinimize()
-		if isAnimating then return end
-		const nextState = not minimized
-		setMinAtt(nextState)
-		isAnimating = true
-
-		if nextState then
-			local currentX, currentY = getMenuSize()
-			setStoredSize(currentX, currentY)
-			setMinimizeConstraints(true)
-			if NAgui._setHeavyResizeSuspended then
-				NAgui._setHeavyResizeSuspended(menu, true)
-			end
-			setBodyVisible(false)
-			NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quart", "Out", 0.5, {Size = UDim2.new(0, currentX, 0, getMiniHeight())}), function()
-					isAnimating = false
-					if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
-						NAmanage.Commands_SyncHiddenState({ responsive = false; syncRows = false })
-					end
-					if NAgui._setHeavyResizeSuspended then
-						NAgui._setHeavyResizeSuspended(menu, false)
-					end
-				end)
-		else
-			local restoreX, restoreY = getStoredSize()
-			setMinimizeConstraints(false)
-			setBodyVisible(false)
-			NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quart", "Out", 0.5, {Size = UDim2.new(0, restoreX, 0, restoreY)}), function()
-					isAnimating = false
-					setBodyVisible(true)
-					if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
-						NAmanage.Commands_SyncHiddenState({ center = false; syncRows = true })
-					end
-					if menu == (NAUIMANAGER and NAUIMANAGER.SettingsFrame) and NAUIMANAGER.SettingsList then
-						Defer(function()
-							updateCanvasSize(NAUIMANAGER.SettingsList, NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
-						end)
-					end
-				end)
-		end
-	end
-	NAgui._bindMenuMaximize(menu, menuConnName, {
-		isBusy = function() return isAnimating end;
-		setBusy = function(value) isAnimating = value == true end;
-		getScale = getScale;
-		prepareMaximize = function()
-			if minimized then
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				menu.Size = UDim2.fromOffset(restoreX, restoreY)
-				setMinAtt(false)
-			end
-			setBodyVisible(true)
-		end;
-		onComplete = function()
-			setBodyVisible(true)
-		end;
-	})
-
-	NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, toggleMinimize))
-	NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
-		menu.Visible = false
-	end))
-	NAgui.draggerV2(menu, menu.Topbar)
-	menu.Visible = false
-end
-
-NAgui.menuv2 = function(menu)
-	if not menu then return end
-	const menuConnName = NAgui._bindMenuCleanup(menu)
-	NACaller(function()
-		if menu:IsA("Frame") then
-			menu.AnchorPoint = Vector2.new(0, 0)
-		end
-	end)
-
-	const exitButton = menu:FindFirstChild("Exit", true)
-	const minimizeButton = menu:FindFirstChild("Minimize", true)
-	const clearButton = menu:FindFirstChild("Clear", true)
-
-	local minimized = false
-	local isAnimating = false
-	const isNAChat = menu == (NAUIMANAGER and NAUIMANAGER.NAchatFrame) or menu.Name == "NAChatUI"
-	const compactMinimize = isNAChat or menu == (NAUIMANAGER and NAUIMANAGER.chatLogsFrame) or menu.Name == "ChatLogs"
-	const sizeXAttr = "NAMenuStoredSizeX"
-	const sizeYAttr = "NAMenuStoredSizeY"
-	const function setStoredSize(x, y)
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, sizeXAttr, tonumber(x) or 0)
-			NAmanage.SetAttr(menu, sizeYAttr, tonumber(y) or 0)
-		end
-	end
-	const function getStoredSize()
-		local storedX, storedY
-		if menu and menu.GetAttribute then
-			storedX = tonumber(NAmanage.GetAttr(menu, sizeXAttr))
-			storedY = tonumber(NAmanage.GetAttr(menu, sizeYAttr))
-		end
-		storedX = storedX or menu.Size.X.Offset
-		storedY = storedY or menu.Size.Y.Offset
-		return storedX, storedY
-	end
-	const minimizedConstraintSizes = {}
-	const compactTopbarState = {}
-	const compactBodyState = {}
-	const function getMiniHeight()
-		if isNAChat then
-			const topbar = menu:FindFirstChild("Topbar")
-			if topbar and topbar:IsA("GuiObject") then
-				const offset = tonumber(topbar.Size.Y.Offset) or 0
-				if offset > 0 then
-					return math.max(30, offset)
-				end
-			end
-			return 40
+		if topbar and topbar:IsA("GuiObject") then
+			const height = topbar.Size.Y.Offset
+			if height > 0 then return height end
+			if topbar.AbsoluteSize.Y > 0 then return math.round(topbar.AbsoluteSize.Y / getScale()) end
 		end
 		return 35
 	end
 	const function setBodyVisible(value)
-		if not compactMinimize then return end
-		if isNAChat then
-			if value == true then
-				for item, wasVisible in compactBodyState do
-					if typeof(item) == "Instance" and item:IsA("GuiObject") and item.Parent == menu then
-						item.Visible = wasVisible == true
-					end
-					compactBodyState[item] = nil
-				end
-			else
-				const topbar = menu:FindFirstChild("Topbar")
-				for _, item in menu:GetChildren() do
-					if item ~= topbar and item:IsA("GuiObject") then
-						if compactBodyState[item] == nil then
-							compactBodyState[item] = item.Visible
-						end
-						item.Visible = false
-					end
-				end
-			end
-			return
-		end
-		const body = menu:FindFirstChild("Container")
-		if body and body:IsA("GuiObject") then body.Visible = value == true end
+		if body and body:IsA("GuiObject") then body.Visible = value end
+		if tabs then tabs.Visible = value end
+		if tr then tr.Visible = value end
 	end
-	const function setCompactTopbar(value)
-		if not compactMinimize then return end
-		const topbar = menu:FindFirstChild("Topbar")
-		if not (topbar and topbar:IsA("GuiObject")) then return end
-		if value == true then
-			if compactTopbarState.size == nil then compactTopbarState.size = topbar.Size end
-			topbar.Size = UDim2.new(topbar.Size.X.Scale, topbar.Size.X.Offset, 0, getMiniHeight())
-			for _, name in {"Translate", "TranslateInput", "Clear", "ToolsBar", "HeaderAccent", "HeaderDivider"} do
-				const item = topbar:FindFirstChild(name)
-				if item and item:IsA("GuiObject") then
-					if compactTopbarState[item] == nil then compactTopbarState[item] = item.Visible end
-					item.Visible = false
-				end
-			end
-		else
-			if compactTopbarState.size ~= nil then
-				topbar.Size = compactTopbarState.size
-				compactTopbarState.size = nil
-			end
-			for item, wasVisible in compactTopbarState do
-				if typeof(item) == "Instance" and item:IsA("GuiObject") and item.Parent then item.Visible = wasVisible == true end
-				compactTopbarState[item] = nil
-			end
-		end
-	end
-	const function setMinimizeConstraints(value)
-		if not compactMinimize then return end
+	const function lowerMinHeight(height)
 		for _, child in menu:GetChildren() do
-			if child:IsA("UISizeConstraint") then
-				if value == true then
-					if minimizedConstraintSizes[child] == nil then minimizedConstraintSizes[child] = { min = child.MinSize; max = child.MaxSize } end
-					const original = minimizedConstraintSizes[child]
-					const h = getMiniHeight()
-					child.MinSize = Vector2.new(original.min.X, h)
-					child.MaxSize = Vector2.new(original.max.X, h)
-				else
-					const original = minimizedConstraintSizes[child]
-					if original then child.MinSize = original.min child.MaxSize = original.max minimizedConstraintSizes[child] = nil end
+			if child:IsA("UISizeConstraint") and child.MinSize.Y > height then
+				constraints[child] = child.MinSize
+				child.MinSize = Vector2.new(child.MinSize.X, height)
+			end
+		end
+	end
+	const function restoreConstraints()
+		for child, original in constraints do
+			if child.Parent == menu then child.MinSize = original end
+		end
+		table.clear(constraints)
+	end
+	const function setMinimized(value)
+		minimized = value
+		NAmanage.SetAttr(menu, "NAMenuMinimized", value)
+	end
+	const function setBusy(value)
+		isAnimating = value
+		NAmanage.SetAttr(menu, "NAMenuTransition", value)
+	end
+	setMinimized(false)
+	setBusy(false)
+	setBodyVisible(true)
+
+	const function syncContent()
+		if NAmanage.Commands_IsFrame and NAmanage.Commands_IsFrame(menu) and NAmanage.Commands_SyncHiddenState then
+			NAmanage.Commands_SyncHiddenState({ center = false; responsive = not minimized; syncRows = not minimized })
+		end
+	end
+	const function minimize(shrinking)
+		if isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true then return false end
+		if shrinking == minimized then return true end
+		if NAgui.stopWindowMotion then NAgui.stopWindowMotion(menu, true) end
+		if bubble then
+			if shrinking then
+				setMinimized(true)
+				menu.Visible = false
+				bubble.Visible = true
+			else
+				motion.restoringBubble = true
+				menu.Visible = true
+				motion.clearBubble()
+				syncContent()
+			end
+			return true
+		end
+		setBusy(true)
+		setMinimized(shrinking)
+		local goal
+		if shrinking then
+			restoreSize = menu.Size
+			NAmanage.SetAttr(menu, "NAMenuStoredSizeX", restoreSize.X.Scale == 0 and restoreSize.X.Offset or math.round(menu.AbsoluteSize.X / getScale()))
+			NAmanage.SetAttr(menu, "NAMenuStoredSizeY", restoreSize.Y.Scale == 0 and restoreSize.Y.Offset or math.round(menu.AbsoluteSize.Y / getScale()))
+			const height = getMiniHeight()
+			lowerMinHeight(height)
+			goal = { Size = UDim2.new(restoreSize.X.Scale, restoreSize.X.Offset, 0, height) }
+			NAgui._setHeavyResizeSuspended(menu, true)
+		else
+			goal = { Size = restoreSize or menu.Size }
+			if maximize and maximize.IsMaximized() then
+				goal.Position, goal.Size = maximize.GetGeometry()
+			elseif menu.Parent then
+				const view = menu.Parent.AbsoluteSize / getScale()
+				if view.X > 0 and view.Y > 0 then
+					const size = goal.Size
+					const width = view.X * size.X.Scale + size.X.Offset
+					const height = view.Y * size.Y.Scale + size.Y.Offset
+					const pos = menu.Position
+					const x = math.clamp(pos.X.Scale * view.X + pos.X.Offset, 0, math.max(0, view.X - width))
+					const y = math.clamp(pos.Y.Scale * view.Y + pos.Y.Offset, 0, math.max(0, view.Y - height))
+					goal.Position = UDim2.fromScale(x / view.X, y / view.Y)
 				end
 			end
 		end
-	end
-	const function setMinAtt(value)
-		minimized = value
-		if menu and menu.SetAttribute then
-			NAmanage.SetAttr(menu, "NAMenuMinimized", value)
-		end
-	end
-	setMinAtt(false)
-
-	const function toggleMinimize()
-		local success, err = NACaller(function()
-			if isAnimating then return end
-			const nextState = not minimized
-			setMinAtt(nextState)
-			isAnimating = true
-
-			if nextState then
-				const currentX = menu.Size.X.Offset
-				const currentY = menu.Size.Y.Offset
-				setStoredSize(currentX, currentY)
-				setMinimizeConstraints(true)
-				setCompactTopbar(true)
-				setBodyVisible(false)
-				menu.ClipsDescendants = true
-				NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quart", "Out", 0.5, {
-					Size = UDim2.new(0, currentX, 0, getMiniHeight())
-				}), function()
-					menu.Size = UDim2.new(0, currentX, 0, getMiniHeight())
-					setMinimizeConstraints(true)
-					setCompactTopbar(true)
-					isAnimating = false
-				end)
+		setBodyVisible(false)
+		const tween = NAgui.motion(menu, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), goal)
+		const function finish()
+			if not menu.Parent then return end
+			if shrinking then
+				NAgui._setHeavyResizeSuspended(menu, false)
 			else
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				setCompactTopbar(false)
-				setBodyVisible(false)
-				NAgui._menuCompleted(menuConnName, NAgui.tween(menu, "Quart", "Out", 0.5, {
-					Size = UDim2.new(0, restoreX, 0, restoreY)
-				}), function()
-					isAnimating = false
-					setCompactTopbar(false)
-					setBodyVisible(true)
+				restoreConstraints()
+				setBodyVisible(true)
+			end
+			setBusy(false)
+			syncContent()
+			if not shrinking and menu == (NAUIMANAGER and NAUIMANAGER.SettingsFrame) and NAUIMANAGER.SettingsList then
+				Defer(function()
+					updateCanvasSize(NAUIMANAGER.SettingsList, NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
 				end)
 			end
-		end)
-		if not success then warn("menuv2 toggleMinimize error:", err) end
+		end
+		NAgui._menuCompleted(menuConnName, tween, finish, finish)
+		tween:Play()
+		return true
 	end
-
-	NAgui._bindMenuMaximize(menu, menuConnName, {
-		isBusy = function() return isAnimating end;
-		setBusy = function(value) isAnimating = value == true end;
+	local mini
+	if minimizeButton and NAUIMANAGER then
+		for _, def in NAmanage.Topbar_BuildBaseButtons() do
+			if def.activeFrame and menu == NAUIMANAGER[def.activeFrame] then
+				mini = def
+				break
+			end
+		end
+	end
+	if mini then
+		const labels = {
+			EmotePickerFrame = "EM"; AnimationPickerFrame = "AN"; NotepadFrame = "NP";
+			NAchatFrame = "CH"; chatLogsFrame = "CL"; NAconsoleFrame = "CO";
+			commandsFrame = "CM"; SettingsFrame = "ST"; CommandKeybindsFrame = "KB";
+			WaypointFrame = "WP"; BindersFrame = "BD"; ExecutorFrame = "EX";
+			MusicFrame = "MU"; PluginsFrame = "PL"; PurchaseFrame = "PU";
+			ScriptHubFrame = "SH"; SubplaceViewerFrame = "SP"; ServerListFrame = "SV";
+			ActionRecorderFrame = "AR"; InteractionBrowserFrame = "IB"; GameProfilesFrame = "GP";
+			AssetBrowserFrame = "AB";
+		}
+		bubble = NAgui.makeMenuBubble(menu, labels[mini.activeFrame] or mini.name, mini.icon or mini.name, mini.fallback, function() minimize(false) end)
+		motion.clearBubble = function()
+			bubble.Visible = false
+			if minimized then setMinimized(false) end
+		end
+		NAlib.connect(menuConnName, menu:GetPropertyChangedSignal("Visible"):Connect(function()
+			if menu.Visible and minimized then motion.clearBubble() syncContent() end
+		end))
+	end
+	maximize = NAgui._bindMenuMaximize(menu, menuConnName, {
+		isBusy = function() return isAnimating or NAmanage.GetAttr(menu, "NAResizeActive") == true end;
+		setBusy = setBusy;
+		getScale = getScale;
 		prepareMaximize = function()
 			if minimized then
-				local restoreX, restoreY = getStoredSize()
-				setMinimizeConstraints(false)
-				setCompactTopbar(false)
-				menu.Size = UDim2.fromOffset(restoreX, restoreY)
-				setMinAtt(false)
+				restoreConstraints()
+				if restoreSize then menu.Size = restoreSize end
+				setMinimized(false)
 			end
-			setCompactTopbar(false)
 			setBodyVisible(true)
 		end;
+		onComplete = syncContent;
 	})
-
-	NACaller(function()
-		NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, toggleMinimize))
-	end)
-
-	NACaller(function()
-		NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
-			local ok, err = NACaller(function()
-				menu.Visible = false
-			end)
-			if not ok then warn("menuv2 exit button error:", err) end
+	NAlib.connect(menuConnName, {
+		Connected = true;
+		Disconnect = function(self)
+			self.Connected = false
+			if motion.setMinimized == minimize then motion.setMinimized = nil end
+			if bubble then
+				motion.clearBubble = nil
+				motion.restoringBubble = nil
+				bubble:Destroy()
+			end
+			if menu.Parent then restoreConstraints() end
+		end;
+	})
+	if minimizeButton then
+		motion.setMinimized = minimize
+		NAlib.connect(menuConnName, MouseButtonFix(minimizeButton, function()
+			minimize(not minimized)
 		end))
-	end)
-
-	if clearButton then
-		NACaller(function()
-			clearButton.Visible = true
-			NAlib.connect(menuConnName, MouseButtonFix(clearButton, function()
-				local ok, err = NACaller(function()
-					const customHandlers = NAmanage and NAmanage._menuClearHandlers
-					const customClear = customHandlers and customHandlers[menu]
-					if type(customClear) == "function" then
-						customClear()
-						return
-					end
-					const container = menu:FindFirstChild("Container", true)
-					if container then
-						const scrollingFrame = container:FindFirstChildOfClass("ScrollingFrame")
-						if scrollingFrame then
-							const layout = scrollingFrame:FindFirstChildOfClass("UIListLayout", true)
-							if layout then
-								for _, v in layout.Parent:GetChildren() do
-									if v:IsA("TextLabel") then
-										v:Destroy()
-									end
-								end
-							end
-						end
-					end
-				end)
-				if not ok then warn("menuv2 clear button error:", err) end
-			end))
-		end)
 	end
-
-	const chatTranslator = NAStuff.ChatTranslator
-	if translateButton and chatTranslator and type(chatTranslator.registerButton) == "function" then
-		NACaller(function()
-			chatTranslator:registerButton(translateButton)
-		end)
+	if exitButton then
+		NAlib.connect(menuConnName, MouseButtonFix(exitButton, function()
+			NAgui.closeWindow(menu)
+		end))
 	end
+	if topbar then NAgui.draggerV2(menu, topbar) end
+	menu.Visible = false
+	return menuConnName
+end
 
-	NACaller(function()
-		NAgui.draggerV2(menu, menu.Topbar)
-	end)
-
-	NACaller(function()
-		menu.Visible = false
-	end)
+NAgui.menuv2 = function(menu)
+	const key = NAgui.menu(menu, true)
+	if not key then return end
+	const clear = menu:FindFirstChild("Clear", true)
+	if clear and clear:IsA("GuiButton") then
+		clear.Visible = true
+		NAlib.connect(key, MouseButtonFix(clear, function()
+			const handlers = NAmanage._menuClearHandlers
+			const handler = handlers and handlers[menu]
+			if type(handler) == "function" then
+				handler()
+				return
+			end
+			const body = menu:FindFirstChild("Container")
+			const scroll = body and body:FindFirstChildOfClass("ScrollingFrame")
+			if scroll and scroll:FindFirstChildOfClass("UIListLayout") then
+				for _, child in scroll:GetChildren() do
+					if child:IsA("TextLabel") then child:Destroy() end
+				end
+			end
+		end))
+	end
+	return key
 end
 
 NAgui.menuv3 = function(menu)
 	if not menu then return end
-	NAgui.menuv2(menu)
+	if not NAgui.menuv2(menu) then return end
 	const translator = NAStuff.ChatTranslator
 	const translateButton = menu:FindFirstChild("Translate", true)
 	const translateInput = menu:FindFirstChild("TranslateInput", true)
@@ -3377,7 +3401,7 @@ NAmanage.setCmdAutofillClickable = function(enabled)
 	end
 end
 
-NAmanage.applyCmdAutofillFill = function(frame)
+NAmanage.applyCmdAutofillFill = function(frame, press)
 	if NAmanage.IsCmdAutofillHidden and NAmanage.IsCmdAutofillHidden() then
 		return
 	end
@@ -3395,7 +3419,12 @@ NAmanage.applyCmdAutofillFill = function(frame)
 		const inputObj = frame:FindFirstChild("Input")
 		raw = (inputObj and inputObj.Text) or frame.Text or ""
 	end
-	const cmdText = NAUIMANAGER.cmdInput.Text or ""
+	const box = NAUIMANAGER.cmdInput
+	const cmdText = box.Text or ""
+	const epoch = NAStuff.cmdBarMotionEpoch
+	if press and (press.box ~= box or press.epoch ~= epoch or press.raw ~= raw or press.text ~= cmdText or not frame.Visible) then
+		return
+	end
 	const ctx = NAmanage.getCmdAutofillContext and NAmanage.getCmdAutofillContext(cmdText) or nil
 	local sanitizedText
 	if NAmanage.composeCmdAutofillText then
@@ -3405,7 +3434,12 @@ NAmanage.applyCmdAutofillFill = function(frame)
 	end
 	sanitizedText = NAmanage.stripChar(sanitizedText)
 	NAStuff.lastCmdAutofillCompletion = sanitizedText
+	NAStuff.autofillSelecting = true
 	Defer(function()
+		if not NAStuff.cmdBarSelected or NAStuff.cmdBarMotionEpoch ~= epoch or not NAUIMANAGER or NAUIMANAGER.cmdInput ~= box or not box.Parent or box.Text ~= cmdText then
+			NAStuff.autofillSelecting = false
+			return
+		end
 		if IsOnMobile then
 			NAStuff.cmdFocusGuardUntil = os.clock() + 0.45
 			NAStuff.autofillRefocusGuard = os.clock() + 0.25
@@ -3436,11 +3470,16 @@ NAmanage.applyCmdAutofillFill = function(frame)
 			NAStuff.autofillSelecting = false
 		else
 			NAStuff.autofillSelecting = true
-			NAUIMANAGER.cmdInput:ReleaseFocus()
+			pcall(function()
+				box:ReleaseFocus(false)
+			end)
 			Delay(0.2, function()
-				if NAUIMANAGER and NAUIMANAGER.cmdInput then
-					NAUIMANAGER.cmdInput:CaptureFocus()
-					NAUIMANAGER.cmdInput.ClearTextOnFocus = NAStuff.defaultCmdClear or false
+				if NAStuff.cmdBarMotionEpoch ~= epoch then return end
+				if NAStuff.cmdBarSelected and NAUIMANAGER and NAUIMANAGER.cmdInput == box and box.Parent then
+					pcall(function()
+						box:CaptureFocus()
+					end)
+					box.ClearTextOnFocus = NAStuff.defaultCmdClear or false
 				end
 				NAStuff.autofillRefocusGuard = 0
 				NAStuff.autofillSelecting = false
@@ -3460,27 +3499,35 @@ NAmanage.bindCmdAutofillFrame = function(frame)
 		return
 	end
 
-	const function bind(obj)
-		if not obj then
-			return
-		end
-		if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-			obj.MouseButton1Click:Connect(function()
-				NAmanage.applyCmdAutofillFill(frame)
-			end)
-		end
-		if obj.InputBegan then
-			obj.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					NAmanage.applyCmdAutofillFill(frame)
-				end
-			end)
-		end
-	end
-
-	bind(frame)
 	const inputObj = frame:FindFirstChild("Input")
-	bind(inputObj)
+	const target = inputObj and inputObj:IsA("GuiButton") and inputObj or frame
+	MouseButtonFix(target, function(press)
+		if NAStuff.autofillPress == press then
+			NAmanage.applyCmdAutofillFill(frame, press)
+		end
+	end, {
+		onPress = function()
+			if NAStuff.autofillPress or not NAStuff.cmdAutofillClickable or not NAStuff.cmdBarSelected or not frame.Visible then return end
+			const box = NAUIMANAGER and NAUIMANAGER.cmdInput
+			if not box then return end
+			const raw = NAmanage.GetAttr(frame, "NA_FillText") or ""
+			if raw == "" then return end
+			const press = {box = box, text = box.Text, raw = raw, epoch = NAStuff.cmdBarMotionEpoch}
+			NAStuff.autofillPress = press
+			return press
+		end;
+		onFinish = function(press)
+			if NAStuff.autofillPress ~= press then return end
+			NAStuff.autofillPress = nil
+			if not NAStuff.autofillSelecting and NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == press.epoch and NAUIMANAGER.cmdInput == press.box then
+				Defer(function()
+					if NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == press.epoch and not press.box:IsFocused() then
+						NAgui.ensureCmdFocus()
+					end
+				end)
+			end
+		end;
+	})
 	local visual = frame:FindFirstChild("Background")
 	visual = visual and visual:FindFirstChild("Horizontal")
 	const outline = visual and visual:FindFirstChild("ItemOutline")
@@ -3814,13 +3861,13 @@ NAStuff.cmdInputSoftRepeatInput = nil
 NAStuff.cmdInputSoftCursor = nil
 
 NAmanage.CmdInputUseSoftFocus = function()
-	return type(NAStuff) == "table" and NAStuff.CmdInputSafeMode ~= false
+	return type(NAStuff) == "table" and NAStuff.CmdInputSafeMode == true
 end
 
 if type(NAStuff.CmdInputSafeMode) ~= "boolean" then
-	NAStuff.CmdInputSafeMode = IsOnPC == true and IsOnMobile ~= true
+	NAStuff.CmdInputSafeMode = false
 end
-NAStuff.MobileCmdSafeInput = NAStuff.CmdInputSafeMode ~= false
+NAStuff.MobileCmdSafeInput = NAStuff.CmdInputSafeMode == true
 NAStuff.cmdMobileKeyboardShift = NAStuff.cmdMobileKeyboardShift == true
 NAStuff.cmdMobileSelectMode = NAStuff.cmdMobileSelectMode == true
 
@@ -4036,11 +4083,11 @@ end
 
 NAgui.CmdMobileKeyboardHide = function()
 	const gui = NAStuff and NAStuff.cmdMobileKeyboardGui
-	if gui and gui.Parent then
-		pcall(function()
-			gui.Enabled = false
-		end)
+	if gui then
+		pcall(function() gui.Enabled = false end)
 	end
+	const root = NAStuff and NAStuff.cmdMobileKeyboardFrame
+	if root then root.Visible = false end
 	NAStuff.cmdMobileKeyboardVisible = false
 end
 
@@ -4134,7 +4181,8 @@ NAgui.CmdMobileKeyboardRefresh = function()
 end
 
 NAgui.CmdMobileKeyboardShow = function()
-	if not IsOnMobile or NAStuff.MobileCmdSafeInput == false then
+	if NAStuff.cmdMobileKeyboardBuilding then return false end
+	if not IsOnMobile or NAStuff.MobileCmdSafeInput ~= true then
 		return false
 	end
 	const box = NAUIMANAGER and NAUIMANAGER.cmdInput
@@ -4401,7 +4449,10 @@ NAgui.CmdMobileKeyboardShow = function()
 
 	local gui = NAStuff.cmdMobileKeyboardGui
 	if not (gui and gui.Parent) then
+		NAStuff.cmdMobileKeyboardBuilding = true
 		gui = InstanceNew("ScreenGui")
+		gui:SetAttribute("NACmdKeyboard", true)
+		NAStuff.cmdMobileKeyboardGui = gui
 		pcall(function()
 			gui.ResetOnSpawn = false
 			gui.IgnoreGuiInset = true
@@ -4409,7 +4460,6 @@ NAgui.CmdMobileKeyboardShow = function()
 			gui.DisplayOrder = 2147483647
 		end)
 		NAgui.NaProtectUI(gui)
-		NAStuff.cmdMobileKeyboardGui = gui
 
 		const root = InstanceNew("Frame")
 		root.Name = "\0"
@@ -4428,16 +4478,28 @@ NAgui.CmdMobileKeyboardShow = function()
 		padding.PaddingLeft = UDim.new(0, 2)
 		padding.PaddingRight = UDim.new(0, 2)
 		padding.Parent = root
+		NAStuff.cmdMobileKeyboardBuilding = false
 	end
 
 	if NAStuff.cmdMobileKeyboardMode == nil then
 		NAStuff.cmdMobileKeyboardMode = "abc"
 	end
-	gui.Enabled = true
-	NAStuff.cmdMobileKeyboardVisible = true
-	NAgui.CmdMobileKeyboardRefresh()
-	return true
+	const active = NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive() == true
+	gui.Enabled = active
+	NAStuff.cmdMobileKeyboardVisible = active
+	if NAStuff.cmdMobileKeyboardFrame then NAStuff.cmdMobileKeyboardFrame.Visible = active end
+	if active then NAgui.CmdMobileKeyboardRefresh() end
+	return active
 end
+
+NAmanage.RegisterUnloadCleanup("cmd_mobile_keyboard", function()
+	NAStuff.cmdMobileKeyboardBuilding = false
+	const gui = NAStuff.cmdMobileKeyboardGui
+	NAStuff.cmdMobileKeyboardGui = nil
+	NAStuff.cmdMobileKeyboardFrame = nil
+	NAStuff.cmdMobileKeyboardVisible = false
+	if gui then gui:Destroy() end
+end)
 
 NAmanage.GuiPointInside = NAmanage.GuiPointInside or function(obj, pos)
 	if not (obj and obj.Parent and obj:IsA("GuiObject") and pos) then
@@ -4539,17 +4601,9 @@ NAmanage.CmdInputMeasureTextWidth = function(box, value)
 	end
 	local service = nil
 	pcall(function()
-		service = __lt.cloneref and __lt.cloneref(game:GetService("TextService")) or game:GetService("TextService")
+		service = SafeGetService("TextService")
 	end)
-	if service and service.GetTextSize then
-		local ok, size = pcall(function()
-			return service:GetTextSize(value, math.max(1, tonumber(box.TextSize) or 14), box.Font, Vector2.new(100000, math.max(1, box.AbsoluteSize.Y)))
-		end)
-		if ok and size then
-			return tonumber(size.X) or 0
-		end
-	end
-	return #value * math.max(7, (tonumber(box.TextSize) or 14) * 0.55)
+	return NAmanage.MeasureTextSafe(service, value, box.TextSize, box.Font, Vector2.new(100000, math.max(1, box.AbsoluteSize.Y))).X
 end
 
 NAmanage.CmdInputEnsureSoftVisual = function()
@@ -4558,51 +4612,58 @@ NAmanage.CmdInputEnsureSoftVisual = function()
 	if not (box and box.Parent and overlay and overlay.Parent) then
 		return nil
 	end
+	if NAStuff.cmdInputSoftVisualBuilding then return nil end
 	local visual = NAStuff.cmdInputSoftVisual
-	if not (visual and visual.Parent == overlay) then
-		visual = InstanceNew("Frame")
-		visual.Name = "\0"
-		visual.BackgroundTransparency = 1
-		visual.BorderSizePixel = 0
-		visual.ClipsDescendants = true
-		visual.Size = UDim2.new(1, 0, 1, 0)
-		visual.ZIndex = (overlay.ZIndex or 1) + 1
-		visual.Parent = overlay
-		NAStuff.cmdInputSoftVisual = visual
+	const function valid(obj) return obj and obj.Parent == visual end
+	if visual and visual.Parent == overlay and valid(NAStuff.cmdInputSoftSelectionFrame)
+		and valid(NAStuff.cmdInputSoftTextLabel) and valid(NAStuff.cmdInputSoftCaretFrame) then return visual end
+	NAStuff.cmdInputSoftVisualBuilding = true
+	NAStuff.cmdInputSoftVisual = nil
+	NAStuff.cmdInputSoftSelectionFrame = nil
+	NAStuff.cmdInputSoftTextLabel = nil
+	NAStuff.cmdInputSoftCaretFrame = nil
+	if visual then visual:Destroy() end
+	visual = InstanceNew("Frame")
+	visual.Name = "\0"
+	visual.BackgroundTransparency = 1
+	visual.BorderSizePixel = 0
+	visual.ClipsDescendants = true
+	visual.Size = UDim2.new(1, 0, 1, 0)
+	visual.ZIndex = (overlay.ZIndex or 1) + 1
 
-		const selection = InstanceNew("Frame")
-		selection.Name = "\0"
-		selection.BackgroundColor3 = Color3.fromRGB(0, 120, 255)
-		selection.BackgroundTransparency = 0.45
-		selection.BorderSizePixel = 0
-		selection.Visible = false
-		selection.ZIndex = visual.ZIndex + 1
-		selection.Parent = visual
-		NAStuff.cmdInputSoftSelectionFrame = selection
+	const selection = InstanceNew("Frame")
+	selection.Name = "\0"
+	selection.BackgroundColor3 = Color3.fromRGB(0, 120, 255)
+	selection.BackgroundTransparency = 0.45
+	selection.BorderSizePixel = 0
+	selection.Visible = false
+	selection.ZIndex = visual.ZIndex + 1
+	selection.Parent = visual
 
-		const textLabel = InstanceNew("TextLabel")
-		textLabel.Name = "\0"
-		textLabel.BackgroundTransparency = 1
-		textLabel.BorderSizePixel = 0
-		textLabel.ClipsDescendants = true
-		textLabel.RichText = false
-		textLabel.Text = ""
-		textLabel.Visible = false
-		textLabel.Size = UDim2.new(1, 0, 1, 0)
-		textLabel.ZIndex = visual.ZIndex + 2
-		textLabel.Parent = visual
-		NAStuff.cmdInputSoftTextLabel = textLabel
+	const textLabel = InstanceNew("TextLabel")
+	textLabel.Name = "\0"
+	textLabel.BackgroundTransparency = 1
+	textLabel.BorderSizePixel = 0
+	textLabel.ClipsDescendants = true
+	textLabel.RichText = false
+	textLabel.Text = ""
+	textLabel.Visible = false
+	textLabel.Size = UDim2.new(1, 0, 1, 0)
+	textLabel.ZIndex = visual.ZIndex + 2
+	textLabel.Parent = visual
 
-		const caret = InstanceNew("Frame")
-		caret.Name = "\0"
-		caret.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		caret.BackgroundTransparency = 0
-		caret.BorderSizePixel = 0
-		caret.Visible = false
-		caret.ZIndex = visual.ZIndex + 3
-		caret.Parent = visual
-		NAStuff.cmdInputSoftCaretFrame = caret
-	end
+	const caret = InstanceNew("Frame")
+	caret.Name = "\0"
+	caret.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	caret.BackgroundTransparency = 0
+	caret.BorderSizePixel = 0
+	caret.Visible = false
+	caret.ZIndex = visual.ZIndex + 3
+	caret.Parent = visual
+	NAStuff.cmdInputSoftVisual, NAStuff.cmdInputSoftSelectionFrame = visual, selection
+	NAStuff.cmdInputSoftTextLabel, NAStuff.cmdInputSoftCaretFrame = textLabel, caret
+	visual.Parent = overlay
+	NAStuff.cmdInputSoftVisualBuilding = false
 	return visual
 end
 
@@ -4615,13 +4676,16 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	local caret = NAStuff.cmdInputSoftCaretFrame
 	local selection = NAStuff.cmdInputSoftSelectionFrame
 	local textLabel = NAStuff.cmdInputSoftTextLabel
-	if not (NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive()) then
+	const scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(box) or 1
+	const boxSize = box.AbsoluteSize / math.max(0.01, scale)
+	if not (NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive())
+		or boxSize.X <= 2 or boxSize.Y <= 0 then
 		if caret then caret.Visible = false end
 		if selection then selection.Visible = false end
-		if textLabel then textLabel.Visible = false end
+		if textLabel then textLabel.Visible = false textLabel.Text = "" end
 		return
 	end
-	NAmanage.CmdInputEnsureSoftVisual()
+	if not NAmanage.CmdInputEnsureSoftVisual() then return end
 	caret = NAStuff.cmdInputSoftCaretFrame
 	selection = NAStuff.cmdInputSoftSelectionFrame
 	textLabel = NAStuff.cmdInputSoftTextLabel
@@ -4643,7 +4707,7 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	const textWidth = NAmanage.CmdInputMeasureTextWidth(box, text)
 	const displayWidth = NAmanage.CmdInputMeasureTextWidth(box, displayText)
 	const pad = 8
-	const boxWidth = math.max(1, box.AbsoluteSize.X)
+	const boxWidth = boxSize.X
 	const align = box.TextXAlignment
 	const alignWidth = showingPlaceholder and displayWidth or textWidth
 	local baseX = pad
@@ -4652,6 +4716,14 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 	elseif align == Enum.TextXAlignment.Right then
 		baseX = math.max(pad, boxWidth - alignWidth - pad)
 	end
+	const before = text:sub(1, math.max(0, cursor - 1))
+	const caretWidth = NAmanage.CmdInputMeasureTextWidth(box, before)
+	const available = math.max(1, boxWidth - pad * 2)
+	local scroll = math.clamp(tonumber(NAStuff.cmdInputSoftScroll) or 0, 0, math.max(0, textWidth - available))
+	if caretWidth - scroll > available then scroll = caretWidth - available end
+	if caretWidth < scroll then scroll = caretWidth end
+	NAStuff.cmdInputSoftScroll = scroll
+	if textWidth > available then baseX = pad - scroll end
 	baseX = math.floor(baseX + 0.5)
 	if textLabel then
 		pcall(function()
@@ -4667,15 +4739,14 @@ NAmanage.CmdInputUpdateSoftVisual = function()
 			textLabel.TextXAlignment = Enum.TextXAlignment.Left
 			textLabel.TextYAlignment = box.TextYAlignment
 			textLabel.Position = UDim2.new(0, baseX, 0, 0)
-			textLabel.Size = UDim2.new(1, -(baseX + pad), 1, 0)
+			textLabel.Size = UDim2.fromOffset(math.max(displayWidth + 2, available), boxSize.Y)
 			textLabel.Text = displayText
 			textLabel.Visible = displayText ~= ""
 		end)
 	end
-	const before = text:sub(1, math.max(0, cursor - 1))
 	const caretOffset = before ~= "" and 1 or 0
-	const caretX = math.clamp(math.floor(baseX + NAmanage.CmdInputMeasureTextWidth(box, before) + caretOffset + 0.5), 1, boxWidth - 2)
-	const caretHeight = math.clamp((tonumber(box.TextSize) or 14) + 6, 12, math.max(12, box.AbsoluteSize.Y - 2))
+	const caretX = math.clamp(math.floor(baseX + NAmanage.CmdInputMeasureTextWidth(box, before) + caretOffset + 0.5), 1, math.max(1, boxWidth - 2))
+	const caretHeight = math.clamp((tonumber(box.TextSize) or 14) + 6, 12, math.max(12, boxSize.Y - 2))
 	caret.Position = UDim2.new(0, caretX, 0.5, 0)
 	caret.AnchorPoint = Vector2.new(0, 0.5)
 	caret.Size = UDim2.new(0, 2, 0, caretHeight)
@@ -4748,6 +4819,7 @@ NAmanage.CmdInputBindOutsideSoftBlur = function(enabled)
 end
 
 NAgui.CmdInputSoftOverlaySet = function(enabled)
+	if enabled and NAStuff.cmdInputSoftOverlayBuilding then return end
 	const box = NAUIMANAGER and NAUIMANAGER.cmdInput
 	local overlay = NAStuff and NAStuff.cmdInputSoftOverlay
 	if not enabled then
@@ -4757,7 +4829,7 @@ NAgui.CmdInputSoftOverlaySet = function(enabled)
 			const textLabel = NAStuff.cmdInputSoftTextLabel
 			if caret then caret.Visible = false end
 			if selection then selection.Visible = false end
-			if textLabel then textLabel.Visible = false end
+			if textLabel then textLabel.Visible = false textLabel.Text = "" end
 		end
 		if overlay and overlay.Parent then
 			overlay.Visible = false
@@ -4768,14 +4840,16 @@ NAgui.CmdInputSoftOverlaySet = function(enabled)
 		return
 	end
 	if not (overlay and overlay.Parent == box.Parent) then
+		NAStuff.cmdInputSoftOverlayBuilding = true
+		if overlay then overlay:Destroy() end
 		overlay = InstanceNew("TextButton")
 		overlay.Name = "\0"
 		overlay.Text = ""
 		overlay.AutoButtonColor = false
 		overlay.BackgroundTransparency = 1
 		overlay.BorderSizePixel = 0
-		overlay.Parent = box.Parent
 		NAStuff.cmdInputSoftOverlay = overlay
+		overlay.Parent = box.Parent
 		const function activate()
 			if NAmanage.CmdInputUseSoftFocus and NAmanage.CmdInputUseSoftFocus() then
 				NAgui.barSelect(0.12)
@@ -4789,13 +4863,14 @@ NAgui.CmdInputSoftOverlaySet = function(enabled)
 			end
 		end)
 	end
+	NAStuff.cmdInputSoftOverlayBuilding = false
 	pcall(function()
 		overlay.AnchorPoint = box.AnchorPoint
 		overlay.Position = box.Position
 		overlay.Size = box.Size
 		overlay.Rotation = box.Rotation
 		overlay.ZIndex = (box.ZIndex or 1) + 5
-		overlay.Visible = true
+		overlay.Visible = NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive() == true
 		overlay.Active = true
 		overlay.Selectable = false
 	end)
@@ -4824,8 +4899,8 @@ NAmanage.CmdInputSetRealTextHidden = function(enabled)
 			end)
 		end
 		pcall(function()
-			box.TextTransparency = 1
-			box.TextStrokeTransparency = 1
+			if box.TextTransparency ~= 1 then box.TextTransparency = 1 end
+			if box.TextStrokeTransparency ~= 1 then box.TextStrokeTransparency = 1 end
 		end)
 	else
 		pcall(function()
@@ -4901,6 +4976,7 @@ NAmanage.CmdSoftInputStop = function()
 	NAStuff.cmdInputSoftSelectAll = false
 	NAStuff.cmdInputSoftSelectionAnchor = nil
 	NAStuff.cmdInputSoftCursor = nil
+	NAStuff.cmdInputSoftScroll = 0
 	NAStuff.cmdInputSoftCaretBlinkToken = (tonumber(NAStuff.cmdInputSoftCaretBlinkToken) or 0) + 1
 	if NAmanage.CmdInputStopKeyRepeat then
 		NAmanage.CmdInputStopKeyRepeat()
@@ -4929,8 +5005,31 @@ NAmanage.CmdSoftInputStop = function()
 	NAStuff.cmdInputSoftPrevTextEditable = nil
 end
 
+do
+	local busy = false
+	NAmanage.CmdInputSyncVisual = function()
+		if busy then return end
+		busy = true
+		const active = NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive()
+		NAmanage.CmdInputSetRealTextHidden(active == true)
+		NAgui.CmdInputSoftOverlaySet(active == true)
+		if predictionInput then
+			const box = NAUIMANAGER.cmdInput
+			predictionInput.Position = box.Position
+			predictionInput.Size = box.Size
+			predictionInput.AnchorPoint = box.AnchorPoint
+		end
+		if NAmanage.SyncCmdPredictionVisual then NAmanage.SyncCmdPredictionVisual() end
+		busy = false
+	end
+	for _, prop in { "Text", "PlaceholderText", "TextTransparency", "TextStrokeTransparency", "TextColor3", "PlaceholderColor3", "FontFace", "TextSize", "AbsoluteSize", "AbsolutePosition", "AnchorPoint", "Position", "Size", "ZIndex" } do
+		NAlib.connect("CmdInputVisualSync", NAUIMANAGER.cmdInput:GetPropertyChangedSignal(prop):Connect(NAmanage.CmdInputSyncVisual))
+	end
+	NAmanage.CmdInputSyncVisual()
+end
+
 NAmanage.SetCmdInputSafeMode = function(enabled, opts)
-	enabled = enabled ~= false
+	enabled = enabled == true
 	opts = type(opts) == "table" and opts or {}
 	NAStuff.CmdInputSafeMode = enabled
 	NAStuff.MobileCmdSafeInput = enabled
@@ -4964,14 +5063,22 @@ NAmanage.SetCmdInputSafeMode = function(enabled, opts)
 		if box and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
 			pcall(NAmanage.CmdSoftInputStart)
 			Defer(function()
-				if NAStuff and NAStuff.CmdInputSafeMode ~= false and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
+				if NAStuff and NAStuff.CmdInputSafeMode == true and NAStuff.cmdBarSelected == true and NAmanage.CmdSoftInputStart then
 					pcall(NAmanage.CmdSoftInputStart)
 				end
 			end)
 		end
 	end
 	if opts.notify ~= false and type(DoNotif) == "function" then
-		DoNotif("Command input method: "..(enabled and "Safe" or "Default"), 2)
+		if enabled and type(NAmanage.CmdInputGetClipboardGet) == "function"
+			and type(NAmanage.CmdInputGetClipboardGet()) ~= "function"
+			and type(NAmanage.CmdInputNotifyMissingClipboardGet) == "function" then
+			NAmanage.CmdInputNotifyMissingClipboardGet()
+		elseif enabled then
+			DoNotif("Safe Command Input is on. NA handles command typing itself. Pasting needs clipboard support from your executor.", 5, "Command Input")
+		else
+			DoNotif("Safe Command Input is off. Normal typing and paste are enabled.", 3, "Command Input")
+		end
 	end
 	return enabled
 end
@@ -5382,12 +5489,12 @@ end
 
 NAmanage.CmdInputNotifyMissingClipboardGet = function()
 	const now = os.clock()
-	if tonumber(NAStuff.cmdInputClipboardGetWarnAt) and now - NAStuff.cmdInputClipboardGetWarnAt < 1.25 then
+	if tonumber(NAStuff.cmdInputClipboardGetWarnAt) and now - NAStuff.cmdInputClipboardGetWarnAt < 8 then
 		return
 	end
 	NAStuff.cmdInputClipboardGetWarnAt = now
 	if type(DoNotif) == "function" then
-		DoNotif("Your executor does not support getclipboard, so Ctrl+V cannot paste in Safe Command Input.", 2)
+		DoNotif("Safe Command Input is on, but your executor cannot paste in this mode. Turn it off in Settings > General > Commands to use normal paste (Ctrl+V on PC).", 8, "Command Input")
 	end
 end
 
@@ -5400,7 +5507,13 @@ NAmanage.CmdInputPasteClipboard = function()
 		return true
 	end
 	local ok, value = pcall(getter)
-	if not ok or value == nil then
+	if not ok then
+		if NAmanage.CmdInputNotifyMissingClipboardGet then
+			NAmanage.CmdInputNotifyMissingClipboardGet()
+		end
+		return true
+	end
+	if value == nil then
 		return true
 	end
 	value = tostring(value):gsub("\r\n", " "):gsub("[\r\n]", " ")
@@ -5599,7 +5712,8 @@ NAmanage.HandleCmdSoftInput = function(input, gameProcessed)
 end
 
 NAgui.ensureCmdFocus = function()
-	if not (NAUIMANAGER and NAUIMANAGER.cmdInput) then return end
+	if not NAStuff.cmdBarSelected or not (NAUIMANAGER and NAUIMANAGER.cmdInput) then return end
+	const epoch = NAStuff.cmdBarMotionEpoch
 	if NAmanage.CmdSoftInputStart and NAmanage.CmdSoftInputStart() then
 		return
 	end
@@ -5609,7 +5723,7 @@ NAgui.ensureCmdFocus = function()
 	box:CaptureFocus()
 	const deadline = os.clock() + 0.35
 	Spawn(function()
-		while box and box.Parent and not box:IsFocused() and os.clock() < deadline do
+		while box and box.Parent and NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == epoch and not box:IsFocused() and os.clock() < deadline do
 			box:CaptureFocus()
 			Wait(0.03)
 		end
@@ -5620,20 +5734,24 @@ NAgui.ensureCmdFocus = function()
 end
 
 NAgui.barSelect = function(speed)
-	speed = speed or 0.18
+	const wasSelected = NAStuff.cmdBarSelected == true
+	NAStuff.cmdBarMotionEpoch = (NAStuff.cmdBarMotionEpoch or 0) + 1
+	const epoch = NAStuff.cmdBarMotionEpoch
+	speed = speed or 0.26
 	shouldShowDefaultAutofill = true
 	NAStuff.cmdBarSelected = true
 	NAmanage.setCmdAutofillClickable(true)
 
 	const legacy = NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() == true
-	const targetSize = legacy and UDim2.new(0, 280, 1, 10) or (cmdBarExpandedSize or UDim2.new(0, 520, 1, 0))
+	const targetSize = legacy and UDim2.new(0, 280, 1, 10) or (cmdBarExpandedSize or UDim2.new(0, 480, 1, 0))
 	const startSize = legacy and UDim2.new(0, 250, 1, 8) or UDim2.new(
 		targetSize.X.Scale,
 		math.max(0, targetSize.X.Offset - 36),
 		targetSize.Y.Scale,
 		targetSize.Y.Offset - 2
 	)
-	NAUIMANAGER.centerBar.Size = startSize
+	if not wasSelected then NAUIMANAGER.centerBar.Size = startSize end
+	NAUIMANAGER.centerBar.ClipsDescendants = not legacy
 	NAUIMANAGER.centerBar.Visible = true
 	if legacy then
 		NAUIMANAGER.leftFill.Visible = true
@@ -5653,11 +5771,11 @@ NAgui.barSelect = function(speed)
 		end
 	end
 	if speed > 0 then
-		NAgui.tween(NAUIMANAGER.centerBar, "Back", "Out", speed * 0.6, {
+		NAgui.tween(NAUIMANAGER.centerBar, "Quint", "Out", speed, {
 			Size = targetSize
 		})
 	else
-		NAUIMANAGER.centerBar.Size = targetSize
+		NAgui.tween(NAUIMANAGER.centerBar, "Quint", "Out", 0, { Size = targetSize })
 	end
 
 	NAUIMANAGER.leftFill.Position = UDim2.new(0.5, 0, 0.5, 0)
@@ -5665,7 +5783,6 @@ NAgui.barSelect = function(speed)
 	NAUIMANAGER.leftFill.Size = UDim2.new(0, 0, fillSizes.left.Y.Scale, fillSizes.left.Y.Offset)
 	NAUIMANAGER.rightFill.Size = UDim2.new(0, 0, fillSizes.right.Y.Scale, fillSizes.right.Y.Offset)
 
-	Wait(speed * 0.05)
 	NAgui.tween(NAUIMANAGER.leftFill, "Quart", "Out", math.max(speed * 1.2, 0.05), {
 		Position = UDim2.new(0, 0, 0.5, 0),
 		Size = fillSizes.left
@@ -5676,12 +5793,14 @@ NAgui.barSelect = function(speed)
 	})
 	if NAmanage.CmdInputUseSoftFocus and NAmanage.CmdInputUseSoftFocus() then
 		Delay(speed * 0.4, function()
-			if NAStuff.cmdBarSelected and NAmanage.CmdSoftInputStart then
+			if NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == epoch and NAmanage.CmdSoftInputStart then
 				NAmanage.CmdSoftInputStart()
 			end
 		end)
 	elseif not IsOnMobile then
-		Delay(speed * 0.4, NAgui.ensureCmdFocus)
+		Delay(speed * 0.4, function()
+			if NAStuff.cmdBarSelected and NAStuff.cmdBarMotionEpoch == epoch then NAgui.ensureCmdFocus() end
+		end)
 	end
 end
 
@@ -5721,8 +5840,10 @@ NAgui.activateCmdInput = function(opts)
 	if alreadyFocused then
 		return true
 	end
+	const epoch = NAStuff.cmdBarMotionEpoch
 	local focused = false
 	for _ = 1, 6 do
+		if not NAStuff.cmdBarSelected or NAStuff.cmdBarMotionEpoch ~= epoch then return false end
 		box:CaptureFocus()
 		Wait(0.01)
 		if box:IsFocused() then
@@ -5749,10 +5870,13 @@ NAgui.barDeselect = function(speed)
 	if IsOnMobile and not forceDeselect and NAStuff.autofillRefocusGuard > 0 and os.clock() < NAStuff.autofillRefocusGuard then
 		return
 	end
-	speed = speed or 0.4
+	speed = speed or 0.2
+	NAStuff.cmdBarMotionEpoch = (NAStuff.cmdBarMotionEpoch or 0) + 1
+	const epoch = NAStuff.cmdBarMotionEpoch
 
 	shouldShowDefaultAutofill = false
 	NAStuff.cmdBarSelected = false
+	NAStuff.autofillPress = nil
 	NAmanage.setCmdAutofillClickable(false)
 	NAStuff.cmdSearchSuspendUntil = math.max(tonumber(NAStuff.cmdSearchSuspendUntil) or 0, os.clock() + 0.15)
 	gen += 1
@@ -5772,9 +5896,12 @@ NAgui.barDeselect = function(speed)
 		end
 	end
 
-	NAgui.tween(NAUIMANAGER.centerBar, "Back", "InOut", speed, {
-		Size = UDim2.new(0, 0, 0, 0)
-	})
+	NAUIMANAGER.centerBar.ClipsDescendants = true
+	NAgui.tween(NAUIMANAGER.centerBar, "Quint", "In", speed, {
+		Size = UDim2.new(0, 0, 1, legacy and 10 or 0)
+	}, function()
+		if NAStuff.cmdBarMotionEpoch == epoch and not NAStuff.cmdBarSelected then NAUIMANAGER.centerBar.Visible = false end
+	end)
 
 	NAgui.tween(NAUIMANAGER.leftFill, "Quart", "In", speed * 0.9, {
 		Position = UDim2.new(-0.5, -125, 0.5, 0),
@@ -5799,6 +5926,7 @@ NAgui.barDeselect = function(speed)
 	end
 	table.clear(prevVisible)
 	Delay(0.14, function()
+		if NAStuff.cmdBarMotionEpoch ~= epoch then return end
 		for i = 1, #toHide do
 			const frame = toHide[i]
 			if frame and frame.Parent and frame:IsA("GuiObject") then
@@ -5824,6 +5952,15 @@ NAgui.barDeselect = function(speed)
 		end
 	end
 end
+
+NAlib.reconnect("na_cmd_input_respawn", LocalPlayer.CharacterRemoving:Connect(function()
+	if NAmanage.isCmdBarActive() then
+		NAStuff.cmdInputForceDeselect = true
+		NAgui.barDeselect(0.05)
+	elseif NAStuff.cmdInputSoftSinkBound or NAStuff.cmdInputSoftFocus then
+		NAmanage.CmdSoftInputStop()
+	end
+end))
 
 --[[ AUTOFILL SEARCHER ]]--
 function fixStupidSearchGoober(cmdName, command)
@@ -5931,7 +6068,10 @@ NAmanage.computeScore=function(entry,term,len,aliasExact,savedExact,aliasPrefix,
 end
 
 NAmanage.performSearch = function(term, ctx)
+	const searchGen = gen
+	const results = {}
 	ctx = ctx or NAmanage.getCmdAutofillContext((NAUIMANAGER and NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.Text) or term or "")
+	if searchGen ~= gen then return end
 	if not NAmanage.isCmdBarActive() then
 		if predictionInput then
 			predictionInput.Text = ""
@@ -5948,18 +6088,20 @@ NAmanage.performSearch = function(term, ctx)
 	if listHidden then
 		NAgui.hideFill()
 	end
+	if searchGen ~= gen then return end
 	for _, f in prevVisible do f.Visible = false end
 	table.clear(prevVisible)
-	table.clear(results)
 	if #searchIndex <= 0 and type(NAmanage.queueCommandDataBuild) == "function" then
 		pcall(NAmanage.queueCommandDataBuild, { force = true })
 	end
 	const legacy = NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() == true
 	const suggestionLimit = legacy and 5 or math.clamp(tonumber(NAStuff.cmdAutofillLimit) or 5, 1, 5)
-	const suggestionRowHeight = legacy and 28 or math.max(34, tonumber(NAStuff.cmdAutofillRowHeight) or 38)
+	const suggestionRowHeight = legacy and 28 or math.max(32, tonumber(NAStuff.cmdAutofillRowHeight) or 32)
 	const suggestionPool = NAmanage.ensureCmdAutofillSuggestionPool and NAmanage.ensureCmdAutofillSuggestionPool(5) or {}
+	if searchGen ~= gen then return end
 	local visibleSuggestionCount = 0
 	const function finishSuggestionLayout()
+		if searchGen ~= gen then return end
 		NAStuff.cmdAutofillVisibleCount = visibleSuggestionCount
 		if not (autofillHost and autofillHost:IsA("GuiObject")) then
 			return
@@ -5997,16 +6139,18 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	const function revealEntry(entry, index)
-		if listHidden then
+		if listHidden or searchGen ~= gen or not entry then
 			return
 		end
 		const frame = suggestionPool[index]
 		if not frame then return end
 		NAmanage.applyCmdAutofillEntryToFrame(frame, entry)
+		if searchGen ~= gen then return end
 		Insert(prevVisible, frame)
 		frame.Visible = true
 		visibleSuggestionCount = math.max(visibleSuggestionCount, index)
 		NAmanage.setCmdAutofillItemInteractivity(frame, NAStuff.cmdAutofillClickable == true and NAStuff.cmdBarSelected == true)
+		if searchGen ~= gen then return end
 		if legacy then
 			NAmanage.ApplyCmdAutofillFrameMode(frame, true)
 			const w = math.sqrt(index) * 125
@@ -6046,6 +6190,7 @@ NAmanage.performSearch = function(term, ctx)
 		shouldShowDefaultAutofill = false
 		local displayed = 0
 		for _, cmdName in defaultBarCommands do
+			if searchGen ~= gen then return end
 			if displayed >= suggestionLimit then
 				break
 			end
@@ -6081,10 +6226,8 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	const len = #term
-	table.clear(aliasExactCache)
-	table.clear(savedExactCache)
-	table.clear(aliasPrefixCache)
-	table.clear(savedPrefixCache)
+	const aliasExactCache, savedExactCache = {}, {}
+	const aliasPrefixCache, savedPrefixCache = {}, {}
 	if next(aliasOwnerByAlias) == nil and next(cmds.Aliases or {}) ~= nil then
 		NAmanage.rebuildSearchAliasCache()
 	end
@@ -6143,6 +6286,7 @@ NAmanage.performSearch = function(term, ctx)
 	end
 
 	for _, entry in searchIndex do
+		if searchGen ~= gen then return end
 		if not lockedTerm or not lockedHasMatch or matchesLockedEntry(entry) then
 			local sc, txt = NAmanage.computeScore(entry, term, len, aliasExactCache, savedExactCache, aliasPrefixCache, savedPrefixCache)
 			if sc then
@@ -6153,14 +6297,18 @@ NAmanage.performSearch = function(term, ctx)
 
 	const topText = (results[1] and results[1].text) or ""
 	const fullText = NAmanage.composeCmdAutofillText(ctx, topText)
+	if searchGen ~= gen then return end
 	NAStuff.lastCmdAutofillCompletion = fullText
 	NAStuff.lastCmdAutofillQuery = term or ""
 	NAStuff.lastCmdAutofillPendingQuery = nil
 	predictionInput.Text = NAmanage.stripChar(fullText)
 
 	for i = 1, #results do
+		if searchGen ~= gen then return end
 		const r = results[i]
-		revealEntry(r.entry, i)
+		if r and r.entry then
+			revealEntry(r.entry, i)
+		end
 	end
 	finishSuggestionLayout()
 end
@@ -6217,3 +6365,5 @@ NAgui.searchCommands = function()
 		end)
 	end))
 end
+
+NAmanage._routeParts[22] = { 126, 136, 117, 138 }

@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.LoadPlugins = function(opts)
 	opts = opts or {}
 	const silent = opts.silent == true
@@ -70,18 +78,42 @@ NAmanage.LoadPlugins = function(opts)
 		if #buf > 0 then out[#out+1] = buf end
 		return out
 	end
+	const remoteSrc = {}
+	const function remoteKey(url)
+		local hash = 5381
+		for i = 1, #url do
+			hash = (hash * 33 + string.byte(url, i)) % 4294967296
+		end
+		return Format("plugin_%08x", hash)
+	end
 	const function fetchRem(url, method)
 		if type(url) ~= "string" or url == "" then
-			return nil
+			return nil, "missing plugin url"
 		end
-		local ok, result = NAmanage.HttpGet(url, {
-			noCache = method == "HttpGetAsync" and nil or true,
+		if remoteSrc[url] then return remoteSrc[url] end
+		const key = remoteKey(url)
+		const cached = NAAssetsLoading.readCachedScript(key, url)
+		local ok, result, err = NAmanage.HttpGet(url, {
+			noCache = if method == "HttpGetAsync" then nil else true,
 			timeout = 10,
+			maxAttempts = cached and 1 or nil,
 		})
 		if ok and type(result) == "string" and result ~= "" then
-			return result
+			local valid, chunk, why = pcall(loadstring, result, "@"..url)
+			if valid and type(chunk) == "function" then
+				remoteSrc[url] = result
+				NAAssetsLoading.writeCachedScript(key, url, result)
+				return result
+			end
+			err = why or chunk or "plugin source failed to compile"
 		end
-		return nil
+		if cached then
+			remoteSrc[url] = cached
+			return cached
+		end
+		err = tostring(err or "")
+		if not err:find("%S") then err = "empty HTTP response" end
+		return nil, Format("HTTP GET %s failed: %s", url, err)
 	end
 
 	const function stripPluginScanText(content)
@@ -177,20 +209,22 @@ NAmanage.LoadPlugins = function(opts)
 			return true
 		end
 		const seenRemote = {}
+		local lastErr
 		const loadPat = "loadstring%s*%(%s*game[:%.]([%w_]+)%s*%(%s*(['\"])(.-)%2"
 		for method, _, url in content:gmatch(loadPat) do
 			if url and url ~= "" and not seenRemote[url] then
 				const methodLow = method and method:lower() or ""
 				if methodLow == "httpget" or methodLow == "httpgetasync" then
 					seenRemote[url] = true
-					const remote = fetchRem(url, method)
+					local remote, err = fetchRem(url, method)
 					if remote and hasNAPluginCommandAPI(remote) then
 						return true
 					end
+					lastErr = err or lastErr
 				end
 			end
 		end
-		return false
+		return false, lastErr
 	end
 
 	const function isIYPlugin(content)
@@ -687,18 +721,25 @@ NAmanage.LoadPlugins = function(opts)
 			return
 		end
 
-		local success, content = NACaller(readfile, file)
+		local success, content = NACaller({ context = "Plugin read: "..file }, readfile, file)
 		if not (success and content) then
 			DoWindow("[Plugin Read Error] Failed to read '"..file.."'")
 			return
 		end
 
-		if mode == "na" and not isNAPlugin(content) then
-			DoWindow("skipped '"..file.."' (no plugin command API found)")
-			return
+		if mode == "na" then
+			local valid, err = isNAPlugin(content)
+			if not valid then
+				if err then
+					NAmanage.NACallerReportExternalError(err, err, nil, { context = "Plugin download: "..file })
+				else
+					DoWindow("skipped '"..file.."' (no plugin command API found)")
+				end
+				return
+			end
 		end
 
-		local func, loadErr = loadstring(content)
+		local func, loadErr = loadstring(content, "@"..file)
 		if not func then
 			DoWindow("[Plugin Load Error] '"..file.."': "..tostring(loadErr))
 			return
@@ -1043,10 +1084,23 @@ NAmanage.LoadPlugins = function(opts)
 			return nil
 		end
 		function gameProxy:HttpGet(url, second)
-			return NAmanage.HttpGetOrError(url, { noCache = type(second) == "boolean" and second or nil, timeout = 10 })
+			const body = remoteSrc[url]
+			if body then
+				remoteSrc[url] = nil
+				return body
+			end
+			local ok, result, err = NAmanage.HttpGet(url, { noCache = if type(second) == "boolean" then second else nil, timeout = 10 })
+			if ok and type(result) == "string" then
+				return result
+			end
+			if type(url) == "string" and url ~= "" then
+				local cached = NAAssetsLoading.readCachedScript(remoteKey(url), url)
+				if cached then return cached end
+			end
+			error(Format("HTTP GET %s failed: %s", tostring(url), tostring(err or "HTTP request failed")), 2)
 		end
 		function gameProxy:HttpGetAsync(url, second)
-			return NAmanage.HttpGetOrError(url, { noCache = type(second) == "boolean" and second or nil, timeout = 10 })
+			return gameProxy.HttpGet(self, url, second)
 		end
 		const pluginGameAllowedMembers = {
 			PlaceId = true;
@@ -1979,10 +2033,7 @@ NAmanage.LoadPlugins = function(opts)
 
 		setfenv(func, proxyEnv)
 
-		const prevSkipAdd = cmds._skipAutoSuffix
-		cmds._skipAutoSuffix = true
-		local ok, execRes = NACaller(func)
-		cmds._skipAutoSuffix = prevSkipAdd
+		local ok, execRes = NACaller({ context = "Plugin load: "..file }, func)
 		if not ok then
 			DoWindow("[Plugin Error] '"..file.."' => "..tostring(execRes))
 			return
@@ -2018,20 +2069,22 @@ NAmanage.LoadPlugins = function(opts)
 					if #notes > 0 then
 						desc = desc.." | "..Concat(notes, " | ")
 					end
-					const info = { formattedDisplay, desc }
 					const displaced = displaceCoreAliases(pluginKey, overriddenAliases)
-					const prevSkip = cmds._skipAutoSuffix
-					cmds._skipAutoSuffix = true
-					local okAdd, errAdd = pcall(cmd.add, uniqueAliases, info, handler, plugin.RequiresArguments or false)
-					cmds._skipAutoSuffix = prevSkip
-					const primaryLow = uniqueAliases[1] and type(uniqueAliases[1]) == "string" and uniqueAliases[1]:lower() or nil
-					const dataRef = primaryLow and cmds.Commands[primaryLow] or nil
-					if okAdd and dataRef then
-						AddCmdPlug(pluginKey, uniqueAliases, dataRef)
+					local okAdd, data = pcall(cmd.register, {
+						name = uniqueAliases[1],
+						aliases = table.move(uniqueAliases, 2, #uniqueAliases, 1, {}),
+						description = desc,
+						usage = formattedDisplay,
+						requiresArguments = plugin.RequiresArguments or false,
+						skipAutoSuffix = true,
+						callback = handler,
+					})
+					if okAdd then
+						AddCmdPlug(pluginKey, uniqueAliases, data)
 						Insert(cmdNames, uniqueAliases[1])
 					else
 						restoreDisplacedAliases(pluginKey, displaced)
-						DoWindow("[Plugin Error] Failed to register command: "..tostring(errAdd or "command data unavailable"))
+						DoWindow("[Plugin Error] Failed to register command: "..tostring(data))
 					end
 				end
 			else
@@ -2070,6 +2123,7 @@ NAmanage.LoadPlugins = function(opts)
 	for _, file in filesIY do
 		loadPluginFile(file, "iy")
 	end
+	table.clear(remoteSrc)
 
 	const staleKeys = {}
 	for key in NAmanage._pluginCommandRecords do
@@ -2148,93 +2202,7 @@ NAmanage.IsPluginCommand = function(cmdName)
 	return false
 end
 
-NAmanage.InitPlugs=function()
-	const lp = function(p)
-		p = (p or ""):gsub("\\","/"):gsub("/+","/")
-		return Lower(p:gsub("/+$",""))
-	end
-	const bn = function(p) return (p and p:match("[^\\/]+$")) or p end
-	const jp = function(d, n) d = d or ""; return (#d > 0) and (d.."/"..n) or n end
-	const mk = function(p) if p and #p > 0 and not isfolder(p) then makefolder(p) end end
-	const isIgnoredIY = function(p)
-		const base = bn(p)
-		return type(base) == "string" and base:lower() == "iy_fe.iy"
-	end
-	const isPluginFile = function(p)
-		const n = lp(p)
-		if isIgnoredIY(p) then
-			return false
-		end
-		return n:match("%.na$") ~= nil or n:match("%.iy$") ~= nil
-	end
-	const uniq = function(dir, fname)
-		local name, ext = fname:match("^(.*)(%.[^%.]+)$"); name, ext = name or fname, ext or ""
-		local try = jp(dir, fname); if not isfile(try) then return try end
-		local n = 1
-		while true do
-			try = jp(dir, Format("%s (%d)%s", name, n, ext))
-			if not isfile(try) then return try end
-			n += 1
-		end
-	end
-	const root = function()
-		for _, c in {"", ".", "/"} do
-			local ok, t = pcall(listfiles, c)
-			if ok and type(t) == "table" then return c end
-		end
-		return ""
-	end
-
-	const plugsDirNA = NAfiles.NAPLUGINFILEPATH
-	const plugsDirIY = NAfiles.NAIYPLUGINFILEPATH or (NAfiles.NAFILEPATH.."/PluginsIY")
-	const plugsInfo = {}
-	for _, dir in {plugsDirNA, plugsDirIY} do
-		const norm = lp(dir)
-		const tail = norm:match("([^/]+/[^/]+)$") or norm
-		Insert(plugsInfo, { norm = norm, tail = tail })
-	end
-	const inPlugs = function(path)
-		const p = lp(path)
-		for _, info in plugsInfo do
-			if p == info.norm then return true end
-			if p:sub(1, #info.norm + 1) == (info.norm.."/") then return true end
-			if p:find("/"..info.tail.."/", 1, true) then return true end
-		end
-		return false
-	end
-
-	const scan = function(startDir)
-		const out = {}
-		const function rec(dir)
-			local ok, items = pcall(listfiles, dir)
-			if not ok or type(items) ~= "table" then return end
-			for _, p in items do
-				local okd, isd = pcall(isfolder, p)
-				if okd and isd then
-					if not inPlugs(p) then rec(p) end
-				else
-					if isPluginFile(p) and not inPlugs(p) then Insert(out, p) end
-				end
-			end
-		end
-		rec(startDir)
-		return out
-	end
-	const deferPluginReload = function(loadOpts, onDone)
-		if not (NAmanage and NAmanage.LoadPlugins) then
-			return false
-		end
-		Spawn(function()
-			Wait()
-			const ok = NAmanage.LoadPlugins(loadOpts)
-			if type(onDone) == "function" then
-				pcall(onDone, ok)
-			end
-		end)
-		return true
-	end
-
-
+do
 	NAStuff.PluginMaker = NAStuff.PluginMaker or {}
 
 	NAmanage.PluginMaker_Quote = function(value)
@@ -2249,10 +2217,11 @@ NAmanage.InitPlugs=function()
 		local name = NAmanage.PluginMaker_Trim(value)
 		name = name:gsub("[\\/:*?\"<>|]", "_"):gsub("%s+", "_"):gsub("[^%w%._%-]", "_")
 		name = name:gsub("_+", "_"):gsub("^_+", ""):gsub("_+$", "")
+		name = name:gsub("^%.*", "")
 		if name == "" then
 			name = "MyPlugin"
 		end
-		return name
+		return name:sub(1, 80)
 	end
 
 	NAmanage.PluginMaker_SplitAliases = function(value)
@@ -2271,38 +2240,23 @@ NAmanage.InitPlugs=function()
 		return out
 	end
 
-	NAmanage.PluginMaker_DefaultCommand = function(index)
-		index = tonumber(index) or 1
+	NAmanage.PluginMaker_DefaultCommand = function()
 		return {
-			name = index == 1 and "hello" or ("command"..tostring(index));
-			aliases = index == 1 and "hi" or "";
-			argsHint = index == 1 and "[name]" or "";
-			description = index == 1 and "Example command made with Plugin Maker" or "Plugin command";
-			requiresArgs = false;
-			overrideAliases = false;
-			userButton = index == 1;
-			userButtonLabel = index == 1 and "Hello" or "";
-			saveButtonArgs = true;
-			customCode = "";
-			actions = index == 1 and {
-				{ type = "notify"; value = "Hello {1}!"; extra = "3" };
-			} or {
-				{ type = "notify"; value = "Command executed"; extra = "3" };
-			};
+			name = "", aliases = "", argsHint = "", description = "",
+			requiresArgs = false, overrideAliases = false, userButton = false,
+			userButtonLabel = "", saveButtonArgs = true, customCode = "", actions = {},
 		}
 	end
 
 	NAmanage.PluginMaker_ResetState = function()
-		local pm = NAStuff.PluginMaker
+		const pm = NAStuff.PluginMaker
 		pm.format = "na"
-		pm.pluginName = "My Plugin"
-		pm.fileName = "MyPlugin"
-		pm.description = "Created with Nameless Admin Plugin Maker"
-		pm.commands = { NAmanage.PluginMaker_DefaultCommand(1) }
+		pm.pluginName = ""
+		pm.fileName = ""
+		pm.description = ""
+		pm.commands = { NAmanage.PluginMaker_DefaultCommand() }
 		pm.selectedCommand = 1
-		pm.actionType = "notify"
-		pm.actionValue = ""
-		pm.actionExtra = "3"
+		pm.page = "details"
 		pm.startupCode = ""
 		pm.codeEditTarget = nil
 		pm.selectedServices = {}
@@ -2321,26 +2275,20 @@ NAmanage.InitPlugs=function()
 	end
 
 	NAmanage.PluginMaker_TemplateHelper = function()
-		return table.concat({
-			"local function __na_pm_fill(text, args, player)";
-			"\tlocal out = tostring(text or \"\")";
-			"\tlocal parts = {}";
-			"\tfor i = 1, #(args or {}) do parts[i] = tostring(args[i]) end";
-			"\tout = out:gsub(\"{args}\", function() return table.concat(parts, \" \") end)";
-			"\tout = out:gsub(\"{user}\", function() return player and tostring(player.Name or \"\") or \"\" end)";
-			"\tout = out:gsub(\"{display}\", function() return player and tostring(player.DisplayName or \"\") or \"\" end)";
-			"\tout = out:gsub(\"{placeid}\", function() return tostring(game.PlaceId or \"\") end)";
-			"\tout = out:gsub(\"{jobid}\", function() return tostring(game.JobId or \"\") end)";
-			"\tfor i = 1, #parts do";
-			"\t\tlocal key = \"{\"..tostring(i)..\"}\"";
-			"\t\tlocal value = parts[i]";
-			"\t\tout = out:gsub(key, function() return value end)";
-			"\tend";
-			"\treturn out";
-			"end";
-		}, "\n")
+		return [=[
+local function __na_pm_fill(text, args, player)
+	return (text:gsub("{([%w]+)}", function(key)
+		if key == "args" then return table.concat(args, " ") end
+		if key == "user" then return player and player.Name or "" end
+		if key == "display" then return player and player.DisplayName or "" end
+		if key == "placeid" then return tostring(game.PlaceId) end
+		if key == "jobid" then return tostring(game.JobId) end
+		local index = tonumber(key)
+		if index then return tostring(args[index] or "") end
+	end))
+end
+]=]
 	end
-
 
 	NAmanage.PluginMaker_ServiceCatalog = {
 		"AdService";
@@ -2570,30 +2518,35 @@ NAmanage.InitPlugs=function()
 	end
 
 	NAmanage.PluginMaker_ServicePrelude = function()
-		local selected = NAmanage.PluginMaker_GetSelectedServices()
-		local lines = {
-			"local ServiceResolver = ServiceResolver";
-			"assert(type(ServiceResolver) == \"table\", \"NA ServiceResolver unavailable\")";
-			"local __na_pm_resolve = ServiceResolver.cs or ServiceResolver.GetService or ServiceResolver.getService";
-			"local __na_pm_resolveRaw = ServiceResolver.gs or ServiceResolver.GetRawService or ServiceResolver.getRawService";
-			"assert(type(__na_pm_resolve) == \"function\" or type(__na_pm_resolveRaw) == \"function\", \"NA ServiceResolver has no resolver method\")";
-			"local Services = setmetatable({}, {";
-			"\t__index = function(self, name)";
-			"\t\tlocal service = type(__na_pm_resolve) == \"function\" and __na_pm_resolve(name) or nil";
-			"\t\tif service == nil and type(__na_pm_resolveRaw) == \"function\" then service = __na_pm_resolveRaw(name) end";
-			"\t\tif service ~= nil then rawset(self, name, service) end";
-			"\t\treturn service";
-			"\tend";
-			"})";
-		}
-		for _, serviceName in selected do
-			local varName = NAmanage.PluginMaker_ServiceVar(serviceName)
-			if varName then
-				lines[#lines + 1] = "local "..varName.." = Services["..NAmanage.PluginMaker_Quote(serviceName).."]"
+		const lines = { [=[
+local ServiceResolver = ServiceResolver
+local function resolve(name)
+	if type(ServiceResolver) == "table" then
+		local lookup = ServiceResolver.cs or ServiceResolver.gs
+		if type(lookup) == "function" then
+			local ok, service = pcall(lookup, name)
+			if ok and service then return service end
+		end
+	end
+	local ok, service = pcall(game.GetService, game, name)
+	if ok then return service end
+end
+local Services = setmetatable({}, {
+	__index = function(self, name)
+		local service = resolve(name)
+		if service then rawset(self, name, service) end
+		return service
+	end,
+})
+]=] }
+		for _, name in NAmanage.PluginMaker_GetSelectedServices() do
+			const var = NAmanage.PluginMaker_ServiceVar(name)
+			if var and var ~= "Services" and var ~= "ServiceResolver" then
+				lines[#lines + 1] = "local "..var.." = Services["..NAmanage.PluginMaker_Quote(name).."]"
 			end
 		end
-		if NAStuff.PluginMaker.selectedServices and NAStuff.PluginMaker.selectedServices.Players == true then
-			lines[#lines + 1] = "local LocalPlayer = Players and Players.LocalPlayer or nil"
+		if NAStuff.PluginMaker.selectedServices.Players then
+			lines[#lines + 1] = "local LocalPlayer = Players and Players.LocalPlayer"
 		end
 		return table.concat(lines, "\n")
 	end
@@ -2612,114 +2565,106 @@ NAmanage.InitPlugs=function()
 		end
 	end
 
-	NAmanage.PluginMaker_IYContextLines = function()
-		return {
-			"\t\t\t\tlocal ctx = {";
-			"\t\t\t\t\tLocalPlayer = player;";
-			"\t\t\t\t\tPlayer = player;";
-			"\t\t\t\t\tServices = Services;";
-			"\t\t\t\t\tServiceResolver = ServiceResolver;";
-			"\t\t\t\t\tIsOnMobile = IsOnMobile == true;";
-			"\t\t\t\t\tIsOnPC = IsOnPC == true;";
-			"\t\t\t\t}";
-			"\t\t\t\tctx.notify = function(_, message, duration)";
-			"\t\t\t\t\tif type(notify) == \"function\" then return notify(message, duration) end";
-			"\t\t\t\t\tif type(DoNotif) == \"function\" then return DoNotif(message, duration) end";
-			"\t\t\t\tend";
-			"\t\t\t\tctx.run = function(_, ...)";
-			"\t\t\t\t\tif type(cmdRun) == \"function\" then return cmdRun(...) end";
-			"\t\t\t\t\tif type(RunCommand) == \"function\" then return RunCommand(...) end";
-			"\t\t\t\tend";
-			"\t\t\t\tctx.addUserButton = function(_, ...)";
-			"\t\t\t\t\tif type(addUserButton) == \"function\" then return addUserButton(...) end";
-			"\t\t\t\tend";
-			"\t\t\t\tctx.removeUserButton = function(_, ...)";
-			"\t\t\t\t\tif type(removeUserButton) == \"function\" then return removeUserButton(...) end";
-			"\t\t\t\tend";
-		}
+	NAmanage.PluginMaker_IYContext = function()
+		return [=[
+local function __na_pm_context(player)
+	local input = Services.UserInputService
+	local mobile = IsOnMobile == true or IsOnMobile == nil and input and input.TouchEnabled and not input.KeyboardEnabled
+	return {
+		LocalPlayer = player, Player = player, Services = Services, ServiceResolver = ServiceResolver,
+		IsOnMobile = mobile == true, IsOnPC = IsOnPC == true or IsOnPC == nil and not mobile,
+		notify = function(_, message, duration)
+			if type(DoNotif) == "function" then return DoNotif(message, duration) end
+			if type(notify) == "function" then
+				if type(execCmd) == "function" then return notify("Plugin", message, duration) end
+				return notify(message, duration)
+			end
+			error("Notifications are unavailable.")
+		end,
+		run = function(_, ...)
+			if type(cmdRun) == "function" then return cmdRun(...) end
+			if type(RunCommand) == "function" then return RunCommand(...) end
+			if type(execCmd) == "function" then
+				local args = ...
+				local text = type(args) == "table" and table.concat(args, " ") or table.concat({ ... }, " ")
+				return execCmd((text:gsub("\\", "\\\\")), player)
+			end
+			error("Command runner is unavailable.")
+		end,
+		addUserButton = function(_, ...)
+			if type(addUserButton) == "function" then return addUserButton(...) end
+		end,
+		removeUserButton = function(_, ...)
+			if type(removeUserButton) == "function" then return removeUserButton(...) end
+		end,
+	}
+end
+]=]
 	end
 
-	NAmanage.PluginMaker_ActionLines = function(action, mode)
-		action = type(action) == "table" and action or {}
-		local kind = tostring(action.type or "notify")
-		local value = NAmanage.PluginMaker_Quote(action.value or "")
-		local extra = tostring(action.extra or "")
-		local out = {}
-		local native = mode == "na"
-		local fill = "__na_pm_fill("..value..", args, player)"
-		if kind == "notify" then
-			local seconds = math.clamp(tonumber(extra) or 3, 0.1, 30)
-			out[#out + 1] = native and ("\t\tctx:notify("..fill..", "..tostring(seconds)..")") or ("\t\tif type(notify) == \"function\" then notify("..fill..", "..tostring(seconds)..") elseif type(DoNotif) == \"function\" then DoNotif("..fill..", "..tostring(seconds)..") end")
-		elseif kind == "run" then
-			out[#out + 1] = native and ("\t\tctx:run("..fill..")") or ("\t\tif type(cmdRun) == \"function\" then cmdRun("..fill..") elseif type(RunCommand) == \"function\" then RunCommand("..fill..") end")
-		elseif kind == "load_url" then
-			out[#out + 1] = "\t\tlocal __na_pm_url = "..fill
-			out[#out + 1] = "\t\tlocal __na_pm_source = game:HttpGet(__na_pm_url)"
-			out[#out + 1] = "\t\tlocal __na_pm_loader = loadstring or load"
-			out[#out + 1] = "\t\tif type(__na_pm_loader) ~= \"function\" then error(\"loadstring/load unavailable\") end"
-			out[#out + 1] = "\t\tlocal __na_pm_chunk, __na_pm_error = __na_pm_loader(__na_pm_source)"
-			out[#out + 1] = "\t\tif not __na_pm_chunk then error(__na_pm_error or \"failed to compile remote source\") end"
-			out[#out + 1] = "\t\t__na_pm_chunk()"
+	NAmanage.PluginMaker_CommandCall = function(text)
+		const args = NAmanage.MCPNormalizeArgs(text)
+		if not args then return nil end
+		const parts = {}
+		for i, arg in args do
+			parts[i] = "__na_pm_fill("..NAmanage.PluginMaker_Quote(arg)..", args, player)"
+		end
+		return "local ok, err = ctx:run({"..table.concat(parts, ", ").."}); if ok == false then error(err or \"Command failed.\", 0) end"
+	end
+
+	NAmanage.PluginMaker_ActionLines = function(action)
+		const kind = action.type
+		const val = NAmanage.PluginMaker_Quote(action.value)
+		const fill = "__na_pm_fill("..val..", args, player)"
+		if kind == "notify" or kind == "mobile_notify" or kind == "pc_notify" then
+			const sec = math.clamp(tonumber(action.extra) or 3, 0.1, 30)
+			const line = "ctx:notify("..fill..", "..tostring(sec)..")"
+			if kind == "mobile_notify" then return { "if ctx.IsOnMobile then "..line.." end" } end
+			if kind == "pc_notify" then return { "if ctx.IsOnPC then "..line.." end" } end
+			return { line }
+		elseif kind == "run" or kind == "mobile_run" or kind == "pc_run" then
+			const line = NAmanage.PluginMaker_CommandCall(action.value)
+			if kind == "mobile_run" then return { "if ctx.IsOnMobile then "..line.." end" } end
+			if kind == "pc_run" then return { "if ctx.IsOnPC then "..line.." end" } end
+			return { "do "..line.." end" }
+		elseif kind == "recording" then
+			return { "ctx:run({\"playrecord\", "..val.."})" }
 		elseif kind == "wait" then
-			local seconds = math.clamp(tonumber(action.value) or tonumber(extra) or 1, 0, 120)
-			out[#out + 1] = "\t\tif task and task.wait then task.wait("..tostring(seconds)..") elseif wait then wait("..tostring(seconds)..") end"
+			return { "task.wait("..tostring(math.clamp(tonumber(action.value) or 1, 0, 120))..")" }
 		elseif kind == "print" then
-			out[#out + 1] = "\t\tprint("..fill..")"
+			return { "print("..fill..")" }
 		elseif kind == "copy" then
-			out[#out + 1] = "\t\tif type(setclipboard) == \"function\" then setclipboard("..fill..") end"
-		elseif kind == "mobile_run" then
-			if native then
-				out[#out + 1] = "\t\tif ctx.IsOnMobile then ctx:run("..fill..") end"
-			else
-				out[#out + 1] = "\t\tif IsOnMobile and type(cmdRun) == \"function\" then cmdRun("..fill..") end"
-			end
-		elseif kind == "pc_run" then
-			if native then
-				out[#out + 1] = "\t\tif ctx.IsOnPC then ctx:run("..fill..") end"
-			else
-				out[#out + 1] = "\t\tif IsOnPC and type(cmdRun) == \"function\" then cmdRun("..fill..") end"
-			end
-		elseif kind == "mobile_notify" then
-			local seconds = math.clamp(tonumber(extra) or 3, 0.1, 30)
-			if native then
-				out[#out + 1] = "\t\tif ctx.IsOnMobile then ctx:notify("..fill..", "..tostring(seconds)..") end"
-			else
-				out[#out + 1] = "\t\tif IsOnMobile and type(notify) == \"function\" then notify("..fill..", "..tostring(seconds)..") end"
-			end
-		elseif kind == "pc_notify" then
-			local seconds = math.clamp(tonumber(extra) or 3, 0.1, 30)
-			if native then
-				out[#out + 1] = "\t\tif ctx.IsOnPC then ctx:notify("..fill..", "..tostring(seconds)..") end"
-			else
-				out[#out + 1] = "\t\tif IsOnPC and type(notify) == \"function\" then notify("..fill..", "..tostring(seconds)..") end"
-			end
+			return { "if type(setclipboard) == \"function\" then setclipboard("..fill..") end" }
 		elseif kind == "add_button" then
-			local label = NAmanage.PluginMaker_Quote(action.value or "Button")
-			local command = NAmanage.PluginMaker_Quote(extra ~= "" and extra or "")
-			if native then
-				out[#out + 1] = "\t\tctx:addUserButton({ Label = "..label..", Command = "..command..", SaveArgs = true })"
-			else
-				out[#out + 1] = "\t\tif type(addUserButton) == \"function\" then addUserButton({ Label = "..label..", Command = "..command..", SaveArgs = true }) end"
-			end
+			return { "ctx:addUserButton({ Label = "..val..", Command = "..NAmanage.PluginMaker_Quote(action.extra)..", SaveArgs = true })" }
 		elseif kind == "remove_button" then
-			out[#out + 1] = native and ("\t\tctx:removeUserButton("..fill..")") or ("\t\tif type(removeUserButton) == \"function\" then removeUserButton("..fill..") end")
+			return { "ctx:removeUserButton("..fill..")" }
 		elseif kind == "stop" then
-			out[#out + 1] = "\t\treturn"
+			return { "do return end" }
+		elseif kind == "load_url" then
+			return { "do", "\tlocal loader = assert(loadstring or load, \"Script loading is unavailable.\")",
+				"\tassert(loader(game:HttpGet("..fill..")))()", "end" }
 		elseif kind == "custom" then
-			local raw = tostring(action.value or "")
-			if raw ~= "" then
-				for line in (raw.."\n"):gmatch("(.-)\n") do
-					out[#out + 1] = "\t\t"..line
-				end
+			const lines = {}
+			NAmanage.PluginMaker_AppendRaw(lines, action.value, "")
+			return lines
+		end
+		return {}
+	end
+
+	NAmanage.PluginMaker_CommandBody = function(lines, command, indent)
+		for _, action in command.actions or {} do
+			for _, line in NAmanage.PluginMaker_ActionLines(action) do
+				lines[#lines + 1] = indent..line
 			end
 		end
-		return out
+		NAmanage.PluginMaker_AppendRaw(lines, command.customCode, indent)
 	end
 
 	NAmanage.PluginMaker_GenerateNA = function()
 		local pm = NAStuff.PluginMaker
 		local lines = {
-			"local plugin = Plugin.new("..NAmanage.PluginMaker_Quote(pm.pluginName)..", "..NAmanage.PluginMaker_Quote(pm.description)..")";
+			"local plugin = Plugin.new("..NAmanage.PluginMaker_Quote(NAmanage.PluginMaker_Trim(pm.pluginName))..", "..NAmanage.PluginMaker_Quote(pm.description)..")";
 			"";
 			NAmanage.PluginMaker_ServicePrelude();
 			"";
@@ -2761,15 +2706,7 @@ NAmanage.InitPlugs=function()
 				lines[#lines + 1] = "\t:run(function(ctx, ...)"
 				lines[#lines + 1] = "\t\tlocal args = {...}"
 				lines[#lines + 1] = "\t\tlocal player = ctx.LocalPlayer"
-				for _, action in command.actions or {} do
-					for _, actionLine in NAmanage.PluginMaker_ActionLines(action, "na") do
-						lines[#lines + 1] = actionLine
-					end
-				end
-				if NAmanage.PluginMaker_Trim(command.customCode) ~= "" then
-					lines[#lines + 1] = "\t\t"
-					NAmanage.PluginMaker_AppendRaw(lines, command.customCode, "\t\t")
-				end
+				NAmanage.PluginMaker_CommandBody(lines, command, "\t\t")
 				lines[#lines + 1] = "\tend)"
 			end
 		end
@@ -2782,6 +2719,7 @@ NAmanage.InitPlugs=function()
 			NAmanage.PluginMaker_ServicePrelude();
 			"";
 			NAmanage.PluginMaker_TemplateHelper();
+			NAmanage.PluginMaker_IYContext();
 			"";
 		}
 		if NAmanage.PluginMaker_Trim(pm.startupCode) ~= "" then
@@ -2809,17 +2747,13 @@ NAmanage.InitPlugs=function()
 				local aliases = NAmanage.PluginMaker_SplitAliases(command.aliases)
 				lines[#lines + 1] = "\t\t["..NAmanage.PluginMaker_Quote(name).."] = {"
 				lines[#lines + 1] = "\t\t\tListName = "..NAmanage.PluginMaker_Quote(name)..";"
-				if #aliases > 0 then
-					local aliasText = {}
-					for _, alias in aliases do
-						if alias:lower() ~= name:lower() then
-							aliasText[#aliasText + 1] = NAmanage.PluginMaker_Quote(alias)
-						end
-					end
-					if #aliasText > 0 then
-						lines[#lines + 1] = "\t\t\tAliases = {"..table.concat(aliasText, ", ").."};"
+				const aliasText = {}
+				for _, alias in aliases do
+					if alias:lower() ~= name:lower() then
+						aliasText[#aliasText + 1] = NAmanage.PluginMaker_Quote(alias)
 					end
 				end
+				lines[#lines + 1] = "\t\t\tAliases = {"..table.concat(aliasText, ", ").."};"
 				if NAmanage.PluginMaker_Trim(command.argsHint) ~= "" then
 					lines[#lines + 1] = "\t\t\tArgsHint = "..NAmanage.PluginMaker_Quote(command.argsHint)..";"
 				end
@@ -2832,18 +2766,8 @@ NAmanage.InitPlugs=function()
 				end
 				lines[#lines + 1] = "\t\t\tFunction = function(args, speaker)"
 				lines[#lines + 1] = "\t\t\t\tlocal player = speaker"
-				for _, ctxLine in NAmanage.PluginMaker_IYContextLines() do
-					lines[#lines + 1] = ctxLine
-				end
-				for _, action in command.actions or {} do
-					for _, actionLine in NAmanage.PluginMaker_ActionLines(action, "iy") do
-						lines[#lines + 1] = actionLine:gsub("^\t\t", "\t\t\t\t")
-					end
-				end
-				if NAmanage.PluginMaker_Trim(command.customCode) ~= "" then
-					lines[#lines + 1] = "\t\t\t\t"
-					NAmanage.PluginMaker_AppendRaw(lines, command.customCode, "\t\t\t\t")
-				end
+				lines[#lines + 1] = "\t\t\t\tlocal ctx = __na_pm_context(player)"
+				NAmanage.PluginMaker_CommandBody(lines, command, "\t\t\t\t")
 				lines[#lines + 1] = "\t\t\tend;"
 				lines[#lines + 1] = "\t\t};"
 			end
@@ -2853,33 +2777,81 @@ NAmanage.InitPlugs=function()
 		return table.concat(lines, "\n")
 	end
 
+	NAmanage.PluginMaker_ValidateStep = function(step, format)
+		const kind = step.type
+		const val = NAmanage.PluginMaker_Trim(step.value)
+		local known = false
+		for _, def in NAmanage.PluginMaker_Steps do
+			if def.key == kind then known = true break end
+		end
+		if not known then return false, "Unknown step type." end
+		if kind == "stop" then return true end
+		if kind == "recording" then
+			if format == "iy" then return false, "Recorded gameplay needs the .na format." end
+			return val ~= "", "The recording is empty."
+		end
+		if kind == "wait" then
+			const sec = tonumber(val)
+			return sec ~= nil and sec == sec and sec >= 0 and sec <= 120, "Enter a wait between 0 and 120 seconds."
+		end
+		if kind == "run" or kind == "mobile_run" or kind == "pc_run" then
+			const args, err = NAmanage.MCPNormalizeArgs(val)
+			return args ~= nil, err
+		end
+		if kind == "notify" or kind == "mobile_notify" or kind == "pc_notify" then
+			const sec = tonumber(step.extra)
+			if NAmanage.PluginMaker_Trim(step.extra) ~= "" and (not sec or sec ~= sec or sec < 0.1 or sec > 30) then
+				return false, "Enter a notification duration from 0.1 to 30 seconds."
+			end
+		elseif kind == "add_button" then
+			const args, err = NAmanage.MCPNormalizeArgs(step.extra)
+			if not args then return false, err or "Enter the command the button should run." end
+		end
+		if kind == "load_url" and not val:match("^https?://") then return false, "Enter a script URL starting with https://." end
+		if val == "" then return false, "Fill in this step before saving." end
+		return true
+	end
+
+	NAmanage.PluginMaker_ValidateCommand = function(command, format)
+		const name = NAmanage.PluginMaker_Trim(command.name)
+		if not name:match("^[%w_%-]+$") then return false, "Use letters, numbers, underscores or hyphens for the command name." end
+		if #(command.actions or {}) == 0 and NAmanage.PluginMaker_Trim(command.customCode) == "" then
+			return false, "Add a step to "..name.."."
+		end
+		for i, step in command.actions or {} do
+			const ok, err = NAmanage.PluginMaker_ValidateStep(step, format)
+			if not ok then return false, name.." step "..i..". "..tostring(err) end
+		end
+		return true
+	end
+
 	NAmanage.PluginMaker_Generate = function()
-		local pm = NAStuff.PluginMaker
-		if type(pm.commands) ~= "table" or #pm.commands == 0 then
-			return nil, "Add at least one command"
-		end
-		if NAmanage.PluginMaker_Trim(pm.pluginName) == "" then
-			return nil, "Plugin name is required"
-		end
-		local valid = 0
-		local seen = {}
+		const pm = NAStuff.PluginMaker
+		if NAmanage.PluginMaker_Trim(pm.pluginName) == "" then return nil, "Enter a plugin name in Details." end
+		if type(pm.commands) ~= "table" or #pm.commands == 0 then return nil, "Add a command first." end
+		const seen = {}
 		for _, command in pm.commands do
-			local name = NAmanage.PluginMaker_Trim(command.name)
-			if name ~= "" then
-				local key = name:lower()
-				if seen[key] then
-					return nil, "Duplicate command name: "..name
-				end
-				seen[key] = true
-				valid += 1
+			const ok, err = NAmanage.PluginMaker_ValidateCommand(command, pm.format)
+			if not ok then return nil, err end
+			const name = NAmanage.PluginMaker_Trim(command.name):lower()
+			for _, word in { name, table.unpack(NAmanage.PluginMaker_SplitAliases(command.aliases)) } do
+				word = word:lower()
+				if seen[word] and seen[word] ~= command then return nil, "Two commands use "..word..". Choose a different name or alias." end
+				if not word:match("^[%w_%-]+$") then return nil, "Invalid command alias "..word.."." end
+				seen[word] = command
 			end
 		end
-		if valid == 0 then
-			return nil, "At least one command needs a name"
+		for _, command in pm.commands do
+			for _, step in command.actions do
+				if step.type == "run" or step.type == "mobile_run" or step.type == "pc_run" then
+					const argv = NAmanage.MCPNormalizeArgs(step.value)
+					if argv and seen[argv[1]:lower()] == command then
+						return nil, "A step in "..command.name.." runs the command itself."
+					end
+				end
+			end
 		end
-		if pm.format == "iy" then
-			return NAmanage.PluginMaker_GenerateIY()
-		end
+		if pm.format == "iy" then return NAmanage.PluginMaker_GenerateIY() end
 		return NAmanage.PluginMaker_GenerateNA()
 	end
 
@@ -2905,7 +2877,7 @@ NAmanage.InitPlugs=function()
 	end
 
 	NAmanage.PluginMaker_UniquePath = function(path)
-		if type(isfile) ~= "function" or not isfile(path) then
+		if not NAmanage.PluginMaker_Exists(path) then
 			return path
 		end
 		local stem, ext = path:match("^(.*)(%.[^%.\\/]+)$")
@@ -2913,78 +2885,163 @@ NAmanage.InitPlugs=function()
 		ext = ext or ""
 		for i = 2, 999 do
 			local candidate = stem.."_"..tostring(i)..ext
-			if not isfile(candidate) then
+			if not NAmanage.PluginMaker_Exists(candidate) then
 				return candidate
 			end
 		end
 		return stem.."_"..tostring(os.time and os.time() or math.random(1000, 9999))..ext
 	end
 
-	NAmanage.PluginMaker_Save = function(install, conflictPolicy)
-		local pm = NAStuff.PluginMaker
-		local source, genErr = NAmanage.PluginMaker_Generate()
-		if not source then
-			return false, genErr
+	NAmanage.PluginMaker_Exists = function(path)
+		if type(isfile) == "function" then
+			const ok, exists = pcall(isfile, path)
+			if ok then return exists == true end
 		end
-		local compileOk, compileErr = NAmanage.PluginMaker_CompileCheck(source)
-		if not compileOk then
-			return false, "Compile check failed: "..tostring(compileErr)
+		if type(readfile) ~= "function" then return false end
+		const ok, text = pcall(readfile, path)
+		return ok and type(text) == "string"
+	end
+
+	NAmanage.PluginMaker_Fingerprint = function(source)
+		local hash = 5381
+		for i = 1, #source do hash = (hash * 33 + source:byte(i)) % 4294967296 end
+		return #source..":"..hash
+	end
+
+	NAmanage.PluginMaker_WriteDraft = function(path, source, name)
+		const pm = NAStuff.PluginMaker
+		const http = Services.HttpService
+		const ok, raw = pcall(http.JSONEncode, http, {
+			version = 1, fingerprint = NAmanage.PluginMaker_Fingerprint(source),
+			pluginName = pm.pluginName, description = pm.description, fileName = name, format = pm.format,
+			commands = pm.commands, selectedServices = pm.selectedServices, customServices = pm.customServices,
+			startupCode = pm.startupCode,
+		})
+		if not ok or #raw > 4000000 then return false end
+		return pcall(writefile, path..".builder.json", raw)
+	end
+
+	NAmanage.PluginMaker_ReadDraft = function(path, source)
+		const okRead, raw = pcall(readfile, path..".builder.json")
+		if not okRead or type(raw) ~= "string" or #raw > 4000000 then return nil end
+		const http = Services.HttpService
+		const ok, data = pcall(http.JSONDecode, http, raw)
+		if not ok or type(data) ~= "table" or data.version ~= 1
+			or data.fingerprint ~= NAmanage.PluginMaker_Fingerprint(source)
+			or type(data.commands) ~= "table" or #data.commands < 1 or #data.commands > 50 then
+			return nil
 		end
-		if type(writefile) ~= "function" then
-			return false, "writefile is unavailable"
+		const commands = {}
+		for i, rawCmd in data.commands do
+			if type(i) ~= "number" or i < 1 or i > #data.commands or i % 1 ~= 0 then return nil end
+			if type(rawCmd) ~= "table" or type(rawCmd.actions) ~= "table" or #rawCmd.actions > 120 then return nil end
+			const command = NAmanage.PluginMaker_DefaultCommand()
+			for key, def in command do
+				if key ~= "actions" and type(rawCmd[key]) == type(def) then command[key] = rawCmd[key] end
+			end
+			for i, step in rawCmd.actions do
+				if type(i) ~= "number" or i < 1 or i > #rawCmd.actions or i % 1 ~= 0 then return nil end
+				if type(step) ~= "table" or type(step.type) ~= "string" or type(step.value) ~= "string" then return nil end
+				const item = { type = step.type, value = step.value, extra = type(step.extra) == "string" and step.extra or "" }
+				if not NAmanage.PluginMaker_ValidateStep(item, data.format) then return nil end
+				table.insert(command.actions, item)
+			end
+			table.insert(commands, command)
 		end
-		local ext = pm.format == "iy" and ".iy" or ".na"
-		local fileName = NAmanage.PluginMaker_SafeFileName(pm.fileName ~= "" and pm.fileName or pm.pluginName)
-		fileName = fileName:gsub("%.[nN][aA]$", ""):gsub("%.[iI][yY]$", "")..ext
-		local path = fileName
-		if install == true then
-			local folder = pm.format == "iy" and NAfiles.NAIYPLUGINFILEPATH or NAfiles.NAPLUGINFILEPATH
-			if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder(folder) then
-				local okFolder = pcall(makefolder, folder)
-				if not okFolder then
-					return false, "Could not create plugin folder"
+		data.commands = commands
+		return data
+	end
+
+	NAmanage.PluginMaker_Save = function(install, policy)
+		const pm = NAStuff.PluginMaker
+		const source, genErr = NAmanage.PluginMaker_Generate()
+		if not source then return false, genErr end
+		const okCompile, compileErr = NAmanage.PluginMaker_CompileCheck(source)
+		if not okCompile then return false, "Compile error. "..tostring(compileErr) end
+		if type(writefile) ~= "function" then return false, "File saving is unavailable on this executor." end
+
+		const ext = pm.format == "iy" and ".iy" or ".na"
+		const name = NAmanage.PluginMaker_Trim(pm.fileName)
+		const stem = NAmanage.PluginMaker_SafeFileName(name ~= "" and name or pm.pluginName)
+		local path = stem:gsub("%.[nN][aA]$", ""):gsub("%.[iI][yY]$", ""):gsub("%.*$", "")..ext
+		if install then
+			const dir = pm.format == "iy" and NAfiles.NAIYPLUGINFILEPATH or NAfiles.NAPLUGINFILEPATH
+			if type(dir) ~= "string" or dir == "" then return false, "The plugin folder is unavailable." end
+			if type(makefolder) == "function" and (type(isfolder) ~= "function" or not isfolder(dir)) then
+				const ok = pcall(makefolder, dir)
+				if not ok and type(isfolder) == "function" and not isfolder(dir) then
+					return false, "Could not create the plugin folder."
 				end
 			end
-			path = folder.."/"..fileName
+			path = dir.."/"..path
 		end
-		local exists = type(isfile) == "function" and isfile(path)
-		if exists and conflictPolicy == nil then
-			if type(NAmanage.PluginMaker_OpenSaveConflict) == "function" then
+
+		local old
+		if NAmanage.PluginMaker_Exists(path) then
+			if not policy then
 				NAmanage.PluginMaker_OpenSaveConflict(install, path)
-				return nil, "conflict", path
-			end
-			path = NAmanage.PluginMaker_UniquePath(path)
-		elseif exists and conflictPolicy == "copy" then
-			path = NAmanage.PluginMaker_UniquePath(path)
-		elseif exists and conflictPolicy == "backup" then
-			if type(readfile) ~= "function" then
-				return false, "readfile is unavailable for backup"
-			end
-			local stem, oldExt = path:match("^(.*)(%.[^%.\\/]+)$")
-			stem = stem or path
-			oldExt = oldExt or ""
-			local backupPath = NAmanage.PluginMaker_UniquePath(stem.."_old"..oldExt)
-			local okRead, oldSource = pcall(readfile, path)
-			if not okRead then
-				return false, "Failed to read existing plugin: "..tostring(oldSource)
-			end
-			local okBackup, backupErr = pcall(writefile, backupPath, oldSource)
-			if not okBackup then
-				return false, "Failed to back up existing plugin: "..tostring(backupErr)
+				return nil, "conflict"
+			elseif policy == "copy" then
+				path = NAmanage.PluginMaker_UniquePath(path)
+			elseif type(readfile) == "function" then
+				const ok, content = pcall(readfile, path)
+				if not ok then return false, "Could not read the existing file." end
+				old = content
+				if policy == "backup" then
+					const backup = NAmanage.PluginMaker_UniquePath(path..".bak")
+					const good, why = pcall(writefile, backup, old)
+					if not good then return false, "Could not back up the file. "..tostring(why) end
+				end
+			elseif policy == "backup" then
+				return false, "Reading the existing file is unavailable."
 			end
 		end
-		local okWrite, writeErr = pcall(writefile, path, source)
-		if not okWrite then
-			return false, tostring(writeErr)
+		const ok, why = pcall(function()
+			writefile(path, source)
+			if type(readfile) == "function" then assert(readfile(path) == source, "The written file could not be verified.") end
+		end)
+		if not ok then
+			if old then pcall(writefile, path, old) end
+			return false, tostring(why)
 		end
-		if install == true and type(NAmanage.LoadPlugins) == "function" then
-			pcall(NAmanage.LoadPlugins, { silent = true })
-			if type(NAmanage.PluginsWindow_RequestRebuild) == "function" then
-				pcall(NAmanage.PluginsWindow_RequestRebuild)
-			end
-		end
+		const savedName = (path:match("[^\\/]+$") or path):sub(1, -4)
+		const okDraft, draftSaved = pcall(NAmanage.PluginMaker_WriteDraft, path, source, savedName)
+		pm.fileName = savedName
 		pm.dirty = false
-		return true, path, source
+
+		local message = "Saved "..path
+		if install then
+			if type(NAmanage.PluginSetEnabled) == "function" then NAmanage.PluginSetEnabled(path, true) end
+			NAmanage.PluginMaker_ReloadPlugins()
+			const key = path:gsub("\\", "/"):lower()
+			local meta = (NAmanage._pluginFileMeta or {})[key]
+			if not meta then
+				for item, entry in NAmanage._pluginFileMeta or {} do
+					if item:sub(-#key - 1) == "/"..key then meta = entry break end
+				end
+			end
+			if not meta or not meta.loaded or #meta.commands == 0 then
+				return false, message..". NA could not load its commands. Check the plugin errors."
+			end
+			message = "Installed. Run "..table.concat(meta.commands, ", ").." from the command bar."
+		end
+		if not okDraft or not draftSaved then message ..= " Editable draft could not be saved." end
+		return true, message
+	end
+
+	NAmanage.PluginMaker_SaveStatus = function(install, policy)
+		const pm = NAStuff.PluginMaker
+		if pm.saving then return end
+		pm.saving = true
+		const ok, done, message = pcall(NAmanage.PluginMaker_Save, install, policy)
+		pm.saving = false
+		if not ok then NAmanage.PluginMaker_SetStatus(tostring(done), "error") return end
+		if done == nil then return end
+		NAmanage.PluginMaker_SetStatus(message, done and "success" or "error")
+		if done then
+			NAmanage.PluginMaker_RebuildEditor(true)
+			DoNotif(message, 4, "Plugin Maker")
+		end
 	end
 
 	NAmanage.PluginMaker_ListPluginFiles = function()
@@ -2995,19 +3052,20 @@ NAmanage.InitPlugs=function()
 		local dirs = {
 			{ path = NAfiles and NAfiles.NAPLUGINFILEPATH; format = "na" };
 			{ path = NAfiles and NAfiles.NAIYPLUGINFILEPATH; format = "iy" };
+			{ path = "" };
 		}
 		for _, info in dirs do
-			if type(info.path) == "string" and info.path ~= "" and (type(isfolder) ~= "function" or isfolder(info.path)) then
+			if type(info.path) == "string" and (info.path == "" or type(isfolder) ~= "function" or isfolder(info.path)) then
 				local ok, items = pcall(listfiles, info.path)
 				if ok and type(items) == "table" then
 					for _, path in items do
 						if type(path) == "string" then
 							local low = path:lower()
-							local valid = info.format == "na" and low:match("%.na$") or info.format == "iy" and low:match("%.iy$")
-							if valid then
+							const fmt = low:match("%.([%a]+)$")
+							if (fmt == "na" or fmt == "iy") and (not info.format or fmt == info.format) then
 								out[#out + 1] = {
 									path = path;
-									format = info.format;
+									format = fmt;
 									name = path:match("[^\\/]+$") or path;
 								}
 							end
@@ -3109,13 +3167,7 @@ NAmanage.InitPlugs=function()
 			if not pending then
 				return
 			end
-			local ok, path = NAmanage.PluginMaker_Save(pending.install == true, policy)
-			if ok then
-				NAmanage.PluginMaker_SetStatus((pending.install and "Installed " or "Saved ")..tostring(path), "success")
-				DoNotif((pending.install and "Plugin Maker installed " or "Plugin Maker saved ")..tostring(path), 3)
-			elseif ok == false then
-				NAmanage.PluginMaker_SetStatus(tostring(path), "error")
-			end
+			NAmanage.PluginMaker_SaveStatus(pending.install == true, policy)
 		end
 
 		local overwrite = NAmanage.PluginMaker_Button(choices, "Overwrite Existing", function()
@@ -3129,7 +3181,7 @@ NAmanage.InitPlugs=function()
 		end)
 		copy.Size = UDim2.new(1, 0, 0, 31)
 
-		local backup = NAmanage.PluginMaker_Button(choices, "Back Up Existing As _old, Then Replace", function()
+		local backup = NAmanage.PluginMaker_Button(choices, "Back Up and Replace", function()
 			finish("backup")
 		end)
 		backup.Size = UDim2.new(1, 0, 0, 31)
@@ -3192,7 +3244,7 @@ NAmanage.InitPlugs=function()
 		constraint.MinSize = Vector2.new(260, 240)
 		constraint.MaxSize = Vector2.new(560, 480)
 
-		local title = NAmanage.PluginMaker_Label(card, "Edit Existing Plugin", 14)
+		local title = NAmanage.PluginMaker_Label(card, "Open Saved Plugin", 14)
 		title.Position = UDim2.new(0, 10, 0, 8)
 		title.Size = UDim2.new(1, -88, 0, 24)
 		title.Font = Enum.Font.GothamBold
@@ -3206,7 +3258,7 @@ NAmanage.InitPlugs=function()
 		close.Size = UDim2.new(0, 66, 0, 26)
 		close.ZIndex = 153
 
-		pm.FilePickerSearch = NAmanage.PluginMaker_Input(card, "Search installed .na / .iy plugins...", "", function()
+		pm.FilePickerSearch = NAmanage.PluginMaker_Input(card, "Search .na or .iy plugins", "", function()
 			if type(NAmanage.PluginMaker_RefreshFilePicker) == "function" then
 				NAmanage.PluginMaker_RefreshFilePicker()
 			end
@@ -3242,8 +3294,35 @@ NAmanage.InitPlugs=function()
 			return
 		end
 		local ok, source = pcall(readfile, entry.path)
-		if not ok then
+		if not ok or type(source) ~= "string" then
 			NAmanage.PluginMaker_SetStatus("Failed to read "..tostring(entry.name)..": "..tostring(source), "error")
+			return
+		end
+		const draft = NAmanage.PluginMaker_ReadDraft(entry.path, source)
+		if draft then
+			const function openDraft()
+				pm.FilePickerOverlay.Visible = false
+				NAmanage.PluginMaker_ResetState()
+				pm.format = entry.format
+				pm.pluginName = tostring(draft.pluginName or "")
+				pm.fileName = tostring(draft.fileName or "")
+				pm.description = tostring(draft.description or "")
+				pm.startupCode = tostring(draft.startupCode or "")
+				pm.commands = draft.commands
+				pm.selectedServices = type(draft.selectedServices) == "table" and draft.selectedServices or {}
+				pm.customServices = type(draft.customServices) == "table" and draft.customServices or {}
+				pm.page = "commands"
+				NAmanage.PluginMaker_RebuildEditor()
+				NAmanage.PluginMaker_SetStatus("Opened "..entry.name, "success")
+			end
+			if pm.dirty then
+				const F = NAmanage.BuilderUI
+				const menu, close = F.dialog(pm.Frame, "Open Saved Plugin")
+				F.text(menu, "Opening this plugin will replace your unsaved draft.")
+				F.buttons(menu, { { "Open Plugin", function() close() openDraft() end } })
+			else
+				openDraft()
+			end
 			return
 		end
 		if not NAmanage.PluginMaker_EnsureCodeEditor() then
@@ -3301,7 +3380,7 @@ NAmanage.InitPlugs=function()
 				name.Position = UDim2.new(0, 42, 0, 0)
 				name.Size = UDim2.new(1, -122, 1, 0)
 				name.TextTruncate = Enum.TextTruncate.AtEnd
-				local edit = NAmanage.PluginMaker_Button(row, "Edit", function()
+				local edit = NAmanage.PluginMaker_Button(row, "Open", function()
 					NAmanage.PluginMaker_OpenExistingFile(entry)
 				end)
 				edit.AnchorPoint = Vector2.new(1, 0.5)
@@ -3350,7 +3429,9 @@ NAmanage.InitPlugs=function()
 			if pm.Workspace then pm.Workspace.Visible = false end
 			if pm.Footer then pm.Footer.Visible = false end
 			if pm.PreviewOverlay then pm.PreviewOverlay.Visible = false end
-			if pm.ActionPickerOverlay then pm.ActionPickerOverlay.Visible = false end
+			const dlg = frame:FindFirstChild("BuilderDialog")
+			if dlg then dlg:Destroy() end
+			if pm.ServiceOverlay then pm.ServiceOverlay.Visible = false end
 			if pm.CodeOverlay then pm.CodeOverlay.Visible = false end
 			if pm.FilePickerOverlay then pm.FilePickerOverlay.Visible = false end
 			if pm.SaveConflictOverlay then pm.SaveConflictOverlay.Visible = false end
@@ -3364,7 +3445,6 @@ NAmanage.InitPlugs=function()
 			if pm.Workspace then pm.Workspace.Visible = true end
 			if pm.Footer then pm.Footer.Visible = true end
 			if pm.MinimizeButton then pm.MinimizeButton.Text = "-" end
-			NAmanage.PluginMaker_ApplyLayout()
 			NAmanage.PluginMaker_BindResize()
 		end
 	end
@@ -3389,14 +3469,6 @@ NAmanage.InitPlugs=function()
 		return false, nil
 	end
 
-	NAmanage.PluginMaker_UpdateServiceButton = function()
-		local pm = NAStuff.PluginMaker
-		if pm.ServicesButton and pm.ServicesButton.Parent then
-			local count = #NAmanage.PluginMaker_GetSelectedServices()
-			pm.ServicesButton.Text = "Services ("..tostring(count)..")"
-			pm.ServicesButton.BackgroundColor3 = count > 0 and Color3.fromRGB(75, 58, 105) or Color3.fromRGB(42, 43, 54)
-		end
-	end
 
 	NAmanage.PluginMaker_SelectServicePreset = function(kind)
 		local pm = NAStuff.PluginMaker
@@ -3422,7 +3494,6 @@ NAmanage.InitPlugs=function()
 			pm.selectedServices = selected
 		end
 		pm.dirty = true
-		NAmanage.PluginMaker_UpdateServiceButton()
 		if type(NAmanage.PluginMaker_RefreshServicePicker) == "function" then
 			NAmanage.PluginMaker_RefreshServicePicker()
 		end
@@ -3470,7 +3541,6 @@ NAmanage.InitPlugs=function()
 
 		local close = NAmanage.PluginMaker_Button(card, "Done", function()
 			pm.ServiceOverlay.Visible = false
-			NAmanage.PluginMaker_UpdateServiceButton()
 			NAmanage.PluginMaker_RebuildEditor()
 		end)
 		close.AnchorPoint = Vector2.new(1, 0)
@@ -3541,7 +3611,6 @@ NAmanage.InitPlugs=function()
 			pm.selectedServices[name] = true
 			pm.CustomServiceBox.Text = ""
 			pm.dirty = true
-			NAmanage.PluginMaker_UpdateServiceButton()
 			NAmanage.PluginMaker_RefreshServicePicker()
 		end)
 		addCustom.AnchorPoint = Vector2.new(1, 0)
@@ -3616,7 +3685,6 @@ NAmanage.InitPlugs=function()
 							NAmanage.PluginMaker_SetStatus(name.." selected; ServiceResolver may return nil in this client/context", "warn")
 						end
 					end
-					NAmanage.PluginMaker_UpdateServiceButton()
 					NAmanage.PluginMaker_RefreshServicePicker()
 				end)
 				button.Size = UDim2.new(1, -2, 0, 30)
@@ -3690,23 +3758,6 @@ NAmanage.InitPlugs=function()
 		return obj
 	end
 
-	NAmanage.PluginMaker_SyncZIndex = function(root)
-		if typeof(root) ~= "Instance" then
-			return
-		end
-		local function sync(parent)
-			for _, child in parent:GetChildren() do
-				if child:IsA("GuiObject") then
-					if parent:IsA("GuiObject") and child.ZIndex <= parent.ZIndex then
-						child.ZIndex = parent.ZIndex + 1
-					end
-					sync(child)
-				end
-			end
-		end
-		sync(root)
-	end
-
 	NAmanage.PluginMaker_Corner = function(obj, radius)
 		local corner = NAmanage.PluginMaker_New("UICorner", obj, {})
 		corner.CornerRadius = UDim.new(0, radius or 6)
@@ -3737,10 +3788,10 @@ NAmanage.InitPlugs=function()
 		})
 		NAmanage.PluginMaker_Corner(button, 6)
 		NAmanage.PluginMaker_Stroke(button, 0.72)
-		button.MouseButton1Click:Connect(function()
-			if type(callback) == "function" then
-				pcall(callback)
-			end
+		button.Activated:Connect(function()
+			if type(callback) ~= "function" then return end
+			const ok, err = pcall(callback)
+			if not ok then DoNotif(tostring(err), 4) end
 		end)
 		return button
 	end
@@ -3793,226 +3844,215 @@ NAmanage.InitPlugs=function()
 		end
 	end
 
-	NAmanage.PluginMaker_ActionName = function(kind)
-		local names = {
-			notify = "Notify";
-			run = "Run NA Command";
-			load_url = "Load URL / loadstring";
-			wait = "Wait";
-			print = "Print";
-			copy = "Copy Text";
-			mobile_run = "Run Command - Mobile Only";
-			pc_run = "Run Command - PC Only";
-			mobile_notify = "Notify - Mobile Only";
-			pc_notify = "Notify - PC Only";
-			add_button = "Add User Button";
-			remove_button = "Remove User Button";
-			stop = "Stop Command";
-			custom = "Custom Lua";
-		}
-		return names[tostring(kind or "")] or tostring(kind or "Action")
-	end
+	NAmanage.BuilderUI = {}
+	do
+		const F = NAmanage.BuilderUI
+		const new = NAmanage.PluginMaker_New
 
-	NAmanage.PluginMaker_ActionTypes = {
-		"notify";
-		"run";
-		"load_url";
-		"wait";
-		"print";
-		"copy";
-		"mobile_run";
-		"pc_run";
-		"mobile_notify";
-		"pc_notify";
-		"add_button";
-		"remove_button";
-		"stop";
-		"custom";
-	}
+		function F.stack(parent)
+			const list = new("Frame", parent, {
+				BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+			})
+			new("UIListLayout", list, { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder })
+			return list
+		end
 
-	NAmanage.PluginMaker_RebuildCommandList = function()
-		local pm = NAStuff.PluginMaker
-		local list = pm.CommandList
-		if not list or not list.Parent then return end
-		NAmanage.PluginMaker_ClearGui(list)
-		local layout = NAmanage.PluginMaker_New("UIListLayout", list, {
-			Padding = UDim.new(0, 5);
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local pad = NAmanage.PluginMaker_New("UIPadding", list, {})
-		pad.PaddingTop = UDim.new(0, 6)
-		pad.PaddingBottom = UDim.new(0, 6)
-		pad.PaddingLeft = UDim.new(0, 6)
-		pad.PaddingRight = UDim.new(0, 6)
-		for index, command in pm.commands or {} do
-			local button = NAmanage.PluginMaker_Button(list, tostring(command.name ~= "" and command.name or ("Command "..index)), function()
-				pm.selectedCommand = index
-				NAmanage.PluginMaker_RebuildCommandList()
-				NAmanage.PluginMaker_RebuildEditor()
-			end)
-			button.Size = UDim2.new(1, -2, 0, 34)
-			if index == pm.selectedCommand then
-				button.BackgroundColor3 = Color3.fromRGB(75, 58, 105)
-				button.TextColor3 = Color3.fromRGB(255, 255, 255)
+		function F.list(parent)
+			const list = new("ScrollingFrame", parent, {
+				BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+				CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+			})
+			new("UIListLayout", list, { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder })
+			new("UIPadding", list, {
+				PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10),
+				PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 12),
+			})
+			return list
+		end
+
+		function F.text(parent, text, bold)
+			const label = NAmanage.PluginMaker_Label(parent, text, bold and 15 or 12)
+			label.Size = UDim2.new(1, 0, 0, bold and 22 or 18)
+			label.AutomaticSize = Enum.AutomaticSize.Y
+			label.LayoutOrder = #parent:GetChildren()
+			if bold then label.Font = Enum.Font.GothamBold end
+			return label
+		end
+
+		function F.buttons(parent, specs, height)
+			const row = new("Frame", parent, {
+				BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height or 38),
+				LayoutOrder = #parent:GetChildren(),
+			})
+			new("UIListLayout", row, {
+				FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			})
+			for i, spec in specs do
+				const btn = NAmanage.PluginMaker_Button(row, spec[1], spec[2])
+				btn.Size = UDim2.new(1 / #specs, -6 + 6 / #specs, 1, 0)
+				btn.LayoutOrder = i
+				btn.TextSize = 13
+				if spec[3] then btn.BackgroundColor3 = Color3.fromRGB(82, 61, 119) end
 			end
+			return row
 		end
-		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-			if list and list.Parent then
-				list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+
+		function F.field(parent, label, hint, value, change)
+			const row = F.stack(parent)
+			row.LayoutOrder = #parent:GetChildren()
+			F.text(row, label)
+			const box = NAmanage.PluginMaker_Input(row, hint, value)
+			box.LayoutOrder = 99
+			box.Size = UDim2.new(1, 0, 0, 36)
+			box.TextSize = 13
+			if change then
+				box:GetPropertyChangedSignal("Text"):Connect(function() change(box.Text) end)
 			end
-		end)
-		list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
-	end
-
-	NAmanage.PluginMaker_ActionExtraHint = function(kind)
-		if kind == "notify" or kind == "mobile_notify" or kind == "pc_notify" then
-			return "Duration seconds"
-		elseif kind == "add_button" then
-			return "Command to run"
-		elseif kind == "load_url" then
-			return "No extra value needed"
-		elseif kind == "wait" then
-			return "Optional seconds"
-		end
-		return "Extra value"
-	end
-
-	NAmanage.PluginMaker_ActionValueHint = function(kind)
-		if kind == "notify" or kind == "print" or kind == "copy" or kind == "mobile_notify" or kind == "pc_notify" then
-			return "Text; placeholders supported"
-		elseif kind == "run" or kind == "mobile_run" or kind == "pc_run" then
-			return "NA command, e.g. fly 50"
-		elseif kind == "load_url" then
-			return "Raw script URL, e.g. https://raw.githubusercontent.com/..."
-		elseif kind == "wait" then
-			return "Seconds"
-		elseif kind == "add_button" then
-			return "Button label"
-		elseif kind == "remove_button" then
-			return "Button label or id"
-		elseif kind == "custom" then
-			return "Lua/Luau code"
-		elseif kind == "stop" then
-			return "No value needed"
-		end
-		return "Value"
-	end
-
-	NAmanage.PluginMaker_EnsureActionPicker = function()
-		local pm = NAStuff.PluginMaker
-		if pm.ActionPickerOverlay and pm.ActionPickerOverlay.Parent == pm.Frame then
-			return true
-		end
-		if not pm.Frame or not pm.Frame.Parent then
-			return false
+			return box
 		end
 
-		pm.ActionPickerOverlay = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			Name = "ActionPickerOverlay";
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Size = UDim2.new(1, 0, 1, 0);
-			Visible = false;
-			Active = true;
-			ZIndex = 130;
-		})
-
-		local card = NAmanage.PluginMaker_New("Frame", pm.ActionPickerOverlay, {
-			Name = "ActionPickerCard";
-			AnchorPoint = Vector2.new(0.5, 0.5);
-			Position = UDim2.new(0.5, 0, 0.5, 0);
-			Size = UDim2.new(0.55, 0, 0.72, 0);
-			BackgroundColor3 = Color3.fromRGB(20, 21, 28);
-			BackgroundTransparency = 0.02;
-			BorderSizePixel = 0;
-			ZIndex = 131;
-		})
-		NAmanage.PluginMaker_Corner(card, 9)
-		NAmanage.PluginMaker_Stroke(card, 0.35)
-
-		local sizeConstraint = NAmanage.PluginMaker_New("UISizeConstraint", card, {})
-		sizeConstraint.MinSize = Vector2.new(240, 220)
-		sizeConstraint.MaxSize = Vector2.new(420, 420)
-
-		local title = NAmanage.PluginMaker_Label(card, "Choose Action", 14)
-		title.Position = UDim2.new(0, 12, 0, 8)
-		title.Size = UDim2.new(1, -92, 0, 24)
-		title.Font = Enum.Font.GothamBold
-		title.TextColor3 = Color3.fromRGB(245, 246, 250)
-		title.ZIndex = 132
-
-		local close = NAmanage.PluginMaker_Button(card, "Close", function()
-			pm.ActionPickerOverlay.Visible = false
-		end)
-		close.AnchorPoint = Vector2.new(1, 0)
-		close.Position = UDim2.new(1, -8, 0, 7)
-		close.Size = UDim2.new(0, 66, 0, 26)
-		close.ZIndex = 133
-
-		local hint = NAmanage.PluginMaker_Label(card, "Select what the command should do. The picker closes after selection.", 10)
-		hint.Position = UDim2.new(0, 12, 0, 34)
-		hint.Size = UDim2.new(1, -24, 0, 30)
-		hint.TextColor3 = Color3.fromRGB(160, 163, 180)
-		hint.ZIndex = 132
-
-		local list = NAmanage.PluginMaker_New("ScrollingFrame", card, {
-			Name = "ActionPickerList";
-			BackgroundColor3 = Color3.fromRGB(15, 16, 21);
-			BackgroundTransparency = 0.08;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 10, 0, 68);
-			Size = UDim2.new(1, -20, 1, -78);
-			CanvasSize = UDim2.new();
-			ScrollBarThickness = 4;
-			ScrollingDirection = Enum.ScrollingDirection.Y;
-			ZIndex = 132;
-		})
-		NAmanage.PluginMaker_Corner(list, 7)
-		NAmanage.PluginMaker_Stroke(list, 0.78)
-		local layout = NAmanage.PluginMaker_New("UIListLayout", list, {
-			Padding = UDim.new(0, 5);
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local padding = NAmanage.PluginMaker_New("UIPadding", list, {})
-		padding.PaddingTop = UDim.new(0, 6)
-		padding.PaddingBottom = UDim.new(0, 6)
-		padding.PaddingLeft = UDim.new(0, 6)
-		padding.PaddingRight = UDim.new(0, 6)
-
-		for _, kind in NAmanage.PluginMaker_ActionTypes do
-			local button = NAmanage.PluginMaker_Button(list, NAmanage.PluginMaker_ActionName(kind), function()
-				pm.actionType = kind
-				pm.ActionPickerOverlay.Visible = false
-				if pm.ActionTypeButton and pm.ActionTypeButton.Parent then
-					pm.ActionTypeButton.Text = NAmanage.PluginMaker_ActionName(kind).."  v"
-				end
-				if pm.ActionValueBox and pm.ActionValueBox.Parent then
-					pm.ActionValueBox.PlaceholderText = NAmanage.PluginMaker_ActionValueHint(kind)
-				end
-				if pm.ActionExtraBox and pm.ActionExtraBox.Parent then
-					pm.ActionExtraBox.PlaceholderText = NAmanage.PluginMaker_ActionExtraHint(kind)
-				end
-			end)
-			button.Size = UDim2.new(1, -2, 0, 34)
-			button.TextXAlignment = Enum.TextXAlignment.Left
-			button.ZIndex = 133
-		end
-
-		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-			if list and list.Parent then
-				list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+		function F.dialog(owner, title)
+			const prev = owner:FindFirstChild("BuilderDialog")
+			if prev then prev:Destroy() end
+			const overlay = new("Frame", owner, {
+				Name = "BuilderDialog", Size = UDim2.fromScale(1, 1), Active = true, ZIndex = 210,
+				BackgroundColor3 = Color3.fromRGB(6, 7, 10), BackgroundTransparency = 0.26, BorderSizePixel = 0,
+			})
+			const card = new("Frame", overlay, {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, -16, 1, -16), BackgroundColor3 = Color3.fromRGB(24, 25, 34), BorderSizePixel = 0,
+			})
+			NAmanage.PluginMaker_Corner(card, 6)
+			NAmanage.PluginMaker_Stroke(card, 0.45)
+			new("UISizeConstraint", card, { MaxSize = Vector2.new(540, 520) })
+			const head = NAmanage.PluginMaker_Label(card, title, 15)
+			head.Position = UDim2.fromOffset(12, 4)
+			head.Size = UDim2.new(1, -96, 0, 35)
+			head.Font = Enum.Font.GothamBold
+			const function close()
+				if overlay.Parent then overlay:Destroy() end
 			end
-		end)
-		list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
-		return true
-	end
-
-	NAmanage.PluginMaker_OpenActionMenu = function()
-		local pm = NAStuff.PluginMaker
-		if not NAmanage.PluginMaker_EnsureActionPicker() then
-			return
+			const btn = NAmanage.PluginMaker_Button(card, "Close", close)
+			btn.Position = UDim2.new(1, -78, 0, 5)
+			btn.Size = UDim2.fromOffset(70, 32)
+			const list = F.list(card)
+			list.Position = UDim2.fromOffset(0, 43)
+			list.Size = UDim2.new(1, 0, 1, -76)
+			const status = NAmanage.PluginMaker_Label(card, "", 11)
+			status.Position = UDim2.new(0, 9, 1, -31)
+			status.Size = UDim2.new(1, -18, 0, 28)
+			status.TextColor3 = Color3.fromRGB(239, 192, 133)
+			status.TextWrapped = true
+			return list, close, status
 		end
-		pm.ActionPickerOverlay.Visible = true
+
+		function F.commands(parent, box)
+			local panel
+			F.buttons(parent, { { "Browse commands", function()
+				if panel and panel.Parent then panel:Destroy() panel = nil return end
+				panel = F.stack(parent)
+				panel.LayoutOrder = #parent:GetChildren()
+				const names = {}
+				for name in cmds.Commands do
+					if type(name) == "string" then table.insert(names, name) end
+				end
+				table.sort(names)
+				local results
+				local serial = 0
+				const search = F.field(panel, "Find a command", "Search by name", "", function(query)
+					serial += 1
+					const ticket = serial
+					task.delay(0.12, function()
+						if not results or not results.Parent or ticket ~= serial then return end
+						F.matches(results, names, query, box)
+					end)
+				end)
+				results = F.stack(panel)
+				results.LayoutOrder = #panel:GetChildren()
+				F.matches(results, names, search.Text, box)
+			end } })
+		end
+
+		function F.matches(list, names, query, box)
+			for _, child in list:GetChildren() do
+				if child:IsA("GuiObject") then child:Destroy() end
+			end
+			query = query:lower()
+			local count = 0
+			for _, name in names do
+				if name:lower():find(query, 1, true) then
+					count += 1
+					if count > 12 then F.text(list, "Type more of the command name to narrow the list.") break end
+					F.buttons(list, { { name, function()
+						box.Text = name.." "
+						list.Parent:Destroy()
+					end } }, 34)
+				end
+			end
+			if count == 0 then F.text(list, "No commands match that name.") end
+		end
+
+		function F.step(owner, opts)
+			const list, close, status = F.dialog(owner, opts.step and "Edit Step" or "Add Step")
+			const defs = opts.defs
+			local show
+			local function choose(advanced)
+				for _, child in list:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+				list.CanvasPosition = Vector2.zero
+				status.Text = ""
+				F.text(list, "What should this step do?", true)
+				for _, def in defs do
+					if not def.editOnly and (advanced or not def.advanced) then F.buttons(list, { { def.label, function() show(def) end } }) end
+				end
+				if opts.browse then
+					F.buttons(list, { { "Choose a Game Interaction", function() close() opts.browse() end } })
+				end
+				if not advanced and opts.advanced then F.buttons(list, { { "More Step Types", function() choose(true) end } }) end
+			end
+			show = function(def)
+				for _, child in list:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+				list.CanvasPosition = Vector2.zero
+				status.Text = ""
+				F.text(list, def.label, true)
+				if def.help then F.text(list, def.help) end
+				const old = opts.step and opts.step.kind == def.key and opts.step
+				const boxes = {}
+				for _, field in def.fields or {} do
+					const id = field[1]
+					const box = F.field(list, field[2], field[3], old and old[id] or field[4])
+					boxes[id] = box
+					if field[5] then
+						box.MultiLine = true
+						box.TextWrapped = true
+						box.TextYAlignment = Enum.TextYAlignment.Top
+						box.Size = UDim2.new(1, 0, 0, 90)
+					end
+					if def.command and id == "value" then F.commands(list, box) end
+				end
+				const function submit(fn)
+					const fields = {}
+					for id, box in boxes do fields[id] = box.Text end
+					const ok, msg = fn(def.key, fields)
+					if ok then close() else status.Text = tostring(msg or "Check this step and try again.") end
+				end
+				const buttons = { { opts.step and "Save Changes" or "Add Step", function() submit(opts.save) end, true } }
+				if opts.test then table.insert(buttons, { "Test Step", function() submit(opts.test) end }) end
+				F.buttons(list, buttons)
+				if opts.edit then F.buttons(list, opts.edit) end
+				if not def.editOnly then F.buttons(list, { { "Choose a different step type", function() choose(false) end } }) end
+				if def.browse and opts.browse then
+					F.buttons(list, { { "Browse Game Interactions", function() close() opts.browse() end } })
+				end
+			end
+			if opts.step then
+				for _, def in defs do if def.key == opts.step.kind then show(def) return close end end
+			end
+			choose()
+			return close
+		end
 	end
 
 	NAmanage.PluginMaker_EnsureCodeEditor = function()
@@ -4190,227 +4230,308 @@ NAmanage.InitPlugs=function()
 		pm.CodeOverlay.Visible = true
 	end
 
-	NAmanage.PluginMaker_RebuildEditor = function()
-		local pm = NAStuff.PluginMaker
-		local scroll = pm.Editor
-		if not scroll or not scroll.Parent then return end
-		NAmanage.PluginMaker_ClearGui(scroll)
-		local command = NAmanage.PluginMaker_GetSelectedCommand()
-		if not command then return end
-		local layout = NAmanage.PluginMaker_New("UIListLayout", scroll, {
-			Padding = UDim.new(0, 7);
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local padding = NAmanage.PluginMaker_New("UIPadding", scroll, {})
-		padding.PaddingTop = UDim.new(0, 8)
-		padding.PaddingBottom = UDim.new(0, 10)
-		padding.PaddingLeft = UDim.new(0, 8)
-		padding.PaddingRight = UDim.new(0, 8)
+	NAmanage.PluginMaker_Steps = {
+		{ key = "notify", label = "Show a notification", fields = { { "value", "Message", "Hello, {user}!" }, { "extra", "Show for (seconds)", "3", "3" } } },
+		{ key = "run", label = "Run a command", command = true, fields = { { "value", "Command and arguments", "Example: walkspeed 32" } } },
+		{ key = "wait", label = "Wait", fields = { { "value", "Seconds", "1", "1" } } },
+		{ key = "recording", label = "Play a recording", editOnly = true, help = "Use Make Plugin in the Action Recorder to replace these recorded steps." },
+		{ key = "print", label = "Print to console", advanced = true, fields = { { "value", "Message", "Command started" } } },
+		{ key = "copy", label = "Copy text", advanced = true, fields = { { "value", "Text to copy", "Text" } } },
+		{ key = "mobile_run", label = "Run a command on mobile", advanced = true, command = true, fields = { { "value", "Command and arguments", "Example: walkspeed 32" } } },
+		{ key = "pc_run", label = "Run a command on desktop", advanced = true, command = true, fields = { { "value", "Command and arguments", "Example: walkspeed 32" } } },
+		{ key = "mobile_notify", label = "Notify on mobile", advanced = true, fields = { { "value", "Message", "Hello" }, { "extra", "Show for (seconds)", "3", "3" } } },
+		{ key = "pc_notify", label = "Notify on desktop", advanced = true, fields = { { "value", "Message", "Hello" }, { "extra", "Show for (seconds)", "3", "3" } } },
+		{ key = "add_button", label = "Add an NA user button", advanced = true, fields = { { "value", "Button label", "My button" }, { "extra", "Command and arguments", "Example: walkspeed 32" } } },
+		{ key = "remove_button", label = "Remove an NA user button", advanced = true, fields = { { "value", "Button label or ID", "My button" } } },
+		{ key = "stop", label = "End the command", advanced = true },
+		{ key = "load_url", label = "Run a script from a URL", advanced = true, fields = { { "value", "Script URL", "https://..." } } },
+		{ key = "custom", label = "Run Lua code", advanced = true, fields = { { "value", "Lua code", "print('Hello')", nil, true } } },
+	}
 
-		local function row(height)
-			return NAmanage.PluginMaker_New("Frame", scroll, {
-				BackgroundTransparency = 1;
-				BorderSizePixel = 0;
-				Size = UDim2.new(1, -2, 0, height or 34);
+	NAmanage.PluginMaker_EditStep = function(command, index)
+		const pm = NAStuff.PluginMaker
+		const F = NAmanage.BuilderUI
+		const actions = command.actions
+		const old = index and actions[index]
+		const edit = {}
+		const function refresh()
+			pm.dirty = true
+			NAmanage.PluginMaker_RebuildEditor(true)
+			const dlg = pm.Frame:FindFirstChild("BuilderDialog")
+			if dlg then dlg:Destroy() end
+		end
+		if index then
+			if index > 1 then
+				table.insert(edit, { "Move Up", function() actions[index], actions[index - 1] = actions[index - 1], old refresh() end })
+			end
+			if index < #actions then
+				table.insert(edit, { "Move Down", function() actions[index], actions[index + 1] = actions[index + 1], old refresh() end })
+			end
+			table.insert(edit, { "Delete Step", function() table.remove(actions, index) refresh() end })
+		end
+		F.step(pm.Frame, {
+			defs = NAmanage.PluginMaker_Steps,
+			advanced = true,
+			step = old and { kind = old.type, value = old.type == "recording" and "" or old.value, extra = old.extra },
+			edit = #edit > 0 and edit or nil,
+			save = function(kind, fields)
+				const step = kind == "recording" and old or { type = kind, value = fields.value or "", extra = fields.extra or "" }
+				const ok, msg = NAmanage.PluginMaker_ValidateStep(step, pm.format)
+				if not ok then return false, msg end
+				actions[index or #actions + 1] = step
+				pm.dirty = true
+				NAmanage.PluginMaker_RebuildEditor(true)
+				return true
+			end,
+		})
+	end
+
+	NAmanage.PluginMaker_Test = function(command, text)
+		const pm = NAStuff.PluginMaker
+		const ok, err = NAmanage.PluginMaker_ValidateCommand(command, pm.format)
+		if not ok then return false, err end
+		if pm.testing then return false, "A test is already running." end
+		local args = {}
+		if NAmanage.PluginMaker_Trim(text) ~= "" then
+			local parsed, why = NAmanage.MCPNormalizeArgs(text)
+			if not parsed then return false, why end
+			args = parsed
+		elseif command.requiresArgs then
+			return false, "Enter sample arguments for this command."
+		end
+		const lines = {
+			NAmanage.PluginMaker_ServicePrelude(), NAmanage.PluginMaker_TemplateHelper(),
+			"return function(ctx, ...)\n\tlocal args = {...}\n\tlocal player = ctx.LocalPlayer",
+		}
+		NAmanage.PluginMaker_CommandBody(lines, command, "\t")
+		lines[#lines + 1] = "end"
+		const loader = loadstring or load
+		if type(loader) ~= "function" then return false, "Script compilation is unavailable." end
+		const build, why = loader(table.concat(lines, "\n"), "@PluginMakerTest")
+		if not build then return false, why end
+		const ctx = {
+			LocalPlayer = Services.Players.LocalPlayer, Player = Services.Players.LocalPlayer,
+			Services = Services, ServiceResolver = ServiceResolver, IsOnPC = IsOnPC, IsOnMobile = IsOnMobile,
+			notify = function(_, msg, sec) return DoNotif(msg, sec) end,
+			run = function(_, ...)
+				const argv, why = NAmanage.MCPNormalizeArgs(...)
+				if not argv then error(why, 0) end
+				const name = argv[1]:lower()
+				if not (cmds.Commands[name] or cmds.Aliases[name]) then error("Command not found: "..argv[1], 0) end
+				const okRun, msg = cmd.run(argv, { prediction = false })
+				if okRun == false then error(msg or "The command failed.", 0) end
+				return okRun
+			end,
+			addUserButton = function() error("Save & Install to test an NA user button.", 0) end,
+			removeUserButton = function() error("Save & Install to test an NA user button.", 0) end,
+		}
+		pm.testing = true
+		task.defer(function()
+			const good, msg = pcall(function() return build()(ctx, table.unpack(args)) end)
+			pm.testing = false
+			NAmanage.PluginMaker_SetStatus(good and "Test finished." or tostring(msg), good and "success" or "error")
+		end)
+		NAmanage.PluginMaker_SetStatus("Testing "..command.name.."...")
+		return true
+	end
+
+	NAmanage.PluginMaker_CommandOptions = function(command)
+		const pm = NAStuff.PluginMaker
+		const F = NAmanage.BuilderUI
+		const list, close = F.dialog(pm.Frame, "Command Options")
+		for _, opt in {
+			{ "aliases", "Other names (optional)", "Example: fast, quick" },
+			{ "argsHint", "Arguments shown in help (optional)", "Example: [player]" },
+			{ "description", "Command description (optional)", "Describe what this command does" },
+			{ "userButtonLabel", "User button label (optional)", "Defaults to the command name" },
+		} do
+			F.field(list, opt[2], opt[3], command[opt[1]], function(value) command[opt[1]] = value pm.dirty = true end)
+		end
+		for _, opt in {
+			{ "requiresArgs", "Require arguments" }, { "overrideAliases", "Replace matching NA aliases" },
+			{ "userButton", "Add an NA user button" }, { "saveButtonArgs", "Remember user button arguments" },
+		} do
+			local btn
+			const function label() return opt[2].."  "..(command[opt[1]] and "On" or "Off") end
+			btn = F.buttons(list, { { label(), function()
+				command[opt[1]] = not command[opt[1]]
+				btn:FindFirstChildWhichIsA("TextButton").Text = label()
+				pm.dirty = true
+			end } })
+		end
+		F.text(list, "Use {1} for the first argument, {args} for all arguments, or {user} for your username.")
+		F.buttons(list, { { "Edit Command Code", function() close() NAmanage.PluginMaker_OpenCodeEditor("command") end } })
+		F.buttons(list, { { "Duplicate Command", function()
+			if #pm.commands >= 50 then NAmanage.PluginMaker_SetStatus("Limit of 50 commands reached.", "warn") return end
+			const copy = table.clone(command)
+			copy.name = command.name ~= "" and command.name.."_copy" or ""
+			copy.aliases = ""
+			copy.actions = table.clone(command.actions)
+			table.insert(pm.commands, copy)
+			pm.selectedCommand = #pm.commands
+			pm.dirty = true
+			close()
+			NAmanage.PluginMaker_RebuildEditor()
+		end } })
+		if #pm.commands > 1 then
+			F.buttons(list, { { "Delete This Command", function()
+				table.remove(pm.commands, pm.selectedCommand)
+				pm.dirty = true
+				close()
+				NAmanage.PluginMaker_RebuildEditor()
+			end } })
+		end
+	end
+
+	NAmanage.PluginMaker_RebuildEditor = function(keepScroll)
+		const pm = NAStuff.PluginMaker
+		if not (pm.Workspace and pm.Workspace.Parent) then return end
+		const F = NAmanage.BuilderUI
+		const pos = keepScroll and pm.Editor and pm.Editor.CanvasPosition or Vector2.zero
+		if pm.Editor then pm.Editor:Destroy() end
+		const list = F.list(pm.Workspace)
+		pm.Editor = list
+		list.Size = UDim2.fromScale(1, 1)
+		NAmanage.PluginMaker_ClearGui(pm.Meta)
+		const function go(page)
+			pm.page = page
+			NAmanage.PluginMaker_RebuildEditor()
+		end
+		F.buttons(pm.Meta, {
+			{ "Details", function() go("details") end, pm.page == "details" },
+			{ "Commands", function() go("commands") end, pm.page == "commands" },
+			{ "Save & Share", function() go("export") end, pm.page == "export" },
+		}, 36)
+
+		if pm.page == "details" then
+			F.field(list, "Plugin name", "Example: Quick Controls", pm.pluginName, function(value) pm.pluginName = value pm.dirty = true end)
+			F.field(list, "Description (optional)", "What does the plugin do?", pm.description, function(value) pm.description = value pm.dirty = true end)
+			F.text(list, "Plugin format")
+			const function format(value)
+				pm.format = value
+				pm.dirty = true
+				NAmanage.PluginMaker_RebuildEditor(true)
+			end
+			F.buttons(list, {
+				{ "Nameless Admin (.na)", function() format("na") end, pm.format == "na" },
+				{ "Infinite Yield (.iy)", function() format("iy") end, pm.format == "iy" },
 			})
-		end
-
-		local function inputRow(labelText, value, placeholder, callback)
-			local holder = row(38)
-			local label = NAmanage.PluginMaker_Label(holder, labelText, 11)
-			label.Position = UDim2.new(0, 0, 0, 0)
-			label.Size = UDim2.new(0.31, -6, 1, 0)
-			local box = NAmanage.PluginMaker_Input(holder, placeholder, value, callback)
-			box.Position = UDim2.new(0.31, 0, 0, 2)
-			box.Size = UDim2.new(0.69, 0, 1, -4)
-			return box
-		end
-
-		inputRow("Command", command.name, "Command name", function(value)
-			command.name = NAmanage.PluginMaker_Trim(value)
-			pm.dirty = true
-			NAmanage.PluginMaker_RebuildCommandList()
-		end)
-		inputRow("Aliases", command.aliases, "alias1, alias2", function(value)
-			command.aliases = value
-			pm.dirty = true
-		end)
-		inputRow("Arguments", command.argsHint, "[player] [text]", function(value)
-			command.argsHint = value
-			pm.dirty = true
-		end)
-		inputRow("Description", command.description, "What this command does", function(value)
-			command.description = value
-			pm.dirty = true
-		end)
-
-		local toggleRow = row(34)
-		local toggleLayout = NAmanage.PluginMaker_New("UIGridLayout", toggleRow, {
-			CellPadding = UDim2.new(0, 5, 0, 0);
-			CellSize = UDim2.new(0.33, -4, 1, 0);
-			FillDirectionMaxCells = 3;
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local function toggleButton(text, key)
-			local button
-			local function paint()
-				button.Text = text..": "..(command[key] == true and "ON" or "OFF")
-				button.BackgroundColor3 = command[key] == true and Color3.fromRGB(75, 58, 105) or Color3.fromRGB(42, 43, 54)
-			end
-			button = NAmanage.PluginMaker_Button(toggleRow, "", function()
-				command[key] = not (command[key] == true)
-				pm.dirty = true
-				paint()
-				if key == "userButton" then
-					NAmanage.PluginMaker_RebuildEditor()
+			F.buttons(list, { { "Build a Command", function()
+				if NAmanage.PluginMaker_Trim(pm.pluginName) == "" then
+					NAmanage.PluginMaker_SetStatus("Enter a plugin name first.", "warn")
+					return
 				end
-			end)
-			paint()
-			return button
-		end
-		toggleButton("Requires Args", "requiresArgs")
-		toggleButton("Override Alias", "overrideAliases")
-		toggleButton("User Button", "userButton")
-
-		if command.userButton == true then
-			inputRow("Button Label", command.userButtonLabel, command.name ~= "" and command.name or "Button", function(value)
-				command.userButtonLabel = value
-				pm.dirty = true
-			end)
-			local saveArgsRow = row(32)
-			local saveArgs = NAmanage.PluginMaker_Button(saveArgsRow, "", function()
-				command.saveButtonArgs = not (command.saveButtonArgs ~= false)
-				pm.dirty = true
-				NAmanage.PluginMaker_RebuildEditor()
-			end)
-			saveArgs.Size = UDim2.new(1, 0, 1, 0)
-			saveArgs.Text = "User Button Saves Typed Args: "..(command.saveButtonArgs ~= false and "ON" or "OFF")
-			if command.saveButtonArgs ~= false then saveArgs.BackgroundColor3 = Color3.fromRGB(75, 58, 105) end
-		end
-
-		local hint = row(48)
-		local hintLabel = NAmanage.PluginMaker_Label(hint, "Placeholders: {1}, {2}, {args}, {user}, {display}, {placeid}, {jobid}", 11)
-		hintLabel.Size = UDim2.new(1, 0, 1, 0)
-		hintLabel.TextColor3 = Color3.fromRGB(165, 168, 185)
-
-		local codeRow = row(34)
-		local codeGrid = NAmanage.PluginMaker_New("UIGridLayout", codeRow, {
-			CellPadding = UDim2.new(0, 6, 0, 0);
-			CellSize = UDim2.new(0.5, -3, 1, 0);
-			FillDirectionMaxCells = 2;
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local startupCodeButton = NAmanage.PluginMaker_Button(codeRow, "Plugin Startup Code"..(NAmanage.PluginMaker_Trim(pm.startupCode) ~= "" and "  *" or ""), function()
-			NAmanage.PluginMaker_OpenCodeEditor("startup")
-		end)
-		local commandCodeButton = NAmanage.PluginMaker_Button(codeRow, "Command Code"..(NAmanage.PluginMaker_Trim(command.customCode) ~= "" and "  *" or ""), function()
-			NAmanage.PluginMaker_OpenCodeEditor("command")
-		end)
-		if NAmanage.PluginMaker_Trim(pm.startupCode) ~= "" then
-			startupCodeButton.BackgroundColor3 = Color3.fromRGB(57, 74, 102)
-		end
-		if NAmanage.PluginMaker_Trim(command.customCode) ~= "" then
-			commandCodeButton.BackgroundColor3 = Color3.fromRGB(75, 58, 105)
-		end
-
-		local actionHeader = row(24)
-		local actionTitle = NAmanage.PluginMaker_Label(actionHeader, "Actions", 13)
-		actionTitle.Size = UDim2.new(1, 0, 1, 0)
-		actionTitle.Font = Enum.Font.GothamBold
-
-		for index, action in command.actions or {} do
-			local actionRow = row(58)
-			actionRow.BackgroundColor3 = Color3.fromRGB(34, 35, 44)
-			actionRow.BackgroundTransparency = 0.12
-			NAmanage.PluginMaker_Corner(actionRow, 6)
-			NAmanage.PluginMaker_Stroke(actionRow, 0.82)
-			local title = NAmanage.PluginMaker_Label(actionRow, tostring(index)..". "..NAmanage.PluginMaker_ActionName(action.type), 11)
-			title.Position = UDim2.new(0, 8, 0, 4)
-			title.Size = UDim2.new(1, -104, 0, 18)
-			title.Font = Enum.Font.GothamBold
-			local summary = NAmanage.PluginMaker_Label(actionRow, tostring(action.value or "")..((action.extra and action.extra ~= "") and ("  |  "..tostring(action.extra)) or ""), 10)
-			summary.Position = UDim2.new(0, 8, 0, 24)
-			summary.Size = UDim2.new(1, -104, 0, 26)
-			summary.TextColor3 = Color3.fromRGB(170, 173, 190)
-			summary.TextTruncate = Enum.TextTruncate.AtEnd
-			local up = NAmanage.PluginMaker_Button(actionRow, "^", function()
-				if index > 1 then
-					command.actions[index], command.actions[index - 1] = command.actions[index - 1], command.actions[index]
+				go("commands")
+			end, true } })
+			F.buttons(list, { { "Open Saved Plugin", NAmanage.PluginMaker_OpenFilePicker }, { "New Plugin", function()
+				if not pm.dirty then NAmanage.PluginMaker_ResetState() go("details") return end
+				const menu, close = F.dialog(pm.Frame, "Start a New Plugin")
+				F.text(menu, "Starting over will discard your unsaved changes.")
+				F.buttons(menu, { { "Discard and Start New", function() close() NAmanage.PluginMaker_ResetState() go("details") end } })
+			end } })
+		elseif pm.page == "commands" then
+			const command, index = NAmanage.PluginMaker_GetSelectedCommand()
+			F.buttons(list, {
+				{ "Choose Command ("..index.."/"..#pm.commands..")", function()
+					const menu, close = F.dialog(pm.Frame, "Choose a Command")
+					for i, item in pm.commands do
+						F.buttons(menu, { { item.name ~= "" and item.name or "Unnamed command "..i, function()
+							pm.selectedCommand = i
+							close()
+							go("commands")
+						end, i == index } })
+					end
+				end },
+				{ "Add Command", function()
+					if #pm.commands >= 50 then NAmanage.PluginMaker_SetStatus("Limit of 50 commands reached.", "warn") return end
+					table.insert(pm.commands, NAmanage.PluginMaker_DefaultCommand())
+					pm.selectedCommand = #pm.commands
 					pm.dirty = true
-					NAmanage.PluginMaker_RebuildEditor()
-				end
-			end)
-			up.Position = UDim2.new(1, -92, 0, 14)
-			up.Size = UDim2.new(0, 26, 0, 28)
-			local down = NAmanage.PluginMaker_Button(actionRow, "v", function()
-				if index < #command.actions then
-					command.actions[index], command.actions[index + 1] = command.actions[index + 1], command.actions[index]
+					go("commands")
+				end },
+			})
+			F.field(list, "Command name", "Example: quickspeed", command.name, function(value) command.name = value pm.dirty = true end)
+			F.text(list, "Run this name from the command bar. The steps below run in order.")
+			F.buttons(list, {
+				{ "Add Step", function()
+					if #command.actions >= 120 then NAmanage.PluginMaker_SetStatus("Limit of 120 steps reached.", "warn") return end
+					NAmanage.PluginMaker_EditStep(command)
+				end, true },
+				{ "Test Command", function()
+					const menu, close, status = F.dialog(pm.Frame, "Test Command")
+					F.text(menu, "Run the steps once using NA's commands.")
+					const args = F.field(menu, "Sample arguments (optional)", "Example: me 32", "")
+					F.buttons(menu, { { "Run Test", function()
+						const ok, err = NAmanage.PluginMaker_Test(command, args.Text)
+						if ok then close() else status.Text = tostring(err) end
+					end, true } })
+				end },
+			})
+			if #command.actions == 0 then
+				F.text(list, "Add a step such as Show a notification or Run a command.")
+				F.buttons(list, { { "Use a Hello Example", function()
+					if NAmanage.PluginMaker_Trim(pm.pluginName) == "" then pm.pluginName = "Hello Plugin" end
+					if command.name == "" then command.name = "sayhello" end
+					table.insert(command.actions, { type = "notify", value = "Hello, {user}!", extra = "3" })
 					pm.dirty = true
-					NAmanage.PluginMaker_RebuildEditor()
-				end
-			end)
-			down.Position = UDim2.new(1, -62, 0, 14)
-			down.Size = UDim2.new(0, 26, 0, 28)
-			local remove = NAmanage.PluginMaker_Button(actionRow, "x", function()
-				table.remove(command.actions, index)
-				pm.dirty = true
-				NAmanage.PluginMaker_RebuildEditor()
-			end)
-			remove.Position = UDim2.new(1, -32, 0, 14)
-			remove.Size = UDim2.new(0, 26, 0, 28)
-			remove.TextColor3 = Color3.fromRGB(255, 160, 168)
-		end
-
-		local addAction = row(112)
-		addAction.BackgroundColor3 = Color3.fromRGB(31, 32, 40)
-		addAction.BackgroundTransparency = 0.08
-		NAmanage.PluginMaker_Corner(addAction, 7)
-		NAmanage.PluginMaker_Stroke(addAction, 0.78)
-
-		pm.ActionTypeButton = NAmanage.PluginMaker_Button(addAction, NAmanage.PluginMaker_ActionName(pm.actionType).."  v", function()
-			NAmanage.PluginMaker_OpenActionMenu()
-		end)
-		pm.ActionTypeButton.Position = UDim2.new(0, 6, 0, 6)
-		pm.ActionTypeButton.Size = UDim2.new(0.38, -9, 0, 30)
-
-		pm.ActionValueBox = NAmanage.PluginMaker_Input(addAction, NAmanage.PluginMaker_ActionValueHint(pm.actionType), pm.actionValue or "", function(value)
-			pm.actionValue = value
-		end)
-		pm.ActionValueBox.Position = UDim2.new(0.38, 3, 0, 6)
-		pm.ActionValueBox.Size = UDim2.new(0.62, -9, 0, 30)
-
-		pm.ActionExtraBox = NAmanage.PluginMaker_Input(addAction, NAmanage.PluginMaker_ActionExtraHint(pm.actionType), pm.actionExtra or "", function(value)
-			pm.actionExtra = value
-		end)
-		pm.ActionExtraBox.Position = UDim2.new(0, 6, 0, 42)
-		pm.ActionExtraBox.Size = UDim2.new(0.62, -9, 0, 30)
-
-		local addButton = NAmanage.PluginMaker_Button(addAction, "Add Action", function()
-			if pm.ActionValueBox then pm.actionValue = pm.ActionValueBox.Text end
-			if pm.ActionExtraBox then pm.actionExtra = pm.ActionExtraBox.Text end
-			command.actions = command.actions or {}
-			command.actions[#command.actions + 1] = {
-				type = pm.actionType or "notify";
-				value = pm.actionValue or "";
-				extra = pm.actionExtra or "";
-			}
-			pm.actionValue = ""
-			if pm.actionType ~= "notify" and pm.actionType ~= "mobile_notify" and pm.actionType ~= "pc_notify" then
-				pm.actionExtra = ""
+					go("commands")
+				end } })
 			end
+			for i, action in command.actions do
+				local label = action.type
+				for _, def in NAmanage.PluginMaker_Steps do if def.key == action.type then label = def.label break end end
+				const value = action.type == "recording" and "" or NAmanage.PluginMaker_Trim(action.value):gsub("[%c]+", " ")
+				F.buttons(list, { { i..". "..label..(value ~= "" and ("  ·  "..value:sub(1, 100)) or ""), function()
+					NAmanage.PluginMaker_EditStep(command, i)
+				end } }, 42)
+			end
+			F.buttons(list, {
+				{ "Command Options", function() NAmanage.PluginMaker_CommandOptions(command) end },
+				{ "Save & Share", function() go("export") end },
+			})
+		else
+			F.text(list, "Output format "..(pm.format == "iy" and ".iy" or ".na"))
+			if pm.format == "iy" then F.text(list, "Commands you call must exist in the admin script that loads this plugin.") end
+			F.field(list, "File name (optional)", NAmanage.PluginMaker_SafeFileName(pm.pluginName), pm.fileName, function(value) pm.fileName = value pm.dirty = true end)
+			F.buttons(list, {
+				{ "Save & Install in NA", function() NAmanage.PluginMaker_SaveStatus(true) end, true },
+				{ "Export File", function() NAmanage.PluginMaker_SaveStatus(false) end },
+			})
+			F.text(list, "Install to use your commands in NA now. Export creates a file you can share.")
+			F.buttons(list, { { "Preview Source", NAmanage.PluginMaker_OpenPreview }, { "Open Saved Plugin", NAmanage.PluginMaker_OpenFilePicker } })
+			F.buttons(list, { { "Advanced", function()
+				const menu, close = F.dialog(pm.Frame, "Advanced Plugin Options")
+				F.buttons(menu, { { "Choose Services", function() close() NAmanage.PluginMaker_OpenServicePicker() end } })
+				F.buttons(menu, { { "Edit Startup Code", function() close() NAmanage.PluginMaker_OpenCodeEditor("startup") end } })
+				F.buttons(menu, { { "Manage Installed Plugins", function() close() NAmanage.PluginMaker_OpenInstalledManager() end } })
+			end } })
+		end
+		if pos.Y > 0 then task.defer(function() if list.Parent then list.CanvasPosition = pos end end) end
+	end
+
+	NAmanage.PluginMaker_FromRecording = function(blob, name)
+		const ok, err = NAmanage.PluginMaker_Open()
+		if not ok then return false, err end
+		const pm = NAStuff.PluginMaker
+		const function start()
+			NAmanage.PluginMaker_ResetState()
+			pm.pluginName = name ~= "" and name or "Recorded Actions"
+			pm.commands[1].name = "play_"..NAmanage.PluginMaker_SafeFileName(pm.pluginName):lower():gsub("[^%w_%-]", "_"):sub(1, 36)
+			pm.commands[1].description = "Play a recorded sequence"
+			pm.commands[1].actions = { { type = "recording", value = blob } }
+			pm.page = "commands"
 			pm.dirty = true
 			NAmanage.PluginMaker_RebuildEditor()
-		end)
-		addButton.Position = UDim2.new(0.62, 3, 0, 42)
-		addButton.Size = UDim2.new(0.38, -9, 0, 30)
-		addButton.BackgroundColor3 = Color3.fromRGB(75, 58, 105)
-
-		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-			if scroll and scroll.Parent then
-				scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 18)
-			end
-		end)
-		scroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 18)
+		end
+		if pm.dirty then
+			const F = NAmanage.BuilderUI
+			const menu, close = F.dialog(pm.Frame, "Make Plugin from Recording")
+			F.text(menu, "Creating this plugin will replace your unsaved draft.")
+			F.buttons(menu, { { "Replace Draft", function() close() start() end } })
+		else
+			start()
+		end
+		return true
 	end
 
 	NAmanage.PluginMaker_OpenPreview = function()
@@ -4429,48 +4550,6 @@ NAmanage.InitPlugs=function()
 		pm.PreviewBox.Text = source
 		pm.PreviewOverlay.Visible = true
 		NAmanage.PluginMaker_SetStatus("Generated "..tostring(pm.format == "iy" and ".iy" or ".na").." source successfully", "success")
-	end
-
-	NAmanage.PluginMaker_ApplyLayout = function()
-		local pm = NAStuff.PluginMaker
-		local frame = pm.Frame
-		if not frame or not frame.Parent then return end
-		local size = frame.AbsoluteSize
-		local width = math.max(1, tonumber(size.X) or 1)
-		local compactTop = width < 520
-		if pm.FormatButton then
-			pm.FormatButton.Size = UDim2.new(0, compactTop and 42 or 54, 0, 28)
-			pm.FormatButton.Position = UDim2.new(1, compactTop and -154 or -200, 0.5, 0)
-		end
-		if pm.EditExistingButton then
-			pm.EditExistingButton.Text = compactTop and "E" or "Edit"
-			pm.EditExistingButton.Size = UDim2.new(0, compactTop and 30 or 48, 0, 28)
-			pm.EditExistingButton.Position = UDim2.new(1, compactTop and -106 or -146, 0.5, 0)
-		end
-		if pm.ManageButton then
-			pm.ManageButton.Text = compactTop and "P" or "Plugins"
-			pm.ManageButton.Size = UDim2.new(0, compactTop and 30 or 58, 0, 28)
-			pm.ManageButton.Position = UDim2.new(1, compactTop and -70 or -82, 0.5, 0)
-		end
-		if pm.Topbar then
-			local title = pm.Topbar:FindFirstChildWhichIsA("TextLabel")
-			if title then
-				title.Size = UDim2.new(1, compactTop and -170 or -250, 0, 20)
-			end
-		end
-		if pm.CommandPanel then
-			local leftWidth
-			if width < 500 then
-				leftWidth = math.clamp(math.floor(width * 0.28), 104, 132)
-			else
-				leftWidth = math.clamp(math.floor(width * 0.25), 132, 210)
-			end
-			pm.CommandPanel.Size = UDim2.new(0, leftWidth, 1, 0)
-			if pm.EditorPanel then
-				pm.EditorPanel.Position = UDim2.new(0, leftWidth + 8, 0, 0)
-				pm.EditorPanel.Size = UDim2.new(1, -(leftWidth + 8), 1, 0)
-			end
-		end
 	end
 
 	NAmanage.PluginMaker_Resize = function(initial)
@@ -4496,7 +4575,6 @@ NAmanage.InitPlugs=function()
 			end
 			frame.Size = UDim2.fromOffset(width, height)
 		end
-		NAmanage.PluginMaker_ApplyLayout()
 		if initial == true and type(NAmanage.centerFrame) == "function" then
 			pcall(NAmanage.centerFrame, frame)
 		end
@@ -4516,13 +4594,6 @@ NAmanage.InitPlugs=function()
 			local minSize = IsOnMobile and Vector2.new(300, 260) or Vector2.new(520, 360)
 			pm.ResizeCleanup = NAgui.resizeable(frame, minSize, Vector2.new(5000, 5000))
 		end
-		if pm.LayoutConnection then
-			pcall(function() pm.LayoutConnection:Disconnect() end)
-			pm.LayoutConnection = nil
-		end
-		pm.LayoutConnection = frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			NAmanage.PluginMaker_ApplyLayout()
-		end)
 	end
 
 	NAmanage.PluginMaker_BindDrag = function()
@@ -4553,435 +4624,215 @@ NAmanage.InitPlugs=function()
 	end
 
 	NAmanage.PluginMaker_BuildUI = function()
-		local pm = NAStuff.PluginMaker
-		local root = NAmanage.getUI and NAmanage.getUI() or (NAStuff and NAStuff.NASCREENGUI)
-		if not root then
-			return false, "NA UI root unavailable"
-		end
-		if pm.Frame and pm.Frame.Parent then
-			pm.Frame:Destroy()
-		end
-
-		pm.Frame = NAmanage.PluginMaker_New("Frame", root, {
-			Name = "PluginMaker";
-			AnchorPoint = Vector2.new(0, 0);
-			Position = UDim2.fromOffset(0, 0);
-			BackgroundColor3 = Color3.fromRGB(15, 16, 21);
-			BackgroundTransparency = 0.04;
-			BorderSizePixel = 0;
-			ClipsDescendants = true;
-			Visible = true;
-			ZIndex = 70;
+		const pm = NAStuff.PluginMaker
+		const root = NAmanage.getUI and NAmanage.getUI() or NAStuff.NASCREENGUI
+		if not root then return false, "NA UI root unavailable" end
+		const new = NAmanage.PluginMaker_New
+		const frame = new("Frame", root, {
+			Name = "PluginMaker", Position = UDim2.fromOffset(0, 0), BackgroundColor3 = Color3.fromRGB(18, 19, 25),
+			BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 70,
 		})
-		NAmanage.PluginMaker_Corner(pm.Frame, 10)
-		NAmanage.PluginMaker_Stroke(pm.Frame, 0.38)
-
-		pm.Topbar = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			BackgroundColor3 = Color3.fromRGB(21, 22, 29);
-			BackgroundTransparency = 0.06;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 0, 0, 0);
-			Size = UDim2.new(1, 0, 0, 44);
-			ZIndex = 72;
+		pm.Frame = frame
+		NAmanage.PluginMaker_Corner(frame, 8)
+		NAmanage.PluginMaker_Stroke(frame, 0.4)
+		pm.Topbar = new("Frame", frame, {
+			Name = "Topbar", BackgroundColor3 = Color3.fromRGB(27, 28, 37), BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 44), Active = true,
 		})
-		local title = NAmanage.PluginMaker_Label(pm.Topbar, "Plugin Maker", 16)
-		title.Position = UDim2.new(0, 12, 0, 4)
-		title.Size = UDim2.new(1, -250, 0, 20)
+		const title = NAmanage.PluginMaker_Label(pm.Topbar, "Plugin Maker", 16)
 		title.Font = Enum.Font.GothamBold
-		title.TextColor3 = Color3.fromRGB(245, 246, 250)
-		title.ZIndex = 73
-		local subtitle = NAmanage.PluginMaker_Label(pm.Topbar, "Build .na / .iy plugins without writing code", 10)
-		subtitle.Position = UDim2.new(0, 12, 0, 23)
-		subtitle.Size = UDim2.new(1, -250, 0, 15)
-		subtitle.TextColor3 = Color3.fromRGB(160, 163, 180)
-		subtitle.ZIndex = 73
+		title.Position = UDim2.fromOffset(12, 0)
+		title.Size = UDim2.new(1, -116, 1, 0)
+		const close = NAmanage.PluginMaker_Button(pm.Topbar, "Close", function() frame.Visible = false end)
+		close.Position = UDim2.new(1, -74, 0, 6)
+		close.Size = UDim2.fromOffset(66, 32)
+		pm.MinimizeButton = NAmanage.PluginMaker_Button(pm.Topbar, "-", NAmanage.PluginMaker_ToggleMinimize)
+		pm.MinimizeButton.Position = UDim2.new(1, -110, 0, 6)
+		pm.MinimizeButton.Size = UDim2.fromOffset(30, 32)
+		pm.Meta = new("Frame", frame, {
+			Name = "Tabs", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 51), Size = UDim2.new(1, -20, 0, 36),
+		})
+		pm.Workspace = new("Frame", frame, {
+			Name = "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, 91), Size = UDim2.new(1, -4, 1, -132),
+		})
+		pm.Footer = new("Frame", frame, {
+			BackgroundTransparency = 1, Position = UDim2.new(0, 10, 1, -39), Size = UDim2.new(1, -20, 0, 34),
+		})
+		pm.Status = NAmanage.PluginMaker_Label(pm.Footer, "", 12)
+		pm.Status.Size = UDim2.fromScale(1, 1)
+		pm.Status.TextTruncate = Enum.TextTruncate.AtEnd
 
-		local close = NAmanage.PluginMaker_Button(pm.Topbar, "X", function()
-			pm.Frame.Visible = false
-		end)
-		close.AnchorPoint = Vector2.new(1, 0.5)
-		close.Position = UDim2.new(1, -10, 0.5, 0)
-		close.Size = UDim2.new(0, 30, 0, 28)
-		close.TextColor3 = Color3.fromRGB(255, 170, 176)
-		close.ZIndex = 74
-
-		pm.MinimizeButton = NAmanage.PluginMaker_Button(pm.Topbar, "-", function()
-			NAmanage.PluginMaker_ToggleMinimize()
-		end)
-		pm.MinimizeButton.AnchorPoint = Vector2.new(1, 0.5)
-		pm.MinimizeButton.Position = UDim2.new(1, -46, 0.5, 0)
-		pm.MinimizeButton.Size = UDim2.new(0, 30, 0, 28)
-		pm.MinimizeButton.ZIndex = 74
-
-		pm.ManageButton = NAmanage.PluginMaker_Button(pm.Topbar, "Plugins", function()
-			NAmanage.PluginMaker_OpenInstalledManager()
-		end)
-		pm.ManageButton.AnchorPoint = Vector2.new(1, 0.5)
-		pm.ManageButton.Position = UDim2.new(1, -82, 0.5, 0)
-		pm.ManageButton.Size = UDim2.new(0, 58, 0, 28)
-		pm.ManageButton.ZIndex = 74
-
-		pm.EditExistingButton = NAmanage.PluginMaker_Button(pm.Topbar, "Edit", function()
-			NAmanage.PluginMaker_OpenFilePicker()
-		end)
-		pm.EditExistingButton.AnchorPoint = Vector2.new(1, 0.5)
-		pm.EditExistingButton.Position = UDim2.new(1, -146, 0.5, 0)
-		pm.EditExistingButton.Size = UDim2.new(0, 48, 0, 28)
-		pm.EditExistingButton.BackgroundColor3 = Color3.fromRGB(57, 74, 102)
-		pm.EditExistingButton.ZIndex = 74
-
-		pm.FormatButton = NAmanage.PluginMaker_Button(pm.Topbar, ".NA", function()
-			pm.format = pm.format == "na" and "iy" or "na"
-			pm.FormatButton.Text = pm.format == "iy" and ".IY" or ".NA"
-			pm.FormatButton.BackgroundColor3 = pm.format == "iy" and Color3.fromRGB(57, 74, 102) or Color3.fromRGB(75, 58, 105)
-			pm.dirty = true
-			NAmanage.PluginMaker_RebuildEditor()
-			NAmanage.PluginMaker_SetStatus("Output format: "..(pm.format == "iy" and "Infinite Yield .iy" or "Native NA .na"), "warn")
-		end)
-		pm.FormatButton.AnchorPoint = Vector2.new(1, 0.5)
-		pm.FormatButton.Position = UDim2.new(1, -200, 0.5, 0)
-		pm.FormatButton.Size = UDim2.new(0, 54, 0, 28)
-		pm.FormatButton.BackgroundColor3 = Color3.fromRGB(75, 58, 105)
-		pm.FormatButton.ZIndex = 74
-
-		pm.Meta = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 10, 0, 52);
-			Size = UDim2.new(1, -20, 0, 82);
-			ZIndex = 71;
+		pm.PreviewOverlay = new("Frame", frame, {
+			Size = UDim2.fromScale(1, 1), Visible = false, Active = true, ZIndex = 100,
+			BackgroundColor3 = Color3.fromRGB(10, 11, 16), BackgroundTransparency = 0.16,
 		})
-
-		local pluginNameLabel = NAmanage.PluginMaker_Label(pm.Meta, "Plugin Name", 10)
-		pluginNameLabel.Position = UDim2.new(0, 0, 0, 0)
-		pluginNameLabel.Size = UDim2.new(0.5, -5, 0, 16)
-		local fileNameLabel = NAmanage.PluginMaker_Label(pm.Meta, "File Name", 10)
-		fileNameLabel.Position = UDim2.new(0.5, 5, 0, 0)
-		fileNameLabel.Size = UDim2.new(0.5, -5, 0, 16)
-		pm.PluginNameBox = NAmanage.PluginMaker_Input(pm.Meta, "My Plugin", pm.pluginName, function(value)
-			pm.pluginName = NAmanage.PluginMaker_Trim(value)
-			if pm.fileName == "" or pm.fileName == "MyPlugin" then
-				pm.fileName = NAmanage.PluginMaker_SafeFileName(pm.pluginName)
-				if pm.FileNameBox then pm.FileNameBox.Text = pm.fileName end
-			end
-			pm.dirty = true
-		end)
-		pm.PluginNameBox.Position = UDim2.new(0, 0, 0, 18)
-		pm.PluginNameBox.Size = UDim2.new(0.5, -5, 0, 28)
-		pm.FileNameBox = NAmanage.PluginMaker_Input(pm.Meta, "MyPlugin", pm.fileName, function(value)
-			pm.fileName = NAmanage.PluginMaker_SafeFileName(value)
-			pm.dirty = true
-		end)
-		pm.FileNameBox.Position = UDim2.new(0.5, 5, 0, 18)
-		pm.FileNameBox.Size = UDim2.new(0.5, -5, 0, 28)
-		pm.DescriptionBox = NAmanage.PluginMaker_Input(pm.Meta, "Plugin description", pm.description, function(value)
-			pm.description = value
-			pm.dirty = true
-		end)
-		pm.DescriptionBox.Position = UDim2.new(0, 0, 0, 52)
-		pm.DescriptionBox.Size = UDim2.new(0.68, -5, 0, 28)
-		pm.ServicesButton = NAmanage.PluginMaker_Button(pm.Meta, "Services (0)", function()
-			NAmanage.PluginMaker_OpenServicePicker()
-		end)
-		pm.ServicesButton.Position = UDim2.new(0.68, 5, 0, 52)
-		pm.ServicesButton.Size = UDim2.new(0.32, -5, 0, 28)
-		pm.ServicesButton.BackgroundColor3 = Color3.fromRGB(42, 43, 54)
-
-		pm.Workspace = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 10, 0, 142);
-			Size = UDim2.new(1, -20, 1, -202);
-			ZIndex = 71;
+		const card = new("Frame", pm.PreviewOverlay, {
+			Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 1, -16),
+			BackgroundColor3 = Color3.fromRGB(23, 24, 32), BorderSizePixel = 0,
 		})
-
-		pm.CommandPanel = NAmanage.PluginMaker_New("Frame", pm.Workspace, {
-			BackgroundColor3 = Color3.fromRGB(24, 25, 32);
-			BackgroundTransparency = 0.08;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 0, 0, 0);
-			Size = UDim2.new(0, 190, 1, 0);
-			ZIndex = 72;
+		NAmanage.PluginMaker_Corner(card, 6)
+		const head = NAmanage.PluginMaker_Label(card, "Plugin Source", 14)
+		head.Position = UDim2.fromOffset(8, 0)
+		head.Size = UDim2.new(1, -84, 0, 38)
+		const back = NAmanage.PluginMaker_Button(card, "Close", function() pm.PreviewOverlay.Visible = false end)
+		back.Position = UDim2.new(1, -76, 0, 5)
+		back.Size = UDim2.fromOffset(68, 30)
+		const view = new("ScrollingFrame", card, {
+			Position = UDim2.fromOffset(8, 40), Size = UDim2.new(1, -16, 1, -84), CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = 4, BackgroundTransparency = 1, BorderSizePixel = 0,
 		})
-		NAmanage.PluginMaker_Corner(pm.CommandPanel, 7)
-		NAmanage.PluginMaker_Stroke(pm.CommandPanel, 0.76)
-		local commandsTitle = NAmanage.PluginMaker_Label(pm.CommandPanel, "Commands", 12)
-		commandsTitle.Position = UDim2.new(0, 8, 0, 4)
-		commandsTitle.Size = UDim2.new(1, -16, 0, 22)
-		commandsTitle.Font = Enum.Font.GothamBold
-		pm.CommandList = NAmanage.PluginMaker_New("ScrollingFrame", pm.CommandPanel, {
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 4, 0, 30);
-			Size = UDim2.new(1, -8, 1, -72);
-			CanvasSize = UDim2.new();
-			ScrollBarThickness = 3;
-			ZIndex = 73;
+		pm.PreviewBox = new("TextBox", view, {
+			Size = UDim2.new(1, -8, 0, 30), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+			Font = Enum.Font.Code, MultiLine = true, TextEditable = false, ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			TextWrapped = true, TextSize = 12, TextColor3 = Color3.fromRGB(231, 232, 239),
 		})
-		local commandButtons = NAmanage.PluginMaker_New("Frame", pm.CommandPanel, {
-			BackgroundTransparency = 1;
-			Position = UDim2.new(0, 6, 1, -38);
-			Size = UDim2.new(1, -12, 0, 32);
-			ZIndex = 74;
-		})
-		local commandGrid = NAmanage.PluginMaker_New("UIGridLayout", commandButtons, {
-			CellPadding = UDim2.new(0, 4, 0, 0);
-			CellSize = UDim2.new(0.333, -3, 1, 0);
-			FillDirectionMaxCells = 3;
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		local addCommand = NAmanage.PluginMaker_Button(commandButtons, "+", function()
-			pm.commands[#pm.commands + 1] = NAmanage.PluginMaker_DefaultCommand(#pm.commands + 1)
-			pm.selectedCommand = #pm.commands
-			pm.dirty = true
-			NAmanage.PluginMaker_RebuildCommandList()
-			NAmanage.PluginMaker_RebuildEditor()
+		const copy = NAmanage.PluginMaker_Button(card, "Copy Source", function()
+			if type(setclipboard) ~= "function" then NAmanage.PluginMaker_SetStatus("Clipboard is unavailable.", "error") return end
+			local ok = pcall(setclipboard, pm.PreviewBox.Text)
+			NAmanage.PluginMaker_SetStatus(ok and "Copied plugin source." or "Could not copy source.", ok and "success" or "error")
+			if ok then pm.PreviewOverlay.Visible = false end
 		end)
-		local duplicateCommand = NAmanage.PluginMaker_Button(commandButtons, "Copy", function()
-			local command = NAmanage.PluginMaker_GetSelectedCommand()
-			if not command then return end
-			local copy = {}
-			for key, value in command do
-				if key == "actions" then
-					copy.actions = {}
-					for _, action in value or {} do
-						copy.actions[#copy.actions + 1] = { type = action.type; value = action.value; extra = action.extra }
-					end
-				else
-					copy[key] = value
-				end
-			end
-			copy.name = tostring(copy.name or "command").."_copy"
-			pm.commands[#pm.commands + 1] = copy
-			pm.selectedCommand = #pm.commands
-			pm.dirty = true
-			NAmanage.PluginMaker_RebuildCommandList()
-			NAmanage.PluginMaker_RebuildEditor()
-		end)
-		local deleteCommand = NAmanage.PluginMaker_Button(commandButtons, "Del", function()
-			if #pm.commands <= 1 then
-				NAmanage.PluginMaker_SetStatus("A plugin needs at least one command", "warn")
-				return
-			end
-			table.remove(pm.commands, pm.selectedCommand)
-			pm.selectedCommand = math.clamp(pm.selectedCommand, 1, #pm.commands)
-			pm.dirty = true
-			NAmanage.PluginMaker_RebuildCommandList()
-			NAmanage.PluginMaker_RebuildEditor()
-		end)
-		deleteCommand.TextColor3 = Color3.fromRGB(255, 160, 168)
-
-		pm.EditorPanel = NAmanage.PluginMaker_New("Frame", pm.Workspace, {
-			BackgroundColor3 = Color3.fromRGB(24, 25, 32);
-			BackgroundTransparency = 0.08;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 198, 0, 0);
-			Size = UDim2.new(1, -198, 1, 0);
-			ZIndex = 72;
-		})
-		NAmanage.PluginMaker_Corner(pm.EditorPanel, 7)
-		NAmanage.PluginMaker_Stroke(pm.EditorPanel, 0.76)
-		pm.Editor = NAmanage.PluginMaker_New("ScrollingFrame", pm.EditorPanel, {
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 4, 0, 4);
-			Size = UDim2.new(1, -8, 1, -8);
-			CanvasSize = UDim2.new();
-			ScrollBarThickness = 4;
-			ZIndex = 73;
-		})
-
-		pm.Footer = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			BackgroundTransparency = 1;
-			BorderSizePixel = 0;
-			Position = UDim2.new(0, 10, 1, -52);
-			Size = UDim2.new(1, -20, 0, 42);
-			ZIndex = 72;
-		})
-		pm.Status = NAmanage.PluginMaker_Label(pm.Footer, "Ready", 10)
-		pm.Status.Position = UDim2.new(0, 0, 0, 0)
-		pm.Status.Size = UDim2.new(1, 0, 0, 12)
-		local footerButtons = NAmanage.PluginMaker_New("Frame", pm.Footer, {
-			BackgroundTransparency = 1;
-			Position = UDim2.new(0, 0, 0, 14);
-			Size = UDim2.new(1, 0, 0, 28);
-			ZIndex = 73;
-		})
-		local footerGrid = NAmanage.PluginMaker_New("UIGridLayout", footerButtons, {
-			CellPadding = UDim2.new(0, 5, 0, 0);
-			CellSize = UDim2.new(0.2, -4, 1, 0);
-			FillDirectionMaxCells = 5;
-			SortOrder = Enum.SortOrder.LayoutOrder;
-		})
-		NAmanage.PluginMaker_Button(footerButtons, "Preview", function()
-			NAmanage.PluginMaker_OpenPreview()
-		end)
-		NAmanage.PluginMaker_Button(footerButtons, "Copy Source", function()
-			local source, err = NAmanage.PluginMaker_Generate()
-			if not source then
-				NAmanage.PluginMaker_SetStatus(err, "error")
-				return
-			end
-			local okCompile, compileErr = NAmanage.PluginMaker_CompileCheck(source)
-			if not okCompile then
-				NAmanage.PluginMaker_SetStatus("Compile error: "..tostring(compileErr), "error")
-				return
-			end
-			if type(setclipboard) ~= "function" then
-				NAmanage.PluginMaker_SetStatus("Clipboard unavailable", "error")
-				return
-			end
-			local ok = pcall(setclipboard, source)
-			NAmanage.PluginMaker_SetStatus(ok and "Plugin source copied" or "Copy failed", ok and "success" or "error")
-		end)
-		NAmanage.PluginMaker_Button(footerButtons, "Save File", function()
-			local ok, path = NAmanage.PluginMaker_Save(false)
-			if ok == true then
-				NAmanage.PluginMaker_SetStatus("Saved "..tostring(path), "success")
-				DoNotif("Plugin Maker saved "..tostring(path), 3)
-			elseif ok == false then
-				NAmanage.PluginMaker_SetStatus(tostring(path), "error")
-			end
-		end)
-		local installButton = NAmanage.PluginMaker_Button(footerButtons, "Save + Install", function()
-			local ok, path = NAmanage.PluginMaker_Save(true)
-			if ok == true then
-				NAmanage.PluginMaker_SetStatus("Installed "..tostring(path), "success")
-				DoNotif("Plugin Maker installed "..tostring(path), 3)
-			elseif ok == false then
-				NAmanage.PluginMaker_SetStatus(tostring(path), "error")
-			end
-		end)
-		installButton.BackgroundColor3 = Color3.fromRGB(75, 58, 105)
-		NAmanage.PluginMaker_Button(footerButtons, "Reset", function()
-			NAmanage.PluginMaker_ResetState()
-			pm = NAStuff.PluginMaker
-			if pm.Frame and pm.Frame.Parent then pm.Frame:Destroy() end
-			NAmanage.PluginMaker_BuildUI()
-		end)
-
-		pm.PreviewOverlay = NAmanage.PluginMaker_New("Frame", pm.Frame, {
-			BackgroundColor3 = Color3.fromRGB(5, 5, 8);
-			BackgroundTransparency = 0.16;
-			BorderSizePixel = 0;
-			Size = UDim2.new(1, 0, 1, 0);
-			Visible = false;
-			ZIndex = 100;
-		})
-		local previewCard = NAmanage.PluginMaker_New("Frame", pm.PreviewOverlay, {
-			AnchorPoint = Vector2.new(0.5, 0.5);
-			Position = UDim2.new(0.5, 0, 0.5, 0);
-			Size = UDim2.new(1, -30, 1, -30);
-			BackgroundColor3 = Color3.fromRGB(18, 19, 25);
-			BorderSizePixel = 0;
-			ZIndex = 101;
-		})
-		NAmanage.PluginMaker_Corner(previewCard, 8)
-		NAmanage.PluginMaker_Stroke(previewCard, 0.45)
-		local previewTitle = NAmanage.PluginMaker_Label(previewCard, "Generated Plugin Source", 14)
-		previewTitle.Position = UDim2.new(0, 10, 0, 6)
-		previewTitle.Size = UDim2.new(1, -92, 0, 26)
-		previewTitle.Font = Enum.Font.GothamBold
-		previewTitle.ZIndex = 102
-		local previewClose = NAmanage.PluginMaker_Button(previewCard, "Close", function()
-			pm.PreviewOverlay.Visible = false
-		end)
-		previewClose.AnchorPoint = Vector2.new(1, 0)
-		previewClose.Position = UDim2.new(1, -8, 0, 6)
-		previewClose.Size = UDim2.new(0, 68, 0, 26)
-		previewClose.ZIndex = 103
-		pm.PreviewBox = NAmanage.PluginMaker_New("TextBox", previewCard, {
-			BackgroundColor3 = Color3.fromRGB(12, 13, 17);
-			BackgroundTransparency = 0.04;
-			BorderSizePixel = 0;
-			ClearTextOnFocus = false;
-			Font = Enum.Font.Code;
-			MultiLine = true;
-			Position = UDim2.new(0, 8, 0, 38);
-			Size = UDim2.new(1, -16, 1, -76);
-			Text = "";
-			TextColor3 = Color3.fromRGB(225, 227, 235);
-			TextSize = 12;
-			TextWrapped = false;
-			TextXAlignment = Enum.TextXAlignment.Left;
-			TextYAlignment = Enum.TextYAlignment.Top;
-			ZIndex = 102;
-		})
-		NAmanage.PluginMaker_Corner(pm.PreviewBox, 6)
-		NAmanage.PluginMaker_Stroke(pm.PreviewBox, 0.78)
-		local previewCopy = NAmanage.PluginMaker_Button(previewCard, "Copy Source", function()
-			if type(setclipboard) == "function" then
-				local ok = pcall(setclipboard, pm.PreviewBox.Text)
-				NAmanage.PluginMaker_SetStatus(ok and "Plugin source copied" or "Copy failed", ok and "success" or "error")
-			end
-		end)
-		previewCopy.Position = UDim2.new(0, 8, 1, -32)
-		previewCopy.Size = UDim2.new(0, 110, 0, 26)
-		previewCopy.ZIndex = 103
-
+		copy.Position = UDim2.new(0, 8, 1, -38)
+		copy.Size = UDim2.fromOffset(116, 32)
+		pm.minimized = false
 		NAmanage.PluginMaker_Resize(true)
-		NAmanage.PluginMaker_RebuildCommandList()
 		NAmanage.PluginMaker_RebuildEditor()
-		NAmanage.PluginMaker_UpdateServiceButton()
-		NAmanage.PluginMaker_SyncZIndex(pm.Frame)
 		NAmanage.PluginMaker_BindResize()
 		NAmanage.PluginMaker_BindDrag()
-
-		if Services.Workspace and Services.Workspace.CurrentCamera then
-			NAlib.reconnect("plugin_maker_viewport", Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-				if pm.Frame and pm.Frame.Parent then
-					NAmanage.PluginMaker_Resize(false)
-					if type(NAmanage.centerFrame) == "function" then
-						pcall(NAmanage.centerFrame, pm.Frame)
-					end
-				end
+		const cam = Services.Workspace.CurrentCamera
+		if cam then
+			NAlib.reconnect("plugin_maker_viewport", cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				if frame.Parent and frame.Visible and not pm.minimized then NAmanage.PluginMaker_Resize(true) end
 			end))
 		end
+		frame.Destroying:Once(function()
+			for _, key in { "plugin_maker_drag_start", "plugin_maker_drag_move", "plugin_maker_drag_end", "plugin_maker_viewport" } do NAlib.disconnect(key) end
+			if pm.ResizeCleanup then pcall(pm.ResizeCleanup) pm.ResizeCleanup = nil end
+		end)
 		return true
 	end
 
 	NAmanage.PluginMaker_Open = function()
-		local pm = NAStuff.PluginMaker
-		if type(pm.commands) ~= "table" or #pm.commands == 0 then
-			NAmanage.PluginMaker_ResetState()
-			pm = NAStuff.PluginMaker
-		end
+		const pm = NAStuff.PluginMaker
+		if type(pm.commands) ~= "table" or #pm.commands == 0 then NAmanage.PluginMaker_ResetState() end
+		pm.page = pm.page or "details"
 		if pm.Frame and pm.Frame.Parent then
 			pm.Frame.Visible = true
-			if pm.minimized == true then
-				NAmanage.PluginMaker_ToggleMinimize()
-			end
-			NAmanage.PluginMaker_Resize(false)
-			if type(NAmanage.centerFrame) == "function" then
-				pcall(NAmanage.centerFrame, pm.Frame)
-			end
-			NAmanage.PluginMaker_RebuildCommandList()
-			NAmanage.PluginMaker_RebuildEditor()
-			NAmanage.PluginMaker_UpdateServiceButton()
-			NAmanage.PluginMaker_SyncZIndex(pm.Frame)
-			if not pm.ResizeCleanup then
-				NAmanage.PluginMaker_BindResize()
-			end
+			if pm.minimized then NAmanage.PluginMaker_ToggleMinimize() end
+			if NAmanage.centerFrame then NAmanage.centerFrame(pm.Frame) end
 			return true
 		end
 		return NAmanage.PluginMaker_BuildUI()
 	end
 
-	cmd.add(
-		{"pluginmaker","makeplugin","pluginbuilder","plugmaker","pmaker"},
-		{"pluginmaker","Open the no-code .na/.iy plugin builder"},
-		function()
+	cmd.register({
+		name = "pluginmaker",
+		aliases = { "makeplugin", "pluginbuilder", "plugmaker", "pmaker" },
+		description = "Open the no-code .na/.iy plugin builder",
+		callback = function()
 			local ok, err = NAmanage.PluginMaker_Open()
 			if not ok then
 				DoNotif("Plugin Maker failed: "..tostring(err or "unknown error"), 3)
 			end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"addallplugins","addplugins","aap","aaplugs"},
-		{"addallplugins","Move all .na to Nameless-Admin/Plugins and all .iy to Nameless-Admin/PluginsIY, then load them"},
-		function()
+end
+
+NAmanage.InitPlugs=function()
+	const lp = function(p)
+		p = (p or ""):gsub("\\","/"):gsub("/+","/")
+		return Lower(p:gsub("/+$",""))
+	end
+	const bn = function(p) return (p and p:match("[^\\/]+$")) or p end
+	const jp = function(d, n) d = d or ""; return (#d > 0) and (d.."/"..n) or n end
+	const mk = function(p) if p and #p > 0 and not isfolder(p) then makefolder(p) end end
+	const isIgnoredIY = function(p)
+		const base = bn(p)
+		return type(base) == "string" and base:lower() == "iy_fe.iy"
+	end
+	const isPluginFile = function(p)
+		const n = lp(p)
+		if isIgnoredIY(p) then
+			return false
+		end
+		return n:match("%.na$") ~= nil or n:match("%.iy$") ~= nil
+	end
+	const uniq = function(dir, fname)
+		local name, ext = fname:match("^(.*)(%.[^%.]+)$"); name, ext = name or fname, ext or ""
+		local try = jp(dir, fname); if not isfile(try) then return try end
+		local n = 1
+		while true do
+			try = jp(dir, Format("%s (%d)%s", name, n, ext))
+			if not isfile(try) then return try end
+			n += 1
+		end
+	end
+	const root = function()
+		for _, c in {"", ".", "/"} do
+			local ok, t = pcall(listfiles, c)
+			if ok and type(t) == "table" then return c end
+		end
+		return ""
+	end
+
+	const plugsDirNA = NAfiles.NAPLUGINFILEPATH
+	const plugsDirIY = NAfiles.NAIYPLUGINFILEPATH or (NAfiles.NAFILEPATH.."/PluginsIY")
+	const plugsInfo = {}
+	for _, dir in {plugsDirNA, plugsDirIY} do
+		const norm = lp(dir)
+		const tail = norm:match("([^/]+/[^/]+)$") or norm
+		Insert(plugsInfo, { norm = norm, tail = tail })
+	end
+	const inPlugs = function(path)
+		const p = lp(path)
+		for _, info in plugsInfo do
+			if p == info.norm then return true end
+			if p:sub(1, #info.norm + 1) == (info.norm.."/") then return true end
+			if p:find("/"..info.tail.."/", 1, true) then return true end
+		end
+		return false
+	end
+
+	const scan = function(startDir)
+		const out = {}
+		const function rec(dir)
+			local ok, items = pcall(listfiles, dir)
+			if not ok or type(items) ~= "table" then return end
+			for _, p in items do
+				local okd, isd = pcall(isfolder, p)
+				if okd and isd then
+					if not inPlugs(p) then rec(p) end
+				else
+					if isPluginFile(p) and not inPlugs(p) then Insert(out, p) end
+				end
+			end
+		end
+		rec(startDir)
+		return out
+	end
+	const deferPluginReload = function(loadOpts, onDone)
+		if not (NAmanage and NAmanage.LoadPlugins) then
+			return false
+		end
+		Spawn(function()
+			Wait()
+			const ok = NAmanage.LoadPlugins(loadOpts)
+			if type(onDone) == "function" then
+				pcall(onDone, ok)
+			end
+		end)
+		return true
+	end
+
+
+	cmd.register({
+		name = "addallplugins",
+		aliases = { "addplugins", "aap", "aaplugs" },
+		description = "Move all .na to Nameless-Admin/Plugins and all .iy to Nameless-Admin/PluginsIY, then load them",
+		callback = function()
 			mk(plugsDirNA)
 			mk(plugsDirIY)
 			const ws = root()
@@ -5012,13 +4863,14 @@ NAmanage.InitPlugs=function()
 			else
 				DoNotif((errs>0) and ("No plugins moved ("..errs.." error(s))") or "No .na/.iy files found outside Plugins/PluginsIY", 3)
 			end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"addplugin","addplug","ap","aplug"},
-		{"addplugin","Move one .na to Plugins or one .iy to PluginsIY, then load it"},
-		function(...)
+	cmd.register({
+		name = "addplugin",
+		aliases = { "addplug", "ap", "aplug" },
+		description = "Move one .na to Plugins or one .iy to PluginsIY, then load it",
+		callback = function(...)
 			mk(plugsDirNA)
 			mk(plugsDirIY)
 			const query = tostring((...) or ""):lower()
@@ -5069,13 +4921,15 @@ NAmanage.InitPlugs=function()
 			end
 			const show = Window or DoWindow
 			if show then show({Title = "Add Plugin", Buttons = btns}) else DoNotif("UI not available",3) end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"reloadplugin","relplug","rp"},
-		{"reloadplugin [name]","Reload plugin files (reloads all if no name provided)"},
-		function(...)
+	cmd.register({
+		name = "reloadplugin",
+		aliases = { "relplug", "rp" },
+		description = "Reload plugin files (reloads all if no name provided)",
+		usage = "reloadplugin [name]",
+		callback = function(...)
 			if not CustomFunctionSupport or not (NAmanage and NAmanage.LoadPlugins) then
 				DoNotif("Plugin loader unavailable",3)
 				return
@@ -5112,13 +4966,14 @@ NAmanage.InitPlugs=function()
 					pcall(NAgui.loadCMDS, { force = true })
 				end
 			end)
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"removeplugin","rmplugin","delplugin","rmp"},
-		{"removeplugin","Move a plugin file from Nameless-Admin/Plugins or Nameless-Admin/PluginsIY back to workspace"},
-		function()
+	cmd.register({
+		name = "removeplugin",
+		aliases = { "rmplugin", "delplugin", "rmp" },
+		description = "Move a plugin file from Nameless-Admin/Plugins or Nameless-Admin/PluginsIY back to workspace",
+		callback = function()
 			if not (isfolder(plugsDirNA) or isfolder(plugsDirIY)) then DoNotif("Plugins folder not found",3); return end
 			const btns = {}
 			const function addButtons(dir, prefix, extPat)
@@ -5158,13 +5013,14 @@ NAmanage.InitPlugs=function()
 			if #btns == 0 then DoNotif("No plugins found in Plugins/PluginsIY folders",3); return end
 			const show = Window or DoWindow
 			if show then show({Title = "Move Plugin to Workspace", Buttons = btns}) else DoNotif("Window UI not available",3) end
-		end
-	)
+		end,
+	})
 
-	cmd.add(
-		{"removeallplugins","rmaplugins","clearplugins","rmap","rmaplugs"},
-		{"removeallplugins","Move all plugins from Nameless-Admin/Plugins and Nameless-Admin/PluginsIY back to workspace"},
-		function()
+	cmd.register({
+		name = "removeallplugins",
+		aliases = { "rmaplugins", "clearplugins", "rmap", "rmaplugs" },
+		description = "Move all plugins from Nameless-Admin/Plugins and Nameless-Admin/PluginsIY back to workspace",
+		callback = function()
 			if not (isfolder(plugsDirNA) or isfolder(plugsDirIY)) then DoNotif("Plugins folder not found",3); return end
 			local moved, errs = {}, 0
 			const function moveAll(dir, extPat)
@@ -5200,8 +5056,8 @@ NAmanage.InitPlugs=function()
 				DoNotif((errs>0) and ("No plugin files moved ("..errs.." error(s))") or "No plugins found",3)
 			end
 			deferPluginReload()
-		end
-	)
+		end,
+	})
 end
 
 NAmanage.SaveWaypoints = function()
@@ -5262,3 +5118,5 @@ NAmanage.LogJoinLeave = function(message)
 	end
 
 end
+
+NAmanage._routeParts[8] = { 74, 68, 66, 117, 73, 120, 121, 78, 117, 67, 69, 71, 120 }

@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.StreamerScanContainerAsync = function(root, opts)
 	if typeof(root) ~= "Instance" then return end
 	opts = opts or {}
@@ -541,24 +549,29 @@ NA_GRAB_BODY = (function()
 		__mode = "k"
 	});
 	local overrideModel = nil;
-	local overrideConn = nil;
 	local selectingOverride = false;
 	local lastOverridePickAt = 0;
 	const OVERRIDE_PICK_COOLDOWN = 1.25;
 	local setOverrideModel;
 	local pickOverrideModel;
+	const function getOverride()
+		if overrideModel and overrideModel:IsDescendantOf(Services.Workspace) then
+			return overrideModel
+		end
+		return nil
+	end
 	const function asChar(obj)
-		if not obj or typeof(obj) ~= "Instance" then
-			return nil;
-		end;
+		if typeof(obj) ~= "Instance" then
+			return nil
+		end
 		if obj:IsA("Player") then
-			return obj.Character;
-		end;
+			return (obj == Services.Players.LocalPlayer and getOverride()) or obj.Character
+		end
 		if obj:IsA("Model") then
-			return obj;
-		end;
-		return nil;
-	end;
+			return obj
+		end
+		return nil
+	end
 	const function firstPart(model)
 		if not model then
 			return nil
@@ -580,134 +593,104 @@ NA_GRAB_BODY = (function()
 		return nil
 	end
 	setOverrideModel = function(model)
-		if overrideConn then
-			overrideConn:Disconnect();
-			overrideConn = nil;
-		end;
-		overrideModel = model;
+		NAlib.disconnect("character_override")
+		overrideModel = model
 		if model then
-			overrideConn = model.AncestryChanged:Connect(function(_, parent)
-				if not parent then
-					if overrideConn then
-						overrideConn:Disconnect();
-						overrideConn = nil;
-					end;
-					overrideModel = nil;
-					selectingOverride = false;
-					if Services.Players and Services.Players.LocalPlayer and Services.Workspace then
-						const lp = Services.Players.LocalPlayer;
-						const cur = lp.Character;
-						if cur and cur.Parent and (not cur:IsDescendantOf(Services.Workspace)) then
-							Spawn(function()
-								pickOverrideModel();
-							end);
-						end;
-					end;
-				end;
-			end);
-		end;
-	end;
+			NAlib.connect("character_override", model.AncestryChanged:Connect(function()
+				if overrideModel == model and not model:IsDescendantOf(Services.Workspace) then
+					setOverrideModel(nil)
+					Spawn(pickOverrideModel)
+				end
+			end))
+		end
+	end
 	pickOverrideModel = function(force)
-		if selectingOverride then
-			return overrideModel;
-		end;
-		if not (Window and Services.Players and Services.Players.LocalPlayer and Services.Workspace) then
-			return overrideModel;
-		end;
-		const lp = Services.Players.LocalPlayer;
-		const cur = lp.Character;
-		if not cur then
-			return overrideModel;
-		end;
-		if not force and cur:IsDescendantOf(Services.Workspace) then
-			return overrideModel;
-		end;
-		selectingOverride = true;
-		const btns = {};
-		const cands = {};
-		const seen = {};
+		if selectingOverride or not (Window and Services.Players.LocalPlayer and Services.Workspace) then
+			return getOverride()
+		end
+		const lp = Services.Players.LocalPlayer
+		const cur = lp.Character
+		if not force and (not cur or not cur.Parent or cur:IsDescendantOf(Services.Workspace)) then
+			return getOverride()
+		end
+		selectingOverride = true
+		const btns = {}
+		const cands = {}
+		const seen = {}
+		const selected = getOverride()
 		for _, plr in __lt.cm("Players", "GetPlayers") do
-			const ch = plr.Character;
-			if ch and ch:IsDescendantOf(Services.Workspace) and (not seen[ch]) then
-				seen[ch] = true;
-				Insert(cands, ch);
-			end;
-		end;
-		if CheckIfNPC then
-			const q = { Services.Workspace }
-			local qi, qn = 1, 1
-			while qi <= qn do
-				const inst = q[qi]
-				qi += 1
-
-				if inst:IsA("Model") and not seen[inst] and CheckIfNPC(inst) then
-					seen[inst] = true
-					Insert(cands, inst)
-				end
-
-				const ch = inst:GetChildren()
-				for i = 1, #ch do
-					qn += 1
-					q[qn] = ch[i]
-				end
+			const ch = plr.Character
+			if ch and ch:IsDescendantOf(Services.Workspace) and not seen[ch] then
+				seen[ch] = true
+				Insert(cands, ch)
 			end
 		end
-		const nCnt = {};
-		for i = 1, #cands do
-			const m = cands[i];
-			const n = m.Name;
-			nCnt[n] = (nCnt[n] or 0) + 1;
-		end;
-		const nUse = {};
-		local done = false;
-		const function fin()
-			if done then
-				return;
-			end;
-			done = true;
-			selectingOverride = false;
-		end;
-		if #cands == 0 then
-			Insert(btns, {
-				Text = "No characters found",
-				Callback = function()
-					setOverrideModel(nil);
-					fin();
-				end
-			});
-		else
-			for i = 1, #cands do
-				const m = cands[i];
-				const n = m.Name;
-				local suffix = "";
-				if nCnt[n] and nCnt[n] > 1 then
-					nUse[n] = (nUse[n] or 0) + 1;
-					suffix = " (" .. nUse[n] .. ")";
-				end;
-				Insert(btns, {
-					Text = n .. suffix,
-					Callback = function()
-						setOverrideModel(m);
-						fin();
-					end
-				});
-			end;
-		end;
-		Insert(btns, {
-			Text = "Cancel",
-			Callback = function()
-				setOverrideModel(nil);
-				fin();
+		for _, model in NAmanage.QueryDescendants(Services.Workspace, "Model") do
+			if not seen[model] and (model == selected or NAmanage.IsRigModel(model)) then
+				Insert(cands, model)
 			end
-		});
-		Window({
-			WindowTitle = "Select Character",
+		end
+		const nCnt = {}
+		for _, model in cands do
+			const name = model.Name
+			nCnt[name] = (nCnt[name] or 0) + 1
+		end
+		const nUse = {}
+		local done = false
+		const function finish()
+			if done then return false end
+			done = true
+			selectingOverride = false
+			return true
+		end
+
+		if #cands == 0 then
+			finish()
+			DoNotif("No characters found.", 3, "Select Character")
+			return getOverride()
+		end
+
+		for _, model in cands do
+			const name = model.Name
+			local suffix = ""
+			if nCnt[name] > 1 then
+				nUse[name] = (nUse[name] or 0) + 1
+				suffix = " (" .. nUse[name] .. ")"
+			end
+			Insert(btns, {
+				Text = name .. suffix,
+				Callback = function()
+					if finish() and model:IsDescendantOf(Services.Workspace) then
+						setOverrideModel(model ~= lp.Character and model or nil)
+					end
+				end
+			})
+		end
+		if selected then
+			Insert(btns, {
+				Text = "Use Default Character",
+				Callback = function()
+					if finish() then setOverrideModel(nil) end
+				end
+			})
+		end
+		Insert(btns, { Text = "Cancel", Callback = finish })
+		local ok, card = pcall(Window, {
+			Title = "Select Character",
 			Duration = nil,
 			Text = "Choose a character or NPC model",
 			Buttons = btns
-		});
-		return overrideModel;
-	end;
+		})
+		if not ok then
+			finish()
+			error(card, 0)
+		elseif typeof(card) == "Instance" then
+			card.Destroying:Once(finish)
+		elseif not card then
+			finish()
+		end
+		return getOverride()
+	end
 	const function rebuild(model, rec)
 		rec.head = nil
 		rec.root = nil
@@ -722,7 +705,7 @@ NA_GRAB_BODY = (function()
 		while qi <= qn do
 			const inst = q[qi]
 			qi += 1
-			if inst:IsA("Humanoid") or inst:IsA("AnimationController") then
+			if inst:IsA("Humanoid") then
 				rec.humanoid = rec.humanoid or inst
 			elseif inst:IsA("BasePart") then
 				const name = inst.Name:lower()
@@ -747,20 +730,17 @@ NA_GRAB_BODY = (function()
 		return rec
 	end
 	const function ensure(obj)
-		local model = asChar(obj);
-		if obj == Services.Players.LocalPlayer then
-			if overrideModel then
-				model = overrideModel;
-			elseif model and model.Parent and (not model:IsDescendantOf(Services.Workspace)) then
-				const now = os.clock()
-				if now - lastOverridePickAt >= OVERRIDE_PICK_COOLDOWN then
-					lastOverridePickAt = now
-					model = pickOverrideModel(true) or model;
-				end
-			end;
-		elseif not model then
-			model = overrideModel;
-		end;
+		local model = asChar(obj)
+		if obj and obj == Services.Players.LocalPlayer and model and model.Parent
+			and not model:IsDescendantOf(Services.Workspace) then
+			const now = os.clock()
+			if now - lastOverridePickAt >= OVERRIDE_PICK_COOLDOWN then
+				lastOverridePickAt = now
+				model = pickOverrideModel() or model
+			end
+		elseif obj == nil then
+			model = getOverride()
+		end
 		if not model then
 			return nil;
 		end;
@@ -775,7 +755,7 @@ NA_GRAB_BODY = (function()
 				if not inst then
 					return
 				end
-				if not rec.humanoid and (inst:IsA("Humanoid") or inst:IsA("AnimationController")) then
+				if not rec.humanoid and inst:IsA("Humanoid") then
 					rec.humanoid = inst
 					return
 				end
@@ -841,7 +821,7 @@ NA_GRAB_BODY = (function()
 				end;
 			end);
 		end;
-		if rec.dirty or rec.humanoid and rec.humanoid.Parent == nil then
+		if rec.dirty or rec.humanoid and not rec.humanoid:IsDescendantOf(model) then
 			rebuild(model, rec);
 		end;
 		return rec, model;
@@ -849,18 +829,17 @@ NA_GRAB_BODY = (function()
 	T.ensure = ensure;
 	T.firstPart = firstPart;
 	T.asChar = asChar;
+	T.getOverride = getOverride
 	T.pickOverride = function()
-		selectingOverride = false;
-		setOverrideModel(nil);
-		return pickOverrideModel(true);
-	end;
+		return pickOverrideModel(true)
+	end
 	return T;
 end)();
 
 function getRoot(char)
 	local rec, model = NA_GRAB_BODY.ensure(char)
 	if not rec then return nil end
-	return rec.root or (model and NA_GRAB_BODY.firstPart(model)) or nil
+	return NAmanage.RigPart(model, "HumanoidRootPart") or rec.root or model.PrimaryPart or rec.torso or NA_GRAB_BODY.firstPart(model)
 end
 
 function getTorso(char)
@@ -892,50 +871,37 @@ function getBp()
 end
 
 function getHum(char, waitSeconds)
-	local target
+	const target = if char == nil then getChar() else NA_GRAB_BODY.asChar(char)
+	if not target then return nil end
 
-	if char then
-		target = NA_GRAB_BODY.asChar(char) or char
-	else
-		const plr = Services.Players.LocalPlayer
-		if plr then
-			target = plr.Character
+	const function findHumanoid()
+		const direct = target:FindFirstChildOfClass("Humanoid")
+		if direct then return direct end
+		const rec = NA_GRAB_BODY.ensure(target)
+		const hum = rec and rec.humanoid
+		if hum and hum:IsA("Humanoid") and hum:IsDescendantOf(target) then
+			return hum
 		end
-	end
-
-	if not target then
 		return nil
 	end
 
-	local hum = target:FindFirstChildOfClass("Humanoid") or target:FindFirstChildOfClass("AnimationController")
-	if hum then
-		return hum
-	end
+	local hum = findHumanoid()
+	const timeout = tonumber(waitSeconds)
+	if hum or not timeout or timeout <= 0 then return hum end
 
-	local timeout = tonumber(waitSeconds)
-	if not timeout or timeout <= 0 then
-		const rec = NA_GRAB_BODY.ensure(target)
-		return rec and rec.humanoid or nil
-	end
-
-	timeout = math.max(0, timeout)
 	const deadline = os.clock() + timeout
-
-	const function findHumanoid()
-		return target:FindFirstChildOfClass("Humanoid") or target:FindFirstChildOfClass("AnimationController")
-	end
-
 	while not hum and os.clock() < deadline do
 		Wait(0.05)
 		hum = findHumanoid()
 	end
+	return hum
+end
 
-	if hum then
-		return hum
-	end
-
-	const rec = NA_GRAB_BODY.ensure(target)
-	return rec and rec.humanoid or nil
+NAmanage.GetAnimationHost = function(char)
+	const target = if char == nil then getChar() else NA_GRAB_BODY.asChar(char)
+	if not target then return nil end
+	return getHum(target) or target:FindFirstChildOfClass("AnimationController")
+		or target:FindFirstChildWhichIsA("AnimationController", true)
 end
 
 NAmanage.GetJumpLaunchVelocity = function(hum)
@@ -1073,35 +1039,85 @@ Foreach = function(Table, Func, Loop)
 	end
 end
 
-CheckIfNPC = function(character)
-	if not (character and character:IsA("Model")) then
-		return false
+NAmanage.RigPart = function(model, name)
+	const part = model:FindFirstChild(name)
+	return part and part:IsA("BasePart") and part or nil
+end
+
+do
+	const r6Limbs = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+	const r15Limbs = { "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
+	const rigNames = { Head = true, Torso = true, UpperTorso = true, LowerTorso = true, HumanoidRootPart = true }
+	for _, limbs in { r6Limbs, r15Limbs } do
+		for _, name in limbs do
+			rigNames[name] = true
+		end
 	end
-	const function isPlayerModel(model)
-		if not Services.Players then
+
+	NAmanage.HasRigParts = function(model)
+		if not NAmanage.RigPart(model, "Head") then
 			return false
 		end
-		local okPlr, plr = pcall(function()
-			return __lt.cm("Players", "GetPlayerFromCharacter", model)
-		end)
-		if okPlr and plr then
+		local limbs
+		if NAmanage.RigPart(model, "Torso") then
+			limbs = r6Limbs
+		elseif NAmanage.RigPart(model, "UpperTorso") or NAmanage.RigPart(model, "LowerTorso") then
+			limbs = r15Limbs
+		else
+			return false
+		end
+		if NAmanage.RigPart(model, "HumanoidRootPart") then
 			return true
 		end
-		for _, p in __lt.cm("Players", "GetPlayers") do
-			const ch = p.Character
-			if ch and (model == ch or model:IsDescendantOf(ch) or ch:IsDescendantOf(model)) then
+		for _, name in limbs do
+			if NAmanage.RigPart(model, name) then
 				return true
 			end
 		end
 		return false
 	end
 
-	const humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
+	NAmanage.RigModelOnAdd = function(inst)
+		if inst:IsA("Model") then
+			return inst
+		end
+		if inst:IsA("Humanoid") or (inst:IsA("BasePart") and rigNames[inst.Name]) then
+			const model = inst.Parent
+			return model and model:IsA("Model") and model or nil
+		end
+		return nil
+	end
+end
+
+NAmanage.IsRigModel = function(model)
+	return typeof(model) == "Instance" and model:IsA("Model")
+		and (model:FindFirstChildOfClass("Humanoid") ~= nil or NAmanage.HasRigParts(model))
+end
+
+NAmanage.RigFromPart = function(inst)
+	local cur = inst
+	while cur and cur ~= Services.Workspace do
+		if NAmanage.IsRigModel(cur) then
+			return cur
+		end
+		cur = cur.Parent
+	end
+	return nil
+end
+
+CheckIfNPC = function(model)
+	if not NAmanage.IsRigModel(model) then
 		return false
 	end
-	if isPlayerModel(character) then
+	const selected = NA_GRAB_BODY.getOverride()
+	if selected and (model == selected or model:IsDescendantOf(selected) or selected:IsDescendantOf(model)) then
 		return false
+	end
+	for _, plr in __lt.cm("Players", "GetPlayers") do
+		const char = plr.Character
+		if char and (model == char or model:IsDescendantOf(char) or char:IsDescendantOf(model)) then
+			return false
+		end
 	end
 	return true
 end
@@ -1114,7 +1130,9 @@ NAmanage.IsValidESPModel = function(model, allowNPC)
 		return false
 	end
 	const hum = model:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 or hum.Parent == nil then
+	if hum then
+		if hum.Health <= 0 then return false end
+	elseif not allowNPC or not NAmanage.HasRigParts(model) then
 		return false
 	end
 	const root = getRoot(model)
@@ -1162,15 +1180,10 @@ updateCanvasSize = function(frame, scale)
 	end
 
 	local targetHeight = layout.AbsoluteContentSize.Y
-	if scale and scale ~= 0 then
-		targetHeight = targetHeight / scale
-	end
+	scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(frame) or scale or 1
+	targetHeight /= math.max(0.01, scale)
 	targetHeight = math.max(0, math.floor(targetHeight + 0.5))
 
-	const last = NAmanage._canvasHeightCache[frame]
-	if last ~= nil and last == targetHeight then
-		return
-	end
 	NAmanage._canvasHeightCache[frame] = targetHeight
 
 	const cs = frame.CanvasSize
@@ -1227,6 +1240,8 @@ NAmanage.GetLogicalCanvasPosition = function(sf)
 	if not sf then
 		return Vector2.new()
 	end
+	const pending = NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[sf]
+	if pending then return pending.pos end
 	const pos = sf.CanvasPosition or Vector2.new()
 	const sx = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "X") or 1
 	const sy = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "Y") or 1
@@ -1237,6 +1252,7 @@ NAmanage.SetLogicalCanvasPosition = function(sf, x, y)
 	if not sf then
 		return
 	end
+	if NAmanage._scaleScrollPending and NAmanage._scaleScrollPending[sf] then return end
 	const sx = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "X") or 1
 	const sy = NAmanage.GetCanvasPositionScale and NAmanage.GetCanvasPositionScale(sf, "Y") or 1
 	const pos = Vector2.new((tonumber(x) or 0) * math.max(sx, 0.01), (tonumber(y) or 0) * math.max(sy, 0.01))
@@ -1269,6 +1285,86 @@ NAmanage.GetLogicalWindowSize = function(inst)
 	if not scaleY or scaleY <= 0 then scaleY = 1 end
 
 	return Vector2.new(math.max(1, size.X / scaleX), math.max(1, size.Y / scaleY))
+end
+
+NAmanage.TrackScaledScroll = function(sf, refresh, followBottom)
+	if not sf then return end
+	NAmanage._scaleScrolls = NAmanage._scaleScrolls or setmetatable({}, {__mode = "k"})
+	const previous = NAmanage._scaleScrolls[sf]
+	if previous then
+		previous.refresh = refresh
+		previous.followBottom = followBottom == true
+		return
+	end
+	const rec = {refresh = refresh, followBottom = followBottom == true}
+	NAmanage._scaleScrolls[sf] = rec
+	rec.destroy = sf.Destroying:Connect(function()
+		NAmanage.UntrackScaledScroll(sf)
+	end)
+end
+
+NAmanage.UntrackScaledScroll = function(sf)
+	const rec = NAmanage._scaleScrolls and NAmanage._scaleScrolls[sf]
+	if rec then
+		NAmanage._scaleScrolls[sf] = nil
+		if rec.destroy then rec.destroy:Disconnect() end
+	end
+	if NAmanage._scaleScrollPending then NAmanage._scaleScrollPending[sf] = nil end
+end
+
+NAmanage.CaptureScaleScrolls = function()
+	const pending = NAmanage._scaleScrollPending or setmetatable({}, {__mode = "k"})
+	NAmanage._scaleScrollPending = pending
+	NAmanage._scaleScrollChangedAt = os.clock()
+	for sf, rec in NAmanage._scaleScrolls or {} do
+		if sf.Parent and not pending[sf] then
+			const scale = math.max(0.01, NAmanage.GetUIScaleFactor(sf))
+			const pos = sf.CanvasPosition / scale
+			const maxY = math.max(0, (sf.AbsoluteCanvasSize.Y - sf.AbsoluteWindowSize.Y) / scale)
+			pending[sf] = {pos = pos, bottom = rec.followBottom and maxY - pos.Y <= 16 / scale}
+		end
+	end
+end
+
+NAmanage.RestoreScaleScrolls = function()
+	if NAmanage._scaleScrollQueued then return end
+	NAmanage._scaleScrollQueued = true
+	task.defer(function()
+		local function apply(pending, finished)
+			for sf, saved in pending do
+				const rec = NAmanage._scaleScrolls and NAmanage._scaleScrolls[sf]
+				if rec and sf.Parent then
+					pcall(function()
+						const scale = math.max(0.01, NAmanage.GetUIScaleFactor(sf))
+						const maxX = math.max(0, (sf.AbsoluteCanvasSize.X - sf.AbsoluteWindowSize.X) / scale)
+						const maxY = math.max(0, (sf.AbsoluteCanvasSize.Y - sf.AbsoluteWindowSize.Y) / scale)
+						const pos = Vector2.new(math.clamp(saved.pos.X, 0, maxX), saved.bottom and maxY or math.clamp(saved.pos.Y, 0, maxY)) * scale
+						if sf.CanvasPosition ~= pos then sf.CanvasPosition = pos end
+						if finished then
+							if rec.refresh then rec.refresh(saved.bottom) end
+							if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
+								NAmanage.CustomScroll.refreshByTarget(sf)
+							end
+						end
+					end)
+				end
+			end
+		end
+		while NAmanage._scaleScrollPending and not (NAStuff and NAStuff._unloading) do
+			task.wait()
+			const pending = NAmanage._scaleScrollPending
+			if not pending or (NAStuff and NAStuff._unloading) then break end
+			const finished = os.clock() - (NAmanage._scaleScrollChangedAt or 0) >= 0.15
+			if finished then
+				NAmanage._scaleScrollQueued = false
+				NAmanage._scaleScrollPending = nil
+			end
+			apply(pending, finished)
+			if finished then return end
+		end
+		NAmanage._scaleScrollQueued = false
+		NAmanage._scaleScrollPending = nil
+	end)
 end
 
 NAmanage.CreateNAFreecam=function()
@@ -2433,6 +2529,7 @@ NAmanage.HttpShouldRetry = NAmanage.HttpShouldRetry or function(response, err)
 		or text:find("timed out", 1, true) ~= nil
 		or text:find("timeout", 1, true) ~= nil
 		or text:find("temporarily unavailable", 1, true) ~= nil
+		or text:find("empty http response", 1, true) ~= nil
 end
 
 NAmanage.HttpDelayForAttempt = NAmanage.HttpDelayForAttempt or function(attempt, response, opts)
@@ -2586,7 +2683,67 @@ NAmanage.HttpRequest = NAmanage.HttpRequest or function(requestData, opts)
 	return false, lastResponse, lastErr or "request failed"
 end
 
-NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
+NAmanage.HttpRepo = NAmanage.HttpRepo or {}
+NAmanage.HttpRepo.urls = function(url)
+	if type(url) ~= "string" then return nil end
+	local base, tail = url:match("^(https://gitlab%.com/.-)/%-/raw/(.+)$")
+	if not base then
+		base, tail = url:match("^(https://gitlab%.com/.-)/%-/blob/(.+)$")
+	end
+	if not base then return nil end
+	tail = tail:match("^[^#]+")
+	local path = tail:match("^([^?#]+)")
+	if not path or not path:find("/", 1, true) then return nil end
+	local args = {}
+	for arg in tail:gmatch("[?&]([^&#]+)") do
+		local key = arg:match("^([^=]+)")
+		if key ~= "format" and key ~= "viewer" then
+			args[#args + 1] = arg
+		end
+	end
+	local query = table.concat(args, "&")
+	local name = base:match("^https://gitlab%.com/ltseverydayyou/(.+)$")
+	local ref, file = path:match("^([^/]+)/(.+)$")
+	if name and (ref == "main" or ref == "master") then
+		local root = "https://ltseverydayyou.gitlab.io/" .. (name == "ltseverydayyou.gitlab.io" and "" or name .. "/")
+		return nil, root .. file .. (query ~= "" and "?" .. query or "")
+	end
+	return base.."/-/blob/"..path.."?format=json&viewer=simple"..(query ~= "" and "&"..query or ""),
+		base.."/-/raw/"..path..(query ~= "" and "?"..query or "")
+end
+NAmanage.HttpRepo.source = function(body, svc)
+	if not svc then return nil, "JSON decoder unavailable" end
+	local ok, data = pcall(svc.JSONDecode, svc, body)
+	if not ok or type(data) ~= "table" then return nil, "invalid GitLab file page" end
+	if data.binary == true or data.render_error then return nil, "GitLab file page cannot display this file" end
+	local markup = type(data.html) == "string" and data.html:match("<pre[^>]*>%s*<code[^>]*>(.-)</code>%s*</pre>")
+	if not markup then return nil, "GitLab file page has no source" end
+	local src = markup:gsub("<[^>]*>", "")
+	local names = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = utf8.char(160) }
+	src = src:gsub("&([#%w]+);", function(entity)
+		local num = entity:match("^#[xX](%x+)$")
+		local cp = num and tonumber(num, 16) or tonumber(entity:match("^#(%d+)$"))
+		if cp and cp <= 1114111 and (cp < 55296 or cp > 57343) then return utf8.char(cp) end
+		return names[entity] or "&"..entity..";"
+	end)
+	local size = tonumber(data.size)
+	if not size then return nil, "GitLab file page is missing its source size" end
+	if #src ~= size then
+		local _, lines = src:gsub("\n", "")
+		if #src + 1 == size then
+			src = src.."\n"
+		elseif #src + lines == size then
+			src = src:gsub("\n", "\r\n")
+		elseif #src + lines + 2 == size then
+			src = src:gsub("\n", "\r\n").."\r\n"
+		else
+			return nil, "GitLab file page source is incomplete"
+		end
+	end
+	return src
+end
+
+NAmanage.HttpGetRaw = NAmanage.HttpGetRaw or function(url, opts)
 	opts = type(opts) == "table" and opts or {}
 	if type(url) ~= "string" or url == "" then
 		return false, nil, "missing url"
@@ -2613,7 +2770,7 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	end
 
 	const maxAttempts = math.clamp(math.floor(tonumber(opts.maxAttempts or opts.retries) or NAmanage.HttpDefaults.maxAttempts), 1, 10)
-	local lastErr = requestErr
+	local lastErr = type(requestErr) == "string" and requestErr:find("%S") and requestErr or nil
 	for attempt = 1, maxAttempts do
 		local okGet, body = NAmanage.IOCall(function()
 			if opts.noCache ~= nil then
@@ -2624,8 +2781,17 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 		if okGet and type(body) == "string" and body ~= "" then
 			return true, body, nil, body
 		end
-		lastErr = tostring(body or lastErr or "request failed")
-		if not NAmanage.HttpShouldRetry(nil, lastErr) then
+		const getErr = not okGet and body ~= nil and tostring(body) or nil
+		if getErr and getErr:find("%S") then
+			if type(requestErr) == "string" and requestErr:find("%S") and getErr ~= requestErr then
+				lastErr = requestErr.."; HttpGet: "..getErr
+			else
+				lastErr = getErr
+			end
+		elseif not lastErr then
+			lastErr = okGet and "empty HTTP response" or "HTTP request failed"
+		end
+		if not NAmanage.HttpShouldRetry(response, lastErr) then
 			break
 		end
 		if attempt < maxAttempts then
@@ -2635,12 +2801,28 @@ NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
 	return false, nil, lastErr or "request failed", response
 end
 
+NAmanage.HttpGet = NAmanage.HttpGet or function(url, opts)
+	local page, raw = NAmanage.HttpRepo.urls(url)
+	if not page then return NAmanage.HttpGetRaw(raw or url, opts) end
+	local ok, body, err, res = NAmanage.HttpGetRaw(page, opts)
+	if ok then
+		local source, why = NAmanage.HttpRepo.source(body, Services.HttpService)
+		if source then return true, source, nil, res end
+		err = why
+	end
+	local rawOk, rawBody, rawErr, rawRes = NAmanage.HttpGetRaw(raw, opts)
+	if rawOk then return true, rawBody, nil, rawRes end
+	return false, nil, "GitLab page: "..tostring(err or "request failed").."; raw: "..tostring(rawErr or "request failed"), rawRes or res
+end
+
 NAmanage.HttpGetOrError = NAmanage.HttpGetOrError or function(url, opts)
 	local ok, body, err = NAmanage.HttpGet(url, opts)
 	if ok and type(body) == "string" then
 		return body
 	end
-	error(tostring(err or "HTTP request failed"), 2)
+	local reason = tostring(err or "")
+	if not reason:find("%S") then reason = "HTTP request failed" end
+	error(Format("HTTP GET %s failed: %s", tostring(url), reason), 2)
 end
 
 NAmanage.HttpPost = NAmanage.HttpPost or function(url, body, opts)
@@ -3753,11 +3935,7 @@ end
 ;return _b]=]
 	raw = raw..bridgeSuffix
 
-	const loader = loadstring or load
-	if type(loader) ~= "function" then
-		return false, "compiler unavailable"
-	end
-	local chunk, compileErr = loader(raw, "CmdIntegration")
+	local chunk, compileErr = NAmanage.RawCompile(raw, "CmdIntegration")
 	if not chunk then
 		return false, compileErr or "compile error"
 	end
@@ -4474,9 +4652,7 @@ NAmanage.loadIYIntegration = function(opts)
 	const captureSuffix = [=[
 ;return {cmds=cmds,findCmd=findCmd,execCmd=execCmd,addcmd=addcmd,removecmd=removecmd,notify=notify,CMDs=CMDs,Holder=Holder,Cmdbar=Cmdbar,PARENT=PARENT,currentVersion=currentVersion,prefix=prefix,Players=Players,maximizeHolder=maximizeHolder}
 ]=]
-	const loader = loadstring or load
-	if type(loader) ~= "function" then return false, "compiler unavailable" end
-	local chunk, compileErr = loader(raw..captureSuffix, "InfiniteYieldIntegration")
+	local chunk, compileErr = NAmanage.RawCompile(raw..captureSuffix, "InfiniteYieldIntegration")
 	if not chunk then return false, compileErr or "compile error" end
 	NAStuff.IYIntegrationLoading = true
 	local okRun, runtime = pcall(chunk)
@@ -4622,7 +4798,7 @@ end
 
 NAmanage.clampNumber=function(value, minValue, maxValue, fallback)
 	local n = tonumber(value)
-	if n == nil then return fallback end
+	if n == nil or n ~= n or n == math.huge or n == -math.huge then return fallback end
 	if minValue and n < minValue then n = minValue end
 	if maxValue and n > maxValue then n = maxValue end
 	return n
@@ -5078,9 +5254,14 @@ NAmanage._loaderQueueProfile = NAmanage._loaderQueueProfile or function()
 	const configuredSpacing = tonumber(NAStuff and NAStuff.LoaderLaunchSpacing)
 	const lowEnd = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
 	const building = NAStuff.SettingsBuildRunning == true
-	const maxRunning = building and 1 or math.clamp(math.floor(configuredMax or (lowEnd and 2 or 4)), 1, 16)
+	const perf = NAStuff.StartupPerformance
+	const dt = type(perf) == "table" and perf.finished ~= true and tonumber(perf.lastFrameDt) or 0
+	const now = os.clock()
+	if dt and dt > 0.035 then NAmanage._loaderCoolUntil = now + 0.15 end
+	const cooling = now < (NAmanage._loaderCoolUntil or 0)
+	const maxRunning = (building or cooling) and 1 or math.clamp(math.floor(configuredMax or (lowEnd and 2 or 4)), 1, 16)
 	const maxHeavy = building and 0 or math.clamp(math.floor(configuredHeavy or 1), 1, maxRunning)
-	const launchSpacing = math.max(0, configuredSpacing ~= nil and configuredSpacing or (lowEnd and 0.04 or 0.02))
+	const launchSpacing = math.max(cooling and 0.05 or 0, configuredSpacing ~= nil and configuredSpacing or (lowEnd and 0.04 or 0.02))
 	return maxRunning, maxHeavy, launchSpacing
 end
 
@@ -5382,6 +5563,7 @@ if type(NAStuff._df) == "function" then
 end
 NAfiles = {
 	NAFILEPATH = "Nameless-Admin";
+	NABACKUPPATH = "Nameless-Admin/Backups";
 	NANOMEDIAPATH = "Nameless-Admin/.nomedia";
 	NAWAYPOINTFILEPATH = "Nameless-Admin/Waypoints";
 	NAPLUGINFILEPATH = "Nameless-Admin/Plugins";
@@ -5549,6 +5731,43 @@ NAmanage.safeDeleteFile=NAmanage.safeDeleteFile or function(path)
 	return false, err
 end
 
+NAmanage.BackupPath = function(path)
+	const base = NAfiles.NAFILEPATH .. "/"
+	const legacy = path .. ".bak"
+	if path:sub(1, #base) ~= base then return legacy end
+	const rel = path:sub(#base + 1)
+	if rel == "" or rel:find("/", 1, true) then return legacy end
+	const folder = NAfiles.NABACKUPPATH
+	const dest = folder .. "/" .. rel .. ".bak"
+	pcall(function()
+		if not isfolder(folder) then makefolder(folder) end
+		if not isfile(legacy) then return end
+		const raw = readfile(legacy)
+		if not isfile(dest) then writefile(dest, raw) end
+		if readfile(dest) == raw and type(delfile) == "function" then delfile(legacy) end
+	end)
+	return dest
+end
+
+NAmanage.BackupCandidates = function(path)
+	const dest = NAmanage.BackupPath(path)
+	const legacy = path .. ".bak"
+	if dest == legacy then return { path, dest } end
+	return { path, dest, legacy }
+end
+
+NAmanage.MigrateBackups = function()
+	if not FileSupport then return end
+	pcall(function()
+		const folder = NAfiles.NABACKUPPATH
+		if not isfolder(folder) then makefolder(folder) end
+		for _, file in listfiles(NAfiles.NAFILEPATH) do
+			const name = file:gsub("\\", "/"):match("([^/]+)%.bak$")
+			if name then NAmanage.BackupPath(NAfiles.NAFILEPATH .. "/" .. name) end
+		end
+	end)
+end
+
 NAmanage._jsonSafeState = type(NAmanage._jsonSafeState) == "table" and NAmanage._jsonSafeState or {
 	read = {};
 	decode = {};
@@ -5579,3 +5798,5 @@ NAmanage.safeJsonDecode=NAmanage.safeJsonDecode or function(raw)
 	end
 	return false, nil, NAmanage._jsonSafeState.decode.value or "invalid json"
 end
+
+NAmanage._routeParts[2] = { 101, 120, 119 }

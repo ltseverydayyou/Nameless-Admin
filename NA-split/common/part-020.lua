@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.ScriptHub_DownloadImage = function(url, generation)
 	const hub = NAmanage.ScriptHub
 	generation = tonumber(generation) or hub.imageGeneration
@@ -129,17 +137,285 @@ NAmanage.ScriptHub_LoadImage = function(imageLabel, url)
 end
 
 NAmanage.ScriptHub_SetActionText = function(button, text, iconName)
-	if not button then
+	if not button then return end
+	NAmanage.SetIcon(button, iconName, {text = tostring(text or "")})
+end
+
+NAmanage.ScriptHub_CardScale = function()
+	const scale = NAUIMANAGER and NAUIMANAGER.AUTOSCALER and tonumber(NAUIMANAGER.AUTOSCALER.Scale) or tonumber(NAUIScale) or 1
+	return scale > 0 and scale or 1
+end
+
+NAmanage.ScriptHub_CardsWidth = function(results)
+	if not results then return 0 end
+	local ok, size = pcall(function() return results.AbsoluteSize end)
+	if not ok or typeof(size) ~= "Vector2" then return 0 end
+	local width = size.X / NAmanage.ScriptHub_CardScale()
+	const pad = results:FindFirstChildOfClass("UIPadding")
+	if pad then
+		width -= pad.PaddingLeft.Offset + pad.PaddingRight.Offset + width * (pad.PaddingLeft.Scale + pad.PaddingRight.Scale)
+	end
+	return math.max(width, 0)
+end
+
+NAmanage.ScriptHub_Measure = function(text, size, width, font)
+	const service = Services and Services.TextService
+	return NAmanage.MeasureTextSafe(service, text, tonumber(size) or 12, font, Vector2.new(math.max(1, tonumber(width) or 100), 100000), Enum.Font.Gotham)
+end
+
+NAmanage.ScriptHub_FormatStat = function(value)
+	local number = tonumber(value)
+	if not number then
+		return tostring(value or "0")
+	end
+	number = math.floor(number)
+	if number >= 1000000 then
+		return Format("%.1fM", number / 1000000)
+	elseif number >= 1000 then
+		return Format("%.1fK", number / 1000)
+	end
+	return tostring(number)
+end
+
+NAmanage.ScriptHub_CreateBadge = function(parent, text, color)
+	const label = InstanceNew("TextLabel", parent)
+	label.Name = "Badge"
+	label.BorderSizePixel = 0
+	label.BackgroundColor3 = color or Color3.fromRGB(55, 57, 69)
+	label.BackgroundTransparency = 0.18
+	label.Text = tostring(text)
+	label.TextColor3 = Color3.fromRGB(232, 232, 242)
+	label.TextSize = 10
+	label.Font = Enum.Font.GothamMedium
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	const width = math.ceil(NAmanage.ScriptHub_Measure(label.Text, 10, 1000, Enum.Font.GothamMedium).X) + 14
+	label.Size = UDim2.new(0, width, 0, 18)
+	label:SetAttribute("NABadgeWidth", width)
+	const pad = InstanceNew("UIPadding", label)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingRight = UDim.new(0, 6)
+	const corner = InstanceNew("UICorner", label)
+	corner.CornerRadius = UDim.new(0, 5)
+	return label
+end
+
+NAmanage.ScriptHub_LayoutCard = function(card, width)
+	if not (card and card.Parent) then
 		return
 	end
-	if type(iconName) == "string" and iconName ~= "" then
-		const iconFont = BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-		button.RichText = true
-		button.Text = Format('<font family="%s">%s</font>  %s', iconFont, iconName, tostring(text or ""))
-	else
-		button.RichText = false
-		button.Text = tostring(text or "")
+	width = math.max(1, tonumber(width) or 240)
+	const stack = width < 520
+	const phone = width < 420
+	const pad = phone and 8 or 10
+	const gap = 10
+	const contentW = math.max(120, width - pad * 2)
+	const media = card:FindFirstChild("Media")
+	const content = card:FindFirstChild("Content")
+	if not content then
+		return
 	end
+	const title = content:FindFirstChild("Title")
+	const subtitle = content:FindFirstChild("Subtitle")
+	const badges = content:FindFirstChild("Badges")
+	const stats = content:FindFirstChild("Stats")
+	const desc = content:FindFirstChild("Description")
+	const actions = card:FindFirstChild("Actions")
+	const function setSize(obj, w, h)
+		const size = UDim2.new(0, math.max(0, math.floor(w + 0.5)), 0, math.max(0, math.floor(h + 0.5)))
+		if obj.Size ~= size then
+			obj.Size = size
+		end
+	end
+	const function setPos(obj, x, y)
+		const pos = UDim2.new(0, math.floor(x + 0.5), 0, math.floor(y + 0.5))
+		if obj.Position ~= pos then
+			obj.Position = pos
+		end
+	end
+	local mediaW = 0
+	local mediaH = 0
+	if media then
+		if stack then
+			mediaH = math.clamp(math.floor(contentW * 9 / 16), 96, 160)
+			mediaW = math.min(contentW, math.floor(mediaH * 16 / 9))
+			setSize(media, mediaW, mediaH)
+			setPos(media, pad + math.floor((contentW - mediaW) / 2), pad)
+		else
+			mediaW = 160
+			mediaH = 160
+			setSize(media, mediaW, mediaH)
+			setPos(media, pad, pad)
+		end
+	end
+	const contentX = stack and pad or (pad + (media and mediaW + gap or 0))
+	const contentY = stack and (pad + mediaH + (media and 10 or 0)) or pad
+	const flowW = stack and contentW or math.max(140, width - contentX - pad)
+	const titleSize = phone and 14 or 16
+	const titleLineH = math.ceil(titleSize * 1.24)
+	const titleMax = stack and 3 or 2
+	local titleH = 0
+	if title then
+		if title.TextSize ~= titleSize then
+			title.TextSize = titleSize
+		end
+		const measured = NAmanage.ScriptHub_Measure(title.Text, titleSize, flowW, Enum.Font.GothamMedium)
+		const lines = math.clamp(math.ceil(measured.Y / math.max(1, titleLineH)), 1, titleMax)
+		titleH = lines * titleLineH
+		setSize(title, flowW, titleH)
+		setPos(title, 0, 0)
+	end
+	local subH = 0
+	if subtitle and subtitle.Text ~= "" then
+		const subSize = 11
+		if subtitle.TextSize ~= subSize then
+			subtitle.TextSize = subSize
+		end
+		subH = math.clamp(math.ceil(NAmanage.ScriptHub_Measure(subtitle.Text, subSize, flowW, Enum.Font.Gotham).Y), 16, 32)
+		setSize(subtitle, flowW, subH)
+		setPos(subtitle, 0, titleH + 3)
+	end
+	local badgeH = 0
+	if badges then
+		local rows = 0
+		local used = 0
+		local count = 0
+		for _, chip in badges:GetChildren() do
+			if chip:IsA("TextLabel") then
+				const chipW = tonumber(chip:GetAttribute("NABadgeWidth")) or math.ceil(chip.TextBounds.X) or 40
+				count += 1
+				if rows == 0 then
+					rows = 1
+					used = chipW
+				elseif used + 4 + chipW > flowW then
+					rows += 1
+					used = chipW
+				else
+					used += 4 + chipW
+				end
+			end
+		end
+		badgeH = count > 0 and (rows * 18 + (rows - 1) * 4) or 0
+		setSize(badges, flowW, badgeH)
+		setPos(badges, 0, titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and 5 or 0))
+	end
+	local statH = 0
+	if stats and stats.Text ~= "" then
+		const statSize = phone and 10 or 11
+		if stats.TextSize ~= statSize then
+			stats.TextSize = statSize
+		end
+		statH = math.ceil(statSize * 1.4)
+		const statY = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + 3
+		setSize(stats, flowW, statH)
+		setPos(stats, 0, statY)
+	end
+	local descH = 0
+	if desc and desc.Text ~= "" then
+		const descSize = phone and 10 or 11
+		const descLineH = math.ceil(descSize * 1.42)
+		if desc.TextSize ~= descSize then
+			desc.TextSize = descSize
+		end
+		const measured = NAmanage.ScriptHub_Measure(desc.Text, descSize, flowW, Enum.Font.Gotham)
+		descH = math.clamp(math.ceil(measured.Y), descLineH, descLineH * 2)
+		const descY = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + (statH > 0 and statH + 3 or 0) + 4
+		setSize(desc, flowW, descH)
+		setPos(desc, 0, descY)
+	end
+	const flowH = titleH + (subH > 0 and subH + 3 or 0) + (badgeH > 0 and badgeH + 5 or 0) + (statH > 0 and statH + 3 or 0) + (descH > 0 and descH + 4 or 0)
+	setSize(content, flowW, flowH)
+	setPos(content, contentX, contentY)
+	local actCount = 0
+	if actions then
+		for _, child in actions:GetChildren() do
+			if child:IsA("GuiButton") then
+				actCount += 1
+			end
+		end
+	end
+	local actH = 0
+	if actions and actCount > 0 then
+		const actGap = 6
+		const minW = phone and 104 or 100
+		const maxCols = width >= 760 and 5 or width >= 620 and 4 or 3
+		const columns = math.clamp(math.floor((flowW + actGap) / (minW + actGap)), 1, math.min(maxCols, actCount))
+		const rows = math.ceil(actCount / columns)
+		const cellW = math.floor((flowW - (columns - 1) * actGap) / columns)
+		actH = rows * 30 + (rows - 1) * actGap
+		const grid = actions:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			const cell = UDim2.new(0, cellW, 0, 30)
+			if grid.CellSize ~= cell then
+				grid.CellSize = cell
+			end
+			if grid.FillDirectionMaxCells ~= columns then
+				grid.FillDirectionMaxCells = columns
+			end
+		end
+		const btnSize = width < 700 and 11 or 12
+		for _, child in actions:GetChildren() do
+			if child:IsA("GuiButton") and child.TextSize ~= btnSize then
+				child.TextSize = btnSize
+			end
+		end
+	end
+	local actY = contentY + flowH + 8
+	if not stack and mediaH > actH then
+		actY = math.max(actY, pad + mediaH - actH)
+	end
+	if actions then
+		if actCount > 0 then
+			actions.Visible = true
+			setSize(actions, flowW, actH)
+			setPos(actions, contentX, actY)
+		else
+			actions.Visible = false
+			setSize(actions, flowW, 0)
+		end
+	end
+	const bodyBottom = math.max(contentY + flowH, pad + mediaH, actCount > 0 and actY + actH or 0)
+	const cardH = math.max(80, math.ceil(bodyBottom + pad))
+	const cardSize = UDim2.new(1, -4, 0, cardH)
+	if card.Size ~= cardSize then
+		card.Size = cardSize
+	end
+end
+
+NAmanage.ScriptHub_BindCardResize = function(card)
+	local last = 0
+	const function update()
+		if not card.Parent then return end
+		local ok, size = pcall(function() return card.AbsoluteSize end)
+		local width = ok and typeof(size) == "Vector2" and size.X / NAmanage.ScriptHub_CardScale() or 0
+		if width <= 1 then
+			width = NAmanage.ScriptHub_CardsWidth(card.Parent)
+		end
+		if width <= 1 then
+			width = NAmanage.ScriptHub.phone and 320 or 520
+		end
+		if math.abs(width - last) < 0.5 then return end
+		last = width
+		NAmanage.ScriptHub_LayoutCard(card, width)
+		if not card.Visible then card.Visible = true end
+	end
+	local ok, conn = pcall(function()
+		const signal = card:GetPropertyChangedSignal("AbsoluteSize")
+		if typeof(signal) == "RBXScriptSignal" then return signal:Connect(update) end
+	end)
+	if not (ok and conn) then
+		ok, conn = pcall(function()
+			const signal = card.Changed
+			if typeof(signal) == "RBXScriptSignal" then
+				return signal:Connect(function(prop)
+					if prop == "AbsoluteSize" then update() end
+				end)
+			end
+		end)
+	end
+	if ok and conn then NAlib.connect("NAScriptHubCards", conn) end
+	update()
+	Defer(update)
 end
 
 NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background, iconName)
@@ -149,11 +425,13 @@ NAmanage.ScriptHub_CreateActionButton = function(parent, text, width, background
 	button.AutoButtonColor = false
 	button.BackgroundColor3 = background
 	button.BackgroundTransparency = 0.12
-	button.Size = UDim2.new(0, width, 0, 28)
+	button.Size = UDim2.new(0, width or 96, 0, 30)
+	button.TextTruncate = Enum.TextTruncate.AtEnd
+	button.TextWrapped = false
 	NAmanage.ScriptHub_SetActionText(button, text, iconName)
 	button.TextColor3 = Color3.fromRGB(245, 245, 250)
-	button.TextSize = 13
-	button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+	button.TextSize = 11
+	button.FontFace = NAmanage.uiBoldFont
 	const corner = InstanceNew("UICorner", button)
 	corner.CornerRadius = UDim.new(0, 6)
 	const stroke = InstanceNew("UIStroke", button)
@@ -175,76 +453,95 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const requiresKey = NAmanage.ScriptHub_RequiresKey(data)
 	const stats = type(data.stats) == "table" and data.stats or {}
 	const flags = type(data.flags) == "table" and data.flags or {}
-	const views = tostring(data.views or data.viewCount or stats.views or 0)
-	const likes = tostring(data.likes or data.likeCount or stats.likes or 0)
-	const verified = data.verified == true or flags.verified == true or type(data.author) == "table" and (data.author.verified == true or data.author.isScripterVerified == true) or type(data.owner) == "table" and data.owner.verified == true
+	const views = data.views or data.viewCount or stats.views
+	const likes = data.likes or data.likeCount or stats.likes
+	const creator = type(data.creator) == "table" and data.creator or nil
+	const author = type(data.author) == "table" and data.author or nil
+	const owner = type(data.owner) == "table" and data.owner or nil
+	local verified = data.verified == true or flags.verified == true
+	if not verified and creator then
+		verified = creator.isVerified == true
+	end
+	if not verified and author then
+		verified = author.verified == true or author.isVerified == true or author.isScripterVerified == true
+	end
+	if not verified and owner then
+		verified = owner.verified == true or owner.isVerified == true
+	end
 	const universal = NAmanage.ScriptHub_IsUniversal(data)
 	const catalogEntry = data.naCatalog == true
 	const savedEntry = data.naSaved == true
-	const gameData = type(data.game) == "table" and data.game or nil
-	local gameName = (catalogEntry or savedEntry) and tostring(data.gameName or "") or gameData and tostring(gameData.name or gameData.title or "") or ""
+	const gameName = NAmanage.ScriptHub_GetGameName(data)
 	const placeId = NAmanage.ScriptHub_GetPlaceId(data)
 	local imageUrl = NAmanage.ScriptHub_ResolveImageURL(data)
 	if not imageUrl and placeId then
 		imageUrl = NAmanage.ScriptHub_BuildPlaceThumbnail(placeId)
 	end
 	local status = savedEntry and "Saved" or catalogEntry and "Supported" or hub.engine == "RobloxScripts" and "Published" or (data.isPatched == true or data.patched == true or flags.patched == true) and "Patched" or "Working"
+	const paid = NAmanage.ScriptHub_IsPaid(data)
+	const mobile = data.isMobileReady == true or data.mobileReady == true or data.mobileSupported == true or flags.mobileSupported == true
+	local authorName = ""
+	for _, value in { data.authorName, data.creatorName, data.username, creator and (creator.username or creator.name or creator.displayName), author and (author.username or author.name or author.displayName), owner and (owner.username or owner.name or owner.displayName), type(data.author) == "string" and data.author or nil, type(data.creator) == "string" and data.creator or nil } do
+		if type(value) == "string" and value ~= "" then
+			authorName = value
+			break
+		end
+	end
+	local provider = type(data.naProvider) == "string" and data.naProvider ~= "" and data.naProvider or type(data.provider) == "string" and data.provider ~= "" and data.provider or ""
+	if provider == "" then
+		provider = savedEntry and tostring(data.savedEngine or "Saved") or catalogEntry and "NA Catalog" or tostring(hub.engine or "Script Hub")
+	end
+	if not savedEntry and not catalogEntry then
+		const sites = { ScriptBlox = "scriptblox.com", RobloxScripts = "robloxscripts.com", RoScripts = "roscripts.io", RScripts = "rscripts.net", HaxHell = "haxhell.com" }
+		provider = sites[provider] or provider
+	end
+	const width = NAmanage.ScriptHub_CardsWidth(results)
+	const cardWidth = width > 1 and width or (hub.phone and 320 or 520)
+	const stack = cardWidth < 520
+	const phone = cardWidth < 420
 	local description = type(data.description) == "string" and GSub(data.description, "%c", " ") or ""
-	const descriptionLimit = hub.phone and 105 or hub.compact and 130 or 150
+	const descriptionLimit = phone and 120 or stack and 150 or 190
 	if #description > descriptionLimit then
 		description = Sub(description, 1, descriptionLimit - 3).."..."
 	end
-	const lines = {}
-	if savedEntry then
-		lines[#lines + 1] = universal and "Scope: Universal" or gameName ~= "" and "Game: "..gameName or "Saved game script"
-		lines[#lines + 1] = "Saved from: "..tostring(data.savedEngine or "Script Hub").." | Key: "..(requiresKey and "Required" or "No Key")
-		if tonumber(data.savedAt) and data.savedAt > 0 then
-			lines[#lines + 1] = "Saved: "..os.date("%Y-%m-%d %H:%M", data.savedAt)
-		end
-	elseif catalogEntry then
-		if data.catalogGameLinked == true then
-			lines[#lines + 1] = data.currentGame == true and "Available for the current game" or "Supported game script"
-		else
-			lines[#lines + 1] = "General / universal catalog script"
-		end
-		if gameName ~= "" then
-			lines[#lines + 1] = "Game: "..gameName
-		end
-		if placeId then
-			lines[#lines + 1] = "Place ID: "..tostring(placeId)
-		end
-		lines[#lines + 1] = "Status: Supported | Source: Nameless Admin catalog"
+	const secondary = {}
+	if gameName ~= "" then
+		secondary[#secondary + 1] = gameName
 	elseif universal then
-		lines[#lines + 1] = "Scope: Universal"
-	elseif gameName ~= "" then
-		lines[#lines + 1] = placeId and Format("Game: %s (ID %s)", gameName, tostring(placeId)) or "Game: "..gameName
+		secondary[#secondary + 1] = "Universal"
 	end
-	if not catalogEntry and not savedEntry then
-		lines[#lines + 1] = Format("Status: %s | Key: %s | %s", status, requiresKey and "Required" or "No Key", verified and "Verified" or "Unverified")
-		lines[#lines + 1] = Format("Views: %s | Likes: %s", views, likes)
-		if hub.engine == "RoScripts" and data.scriptType == "paid" then
-			lines[#lines + 1] = "Access: Paid"
-		end
-		if hub.engine == "RScripts" then
-			lines[#lines + 1] = data.mobileReady == true and "Platform: Mobile Ready" or data.mobileReady == false and "Platform: PC Only" or "Platform: Unknown"
-		elseif hub.engine == "HaxHell" then
-			lines[#lines + 1] = flags.mobileSupported == true and "Platform: Mobile Supported" or flags.mobileSupported == false and "Platform: PC / Unknown" or "Platform: Unknown"
-		end
+	if provider ~= "" then
+		secondary[#secondary + 1] = provider
 	end
-	if description ~= "" then
-		lines[#lines + 1] = description
+	if authorName ~= "" then
+		secondary[#secondary + 1] = "by "..authorName
+	end
+	if #secondary == 0 then
+		secondary[#secondary + 1] = "Script Hub"
+	end
+	const statsText = {}
+	const viewCount = tonumber(views)
+	const likeCount = tonumber(likes)
+	if viewCount and viewCount > 0 then
+		statsText[#statsText + 1] = NAmanage.ScriptHub_FormatStat(viewCount).." views"
+	end
+	if likeCount and likeCount > 0 then
+		statsText[#statsText + 1] = NAmanage.ScriptHub_FormatStat(likeCount).." likes"
+	end
+	if savedEntry and tonumber(data.savedAt) and data.savedAt > 0 then
+		statsText[#statsText + 1] = "Saved "..os.date("%Y-%m-%d", data.savedAt)
+	elseif catalogEntry and placeId then
+		statsText[#statsText + 1] = "Place ID "..tostring(placeId)
 	end
 
-	const coverHeight = imageUrl and (hub.phone and 82 or hub.compact and 96 or 108) or 0
-	const bodyOffset = imageUrl and coverHeight + 8 or 0
-	const cardHeight = (hub.phone and (description ~= "" and 188 or 168) or hub.compact and (description ~= "" and 180 or 160) or (description ~= "" and 174 or 154)) + bodyOffset
 	const card = InstanceNew("Frame", results)
 	card.Name = "ScriptHubCard"
+	card.Visible = false
 	card.LayoutOrder = order
 	card.BorderSizePixel = 0
 	card.BackgroundColor3 = Color3.fromRGB(42, 42, 49)
 	card.BackgroundTransparency = 0.12
-	card.Size = UDim2.new(1, -4, 0, cardHeight)
+	card.Size = UDim2.new(1, -4, 0, 160)
 	card.ClipsDescendants = true
 	const corner = InstanceNew("UICorner", card)
 	corner.CornerRadius = UDim.new(0, 6)
@@ -255,121 +552,164 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	stroke.Transparency = 0.35
 
 	if imageUrl then
-		const cover = InstanceNew("ImageLabel", card)
+		const media = InstanceNew("Frame", card)
+		media.Name = "Media"
+		media.BorderSizePixel = 0
+		media.BackgroundColor3 = Color3.fromRGB(25, 25, 31)
+		media.BackgroundTransparency = 0.08
+		media.ClipsDescendants = true
+		media.Size = UDim2.new(0, 160, 0, 160)
+		const mediaCorner = InstanceNew("UICorner", media)
+		mediaCorner.CornerRadius = UDim.new(0, 6)
+		const cover = InstanceNew("ImageLabel", media)
 		cover.Name = "Cover"
 		cover.BorderSizePixel = 0
-		cover.BackgroundColor3 = Color3.fromRGB(25, 25, 31)
-		cover.BackgroundTransparency = 0.08
-		cover.Position = UDim2.new(0, 0, 0, 0)
-		cover.Size = UDim2.new(1, 0, 0, coverHeight)
+		cover.BackgroundTransparency = 1
+		cover.Size = UDim2.new(1, 0, 1, 0)
 		cover.Image = ""
 		cover.ImageTransparency = 1
-		cover.ScaleType = Enum.ScaleType.Crop
-		cover.ClipsDescendants = true
-		const coverCorner = InstanceNew("UICorner", cover)
-		coverCorner.CornerRadius = UDim.new(0, 6)
-		const overlay = InstanceNew("Frame", cover)
-		overlay.Name = "Overlay"
-		overlay.BorderSizePixel = 0
-		overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-		overlay.BackgroundTransparency = 0.55
-		overlay.Size = UDim2.new(1, 0, 1, 0)
-		const overlayGradient = InstanceNew("UIGradient", overlay)
-		overlayGradient.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.85),
-			NumberSequenceKeypoint.new(1, 0.15),
-		})
-		overlayGradient.Rotation = 90
-		if not universal and gameName ~= "" then
-			const gameLabel = InstanceNew("TextLabel", cover)
-			gameLabel.Name = "Game"
-			gameLabel.BorderSizePixel = 0
-			gameLabel.BackgroundTransparency = 1
-			gameLabel.Position = UDim2.new(0, 10, 1, -28)
-			gameLabel.Size = UDim2.new(1, -20, 0, 22)
-			gameLabel.TextXAlignment = Enum.TextXAlignment.Left
-			gameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-			gameLabel.Text = gameName
-			gameLabel.TextColor3 = Color3.fromRGB(245, 245, 250)
-			gameLabel.TextSize = 13
-			gameLabel.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
-		end
+		cover.ScaleType = Enum.ScaleType.Fit
 		NAmanage.ScriptHub_LoadImage(cover, imageUrl)
 	end
 
-	const title = InstanceNew("TextLabel", card)
+	const content = InstanceNew("Frame", card)
+	content.Name = "Content"
+	content.BorderSizePixel = 0
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.new(0, 0, 0, 0)
+
+	const title = InstanceNew("TextLabel", content)
 	title.Name = "Title"
 	title.BorderSizePixel = 0
 	title.BackgroundTransparency = 1
-	title.Position = UDim2.new(0, 10, 0, bodyOffset + 8)
-	title.Size = UDim2.new(1, -20, 0, 24)
 	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextYAlignment = Enum.TextYAlignment.Top
+	title.TextWrapped = true
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.Text = titleText
 	title.TextColor3 = Color3.fromRGB(245, 245, 250)
-	title.TextSize = hub.phone and 14 or 15
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+	title.TextSize = 16
+	title.Font = Enum.Font.GothamMedium
 
-	const info = InstanceNew("TextLabel", card)
-	info.Name = "Info"
-	info.BorderSizePixel = 0
-	info.BackgroundTransparency = 1
-	info.Position = UDim2.new(0, 10, 0, bodyOffset + 34)
-	info.Size = UDim2.new(1, -20, 1, -(bodyOffset + 78))
-	info.TextXAlignment = Enum.TextXAlignment.Left
-	info.TextYAlignment = Enum.TextYAlignment.Top
-	info.TextWrapped = true
-	info.Text = Concat(lines, "\n")
-	info.TextColor3 = Color3.fromRGB(205, 205, 218)
-	info.TextSize = hub.phone and 11 or 12
-	info.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+	const subtitle = InstanceNew("TextLabel", content)
+	subtitle.Name = "Subtitle"
+	subtitle.BorderSizePixel = 0
+	subtitle.BackgroundTransparency = 1
+	subtitle.TextXAlignment = Enum.TextXAlignment.Left
+	subtitle.TextTruncate = Enum.TextTruncate.AtEnd
+	subtitle.Text = Concat(secondary, "  ·  ")
+	subtitle.TextWrapped = true
+	subtitle.TextYAlignment = Enum.TextYAlignment.Top
+	subtitle.TextColor3 = Color3.fromRGB(188, 190, 205)
+	subtitle.TextSize = 11
+	subtitle.Font = Enum.Font.Gotham
 
-	const actions = InstanceNew("ScrollingFrame", card)
+	const badges = InstanceNew("Frame", content)
+	badges.Name = "Badges"
+	badges.BorderSizePixel = 0
+	badges.BackgroundTransparency = 1
+	badges.ClipsDescendants = true
+	const badgeLayout = InstanceNew("UIListLayout", badges)
+	badgeLayout.FillDirection = Enum.FillDirection.Horizontal
+	badgeLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	badgeLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+	badgeLayout.Wraps = true
+	badgeLayout.Padding = UDim.new(0, 4)
+	badgeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	const statusColor = status == "Patched" and Color3.fromRGB(112, 48, 58) or status == "Saved" and Color3.fromRGB(104, 74, 38) or status == "Supported" and Color3.fromRGB(42, 100, 74) or status == "Published" and Color3.fromRGB(45, 82, 132) or Color3.fromRGB(42, 104, 78)
+	local badge = NAmanage.ScriptHub_CreateBadge(badges, status, statusColor)
+	badge.LayoutOrder = 1
+	badge = NAmanage.ScriptHub_CreateBadge(badges, requiresKey and "Key Required" or "No Key", requiresKey and Color3.fromRGB(110, 80, 38) or Color3.fromRGB(42, 96, 72))
+	badge.LayoutOrder = 2
+	if verified then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Verified", Color3.fromRGB(56, 82, 132))
+		badge.LayoutOrder = 3
+	end
+	if paid then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Paid", Color3.fromRGB(110, 62, 42))
+		badge.LayoutOrder = 4
+	end
+	if mobile then
+		badge = NAmanage.ScriptHub_CreateBadge(badges, "Mobile", Color3.fromRGB(48, 92, 104))
+		badge.LayoutOrder = 5
+	end
+
+	if #statsText > 0 then
+		const statsLabel = InstanceNew("TextLabel", content)
+		statsLabel.Name = "Stats"
+		statsLabel.BorderSizePixel = 0
+		statsLabel.BackgroundTransparency = 1
+		statsLabel.TextXAlignment = Enum.TextXAlignment.Left
+		statsLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		statsLabel.Text = Concat(statsText, "  ·  ")
+		statsLabel.TextColor3 = Color3.fromRGB(158, 160, 178)
+		statsLabel.TextSize = 11
+		statsLabel.Font = Enum.Font.Gotham
+	end
+
+	if description ~= "" then
+		const descLabel = InstanceNew("TextLabel", content)
+		descLabel.Name = "Description"
+		descLabel.BorderSizePixel = 0
+		descLabel.BackgroundTransparency = 1
+		descLabel.TextXAlignment = Enum.TextXAlignment.Left
+		descLabel.TextYAlignment = Enum.TextYAlignment.Top
+		descLabel.TextWrapped = true
+		descLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		descLabel.Text = description
+		descLabel.TextColor3 = Color3.fromRGB(198, 199, 214)
+		descLabel.TextSize = 11
+		descLabel.Font = Enum.Font.Gotham
+	end
+
+	const actions = InstanceNew("Frame", card)
 	actions.Name = "Actions"
 	actions.BorderSizePixel = 0
 	actions.BackgroundTransparency = 1
-	actions.Position = UDim2.new(0, 10, 1, -36)
-	actions.Size = UDim2.new(1, -20, 0, 28)
-	actions.AutomaticCanvasSize = Enum.AutomaticSize.X
-	actions.CanvasSize = UDim2.new()
-	actions.ScrollingDirection = Enum.ScrollingDirection.X
-	actions.ScrollBarThickness = 0
-	const layout = InstanceNew("UIListLayout", actions)
+	actions.Size = UDim2.new(0, 0, 0, 0)
+	const layout = InstanceNew("UIGridLayout", actions)
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 7)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Top
+	layout.CellPadding = UDim2.new(0, 6, 0, 6)
+	layout.CellSize = UDim2.new(0, 100, 0, 30)
+	layout.FillDirectionMaxCells = 0
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 
 	const safeExecute = NAmanage.ScriptHub_CreateActionButton(actions, "Safe Execute", 116, Color3.fromRGB(56, 103, 154), "shield-check")
+	safeExecute.LayoutOrder = 1
 	NAlib.connect("NAScriptHubCards", safeExecute.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_SafeRunEntry(data)
 	end))
 	const execute = NAmanage.ScriptHub_CreateActionButton(actions, "Execute", 98, Color3.fromRGB(45, 125, 88), "bullet-flying")
+	execute.LayoutOrder = 2
 	NAlib.connect("NAScriptHubCards", execute.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_RunEntry(data)
 	end))
 	if not universal and placeId then
 		const join = NAmanage.ScriptHub_CreateActionButton(actions, "Join", 84, Color3.fromRGB(48, 91, 158), "person-teleport")
-		join.LayoutOrder = -1
+		join.LayoutOrder = 0
 		NAlib.connect("NAScriptHubCards", join.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_JoinEntry(data)
 		end))
 	end
 	if type(setclipboard) == "function" then
 		const copy = NAmanage.ScriptHub_CreateActionButton(actions, "Copy", 84, Color3.fromRGB(65, 68, 82), "chain-link")
+		copy.LayoutOrder = 3
 		NAlib.connect("NAScriptHubCards", copy.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_CopyEntry(data)
 		end))
 	end
 	if hub.tabMode == "public" and not catalogEntry and not savedEntry then
 		const save = NAmanage.ScriptHub_CreateActionButton(actions, "Save", 84, Color3.fromRGB(118, 82, 42), "floppy-disk")
+		save.LayoutOrder = 4
 		NAlib.connect("NAScriptHubCards", save.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_SaveEntry(data, save)
 		end))
 	end
 	if savedEntry then
 		const delete = NAmanage.ScriptHub_CreateActionButton(actions, "Delete", 84, Color3.fromRGB(132, 50, 57))
+		delete.LayoutOrder = 5
 		NAlib.connect("NAScriptHubCards", delete.MouseButton1Click:Connect(function()
 			NAmanage.ScriptHub_DeleteSavedEntry(data, delete)
 		end))
@@ -377,28 +717,44 @@ NAmanage.ScriptHub_CreateCard = function(data, order)
 	const discordLink = type(data.discord) == "string" and data.discord ~= "" and data.discord or data.discordUrl
 	if type(discordLink) == "string" and discordLink ~= "" and type(setclipboard) == "function" then
 		const discord = NAmanage.ScriptHub_CreateActionButton(actions, "Discord", 84, Color3.fromRGB(52, 90, 155), "discord")
+		discord.LayoutOrder = 6
 		NAlib.connect("NAScriptHubCards", discord.MouseButton1Click:Connect(function()
 			local okCopy = pcall(setclipboard, discordLink)
 			DoNotif(okCopy and "Discord link copied." or "Failed to copy Discord link.", 2, "Script Hub")
 		end))
 	end
+
+	if type(data.pageUrl) == "string" and data.pageUrl ~= "" and type(setclipboard) == "function" then
+		const page = NAmanage.ScriptHub_CreateActionButton(actions, "Page Link", 94, Color3.fromRGB(65, 68, 82), "chain-link")
+		page.LayoutOrder = 7
+		NAlib.connect("NAScriptHubCards", page.MouseButton1Click:Connect(function()
+			const ok = pcall(setclipboard, data.pageUrl)
+			DoNotif(ok and "Script page link copied." or "Failed to copy script page link.", 2, "Script Hub")
+		end))
+	end
+
+	NAmanage.ScriptHub_BindCardResize(card)
 end
 
 NAmanage.ScriptHub_Render = function()
 	const hub = NAmanage.ScriptHub
+	if hub.searching then return end
 	hub.rendering = true
-	NAlib.disconnect("NAScriptHubCards")
 	NAmanage.ScriptHub_ClearResults()
-	local shown = 0
-	for _, data in hub.entries do
-		if type(data) == "table" and NAmanage.ScriptHub_PassesFilter(data) then
-			shown += 1
-			NAmanage.ScriptHub_CreateCard(data, shown)
-		end
+	for index, data in hub.entries do
+		NAmanage.ScriptHub_CreateCard(data, index)
 	end
-	if shown == 0 then
+	if #hub.entries == 0 then
+		const opts = hub.searchOpts
+		const filtered = opts and (hub.query ~= "" and opts.mode ~= "all" or opts.include ~= "" or opts.exclude ~= "" or hub.tabMode == "public" and opts.hidePaid)
 		local text = hub.tabMode == "supported" and "No catalog scripts found" or hub.tabMode == "saved" and (hub.query ~= "" and "No saved scripts found" or "No saved scripts yet") or "No scripts found"
-		if hub.tabMode == "public" and hub.filterMode == "keyless" then
+		if filtered then
+			if hub.tabMode == "public" then
+				text = hub.page < hub.totalPages and "No matches on this page. Try Next." or "No matches on this page"
+			else
+				text = "No matches found"
+			end
+		elseif hub.tabMode == "public" and hub.filterMode == "keyless" then
 			text = "No keyless scripts found on this page"
 		elseif hub.tabMode == "public" and hub.filterMode == "key" then
 			text = "No key-required scripts found on this page"
@@ -529,10 +885,14 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 	page = math.max(math.floor(tonumber(page) or 1), 1)
 	hub.query = query
 	hub.page = page
+	hub.totalPages = 1
+	hub.entries = {}
+	hub.loaded = false
 	NAmanage.ScriptHub_ClearImageCache()
 	hub.searching = true
 	hub.fetchToken += 1
 	const token = hub.fetchToken
+	const spec = NAmanage.ScriptHub_MakeSearch(query, hub.searchOpts)
 	NAmanage.ScriptHub_Message("Loading my scripts...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
@@ -549,6 +909,7 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 
 		const gameIcons = NAmanage.ScriptHub_FetchCatalogGameIcons(entriesOrErr)
 		const gameNames = NAmanage.ScriptHub_FetchCatalogGameNames(entriesOrErr)
+		if token ~= hub.fetchToken then return end
 		const normalizedQuery = Lower(query)
 		const currentGameId = tostring((game and game.GameId) or GameId or "")
 		const currentPlaceId = tostring((game and game.PlaceId) or PlaceId or "")
@@ -559,23 +920,25 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 				const categoryMatch = hub.catalogMode == "all" or hub.catalogMode == "games" and gameLinked or hub.catalogMode == "other" and not gameLinked
 				const placeId = type(entry.placeIds) == "table" and entry.placeIds[1]
 				const universeId = type(entry.universeIds) == "table" and entry.universeIds[1]
-				const gameName = gameLinked and (gameNames[tostring(universeId or "")] or gameNames[tostring(placeId or "")] or entry.gameName or entry.name) or ""
-				local searchable = Lower(tostring(entry.name or "").." "..tostring(entry.id or "").." "..tostring(gameName or ""))
-				if type(entry.placeIds) == "table" then
-					searchable ..= " "..Concat(entry.placeIds, " ")
+				const gameName = gameLinked and (gameNames[tostring(universeId or "")] or gameNames[tostring(placeId or "")] or NAmanage.ScriptHub_GetGameName(entry)) or ""
+				const display = gameLinked and gameName == "" and entry.name or gameName
+				local queryMatch = true
+				if spec.mode == "all" and normalizedQuery ~= "" then
+					local searchable = Lower(tostring(entry.name or "").." "..tostring(entry.id or "").." "..display)
+					if type(entry.placeIds) == "table" then searchable ..= " "..Concat(entry.placeIds, " ") end
+					if type(entry.universeIds) == "table" then searchable ..= " "..Concat(entry.universeIds, " ") end
+					queryMatch = Find(searchable, normalizedQuery, 1, true) ~= nil
 				end
-				if type(entry.universeIds) == "table" then
-					searchable ..= " "..Concat(entry.universeIds, " ")
-				end
-				if categoryMatch and (normalizedQuery == "" or Find(searchable, normalizedQuery, 1, true)) then
+				if categoryMatch and queryMatch then
 					const currentGame = gameLinked and (NAmanage.ScriptCatalogHasId(entry.universeIds, currentGameId) or NAmanage.ScriptCatalogHasId(entry.placeIds, currentPlaceId)) or false
-					Insert(matches, {
+					const row = {
 						naCatalog = true;
 						catalogGameLinked = gameLinked;
 						id = entry.id;
 						name = entry.name;
 						title = entry.name;
 						gameName = gameName;
+						description = entry.description;
 						scriptUrl = entry.scriptUrl;
 						imageUrl = entry.imageUrl or gameLinked and (gameIcons[tostring(placeId or "")] or NAmanage.ScriptHub_BuildGameIcon(universeId, placeId)) or nil;
 						placeIds = entry.placeIds;
@@ -583,7 +946,11 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 						isUniversal = not gameLinked;
 						featured = entry.featured == true;
 						currentGame = currentGame;
-					})
+					}
+					if NAmanage.ScriptHub_PassesSearch(row, spec) then
+						row.gameName = display
+						Insert(matches, row)
+					end
 				end
 			end
 		end
@@ -611,6 +978,7 @@ NAmanage.ScriptHub_LoadSupported = function(query, page, refresh)
 		hub.entries = pageEntries
 		hub.totalPages = totalPages
 		hub.page = page
+		hub.loaded = true
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
 	end)
@@ -741,79 +1109,169 @@ NAmanage.ScriptHub_HydratePlaceIds = function(entries, engine, token)
 	return token == hub.fetchToken
 end
 
-NAmanage.ScriptHub_BuildURL = function(query, page)
-	const hub = NAmanage.ScriptHub
-	query = tostring(query or "")
-	page = math.max(tonumber(page) or 1, 1)
-	local encoded = Services.HttpService:UrlEncode(query)
-	if hub.engine == "RScripts" then
-		local url = Format("https://rscripts.net/api/v2/scripts?page=%d&orderBy=date&sort=desc", page)
-		if query ~= "" then
-			url ..= "&q="..encoded
-		end
-		return url
-	elseif hub.engine == "RoScripts" then
-		if query == "" then
-			return Format("https://api.roscripts.io/v1/scripts?page=%d&max=20&sortBy=updatedAt&order=desc", page)
-		end
-		return Format("https://api.roscripts.io/v1/scripts/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
-	elseif hub.engine == "RobloxScripts" then
-		if #query > 100 then
-			query = Sub(query, 1, 100)
-			encoded = Services.HttpService:UrlEncode(query)
-		end
-		local url = Format("https://robloxscripts.com/api/v1/scripts?page=%d&limit=24&sort=newest", page)
-		if query ~= "" then
-			url ..= "&q="..encoded
-		end
-		return url
-	elseif hub.engine == "HaxHell" then
-		if query == "" then
-			return Format("https://haxhell.com/api/v1/scripts?page=%d&limit=24&sort=latest", page)
-		end
-		return Format("https://haxhell.com/api/v1/search/scripts?q=%s&page=%d&limit=24&sort=latest", encoded, page)
-	elseif query == "" then
-		return Format("https://scriptblox.com/api/script/fetch?page=%d", page)
-	end
-	return Format("https://scriptblox.com/api/script/search?q=%s&page=%d", encoded, page)
+NAmanage.ScriptHub_CleanText = function(value)
+	if type(value) ~= "string" then return "" end
+	local text = value:gsub("<[^>]->", " "):gsub("&nbsp;", " "):gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+	return text:gsub("%c", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
 end
 
-NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage)
-	const hub = NAmanage.ScriptHub
-	local entries = {}
-	local totalPages = 1
-	local currentPage = requestedPage
-	if hub.engine == "RScripts" then
-		entries = type(decoded.scripts) == "table" and decoded.scripts or type(decoded.data) == "table" and decoded.data or {}
-		totalPages = tonumber(type(decoded.info) == "table" and decoded.info.maxPages) or tonumber(decoded.totalPages) or 1
-	elseif hub.engine == "RoScripts" then
-		const result = type(decoded.result) == "table" and decoded.result or {}
-		const meta = type(decoded.meta) == "table" and decoded.meta or {}
-		entries = type(result.scripts) == "table" and result.scripts or {}
-		totalPages = tonumber(meta.totalPages or result.totalPages) or 1
-		currentPage = tonumber(meta.page or result.page) or requestedPage
-	elseif hub.engine == "RobloxScripts" then
-		entries = type(decoded.data) == "table" and decoded.data or type(decoded.scripts) == "table" and decoded.scripts or {}
-		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
-		const totalItems = tonumber(pagination.total or pagination.totalItems)
-		const limit = tonumber(pagination.limit or pagination.perPage) or 24
-		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage)
-		if not totalPages and totalItems then
-			totalPages = math.ceil(totalItems / math.max(limit, 1))
-		end
-		currentPage = tonumber(pagination.page or pagination.currentPage) or requestedPage
-	elseif hub.engine == "HaxHell" then
-		entries = type(decoded.data) == "table" and decoded.data or {}
-		const pagination = type(decoded.pagination) == "table" and decoded.pagination or {}
-		currentPage = tonumber(pagination.page or pagination.currentPage) or requestedPage
-		totalPages = tonumber(pagination.totalPages or pagination.pages or pagination.lastPage) or math.max(currentPage + (pagination.hasMore == true and 1 or 0), 1)
-	else
-		const result = type(decoded.result) == "table" and decoded.result or {}
-		entries = type(result.scripts) == "table" and result.scripts or type(decoded.scripts) == "table" and decoded.scripts or {}
-		totalPages = tonumber(result.totalPages or decoded.totalPages) or 1
+NAmanage.ScriptHub_NormalizeEntry = function(value, engine)
+	if type(value) ~= "table" then return nil end
+	const data = table.clone(value)
+	data.naProvider = engine
+	data.title = NAmanage.ScriptHub_CleanText(data.title or data.name)
+	if data.title == "" then data.title = "Untitled Script" end
+	data.description = NAmanage.ScriptHub_CleanText(data.description)
+	const game = type(data.game) == "table" and table.clone(data.game) or {}
+	game.name = NAmanage.ScriptHub_CleanText(NAmanage.ScriptHub_GetGameName(data))
+	data.game = game
+	local author = data.author or data.creator or data.owner or data.user
+	if type(author) == "table" then
+		author = table.clone(author)
+		if author.verified == nil then author.verified = author.isVerified == true or author.isScripterVerified == true end
+		data.author = author
 	end
-	const pageCap = hub.engine == "HaxHell" and 10000 or 500
-	return entries, math.clamp(math.floor(tonumber(totalPages) or 1), 1, pageCap), math.max(math.floor(tonumber(currentPage) or requestedPage), 1)
+	const stats = type(data.stats) == "table" and data.stats or {}
+	const flags = type(data.flags) == "table" and data.flags or {}
+	data.views = tonumber(data.views or data.viewCount or stats.views or data.viewsTotal) or 0
+	data.likes = tonumber(data.likes or data.likeCount or stats.likes) or 0
+	if data.mobileReady == nil then data.mobileReady = data.isMobileReady end
+	if data.mobileReady == nil then data.mobileReady = flags.mobileSupported end
+	if data.keySystem == nil then data.keySystem = data.isKeySystem end
+	if data.isPatched == nil then data.isPatched = data.patched == true or flags.patched == true end
+	if data.paid == nil then data.paid = NAmanage.ScriptHub_IsPaid(data) end
+	data.updatedAt = data.updatedAt or data.lastUpdatedAt or data.lastUpdated or data.lastUpdate or data.lastBump
+	const links = type(data.links) == "table" and data.links or {}
+	data.pageUrl = data.scriptPageUrl or data.pageUrl or links.webpage
+	if type(data.pageUrl) ~= "string" or data.pageUrl == "" then
+		const slug = Services.HttpService:UrlEncode(tostring(data.slug or data._id or data.id or ""))
+		if slug ~= "" then
+			const roots = {
+				ScriptBlox = "https://scriptblox.com/script/";
+				RobloxScripts = "https://robloxscripts.com/script/";
+				RoScripts = "https://roscripts.io/s/";
+				RScripts = "https://rscripts.net/script/";
+				HaxHell = "https://haxhell.com/scripts/";
+			}
+			data.pageUrl = roots[engine] and roots[engine]..slug or nil
+		end
+	end
+	return data
+end
+
+NAmanage.ScriptHub_RequestHeaders = function(engine)
+	const headers = { Accept = "application/json" }
+	const key = NAmanage.ScriptHub.rsKey
+	if engine == "RScripts" and type(key) == "string" and key ~= "" then
+		headers.Authorization = "Bearer "..key
+	end
+	return headers
+end
+
+NAmanage.ScriptHub_BuildURL = function(query, page, engine)
+	const hub = NAmanage.ScriptHub
+	engine = engine or hub.engine
+	query = tostring(query or "")
+	page = math.max(math.floor(tonumber(page) or 1), 1)
+	if engine == "RobloxScripts" or engine == "RScripts" then query = Sub(query, 1, 100) end
+	const encoded = Services.HttpService:UrlEncode(query)
+	const mode = hub.filterMode
+	local url
+	if engine == "RScripts" then
+		if type(hub.rsKey) == "string" and hub.rsKey ~= "" then
+			page = math.min(page, 200)
+			url = Format("https://api.rscripts.net/v1/scripts?page=%d&limit=20&sort=newest", page)
+			if mode == "keyless" then url ..= "&noKeySystem=true" end
+		else
+			url = Format("https://rscripts.net/api/v2/scripts?page=%d&orderBy=date&sort=desc", page)
+		end
+		if query ~= "" then url ..= "&q="..encoded end
+	elseif engine == "RoScripts" then
+		if query == "" then
+			url = Format("https://api.roscripts.io/v1/scripts?page=%d&max=20&sortBy=updatedAt&order=desc", page)
+		else
+			url = Format("https://api.roscripts.io/v1/scripts/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
+		end
+		if mode == "keyless" then url ..= "&key=0" elseif mode == "key" then url ..= "&key=1" end
+	elseif engine == "RobloxScripts" then
+		page = math.min(page, 200)
+		url = Format("https://robloxscripts.com/api/v1/scripts?page=%d&limit=24&sort=newest", page)
+		if query ~= "" then url ..= "&q="..encoded end
+		if mode == "key" then url ..= "&access=key" end
+	elseif engine == "HaxHell" then
+		url = query == "" and Format("https://haxhell.com/api/v1/scripts?page=%d&limit=24&sort=latest", page) or Format("https://haxhell.com/api/v1/search/scripts?q=%s&page=%d&limit=24&sort=latest", encoded, page)
+		if mode == "keyless" then url ..= "&keySystem=false" elseif mode == "key" then url ..= "&keySystem=true" end
+	else
+		url = query == "" and Format("https://scriptblox.com/api/script/fetch?page=%d&max=20&sortBy=updatedAt&order=desc", page) or Format("https://scriptblox.com/api/script/search?q=%s&page=%d&max=20&sortBy=accuracy&order=desc", encoded, page)
+		if mode == "keyless" then url ..= "&key=0" elseif mode == "key" then url ..= "&key=1" end
+	end
+	return url
+end
+
+NAmanage.ScriptHub_ParseResponse = function(decoded, requestedPage, engine)
+	const hub = NAmanage.ScriptHub
+	engine = engine or hub.engine
+	requestedPage = math.max(math.floor(tonumber(requestedPage) or 1), 1)
+	if type(decoded) ~= "table" then return {}, 1, requestedPage, true end
+	const data = type(decoded.data) == "table" and decoded.data or {}
+	const result = type(decoded.result) == "table" and decoded.result or {}
+	const meta = type(decoded.meta) == "table" and decoded.meta or {}
+	local entries = {}
+	local pageInfo = {}
+	if engine == "RScripts" then
+		entries = type(decoded.scripts) == "table" and decoded.scripts or type(data.scripts) == "table" and data.scripts or data
+		const pag = type(meta.pagination) == "table" and meta.pagination or {}
+		pageInfo = type(pag.scripts) == "table" and pag.scripts or type(decoded.info) == "table" and decoded.info or meta
+	elseif engine == "RoScripts" then
+		entries = type(result.scripts) == "table" and result.scripts or type(data.scripts) == "table" and data.scripts or {}
+		pageInfo = next(meta) and meta or result
+	elseif engine == "RobloxScripts" or engine == "HaxHell" then
+		entries = type(decoded.data) == "table" and decoded.data or type(decoded.scripts) == "table" and decoded.scripts or {}
+		pageInfo = type(decoded.pagination) == "table" and decoded.pagination or meta
+	else
+		entries = type(result.scripts) == "table" and result.scripts or type(decoded.scripts) == "table" and decoded.scripts or {}
+		pageInfo = result
+	end
+	local current = tonumber(pageInfo.page or pageInfo.currentPage) or requestedPage
+	current = math.max(math.floor(current), 1)
+	local total = tonumber(pageInfo.totalPages or pageInfo.pages or pageInfo.lastPage or pageInfo.maxPages or decoded.totalPages)
+	const count = tonumber(pageInfo.total or pageInfo.totalItems)
+	const limit = tonumber(pageInfo.limit or pageInfo.perPage or pageInfo.max)
+	if not total and count and limit and limit > 0 then total = math.ceil(count / limit) end
+	const known = total ~= nil
+	const more = pageInfo.hasMore == true or pageInfo.hasNextPage == true or tonumber(pageInfo.nextPage) ~= nil and tonumber(pageInfo.nextPage) > current
+	total = math.max(math.floor(total or current + (more and 1 or 0)), current, 1)
+	if engine == "RobloxScripts" or engine == "RScripts" and type(hub.rsKey) == "string" and hub.rsKey ~= "" then
+		total = math.min(total, 200)
+		current = math.min(current, total)
+	end
+	const rows = {}
+	for index, value in entries do
+		const row = type(index) == "number" and NAmanage.ScriptHub_NormalizeEntry(value, engine)
+		if row then
+			local variants = 0
+			if engine == "RobloxScripts" and row.hasMultipleScripts == true and type(row.variants) == "table" then
+				for index, variant in row.variants do
+					if type(variant) == "table" and ((type(variant.script) == "string" and variant.script ~= "") or (type(variant.rawScriptUrl) == "string" and variant.rawScriptUrl ~= "")) then
+						const copy = table.clone(row)
+						copy.id = tostring(row.id or row.slug or row.title)..":variant:"..tostring(index)
+						copy._id = nil
+						copy.naVariant = index
+						copy.naListingTitle = row.title
+						copy.title = row.title.." · "..NAmanage.ScriptHub_CleanText(variant.name or tostring(index))
+						copy.script = variant.script
+						copy.rawScriptUrl = variant.rawScriptUrl
+						if type(variant.description) == "string" and variant.description ~= "" then copy.description = NAmanage.ScriptHub_CleanText(variant.description) end
+						copy.variants = nil
+						rows[#rows + 1] = copy
+						variants += 1
+					end
+				end
+			end
+			if variants == 0 then rows[#rows + 1] = row end
+		end
+	end
+	return rows, total, current, known
 end
 
 NAmanage.ScriptHub_Fetch = function(query, page)
@@ -826,27 +1284,35 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 	end
 	query = tostring(query or "")
 	query = GSub(GSub(query, "^%s+", ""), "%s+$", "")
+	page = math.max(math.floor(tonumber(page) or 1), 1)
+	if hub.query ~= query or page == 1 then
+		hub.totalPages = 1
+		hub.pagesKnown = true
+	end
+	hub.query = query
+	hub.page = page
+	hub.entries = {}
+	hub.loaded = false
 	if hub.engine == "HaxHell" and query ~= "" and #query < 2 then
 		NAmanage.ScriptHub_Message("HaxHell search requires at least 2 characters.", Color3.fromRGB(120, 85, 45))
 		NAmanage.ScriptHub_UpdateControls()
 		return false
 	end
-	page = math.max(math.floor(tonumber(page) or 1), 1)
-	hub.query = query
-	hub.page = page
 	NAmanage.ScriptHub_ClearImageCache()
 	hub.searching = true
 	hub.fetchToken += 1
 	const token = hub.fetchToken
 	const requestEngine = hub.engine
+	const filterMode = hub.filterMode
+	const spec = NAmanage.ScriptHub_MakeSearch(query, hub.searchOpts)
 	NAmanage.ScriptHub_Message("Searching "..hub.engine.."...", Color3.fromRGB(65, 62, 82))
 	NAmanage.ScriptHub_UpdateControls()
 	SpawnCall(function()
-		const url = NAmanage.ScriptHub_BuildURL(query, page)
+		const url = NAmanage.ScriptHub_BuildURL(query, page, requestEngine)
 		local okFetch, body, fetchErr = NAmanage.HttpGet(url, {
 			timeout = 12;
-			maxAttempts = 3;
-			Headers = { Accept = "application/json" };
+			maxAttempts = 2;
+			Headers = NAmanage.ScriptHub_RequestHeaders(requestEngine);
 		})
 		if token ~= hub.fetchToken then
 			return
@@ -864,20 +1330,28 @@ NAmanage.ScriptHub_Fetch = function(query, page)
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end
-		if decoded.error ~= nil or decoded.success == false then
+		if decoded.error ~= nil or decoded.success == false or type(decoded.message) == "string" and decoded.result == nil and decoded.data == nil and decoded.scripts == nil then
 			hub.searching = false
-			local message = type(decoded.error) == "table" and decoded.error.message or decoded.error or "unknown error"
+			local message = type(decoded.error) == "table" and decoded.error.message or decoded.error or decoded.message or "unknown error"
 			NAmanage.ScriptHub_Message("API error: "..tostring(message), Color3.fromRGB(120, 55, 65))
 			NAmanage.ScriptHub_UpdateControls()
 			return
 		end
-		local entries, totalPages, currentPage = NAmanage.ScriptHub_ParseResponse(decoded, page)
+		const rows, totalPages, currentPage, pagesKnown = NAmanage.ScriptHub_ParseResponse(decoded, page, requestEngine)
+		const entries = {}
+		for _, row in rows do
+			if NAmanage.ScriptHub_PassesFilter(row, filterMode, spec.hidePaid) and NAmanage.ScriptHub_PassesSearch(row, spec) then
+				Insert(entries, row)
+			end
+		end
 		if not NAmanage.ScriptHub_HydratePlaceIds(entries, requestEngine, token) or token ~= hub.fetchToken then
 			return
 		end
 		hub.entries = entries
 		hub.totalPages = totalPages
+		hub.pagesKnown = pagesKnown
 		hub.page = math.clamp(currentPage, 1, totalPages)
+		hub.loaded = true
 		hub.searching = false
 		NAmanage.ScriptHub_Render()
 	end)
@@ -888,17 +1362,166 @@ NAmanage.ScriptHub_SearchInput = function()
 	const hub = NAmanage.ScriptHub
 	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
 	const query = ui and ui.searchBox and ui.searchBox.Text or ""
-	if hub.tabMode == "supported" then
-		return NAmanage.ScriptHub_LoadSupported(query, 1)
-	elseif hub.tabMode == "saved" then
+	NAmanage.ScriptHub_CloseSearchOptions()
+	NAmanage.ScriptHub_CloseEngineDropdown()
+	if hub.tabMode == "saved" then
 		return NAmanage.ScriptHub_LoadSaved(query, 1)
 	end
 	return NAmanage.ScriptHub_Fetch(query, 1)
 end
 
+NAmanage.ScriptHub_AddSearchOptions = function(ui)
+	if ui.options or not ui.searchRow or ui.search.Parent ~= ui.searchRow or ui.searchBox.Parent ~= ui.searchRow then
+		return
+	end
+	const width = 62
+	const gap = 5
+	const pos = ui.search.Position
+	const button = NAmanage.ScriptHub_CreateActionButton(ui.searchRow, "Options", width, Color3.fromRGB(31, 32, 42))
+	button.Name = "SearchOptions"
+	button.Size = UDim2.new(0, width, ui.search.Size.Y.Scale, ui.search.Size.Y.Offset)
+	button.AnchorPoint = Vector2.new(1, ui.search.AnchorPoint.Y)
+	button.Position = UDim2.new(pos.X.Scale, pos.X.Offset - gap - ui.search.Size.X.Offset * ui.search.AnchorPoint.X, pos.Y.Scale, pos.Y.Offset)
+	const size = ui.searchBox.Size
+	ui.searchBox.Size = UDim2.new(size.X.Scale, size.X.Offset - width - gap, size.Y.Scale, size.Y.Offset)
+	ui.searchBox.TextTruncate = Enum.TextTruncate.AtEnd
+	ui.options = button
+end
+
+NAmanage.ScriptHub_ToggleSearchOptions = function()
+	const hub = NAmanage.ScriptHub
+	const ui = hub.ui or NAmanage.ScriptHub_GetUI()
+	if hub.searchMenu then
+		NAmanage.ScriptHub_CloseSearchOptions()
+		return
+	end
+	if hub.searching or not (ui and ui.options and ui.frame) then return end
+	NAmanage.ScriptHub_CloseEngineDropdown()
+	const draft = table.clone(hub.searchOpts)
+	const layer = InstanceNew("TextButton", ui.frame)
+	layer.Name = "SearchOptionsDismiss"
+	layer.Size = UDim2.fromScale(1, 1)
+	layer.BackgroundTransparency = 1
+	layer.Text = ""
+	layer.AutoButtonColor = false
+	layer.Selectable = false
+	layer.ZIndex = 209
+	layer.MouseButton1Click:Connect(NAmanage.ScriptHub_CloseSearchOptions)
+	hub.searchMenu = layer
+	const menu = InstanceNew("Frame", layer)
+	menu.Name = "SearchOptionsMenu"
+	menu.Active = true
+	menu.AnchorPoint = Vector2.new(1, 0)
+	menu.Position = UDim2.new(1, -14, 0, 120)
+	menu.Size = UDim2.new(1, -28, 0, hub.tabMode == "public" and 170 or 138)
+	menu.BorderSizePixel = 0
+	menu.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
+	menu.ZIndex = 210
+	InstanceNew("UICorner", menu).CornerRadius = UDim.new(0, 6)
+	const stroke = InstanceNew("UIStroke", menu)
+	stroke.Name = "UIStroker"
+	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+	stroke.Transparency = 0.22
+	InstanceNew("UISizeConstraint", menu).MaxSize = Vector2.new(350, 170)
+	const modes = { "all", "game", "script" }
+	const picks = {}
+	const function updateMode()
+		for index, button in picks do
+			NAmanage.ScriptHub_UpdateTabButton(button, draft.mode == modes[index])
+		end
+	end
+	for index, label in { "Any Match", "Exact Game", "Exact Script" } do
+		const button = NAmanage.ScriptHub_CreateActionButton(menu, label, nil, Color3.fromRGB(31, 32, 42))
+		button.Name = "Mode_"..modes[index]
+		button.Size = UDim2.new(1 / 3, -10, 0, 26)
+		button.Position = UDim2.new((index - 1) / 3, 8, 0, 8)
+		button.ZIndex = 211
+		picks[index] = button
+		button.MouseButton1Click:Connect(function()
+			draft.mode = modes[index]
+			updateMode()
+		end)
+	end
+	updateMode()
+	const function input(name, labelText, value, y)
+		const label = InstanceNew("TextLabel", menu)
+		label.Name = name.."Label"
+		label.Position = UDim2.fromOffset(8, y)
+		label.Size = UDim2.fromOffset(70, 26)
+		label.BackgroundTransparency = 1
+		label.FontFace = ui.searchBox.FontFace
+		label.TextSize = 12
+		label.TextColor3 = Color3.fromRGB(206, 209, 220)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Text = labelText
+		label.ZIndex = 211
+		const box = InstanceNew("TextBox", menu)
+		box.Name = name
+		box.Position = UDim2.fromOffset(78, y)
+		box.Size = UDim2.new(1, -86, 0, 26)
+		box.BorderSizePixel = 0
+		box.BackgroundColor3 = Color3.fromRGB(31, 32, 42)
+		box.ClearTextOnFocus = false
+		box.FontFace = ui.searchBox.FontFace
+		box.TextSize = 12
+		box.TextColor3 = Color3.fromRGB(232, 234, 242)
+		box.PlaceholderColor3 = Color3.fromRGB(161, 165, 181)
+		box.TextXAlignment = Enum.TextXAlignment.Left
+		box.TextTruncate = Enum.TextTruncate.AtEnd
+		box.PlaceholderText = "Comma-separated terms"
+		box.Text = value
+		box.ZIndex = 211
+		const pad = InstanceNew("UIPadding", box)
+		pad.PaddingLeft = UDim.new(0, 7)
+		pad.PaddingRight = UDim.new(0, 7)
+		InstanceNew("UICorner", box).CornerRadius = UDim.new(0, 5)
+		return box
+	end
+	const include = input("IncludeKeywords", "Include any", draft.include, 40)
+	const exclude = input("ExcludeKeywords", "Exclude any", draft.exclude, 72)
+	if hub.tabMode == "public" then
+		const paid = NAmanage.ScriptHub_CreateActionButton(menu, "Hide Paid", nil, Color3.fromRGB(31, 32, 42))
+		paid.Name = "HidePaid"
+		paid.Size = UDim2.new(1, -16, 0, 26)
+		paid.Position = UDim2.fromOffset(8, 104)
+		paid.ZIndex = 211
+		const function updatePaid()
+			paid.Text = draft.hidePaid and "Hide paid: On" or "Hide paid: Off"
+			NAmanage.ScriptHub_UpdateTabButton(paid, draft.hidePaid)
+		end
+		paid.MouseButton1Click:Connect(function()
+			draft.hidePaid = not draft.hidePaid
+			updatePaid()
+		end)
+		updatePaid()
+	end
+	const reset = NAmanage.ScriptHub_CreateActionButton(menu, "Reset", 76, Color3.fromRGB(31, 32, 42))
+	reset.Position = UDim2.new(0, 8, 1, -34)
+	reset.Size = UDim2.fromOffset(76, 26)
+	reset.ZIndex = 211
+	const apply = NAmanage.ScriptHub_CreateActionButton(menu, "Apply", 76, Color3.fromRGB(72, 54, 104))
+	apply.Position = UDim2.new(1, -84, 1, -34)
+	apply.Size = UDim2.fromOffset(76, 26)
+	apply.ZIndex = 211
+	const function save(opts)
+		NAmanage.ScriptHub_CloseSearchOptions()
+		hub.searchOpts = NAmanage.NASettingsSet("scriptHubSearch", opts) or opts
+		NAmanage.ScriptHub_UpdateHeader()
+		NAmanage.ScriptHub_SearchInput()
+	end
+	reset.MouseButton1Click:Connect(function()
+		save({ mode = "all", include = "", exclude = "", hidePaid = hub.tabMode ~= "public" and draft.hidePaid })
+	end)
+	apply.MouseButton1Click:Connect(function()
+		draft.include = include.Text
+		draft.exclude = exclude.Text
+		save(draft)
+	end)
+end
+
 NAmanage.ScriptHub_RequestPage = function(page)
 	const hub = NAmanage.ScriptHub
-	if hub.searching or #hub.entries == 0 then
+	if hub.searching then
 		return
 	end
 	page = math.clamp(math.floor(tonumber(page) or hub.page), 1, math.max(hub.totalPages, 1))
@@ -924,7 +1547,16 @@ NAmanage.ScriptHub_Init = function()
 	end
 	hub.boundFrame = ui.frame
 	hub.ready = true
+	hub.searchOpts = hub.searchOpts or NAmanage.NASettingsGet("scriptHubSearch")
+	NAmanage.ScriptHub_CloseSearchOptions()
+	NAmanage.ScriptHub_AddSearchOptions(ui)
 	NAlib.disconnect("NAScriptHub")
+	if ui.options then
+		NAlib.connect("NAScriptHub", ui.options.MouseButton1Click:Connect(NAmanage.ScriptHub_ToggleSearchOptions))
+		NAlib.connect("NAScriptHub", ui.frame:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not ui.frame.Visible then NAmanage.ScriptHub_CloseSearchOptions() end
+		end))
+	end
 	NAlib.connect("NAScriptHub", ui.publicTab.MouseButton1Click:Connect(function()
 		NAmanage.ScriptHub_SetTab("public")
 	end))
@@ -970,12 +1602,10 @@ NAmanage.ScriptHub_Init = function()
 			if hub.tabMode == "saved" then
 				return
 			end
-			if #hub.entries == 0 then
-				return
-			end
 			const index = table.find(hub.filterModes, hub.filterMode) or 1
 			hub.filterMode = hub.filterModes[index % #hub.filterModes + 1]
-			NAmanage.ScriptHub_Render()
+			NAmanage.ScriptHub_CloseEngineDropdown()
+			NAmanage.ScriptHub_Fetch(hub.query, 1)
 		end))
 	end
 	NAmanage.ScriptHub_EnsureImageFolder()
@@ -1019,7 +1649,7 @@ NAmanage.ScriptHub_Init = function()
 			end)
 		end))
 	end
-	if #hub.entries > 0 then
+	if hub.loaded then
 		NAmanage.ScriptHub_Render()
 	else
 		NAmanage.ScriptHub_Message(hub.tabMode == "supported" and "Open this tab to load the NA script catalog." or hub.tabMode == "saved" and "Save a public-hub result to keep it here." or "Search or open the hub to load the latest scripts.", Color3.fromRGB(65, 62, 82))
@@ -1037,16 +1667,16 @@ NAmanage.ScriptHub_Toggle = function()
 		DoNotif("Script Hub failed to initialize.", 3, "Script Hub")
 		return false
 	end
-	if frame.Visible then
-		frame.Visible = false
+	if NAgui.isWindowOpen(frame) then
+		NAmanage.ScriptHub_CloseSearchOptions()
+		NAgui.closeWindow(frame)
 		return true
 	end
-	frame.Visible = true
-	NAmanage.centerFrame(frame)
+	NAgui.setWindowVisible(frame, true)
 	if NAmanage.OnUIWindowShown then
 		pcall(NAmanage.OnUIWindowShown, frame)
 	end
-	if #NAmanage.ScriptHub.entries == 0 and not NAmanage.ScriptHub.searching then
+	if not NAmanage.ScriptHub.loaded and not NAmanage.ScriptHub.searching then
 		if NAmanage.ScriptHub.tabMode == "supported" then
 			NAmanage.ScriptHub_LoadSupported(NAmanage.ScriptHub.query, 1)
 		elseif NAmanage.ScriptHub.tabMode == "saved" then
@@ -1082,139 +1712,12 @@ NAmanage.EnsurePluginsWindow = NAmanage.EnsurePluginsWindow or function()
 		NAUIMANAGER.PluginsFilter = NAUIMANAGER.PluginsContainer and NAUIMANAGER.PluginsContainer:FindFirstChild("Filter")
 		const container = NAUIMANAGER.PluginsContainer
 		const list = NAUIMANAGER.PluginsList
-		if container and list and container:IsA("GuiObject") and list:IsA("ScrollingFrame") then
-			const function skin(obj, radius, strokeColor)
-				if not obj then return end
-				if not obj:FindFirstChildWhichIsA("UICorner") then
-					const corner = InstanceNew("UICorner", obj)
-					corner.CornerRadius = UDim.new(0, 6)
-				end
-				if strokeColor and not obj:FindFirstChildWhichIsA("UIStroke") then
-					const stroke = InstanceNew("UIStroke", obj)
-					stroke.Thickness = 1
-					stroke.Transparency = 0.75
-					stroke.Color = strokeColor
-				end
+		if list then
+			list.ScrollingDirection = Enum.ScrollingDirection.XY
+			if NAmanage.CreateCustomScrollbar then
+				NAmanage.CreateCustomScrollbar(list)
+				NAmanage.CreateCustomScrollbar(list, { axis = "X" })
 			end
-
-			const function ensureScrollBar(name, axis)
-				const horizontal = axis == "X"
-				local bar = container:FindFirstChild(name)
-				if not (bar and bar:IsA("GuiObject")) then
-					bar = InstanceNew("Frame", container)
-					bar.Name = name
-					bar.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
-					bar.BackgroundTransparency = 0.08
-					bar.BorderSizePixel = 0
-					bar.Visible = false
-					bar.ZIndex = 35
-					skin(bar, 7, NAUISTROKER or Color3.fromRGB(155, 100, 255))
-				end
-				bar.AnchorPoint = Vector2.new(0, 0)
-				if horizontal then
-					bar.Position = UDim2.new(list.Position.X.Scale, list.Position.X.Offset, 1, -18)
-					bar.Size = UDim2.new(list.Size.X.Scale, list.Size.X.Offset, 0, 16)
-				else
-					bar.Position = UDim2.new(1, -18, list.Position.Y.Scale, list.Position.Y.Offset)
-					bar.Size = UDim2.new(0, 16, list.Size.Y.Scale, list.Size.Y.Offset)
-				end
-
-				const upName = horizontal and "Left" or "Up"
-				const downName = horizontal and "Right" or "Down"
-				local upButton = bar:FindFirstChild(upName)
-				if not (upButton and upButton:IsA("TextButton")) then
-					upButton = InstanceNew("TextButton", bar)
-					upButton.Name = upName
-					upButton.AutoButtonColor = false
-					upButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-					upButton.BackgroundTransparency = 0.15
-					upButton.BorderSizePixel = 0
-					upButton.Font = Enum.Font.GothamBold
-					upButton.Text = horizontal and "<" or "^"
-					upButton.TextColor3 = Color3.fromRGB(245, 245, 250)
-					upButton.TextSize = 10
-					upButton.ZIndex = 36
-					skin(upButton, 5)
-				end
-
-				local downButton = bar:FindFirstChild(downName)
-				if not (downButton and downButton:IsA("TextButton")) then
-					downButton = InstanceNew("TextButton", bar)
-					downButton.Name = downName
-					downButton.AutoButtonColor = false
-					downButton.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-					downButton.BackgroundTransparency = 0.15
-					downButton.BorderSizePixel = 0
-					downButton.Font = Enum.Font.GothamBold
-					downButton.Text = horizontal and ">" or "v"
-					downButton.TextColor3 = Color3.fromRGB(245, 245, 250)
-					downButton.TextSize = 10
-					downButton.ZIndex = 36
-					skin(downButton, 5)
-				end
-
-				local track = bar:FindFirstChild("Track")
-				if not (track and track:IsA("GuiObject")) then
-					track = InstanceNew("Frame", bar)
-					track.Name = "Track"
-					track.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-					track.BackgroundTransparency = 0.2
-					track.BorderSizePixel = 0
-					track.ZIndex = 36
-					skin(track, 5)
-				end
-
-				local thumb = track:FindFirstChild("Thumb")
-				if not (thumb and thumb:IsA("GuiObject")) then
-					thumb = InstanceNew("Frame", track)
-					thumb.Name = "Thumb"
-					thumb.BackgroundColor3 = NAUISTROKER or Color3.fromRGB(155, 100, 255)
-					thumb.BackgroundTransparency = 0.12
-					thumb.BorderSizePixel = 0
-					thumb.ZIndex = 37
-					skin(thumb, 5)
-				end
-
-				if horizontal then
-					upButton.Position = UDim2.new(0, 0, 0, 0)
-					upButton.Size = UDim2.new(0, 16, 1, 0)
-					downButton.AnchorPoint = Vector2.new(1, 0)
-					downButton.Position = UDim2.new(1, 0, 0, 0)
-					downButton.Size = UDim2.new(0, 16, 1, 0)
-					track.Position = UDim2.new(0, 18, 0, 0)
-					track.Size = UDim2.new(1, -36, 1, 0)
-				else
-					upButton.Position = UDim2.new(0, 0, 0, 0)
-					upButton.Size = UDim2.new(1, 0, 0, 16)
-					downButton.AnchorPoint = Vector2.new(0, 1)
-					downButton.Position = UDim2.new(0, 0, 1, 0)
-					downButton.Size = UDim2.new(1, 0, 0, 16)
-					track.Position = UDim2.new(0, 0, 0, 18)
-					track.Size = UDim2.new(1, 0, 1, -36)
-				end
-				return bar, upButton, downButton, track, thumb
-			end
-
-			local vBar, vUp, vDown, vTrack, vThumb = ensureScrollBar("CustomScrollBar", "Y")
-			local hBar, hLeft, hRight, hTrack, hThumb = ensureScrollBar("CustomHorizontalScrollBar", "X")
-			NAUIMANAGER.PluginsCustomScrollBar = vBar
-			NAUIMANAGER.PluginsCustomScrollUp = vUp
-			NAUIMANAGER.PluginsCustomScrollDown = vDown
-			NAUIMANAGER.PluginsCustomScrollTrack = vTrack
-			NAUIMANAGER.PluginsCustomScrollThumb = vThumb
-			NAUIMANAGER.PluginsCustomHorizontalScrollBar = hBar
-			NAUIMANAGER.PluginsCustomScrollLeft = hLeft
-			NAUIMANAGER.PluginsCustomScrollRight = hRight
-			NAUIMANAGER.PluginsCustomHorizontalScrollTrack = hTrack
-			NAUIMANAGER.PluginsCustomHorizontalScrollThumb = hThumb
-			pcall(function()
-				list.Active = true
-				list.ScrollingDirection = Enum.ScrollingDirection.XY
-				list.ScrollBarThickness = 0
-				list.ScrollBarImageTransparency = 1
-				list.VerticalScrollBarInset = Enum.ScrollBarInset.None
-				list.HorizontalScrollBarInset = Enum.ScrollBarInset.None
-			end)
 		end
 	end
 	return frame
@@ -1222,59 +1725,55 @@ end
 
 NAmanage.EnsurePluginsWindow()
 
-originalIO.resizeCursors = function(key, fallback)
-	const asset = NAmanage.getNAImageAsset(key, nil)
-	if type(asset) == "string" and asset ~= "" then
-		return asset
-	end;
-	return fallback;
-end;
-
-NAStuff.resizeVerticalAsset = originalIO.resizeCursors("ResizeVertical", "rbxassetid://2911850935")
-NAStuff.resizeHorizontalAsset = originalIO.resizeCursors("ResizeHorizontal", "rbxassetid://2911851464")
-NAStuff.resizeDiagonal1Asset = originalIO.resizeCursors("ResizeDiagonal1", "rbxassetid://2911851859")
-NAStuff.resizeDiagonal2Asset = originalIO.resizeCursors("ResizeDiagonal2", "rbxassetid://2911852219")
+do
+	const cursors = {}
+	originalIO.resizeCursors = function(key)
+		const asset = cursors[key] or NAmanage.getNAImageAsset(key)
+		if asset then cursors[key] = asset end
+		return asset or ""
+	end
+end
 
 resizeXY = {
 	Top = {
 		Vector2.new(0, -1),
 		Vector2.new(0, -1),
-		NAStuff.resizeVerticalAsset
+		"ResizeVertical"
 	},
 	Bottom = {
 		Vector2.new(0, 1),
 		Vector2.new(0, 0),
-		NAStuff.resizeVerticalAsset
+		"ResizeVertical"
 	},
 	Left = {
 		Vector2.new(-1, 0),
 		Vector2.new(1, 0),
-		NAStuff.resizeHorizontalAsset
+		"ResizeHorizontal"
 	},
 	Right = {
 		Vector2.new(1, 0),
 		Vector2.new(0, 0),
-		NAStuff.resizeHorizontalAsset
+		"ResizeHorizontal"
 	},
 	TopLeft = {
 		Vector2.new(-1, -1),
 		Vector2.new(1, -1),
-		NAStuff.resizeDiagonal2Asset
+		"ResizeDiagonal2"
 	},
 	TopRight = {
 		Vector2.new(1, -1),
 		Vector2.new(0, -1),
-		NAStuff.resizeDiagonal1Asset
+		"ResizeDiagonal1"
 	},
 	BottomLeft = {
 		Vector2.new(-1, 1),
 		Vector2.new(1, 0),
-		NAStuff.resizeDiagonal1Asset
+		"ResizeDiagonal1"
 	},
 	BottomRight = {
 		Vector2.new(1, 1),
 		Vector2.new(0, 0),
-		NAStuff.resizeDiagonal2Asset
+		"ResizeDiagonal2"
 	}
 };
 
@@ -1289,14 +1788,14 @@ NAmanage.ApplyCmdAutofillFrameMode = function(frame, legacy)
 	legacy = legacy == true
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.BackgroundTransparency = 1
-	frame.Size = legacy and UDim2.new(0.5, 0, 0, 28) or UDim2.new(1, -16, 0, 38)
+	frame.Size = legacy and UDim2.new(0.5, 0, 0, 28) or UDim2.new(1, -16, 0, 32)
 	frame.Position = legacy and UDim2.new(0.5, 0, 0.82, 0) or UDim2.new(0.5, 0, 0, 0)
 	frame.ZIndex = legacy and 1 or 19
 
 	const inputObj = frame:FindFirstChild("Input")
 	if inputObj and inputObj:IsA("TextButton") then
 		inputObj.TextWrapped = legacy
-		inputObj.TextSize = legacy and 18 or 14
+		inputObj.TextSize = legacy and 18 or 13
 		inputObj.TextScaled = legacy
 		inputObj.TextColor3 = legacy and Color3.fromRGB(235, 235, 245) or Color3.fromRGB(232, 232, 236)
 		inputObj.TextXAlignment = legacy and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
@@ -1327,7 +1826,7 @@ NAmanage.ApplyCmdAutofillFrameMode = function(frame, legacy)
 		visual.ZIndex = legacy and 1 or 20
 		const corner = visual:FindFirstChildOfClass("UICorner")
 		if corner then
-			corner.CornerRadius = UDim.new(0, legacy and 6 or 8)
+			corner.CornerRadius = UDim.new(0, 6)
 		end
 		const gradient = visual:FindFirstChildOfClass("UIGradient")
 		if gradient then
@@ -1406,13 +1905,13 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	pcall(function()
 		bar:SetAttribute("NACommandUIMode", legacy and "Legacy" or "Modern")
 	end)
-	bar.Size = legacy and UDim2.new(1, 0, 0, 30) or UDim2.new(1, 0, 0, 46)
+	bar.Size = legacy and UDim2.new(1, 0, 0, 30) or UDim2.new(1, 0, 0, 40)
 	bar.Position = legacy and UDim2.new(0.5, 0, 0.5, -20) or UDim2.new(0.5, 0, 0.5, 0)
 
 	centerBar.ZIndex = legacy and 2 or 20
 	centerBar.AnchorPoint = Vector2.new(0.5, 0.5)
 	centerBar.Position = UDim2.new(0.5, 0, 0.5, 0)
-	centerBar.Size = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 520, 1, 0)
+	centerBar.Size = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 480, 1, 0)
 	centerBar.BackgroundTransparency = 1
 	centerBar.ClipsDescendants = not legacy
 
@@ -1423,7 +1922,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 		shell.BackgroundTransparency = legacy and 0.2 or 0.04
 		const corner = shell:FindFirstChildOfClass("UICorner")
 		if corner then
-			corner.CornerRadius = UDim.new(0, legacy and 8 or 12)
+			corner.CornerRadius = UDim.new(0, legacy and 8 or 6)
 		end
 		const gradient = shell:FindFirstChildOfClass("UIGradient")
 		if gradient then
@@ -1445,7 +1944,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	inputObj.Active = not legacy
 	inputObj.ZIndex = legacy and 2 or 23
 	inputObj.TextWrapped = legacy
-	inputObj.TextSize = legacy and 20 or 15
+	inputObj.TextSize = legacy and 20 or 13
 	inputObj.TextScaled = legacy
 	inputObj.TextXAlignment = legacy and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 	inputObj.TextColor3 = legacy and Color3.fromRGB(245, 245, 255) or Color3.fromRGB(246, 246, 248)
@@ -1473,7 +1972,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 
 	leftFill.AnchorPoint = Vector2.new(0, 0.5)
 	leftFill.Size = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
-	leftFill.Position = legacy and UDim2.new(0, 0, 0.5, 0) or UDim2.new(0.5, -260, 0.5, 0)
+	leftFill.Position = legacy and UDim2.new(0, 0, 0.5, 0) or UDim2.new(0.5, -240, 0.5, 0)
 	leftFill.Visible = legacy
 	const leftVisual = leftFill:FindFirstChild("Horizontal")
 	if leftVisual and leftVisual:IsA("GuiObject") then
@@ -1484,7 +1983,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 
 	rightFill.AnchorPoint = Vector2.new(1, 0.5)
 	rightFill.Size = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
-	rightFill.Position = legacy and UDim2.new(1, 0, 0.5, 0) or UDim2.new(0.5, 260, 0.5, 0)
+	rightFill.Position = legacy and UDim2.new(1, 0, 0.5, 0) or UDim2.new(0.5, 240, 0.5, 0)
 	rightFill.Visible = legacy
 	const rightVisual = rightFill:FindFirstChild("Horizontal")
 	if rightVisual and rightVisual:IsA("GuiObject") then
@@ -1499,7 +1998,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	autofill.BackgroundColor3 = legacy and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(12, 12, 14)
 	autofill.Selectable = false
 	autofill.AnchorPoint = legacy and Vector2.new(0.5, 0) or Vector2.new(0.5, 1)
-	autofill.Size = legacy and UDim2.new(1, 0, 0, 150) or UDim2.new(0, 520, 0, 56)
+	autofill.Size = legacy and UDim2.new(1, 0, 0, 150) or UDim2.new(0, 480, 0, 56)
 	autofill.Position = legacy and UDim2.new(0.5, 0, -6.5, 15) or UDim2.new(0.5, 0, 0, -10)
 	autofill.BackgroundTransparency = 1
 	autofill.BorderSizePixel = 0
@@ -1508,7 +2007,7 @@ NAmanage.ApplyCommandUIMode = function(opts)
 	autofill.ZIndex = legacy and 1 or 18
 	const autofillCorner = autofill:FindFirstChildOfClass("UICorner")
 	if autofillCorner then
-		autofillCorner.CornerRadius = UDim.new(0, legacy and 0 or 12)
+		autofillCorner.CornerRadius = UDim.new(0, legacy and 0 or 6)
 	end
 	const autofillOutline = autofill:FindFirstChild("AutofillOutline")
 	if autofillOutline and autofillOutline:IsA("UIStroke") then
@@ -1545,9 +2044,9 @@ NAmanage.ApplyCommandUIMode = function(opts)
 		right = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0),
 		left = legacy and UDim2.new(0.5, -140, 1, 0) or UDim2.new(0, 0, 1, 0)
 	}
-	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 520, 1, 0)
+	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or UDim2.new(0, 480, 1, 0)
 	NAStuff.cmdAutofillLimit = legacy and 5 or (NAStuff.cmdAutofillLimit or 5)
-	NAStuff.cmdAutofillRowHeight = legacy and 28 or (NAStuff.cmdAutofillRowHeight or 38)
+	NAStuff.cmdAutofillRowHeight = legacy and 28 or (NAStuff.cmdAutofillRowHeight or 32)
 	NAmanage.ApplyCommandPredictionMode(legacy)
 
 	if not legacy and type(NAmanage.PositionCmdBarAtViewportCenter) == "function" and opts.skipPosition ~= true then
@@ -1595,7 +2094,7 @@ do
 		left = leftFill and leftFill.Size or fallbackFillSize
 	}
 	const centerBar = NAUIMANAGER and NAUIMANAGER.centerBar
-	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or (centerBar and centerBar.Size or UDim2.new(0, 520, 1, 0))
+	cmdBarExpandedSize = legacy and UDim2.new(0, 280, 1, 10) or (centerBar and centerBar.Size or UDim2.new(0, 480, 1, 0))
 end
 NAmanage.PositionCmdBarAtViewportCenter = function()
 	const bar = NAUIMANAGER and NAUIMANAGER.cmdBar
@@ -1619,7 +2118,7 @@ NAmanage.PositionCmdBarAtViewportCenter = function()
 		uiScale = math.max(tonumber(NAUIMANAGER.AUTOSCALER.Scale), 0.01)
 	end
 	const availableWidth = math.max(280, math.floor(((viewport.X - 24) / uiScale) + 0.5))
-	const barWidth = math.min(520, availableWidth)
+	const barWidth = math.min(480, availableWidth)
 	cmdBarExpandedSize = UDim2.new(0, barWidth, 1, 0)
 	const centerBar = NAUIMANAGER.centerBar
 	if centerBar and (NAStuff.cmdBarSelected == true or centerBar.Size.X.Offset > 1) then
@@ -1631,7 +2130,7 @@ NAmanage.PositionCmdBarAtViewportCenter = function()
 	const mobileLayout = IsOnMobile == true or touchOnly
 	const compactMobile = mobileLayout and viewport.Y < 620
 	const suggestionLimit = compactMobile and 3 or 5
-	const suggestionRowHeight = compactMobile and 40 or 38
+	const suggestionRowHeight = compactMobile and 40 or 32
 	NAStuff.cmdAutofillLimit = suggestionLimit
 	NAStuff.cmdAutofillRowHeight = suggestionRowHeight
 	const autofill = NAUIMANAGER.cmdAutofill
@@ -1847,6 +2346,12 @@ do
 		if title and title:IsA("GuiObject") then
 			title.ZIndex = 7
 		end
+		if title and title:IsA("TextLabel") then
+			const textSize = compact and 24 or 15
+			if title.TextSize ~= textSize then title.TextSize = textSize end
+			if title.TextWrapped then title.TextWrapped = false end
+			if title.TextTruncate ~= Enum.TextTruncate.AtEnd then title.TextTruncate = Enum.TextTruncate.AtEnd end
+		end
 		if interact and interact:IsA("GuiObject") then
 			interact.ZIndex = 8
 		end
@@ -1883,10 +2388,15 @@ do
 		if not listLayout then
 			return false
 		end
-		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(tabList) or layoutState.GetScale()
-		if not scale or scale <= 0 then
-			scale = 1
+		local scale
+		if type(NAmanage.GetUIScaleFactor) == "function" then
+			local ok, value = pcall(NAmanage.GetUIScaleFactor, tabList)
+			if ok then scale = tonumber(value) end
 		end
+		if not scale or not (scale > 0 and scale < math.huge) then
+			scale = layoutState.GetScale()
+		end
+		if not scale or not (scale > 0 and scale < math.huge) then scale = 1 end
 		const content = listLayout.AbsoluteContentSize
 		const padding = tabList:FindFirstChildWhichIsA("UIPadding")
 		local padX = 0
@@ -1896,28 +2406,33 @@ do
 			padY = (padding.PaddingTop.Offset or 0) + (padding.PaddingBottom.Offset or 0)
 		end
 		const horizontal = layoutState.IsHorizontal()
-		tabList.AutomaticCanvasSize = Enum.AutomaticSize.None
-		if horizontal then
-			const width = math.max(0, math.ceil((content.X / scale) + padX + 2))
-			tabList.CanvasSize = UDim2.fromOffset(width, 0)
-		else
-			const height = math.max(0, math.ceil((content.Y / scale) + padY + 2))
-			tabList.CanvasSize = UDim2.fromOffset(0, height)
+		const canvas = horizontal and UDim2.new(0, math.max(0, math.ceil(content.X / scale + padX + 2)), 0, 0)
+			or UDim2.new(0, 0, 0, math.max(0, math.ceil(content.Y / scale + padY + 2)))
+		if tabList.AutomaticCanvasSize ~= Enum.AutomaticSize.None then
+			tabList.AutomaticCanvasSize = Enum.AutomaticSize.None
 		end
-		Defer(function()
-			if not (tabList and tabList.Parent) then
-				return
+		if tabList.CanvasSize ~= canvas then tabList.CanvasSize = canvas end
+		layoutState.canvasReset = layoutState.canvasReset or resetPosition == true
+		if not layoutState.canvasQueued then
+			layoutState.canvasQueued = true
+			const function sync()
+				layoutState.canvasQueued = false
+				const reset = layoutState.canvasReset
+				layoutState.canvasReset = false
+				if not tabList.Parent or not NAUIMANAGER or NAUIMANAGER.SettingsTabs ~= tabList then return end
+				pcall(function() tabList:ResetScrollVelocity() end)
+				const pos = tabList.CanvasPosition
+				const maxX = math.max(0, tabList.AbsoluteCanvasSize.X - tabList.AbsoluteWindowSize.X)
+				const maxY = math.max(0, tabList.AbsoluteCanvasSize.Y - tabList.AbsoluteWindowSize.Y)
+				const target = reset and Vector2.new(0, 0) or Vector2.new(math.clamp(pos.X, 0, maxX), math.clamp(pos.Y, 0, maxY))
+				if pos ~= target then tabList.CanvasPosition = target end
 			end
-			pcall(function() tabList:ResetScrollVelocity() end)
-			if resetPosition then
-				tabList.CanvasPosition = Vector2.new(0, 0)
-				return
+			local ok = type(Defer) == "function" and pcall(Defer, sync)
+			if not ok and type(Delay) == "function" then
+				ok = pcall(Delay, 0, sync)
 			end
-			const maxX = math.max(0, tabList.AbsoluteCanvasSize.X - tabList.AbsoluteWindowSize.X)
-			const maxY = math.max(0, tabList.AbsoluteCanvasSize.Y - tabList.AbsoluteWindowSize.Y)
-			const pos = tabList.CanvasPosition
-			tabList.CanvasPosition = Vector2.new(math.clamp(pos.X, 0, maxX), math.clamp(pos.Y, 0, maxY))
-		end)
+			if not ok then sync() end
+		end
 		return true
 	end
 
@@ -1966,7 +2481,7 @@ do
 			button.AutoButtonColor = false
 			button.TextColor3 = Color3.fromRGB(235, 235, 245)
 			button.TextSize = 13
-			button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+			button.FontFace = NAmanage.uiMedFont
 			button.ZIndex = 8
 			button.Parent = sidebar
 
@@ -2217,8 +2732,6 @@ do
 	layoutState.Apply({ resetCanvas = false })
 end
 
-BUILDER_ICON_FONT_PATH = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
-
 originalIO.escapeRichTextText = function(text)
 	text = tostring(text or "");
 	if text == "" then
@@ -2226,89 +2739,10 @@ originalIO.escapeRichTextText = function(text)
 	end;
 	return ((text:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;");
 end;
-originalIO.colorValueToHex = function(color)
-	if typeof(color) == "Color3" then
-		const r = math.clamp(math.floor(color.R * 255 + 0.5), 0, 255);
-		const g = math.clamp(math.floor(color.G * 255 + 0.5), 0, 255);
-		const b = math.clamp(math.floor(color.B * 255 + 0.5), 0, 255);
-		return Format("#%02X%02X%02X", r, g, b);
-	elseif type(color) == "string" and color ~= "" then
-		return color;
-	end;
-	return nil;
-end;
-originalIO.resolveTabIconMarkup = function(iconOption, opts)
-	if iconOption == nil then
-		return nil;
-	end;
-	opts = opts or {};
-	const isActive = opts.isActive == true;
-	const defaultColor = opts.defaultColor;
-	local name = iconOption;
-	local gap;
-	local tint;
-	local stateBold;
-	if type(iconOption) == "table" then
-		name = iconOption.icon or iconOption.name or iconOption[1];
-		gap = iconOption.gap or iconOption.spacing;
-		if iconOption.color or iconOption.tint then
-			tint = iconOption.color or iconOption.tint;
-		end;
-		if isActive and iconOption.activeBold ~= nil then
-			stateBold = iconOption.activeBold;
-		elseif not isActive and iconOption.inactiveBold ~= nil then
-			stateBold = iconOption.inactiveBold;
-		elseif isActive and iconOption.activeFilled ~= nil then
-			stateBold = iconOption.activeFilled;
-		elseif not isActive and iconOption.inactiveFilled ~= nil then
-			stateBold = iconOption.inactiveFilled;
-		end;
-		if stateBold == nil then
-			if iconOption.bold ~= nil then
-				stateBold = iconOption.bold;
-			elseif iconOption.filled ~= nil then
-				stateBold = iconOption.filled;
-			elseif iconOption.weight == "bold" or iconOption.variant == "filled" then
-				stateBold = true;
-			end;
-		end;
-	end;
-	if type(name) ~= "string" then
-		return nil;
-	end;
-	const trimmed = name:match("^%s*(.-)%s*$");
-	if not trimmed or trimmed == "" then
-		return nil;
-	end;
-	local glyph = trimmed:gsub("%s+", "");
-	glyph = originalIO.escapeRichTextText(glyph);
-	if glyph == "" then
-		return nil;
-	end;
-	if stateBold == nil then
-		stateBold = isActive;
-	end;
-	if stateBold then
-		glyph = "<b>" .. glyph .. "</b>";
-	end;
-	local markup = Format("<font family=\"%s\">%s</font>", BUILDER_ICON_FONT_PATH, glyph);
-	const colorHex = originalIO.colorValueToHex(tint or defaultColor);
-	if colorHex then
-		markup = Format("<font color=\"%s\">%s</font>", colorHex, markup);
-	end;
-	local iconGap = " ";
-	if type(gap) == "number" and gap > 0 then
-		iconGap = string.rep(" ", math.clamp(math.floor(gap + 0.5), 1, 8));
-	elseif type(gap) == "string" and gap ~= "" then
-		iconGap = gap;
-	end;
-	return markup, iconGap;
-end;
-originalIO.composeTabTitleText = function(info, opts)
+originalIO.composeTabTitleText = function(info)
 	if not info then
 		return "";
 	end;
-	opts = opts or {};
 	local rawTitle = nil;
 	const translator = NAStuff and NAStuff.ChatTranslator;
 	const settingsLang = translator and translator.settingsTarget;
@@ -2328,48 +2762,36 @@ originalIO.composeTabTitleText = function(info, opts)
 	if safeDisplay == "" and info.name and info.name ~= rawTitle then
 		safeDisplay = originalIO.escapeRichTextText(info.name);
 	end;
-	local iconMarkup, iconGap = originalIO.resolveTabIconMarkup(info.textIcon, {
-		isActive = opts.isActive,
-		defaultColor = opts.defaultColor
-	});
-	const iconOnly = opts.iconOnly == true
-		or (NAmanage and NAmanage.SettingsTabLayout and type(NAmanage.SettingsTabLayout.IsCompact) == "function" and NAmanage.SettingsTabLayout.IsCompact());
-	if iconOnly then
-		if iconMarkup then
-			return iconMarkup;
-		end;
-		const fallback = tostring(rawTitle or info.name or "?"):match("^%s*(.)") or "?";
-		return originalIO.escapeRichTextText(fallback);
-	end;
-	if iconMarkup then
-		return iconMarkup .. (iconGap or " ") .. safeDisplay;
-	end;
 	return safeDisplay;
 end;
 originalIO.applyTabDisplayText = function(info, opts)
-	if not info or (not info.button) then
-		return;
-	end;
-	opts = opts or {};
-	const title = info.button:FindFirstChild("Title");
-	if not title then
-		return;
-	end;
-	if title.RichText ~= true then
-		title.RichText = true;
-	end;
-	local isActive = opts.isActive;
-	if isActive == nil then
-		isActive = info._isActive;
-	end;
-	local defaultColor = opts.defaultColor;
-	if defaultColor == nil then
-		defaultColor = NAUISTROKER or DEFAULT_UI_STROKE_COLOR;
-	end;
-	title.Text = originalIO.composeTabTitleText(info, {
-		isActive = isActive,
-		defaultColor = defaultColor
-	});
+	if not info or not info.button then return end
+	opts = opts or {}
+	const title = info.button:FindFirstChild("Title")
+	if not title then return end
+	title.RichText = true
+	local active = opts.isActive
+	if active == nil then active = info._isActive end
+	local name, tint = info.textIcon, nil
+	if type(name) == "table" then
+		tint = name.color or name.tint
+		name = name.icon or name.name or name[1]
+	end
+	tint = tint or opts.defaultColor or NAUISTROKER or DEFAULT_UI_STROKE_COLOR
+	if type(tint) == "string" then
+		const ok, color = pcall(Color3.fromHex, tint)
+		tint = ok and color or nil
+	end
+	const compact = opts.iconOnly == true or (NAmanage.SettingsTabLayout and NAmanage.SettingsTabLayout.IsCompact())
+	const display = originalIO.composeTabTitleText(info)
+	NAmanage.SetIcon(title, name or "layers", {
+		size = compact and 24 or 20,
+		text = not compact and display or nil,
+		label = display:match("^%s*(.)") or "?",
+		color = tint,
+		bold = active == true,
+		alpha = active and 0 or 0.08,
+	})
 end;
 NAStuff.tabsLayout = TabManager.holder and (TabManager.holder:FindFirstChildWhichIsA("UIListLayout") or TabManager.holder:FindFirstChildWhichIsA("UIGridLayout"));
 if NAStuff.tabsLayout and NAStuff.tabsLayout.SortOrder ~= Enum.SortOrder.LayoutOrder then
@@ -2467,6 +2889,11 @@ do
 			scale = 1;
 		end;
 		return scale;
+	end;
+
+	function registry.getTrackSize(axis, track)
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(track) or registry.getScale());
+		return math.max(0, (axis == "X" and track.AbsoluteSize.X or track.AbsoluteSize.Y) / scale);
 	end;
 
 	function registry.refreshByTarget(frame)
@@ -2594,7 +3021,9 @@ do
 					return math.max(0, result);
 				end;
 			end;
-			return math.max(ctrl.getVisibleSpace(target), tonumber((ctrl.axis == "X" and target.CanvasSize.X or target.CanvasSize.Y).Offset) or 0);
+			const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(target) or registry.getScale());
+			const canvas = target.AbsoluteCanvasSize;
+			return math.max(ctrl.getVisibleSpace(target), (ctrl.axis == "X" and canvas.X or canvas.Y) / scale);
 		end;
 
 		function ctrl.getPosition(target)
@@ -2685,6 +3114,8 @@ do
 		end;
 
 		function ctrl.hide()
+			ctrl.stopArrowHold();
+			ctrl.stopThumbDrag();
 			ctrl._lastScrollMetrics = nil;
 			const widgets = ctrl.getWidgets();
 			if widgets and widgets.bar then
@@ -2779,8 +3210,8 @@ do
 			local visible = ctrl.getVisibleSpace(target);
 			local total = math.max(visible, ctrl.getTotalSpace(target));
 			local maxPos = math.max(0, total - visible);
-			local trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-			local canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+			local trackSize = registry.getTrackSize(ctrl.axis, track);
+			local canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 			if canScroll and ctrl.fitTargetToBar(target, widgets, true) then
 				if updateCanvasSize then
 					pcall(updateCanvasSize, target, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil);
@@ -2791,8 +3222,8 @@ do
 				visible = ctrl.getVisibleSpace(target);
 				total = math.max(visible, ctrl.getTotalSpace(target));
 				maxPos = math.max(0, total - visible);
-				trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-				canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+				trackSize = registry.getTrackSize(ctrl.axis, track);
+				canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 			end;
 			if not canScroll and ctrl.fitTargetToBar(target, widgets, false) then
 				if updateCanvasSize then
@@ -2801,8 +3232,8 @@ do
 				visible = ctrl.getVisibleSpace(target);
 				total = math.max(visible, ctrl.getTotalSpace(target));
 				maxPos = math.max(0, total - visible);
-				trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-				canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+				trackSize = registry.getTrackSize(ctrl.axis, track);
+				canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 				if canScroll and ctrl.fitTargetToBar(target, widgets, true) then
 					if updateCanvasSize then
 						pcall(updateCanvasSize, target, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil);
@@ -2810,8 +3241,8 @@ do
 					visible = ctrl.getVisibleSpace(target);
 					total = math.max(visible, ctrl.getTotalSpace(target));
 					maxPos = math.max(0, total - visible);
-					trackSize = math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-					canScroll = maxPos > 1 and visible > 0 and trackSize > 0;
+					trackSize = registry.getTrackSize(ctrl.axis, track);
+					canScroll = maxPos > 0.5 and visible > 0 and trackSize > 0;
 				end;
 			end;
 			bar.Visible = canScroll;
@@ -2844,8 +3275,8 @@ do
 			visible = tonumber(visible) or ctrl.getVisibleSpace(target);
 			total = tonumber(total) or math.max(visible, ctrl.getTotalSpace(target));
 			maxPos = tonumber(maxPos) or math.max(0, total - visible);
-			trackSize = tonumber(trackSize) or math.max(0, ctrl.axis == "X" and (track.AbsoluteSize.X or 0) or (track.AbsoluteSize.Y or 0));
-			if maxPos <= 1 or visible <= 0 or trackSize <= 0 then
+			trackSize = tonumber(trackSize) or registry.getTrackSize(ctrl.axis, track);
+			if maxPos <= 0.5 or visible <= 0 or trackSize <= 0 then
 				return false;
 			end;
 			const currentPos = math.clamp(tonumber(ctrl.getPosition(target)) or 0, 0, maxPos);
@@ -2859,7 +3290,7 @@ do
 			const minThumb = tonumber(ctrl.config.minThumb) or (IsOnMobile and 28 or 18);
 				local thumbMainSize = trackSize;
 				if total > 0 then
-					const maxThumb = math.max(1, trackSize);
+					const maxThumb = math.max(1, trackSize - 1);
 					const minSafe = math.min(math.max(1, minThumb), maxThumb);
 					const rawThumb = trackSize * (visible / total);
 					thumbMainSize = math.floor(math.clamp(rawThumb, minSafe, maxThumb) + 0.5);
@@ -3187,440 +3618,347 @@ do
 		end
 	end
 
-	const function settingsWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.SettingsCustomScrollBar,
-			upButton = mgr.SettingsCustomScrollUp,
-			downButton = mgr.SettingsCustomScrollDown,
-			track = mgr.SettingsCustomScrollTrack,
-			thumb = mgr.SettingsCustomScrollThumb
-		};
-	end;
 
-	const function chatWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.ChatCustomScrollBar,
-			upButton = mgr.ChatCustomScrollUp,
-			downButton = mgr.ChatCustomScrollDown,
-			track = mgr.ChatCustomScrollTrack,
-			thumb = mgr.ChatCustomScrollThumb
-		};
-	end;
+	registry.frames = registry.frames or {}
+	registry.nextId = registry.nextId or 0
 
-	const function commandsWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.CommandsCustomScrollBar,
-			upButton = mgr.CommandsCustomScrollUp,
-			downButton = mgr.CommandsCustomScrollDown,
-			track = mgr.CommandsCustomScrollTrack,
-			thumb = mgr.CommandsCustomScrollThumb
-		};
-	end;
-
-	const function commandKeybindWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.CommandKeybindsCustomScrollBar,
-			upButton = mgr.CommandKeybindsCustomScrollUp,
-			downButton = mgr.CommandKeybindsCustomScrollDown,
-			track = mgr.CommandKeybindsCustomScrollTrack,
-			thumb = mgr.CommandKeybindsCustomScrollThumb
-		};
-	end;
-
-	const function waypointWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.WaypointCustomScrollBar,
-			upButton = mgr.WaypointCustomScrollUp,
-			downButton = mgr.WaypointCustomScrollDown,
-			track = mgr.WaypointCustomScrollTrack,
-			thumb = mgr.WaypointCustomScrollThumb
-		};
-	end;
-
-	const function bindersWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.BindersCustomScrollBar,
-			upButton = mgr.BindersCustomScrollUp,
-			downButton = mgr.BindersCustomScrollDown,
-			track = mgr.BindersCustomScrollTrack,
-			thumb = mgr.BindersCustomScrollThumb
-		};
-	end;
-
-	const function consoleWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.ConsoleCustomScrollBar,
-			upButton = mgr.ConsoleCustomScrollUp,
-			downButton = mgr.ConsoleCustomScrollDown,
-			track = mgr.ConsoleCustomScrollTrack,
-			thumb = mgr.ConsoleCustomScrollThumb
-		};
-	end;
-
-	const function scriptHubWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.ScriptHubContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	const function scaleOf(obj)
+		return math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(obj) or registry.getScale())
+	end
+	const function set(obj, key, value)
+		if obj[key] ~= value then obj[key] = value end
+	end
+	const function overlayParent(target)
+		local parent = target.Parent
+		while parent and parent:IsA("GuiObject") and (parent:FindFirstChildOfClass("UIListLayout") or parent:FindFirstChildOfClass("UIGridLayout") or parent:FindFirstChildOfClass("UIPageLayout")) do
+			parent = parent.Parent
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		return parent
+	end
+	const function makeWidgets(parent, axis)
+		const horizontal = axis == "X"
+		const accent = NAUISTROKER or Color3.fromRGB(155, 100, 255)
+		const function make(class, owner, name, color)
+			const obj = InstanceNew(class)
+			obj.Name = name
+			obj.BorderSizePixel = 0
+			obj.BackgroundColor3 = color
+			obj.BackgroundTransparency = 0.12
+			if obj:IsA("TextButton") then
+				obj.AutoButtonColor = false
+				obj.Text = ""
+				obj.TextColor3 = Color3.fromRGB(232, 234, 242)
+				obj.TextSize = 13
+				obj.FontFace = NAmanage.uiBoldFont
+			end
+			const corner = InstanceNew("UICorner", obj)
+			corner.CornerRadius = UDim.new(0, 4)
+			obj.Parent = owner
+			return obj
+		end
+		const bar = make("Frame", parent, horizontal and "CustomHorizontalScrollBar" or "CustomScrollBar", Color3.fromRGB(21, 22, 29))
+		bar.Visible = false
+		bar.ClipsDescendants = true
+		const stroke = InstanceNew("UIStroke", bar)
+		stroke.Name = "UIStroker"
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = accent
+		stroke.Thickness = 1
+		stroke.Transparency = 0.35
+		const up = make("TextButton", bar, horizontal and "Left" or "Up", Color3.fromRGB(31, 32, 42))
+		const down = make("TextButton", bar, horizontal and "Right" or "Down", Color3.fromRGB(31, 32, 42))
+		up.Text = horizontal and "<" or "^"
+		down.Text = horizontal and ">" or "v"
+		const track = make("TextButton", bar, "Track", Color3.fromRGB(23, 24, 31))
+		const thumb = make("TextButton", track, "Thumb", accent)
+		thumb.BackgroundTransparency = 0.05
+		return { bar = bar, upButton = up, downButton = down, track = track, thumb = thumb }
 	end
 
-	const function subplaceViewerWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.SubplaceViewerContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	function registry.layout(rec)
+		if rec.dead or rec.layoutBusy or not rec.target.Parent or not rec.holder or not rec.widgets.Y or not rec.widgets.X then return end
+		rec.layoutBusy = true
+		const target = rec.target
+		const parent = overlayParent(target)
+		if not parent then rec.layoutBusy = false return end
+		if rec.holder.Parent ~= parent then rec.holder.Parent = parent end
+		const scale = scaleOf(target)
+		if not target.Parent:IsA("GuiBase2d") then rec.layoutBusy = false return end
+		const slim = rec.Y.config.style == "slim" or rec.X.config.style == "slim"
+		local parentSize = target.Parent:IsA("ScrollingFrame") and target.Parent.AbsoluteCanvasSize or target.Parent.AbsoluteSize
+		if slim then
+			const pad = target.Parent:FindFirstChildOfClass("UIPadding")
+			if pad then
+				parentSize = Vector2.new(
+					math.max(0, parentSize.X * (1 - pad.PaddingLeft.Scale - pad.PaddingRight.Scale) - (pad.PaddingLeft.Offset + pad.PaddingRight.Offset) * scale),
+					math.max(0, parentSize.Y * (1 - pad.PaddingTop.Scale - pad.PaddingBottom.Scale) - (pad.PaddingTop.Offset + pad.PaddingBottom.Offset) * scale)
+				)
+			end
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		const width = math.max(0, parentSize.X / scale * rec.size.X.Scale + rec.size.X.Offset)
+		const height = math.max(0, parentSize.Y / scale * rec.size.Y.Scale + rec.size.Y.Offset)
+		const vp = NAmanage.ExecutorWindowSizing and NAmanage.ExecutorWindowSizing.GetLogicalViewport()
+		const compact = IsOnMobile or (vp and NAmanage.ExecutorWindowSizing.IsTouchCompact(vp)) or Services.UserInputService.TouchEnabled and not Services.UserInputService.MouseEnabled
+		const thick = slim and (compact and 10 or 6) or (compact and (vp and vp.Y < 400 and 16 or 24) or 12)
+		const vSize = math.min(thick, math.max(4, width * 0.22))
+		const hSize = math.min(thick, math.max(4, height * 0.22))
+		const direction = target.ScrollingDirection
+		const allowY = direction ~= Enum.ScrollingDirection.X
+		const allowX = direction ~= Enum.ScrollingDirection.Y
+		local needY, needX = false, false
+		for _ = 1, 2 do
+			const yView = rec.Y.config.getVisibleSpace and rec.Y.getVisibleSpace(target) or math.max(0, height - (needX and hSize + 2 or 0))
+			const xView = rec.X.config.getVisibleSpace and rec.X.getVisibleSpace(target) or math.max(0, width - (needY and vSize + 2 or 0))
+			needY = allowY and rec.Y.getTotalSpace(target) - yView > 0.5
+			needX = allowX and rec.X.getTotalSpace(target) - xView > 0.5
+		end
+		const reserveX = needY and vSize + 2 or 0
+		const reserveY = needX and hSize + 2 or 0
+		rec.appliedSize = UDim2.new(rec.size.X.Scale, rec.size.X.Offset - reserveX, rec.size.Y.Scale, rec.size.Y.Offset - reserveY)
+		rec.appliedPosition = UDim2.new(rec.position.X.Scale, rec.position.X.Offset - reserveX * target.AnchorPoint.X, rec.position.Y.Scale, rec.position.Y.Offset - reserveY * target.AnchorPoint.Y)
+		set(target, "Size", rec.appliedSize)
+		set(target, "Position", rec.appliedPosition)
+		const holderScale = scaleOf(rec.holder)
+		const ratio = scale / holderScale
+		const parentPos = parent:IsA("GuiBase2d") and parent.AbsolutePosition or Vector2.zero
+		local pos = (target.AbsolutePosition - parentPos) / holderScale
+		if slim then
+			const pad = parent:FindFirstChildOfClass("UIPadding")
+			if pad then
+				const logicalSize = parent.AbsoluteSize / holderScale
+				pos -= Vector2.new(logicalSize.X * pad.PaddingLeft.Scale + pad.PaddingLeft.Offset, logicalSize.Y * pad.PaddingTop.Scale + pad.PaddingTop.Offset)
+			end
+		end
+		set(rec.holder, "Position", UDim2.fromOffset(pos.X, pos.Y))
+		set(rec.holder, "Size", UDim2.fromOffset(width * ratio, height * ratio))
+		const z = math.max(target.ZIndex, target.Parent:IsA("GuiObject") and target.Parent.ZIndex or 1) + 3
+		set(rec.holder, "ZIndex", z)
+		for _, axis in { "Y", "X" } do
+			const widgets = rec.widgets[axis]
+			const horizontal = axis == "X"
+			const cross = (horizontal and hSize or vSize) * ratio
+			const length = math.max(0, horizontal and width - reserveX or height - reserveY) * ratio
+			const arrow = slim and 0 or math.min(cross, length / 3)
+			set(widgets.bar, "Position", horizontal and UDim2.fromOffset(0, height * ratio - cross) or UDim2.fromOffset(width * ratio - cross, 0))
+			set(widgets.bar, "Size", horizontal and UDim2.fromOffset(length, cross) or UDim2.fromOffset(cross, length))
+			set(widgets.upButton, "Size", horizontal and UDim2.new(0, arrow, 1, 0) or UDim2.new(1, 0, 0, arrow))
+			set(widgets.downButton, "Position", horizontal and UDim2.new(1, -arrow, 0, 0) or UDim2.new(0, 0, 1, -arrow))
+			set(widgets.downButton, "Size", widgets.upButton.Size)
+			set(widgets.track, "Position", horizontal and UDim2.fromOffset(arrow, 0) or UDim2.fromOffset(0, arrow))
+			set(widgets.track, "Size", horizontal and UDim2.new(1, -arrow * 2, 1, 0) or UDim2.new(1, 0, 1, -arrow * 2))
+			set(widgets.bar, "ZIndex", z)
+			set(widgets.upButton, "ZIndex", z + 1)
+			set(widgets.downButton, "ZIndex", z + 1)
+			set(widgets.track, "ZIndex", z + 1)
+			set(widgets.thumb, "ZIndex", z + 2)
+			rec[axis].config.minThumb = (compact and 28 or 18) * ratio
+		end
+		rec.layoutBusy = false
 	end
 
-	const function serverListWidgets()
-		const container = NAUIMANAGER and NAUIMANAGER.ServerListContainer
-		const bar = container and container:FindFirstChild("CustomScrollBar")
-		const track = bar and bar:FindFirstChild("Track")
-		if not (bar and track) then
-			return nil
+	function registry.detach(target, restore)
+		const rec = registry.frames[target]
+		if not rec then return end
+		rec.dead = true
+		registry.frames[target] = nil
+		disconnectAll(rec.conns)
+		disconnectAll(rec.ancestors)
+		for _, axis in { "Y", "X" } do
+			const ctrl = rec[axis]
+			registry.controllers[ctrl.name] = nil
+			ctrl.disconnectTarget()
+			disconnectAll(ctrl._widgetConns)
+			ctrl.config = {}
 		end
-		return {
-			bar = bar,
-			upButton = bar:FindFirstChild("Up"),
-			downButton = bar:FindFirstChild("Down"),
-			track = track,
-			thumb = track:FindFirstChild("Thumb")
-		}
+		if rec.holder then rec.holder:Destroy() end
+		if restore then
+			pcall(function()
+			target.Size, target.Position = rec.size, rec.position
+			target.ScrollBarThickness = rec.nativeThickness
+			target.ScrollBarImageTransparency = rec.nativeTransparency
+			target.Active = rec.nativeActive
+			target.VerticalScrollBarInset = rec.nativeVerticalInset
+			target.HorizontalScrollBarInset = rec.nativeHorizontalInset
+			end)
+		end
 	end
 
-	const function pluginsWidgets(axis)
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		if axis == "X" then
-			return {
-				bar = mgr.PluginsCustomHorizontalScrollBar,
-				upButton = mgr.PluginsCustomScrollLeft,
-				downButton = mgr.PluginsCustomScrollRight,
-				track = mgr.PluginsCustomHorizontalScrollTrack,
-				thumb = mgr.PluginsCustomHorizontalScrollThumb
-			};
-		end;
-		return {
-			bar = mgr.PluginsCustomScrollBar,
-			upButton = mgr.PluginsCustomScrollUp,
-			downButton = mgr.PluginsCustomScrollDown,
-			track = mgr.PluginsCustomScrollTrack,
-			thumb = mgr.PluginsCustomScrollThumb
-		};
-	end;
-
-	const function alignBarToTarget(_, target, widgets)
-		const bar = widgets and widgets.bar;
-		if not (target and bar and bar.Parent and target.Parent == bar.Parent) then
-			return;
-		end;
-		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(bar.Parent) or 1;
-		if not scale or scale <= 0 then
-			scale = 1;
-		end;
-		const parentY = bar.Parent.AbsolutePosition and bar.Parent.AbsolutePosition.Y or 0;
-		const offsetY = math.floor(((((target.AbsolutePosition and target.AbsolutePosition.Y) or parentY) - parentY) / scale) + 0.5);
-		const height = math.max(0, math.floor((((target.AbsoluteSize and target.AbsoluteSize.Y) or 0) / scale) + 0.5));
-		bar.Position = UDim2.new(bar.Position.X.Scale, bar.Position.X.Offset, 0, offsetY);
-		bar.Size = UDim2.new(bar.Size.X.Scale, bar.Size.X.Offset, 0, height);
-	end;
-
-	const function alignHorizontalBarToTarget(_, target, widgets)
-		const bar = widgets and widgets.bar;
-		if not (target and bar and bar.Parent and target.Parent == bar.Parent) then
-			return;
-		end;
-		bar.Position = UDim2.new(target.Position.X.Scale, target.Position.X.Offset, bar.Position.Y.Scale, bar.Position.Y.Offset);
-		bar.Size = UDim2.new(target.Size.X.Scale, target.Size.X.Offset, bar.Size.Y.Scale, bar.Size.Y.Offset);
-	end;
-
-	NAmanage.SettingsScroll = registry.create("settings", {
-		getWidgets = settingsWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.SettingsList or nil;
-		end,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("SettingsFrame")
+	function registry.attach(target, config)
+		if registry.dead or not isScrollingFrame(target) or target:GetAttribute("NACustomScrollSkip") == true then return nil end
+		config = type(config) == "table" and config or {}
+		const axis = config.axis == "X" and "X" or "Y"
+		local rec = registry.frames[target]
+		if not rec then
+			rec = { target = target, size = target.Size, position = target.Position, nativeThickness = target.ScrollBarThickness, nativeTransparency = target.ScrollBarImageTransparency, nativeActive = target.Active, nativeVerticalInset = target.VerticalScrollBarInset, nativeHorizontalInset = target.HorizontalScrollBarInset, conns = {}, ancestors = {}, widgets = {} }
+			registry.nextId += 1
+			const id = registry.nextId
+			for _, key in { "Y", "X" } do
+				rec[key] = registry.create("auto_scroll_"..id.."_"..key, {
+					axis = key,
+					getWidgets = function() return rec.widgets[key] end,
+					getTarget = function() return target end,
+					layoutForTarget = function() registry.layout(rec) end,
+					isActive = function()
+						return not rec.dead and target.ScrollingEnabled and target:GetAttribute("NACustomScrollSkip") ~= true
+							and (key == "X" and target.ScrollingDirection ~= Enum.ScrollingDirection.Y or key == "Y" and target.ScrollingDirection ~= Enum.ScrollingDirection.X)
+					end,
+				})
+			end
+			registry.frames[target] = rec
+			const holder = InstanceNew("Frame")
+			rec.holder = holder
+			holder.Name = "NA_Scrollbars"
+			holder.BackgroundTransparency = 1
+			holder.BorderSizePixel = 0
+			holder:SetAttribute("NACustomScrollOverlay", true)
+			for _, key in { "Y", "X" } do rec.widgets[key] = makeWidgets(holder, key) end
+			const function refresh()
+				if not rec.dead then
+					rec.Y.scheduleRefresh()
+					rec.X.scheduleRefresh()
+				end
+			end
+			rec.refresh = refresh
+			const function ancestors()
+				disconnectAll(rec.ancestors)
+				local parent = target.Parent
+				while parent do
+					if parent:IsA("GuiObject") then
+						table.insert(rec.ancestors, parent:GetPropertyChangedSignal("Visible"):Connect(refresh))
+					elseif parent:IsA("ScreenGui") then
+						table.insert(rec.ancestors, parent:GetPropertyChangedSignal("Enabled"):Connect(refresh))
+					end
+					parent = parent.Parent
+				end
+			end
+			table.insert(rec.conns, target:GetPropertyChangedSignal("Size"):Connect(function()
+				if target.Size ~= rec.appliedSize then rec.size = target.Size refresh() end
+			end))
+			table.insert(rec.conns, target:GetPropertyChangedSignal("Position"):Connect(function()
+				if target.Position ~= rec.appliedPosition then rec.position = target.Position refresh() end
+			end))
+			for _, prop in { "AbsoluteSize", "AbsolutePosition", "AbsoluteCanvasSize", "Visible", "ScrollingDirection", "ScrollingEnabled", "ZIndex" } do
+				table.insert(rec.conns, target:GetPropertyChangedSignal(prop):Connect(refresh))
+			end
+			for _, prop in { "ScrollBarThickness", "ScrollBarImageTransparency" } do
+				table.insert(rec.conns, target:GetPropertyChangedSignal(prop):Connect(function()
+					if not rec.dead then rec.Y.applyTargetDefaults(target) end
+				end))
+			end
+			table.insert(rec.conns, target:GetAttributeChangedSignal("NACustomScrollSkip"):Connect(refresh))
+			table.insert(rec.conns, target.AncestryChanged:Connect(function()
+				if rec.dead then return end
+				if not target.Parent then registry.detach(target, true) return end
+				if registry.root and not target:IsDescendantOf(registry.root) then registry.detach(target, true) return end
+				ancestors()
+				refresh()
+			end))
+			table.insert(rec.conns, target.Destroying:Connect(function() registry.detach(target, false) end))
+			ancestors()
+			holder.Parent = overlayParent(target)
+			rec.Y.install()
+			rec.X.install()
 		end
-	});
-
-	NAmanage.ChatScroll = registry.create("chat", {
-		getWidgets = chatWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.chatLogs or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("chatLogsFrame")
+		const ctrl = rec[axis]
+		for key, value in config do
+			if key ~= "axis" and key ~= "getWidgets" and key ~= "getTarget" and key ~= "layoutForTarget" then ctrl.config[key] = value end
 		end
-	});
-
-	const function naChatMessageWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.NAchatMessageCustomScrollBar,
-			upButton = mgr.NAchatMessageCustomScrollUp,
-			downButton = mgr.NAchatMessageCustomScrollDown,
-			track = mgr.NAchatMessageCustomScrollTrack,
-			thumb = mgr.NAchatMessageCustomScrollThumb
-		};
-	end;
-
-	const function naChatUsersWidgets()
-		const mgr = NAUIMANAGER;
-		if not mgr then
-			return nil;
-		end;
-		return {
-			bar = mgr.NAchatUsersCustomScrollBar,
-			upButton = mgr.NAchatUsersCustomScrollUp,
-			downButton = mgr.NAchatUsersCustomScrollDown,
-			track = mgr.NAchatUsersCustomScrollTrack,
-			thumb = mgr.NAchatUsersCustomScrollThumb
-		};
-	end;
-
-	NAmanage.NAChatMessagesScroll = registry.create("na_chat_messages", {
-		getWidgets = naChatMessageWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAchatChatScroll or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame;
-			return frame and frame.Visible == true;
+		ctrl.step = config.step or ctrl.step
+		if config.style == "slim" then
+			for _, widgets in rec.widgets do
+				widgets.bar.BackgroundTransparency = 1
+				widgets.track.BackgroundTransparency = 1
+				widgets.upButton.Visible = false
+				widgets.downButton.Visible = false
+				widgets.thumb.BackgroundColor3 = Color3.fromRGB(151, 133, 174)
+				widgets.thumb.BackgroundTransparency = 0.35
+				const stroke = widgets.bar:FindFirstChildOfClass("UIStroke")
+				if stroke then stroke.Transparency = 1 end
+			end
 		end
-	});
+		ctrl.scheduleRefresh()
+		return ctrl
+	end
 
-	NAmanage.NAChatUsersScroll = registry.create("na_chat_users", {
-		getWidgets = naChatUsersWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAchatUsersScroll or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		isActive = function()
-			const frame = NAUIMANAGER and NAUIMANAGER.NAchatFrame;
-			return frame and frame.Visible == true;
+	function registry.install(root)
+		if registry.root == root then return registry end
+		registry.dead = false
+		if registry.rootConn then registry.rootConn:Disconnect() end
+		registry.root = root
+		if not root then return registry end
+		const function attach(obj)
+			if obj:IsA("ScrollingFrame") then registry.attach(obj) end
 		end
-	});
+		registry.rootConn = root.DescendantAdded:Connect(function(obj)
+			if obj:IsA("ScrollingFrame") then
+				Defer(function()
+					if registry.root == root and obj:IsDescendantOf(root) then attach(obj) end
+				end)
+			end
+		end)
+		for _, obj in root:GetDescendants() do attach(obj) end
+		return registry
+	end
 
-	NAmanage.CommandsScroll = registry.create("commands", {
-		getWidgets = commandsWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.commandsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("commandsFrame")
+	function registry.destroy()
+		registry.dead = true
+		if registry.rootConn then registry.rootConn:Disconnect() registry.rootConn = nil end
+		registry.root = nil
+		const targets = {}
+		for target in registry.frames do table.insert(targets, target) end
+		for _, target in targets do registry.detach(target, true) end
+		for name, ctrl in registry.controllers do
+			ctrl.disconnectTarget()
+			disconnectAll(ctrl._widgetConns)
+			ctrl.config = {}
+			registry.controllers[name] = nil
 		end
-	});
+		table.clear(registry._byTarget)
+	end
 
-	NAmanage.CommandKeybindsScroll = registry.create("command_keybinds", {
-		getWidgets = commandKeybindWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.CommandKeybindsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("CommandKeybindsFrame")
+	const function route(target)
+		local current = target
+		const proxy = {}
+		proxy.setTarget = function(nextTarget)
+			current = nextTarget
+			return registry.attach(current)
 		end
-	});
-
-	NAmanage.WaypointScroll = registry.create("waypoints", {
-		getWidgets = waypointWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.WaypointList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("WaypointFrame")
+		proxy.applyPageDefaults = function(page)
+			const ctrl = registry.attach(page)
+			if ctrl then ctrl.applyTargetDefaults(page) end
 		end
-	});
-
-	NAmanage.BindersScroll = registry.create("binders", {
-		getWidgets = bindersWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.BindersList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("BindersFrame")
+		for _, method in { "install", "refresh", "scheduleRefresh", "hide", "stopArrowHold", "stopThumbDrag" } do
+			proxy[method] = function(...)
+				const ctrl = registry.attach(current)
+				if ctrl then return ctrl[method](...) end
+			end
 		end
-	});
+		return proxy
+	end
 
-	NAmanage.ConsoleScroll = registry.create("console", {
-		getWidgets = consoleWidgets,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.NAconsoleLogs or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("NAconsoleFrame")
-		end
-	});
-
-	NAmanage.ScriptHubScroll = registry.create("script_hub", {
-		getWidgets = scriptHubWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.ScriptHubContainer
-			return container and container:FindFirstChild("Results") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("ScriptHubFrame")
-		end
-	})
-
-	NAmanage.SubplaceViewerScroll = registry.create("subplace_viewer", {
-		getWidgets = subplaceViewerWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.SubplaceViewerContainer
-			return container and container:FindFirstChild("List") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("SubplaceViewerFrame")
-		end
-	})
-
-	NAmanage.ServerListScroll = registry.create("server_list", {
-		getWidgets = serverListWidgets,
-		getTarget = function()
-			const container = NAUIMANAGER and NAUIMANAGER.ServerListContainer
-			return container and container:FindFirstChild("List") or nil
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("ServerListFrame")
-		end
-	})
-
-	NAmanage.PluginsScroll = registry.create("plugins_v", {
-		getWidgets = function()
-			return pluginsWidgets("Y");
-		end,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.PluginsList or nil;
-		end,
-		layoutForTarget = alignBarToTarget,
-		fitTargetToBar = true,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("PluginsFrame")
-		end
-	});
-
-	NAmanage.PluginsHorizontalScroll = registry.create("plugins_h", {
-		axis = "X",
-		getWidgets = function()
-			return pluginsWidgets("X");
-		end,
-		getTarget = function()
-			return NAUIMANAGER and NAUIMANAGER.PluginsList or nil;
-		end,
-		layoutForTarget = alignHorizontalBarToTarget,
-		isActive = function()
-			return NAmanage.IsUIWindowVisible and NAmanage.IsUIWindowVisible("PluginsFrame")
-		end,
-		step = 96
-	});
-end;
-if NAmanage.SettingsScroll and NAmanage.SettingsScroll.install then
-	NAmanage.SettingsScroll.install();
-end;
-if NAmanage.ChatScroll and NAmanage.ChatScroll.install then
-	NAmanage.ChatScroll.install();
-end;
-if NAmanage.NAChatMessagesScroll and NAmanage.NAChatMessagesScroll.install then
-	NAmanage.NAChatMessagesScroll.install();
-end;
-if NAmanage.NAChatUsersScroll and NAmanage.NAChatUsersScroll.install then
-	NAmanage.NAChatUsersScroll.install();
-end;
-if NAmanage.CommandsScroll and NAmanage.CommandsScroll.install then
-	NAmanage.CommandsScroll.install();
-end;
-if NAmanage.CommandKeybindsScroll and NAmanage.CommandKeybindsScroll.install then
-	NAmanage.CommandKeybindsScroll.install();
-end;
-if NAmanage.WaypointScroll and NAmanage.WaypointScroll.install then
-	NAmanage.WaypointScroll.install();
-end;
-if NAmanage.BindersScroll and NAmanage.BindersScroll.install then
-	NAmanage.BindersScroll.install();
-end;
-if NAmanage.ConsoleScroll and NAmanage.ConsoleScroll.install then
-	NAmanage.ConsoleScroll.install();
-end;
-if NAmanage.ScriptHubScroll and NAmanage.ScriptHubScroll.install then
-	NAmanage.ScriptHubScroll.install();
-end;
-if NAmanage.SubplaceViewerScroll and NAmanage.SubplaceViewerScroll.install then
-	NAmanage.SubplaceViewerScroll.install();
-end;
-if NAmanage.PluginsScroll and NAmanage.PluginsScroll.install then
-	NAmanage.PluginsScroll.install();
-end;
-if NAmanage.PluginsHorizontalScroll and NAmanage.PluginsHorizontalScroll.install then
-	NAmanage.PluginsHorizontalScroll.install();
+	NAmanage.CreateCustomScrollbar = registry.attach
+	NAmanage.InstallCustomScrollbars = registry.install
+	if isScrollingFrame(NAUIMANAGER.SettingsTabs) then
+		NAUIMANAGER.SettingsTabs:SetAttribute("NACustomScrollSkip", true)
+	end
+	registry.install(NAStuff.NASCREENGUI)
+	NAmanage.SettingsScroll = route(NAUIMANAGER.SettingsList)
+	for name, target in {
+		ChatScroll = NAUIMANAGER.chatLogs,
+		NAChatMessagesScroll = NAUIMANAGER.NAchatChatScroll,
+		NAChatUsersScroll = NAUIMANAGER.NAchatUsersScroll,
+		CommandsScroll = NAUIMANAGER.commandsList,
+		CommandKeybindsScroll = NAUIMANAGER.CommandKeybindsList,
+		WaypointScroll = NAUIMANAGER.WaypointList,
+		BindersScroll = NAUIMANAGER.BindersList,
+		ConsoleScroll = NAUIMANAGER.NAconsoleLogs,
+		ScriptHubScroll = NAUIMANAGER.ScriptHubContainer and NAUIMANAGER.ScriptHubContainer:FindFirstChild("Results"),
+		SubplaceViewerScroll = NAUIMANAGER.SubplaceViewerContainer and NAUIMANAGER.SubplaceViewerContainer:FindFirstChild("List"),
+		ServerListScroll = NAUIMANAGER.ServerListContainer and NAUIMANAGER.ServerListContainer:FindFirstChild("List"),
+		PluginsScroll = NAUIMANAGER.PluginsList,
+	} do NAmanage[name] = registry.attach(target) end
+	NAmanage.PluginsHorizontalScroll = registry.attach(NAUIMANAGER.PluginsList, { axis = "X", step = 96 })
+	NAmanage.RegisterUnloadCleanup("CustomScrollbars", registry.destroy, 100)
 end;
 NAStuff.settingsAllDirty = true;
 NAmanage.markAllTabDirty = function(tabName)
@@ -3662,7 +4000,7 @@ NAmanage.getAllTabWrapper = function(page, createIfMissing)
 	const ml = InstanceNew("UIListLayout");
 	ml.FillDirection = Enum.FillDirection.Vertical;
 	ml.SortOrder = Enum.SortOrder.LayoutOrder;
-	ml.Padding = UDim.new(0, 6);
+	ml.Padding = UDim.new(0, 3);
 	ml.Parent = merged;
 	return merged;
 end;
@@ -4602,12 +4940,10 @@ predictionInput.Visible = false
 
 NAmanage.SyncCmdPredictionVisual = function()
 	if not predictionInput then return end
-	if NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() then
-		predictionInput.Visible = true
-		return
-	end
 	const typedText = NAUIMANAGER and NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.Text or ""
-	const hasPrediction = predictionInput.Text ~= "" and predictionInput.Text ~= typedText
+	const predicted = predictionInput.Text or ""
+	const hasPrediction = NAStuff.cmdBarSelected == true and typedText ~= "" and #predicted > #typedText
+		and predicted:sub(1, #typedText):lower() == typedText:lower()
 	predictionInput.Visible = hasPrediction
 	const centerBar = NAUIMANAGER and NAUIMANAGER.centerBar
 	const hint = centerBar and centerBar:FindFirstChild("TabHint")
@@ -4657,20 +4993,30 @@ opt.NAAUTOSCALER = NAUIMANAGER.AUTOSCALER
 		NAStuff.NASCREENGUI=newGui
 	end]]
 
-cmd.add({"rename"}, {"rename <text>", "Renames the admin UI placeholder to the given name"}, function(...)
-	const newName = Concat({...}, " ")
-	adminName = newName
-	if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
-		NAUIMANAGER.cmdInput.PlaceholderText = newName
-	end
-end, true)
+cmd.register({
+	name = "rename",
+	description = "Renames the admin UI placeholder to the given name",
+	usage = "rename <text>",
+	requiresArguments = true,
+	callback = function(...)
+		const newName = Concat({...}, " ")
+		adminName = newName
+		if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
+			NAUIMANAGER.cmdInput.PlaceholderText = newName
+		end
+	end,
+})
 
-cmd.add({"unname"}, {"unname", "Resets the admin UI placeholder name to default"}, function()
-	adminName = _na_env.NATestingVer and "NA Testing" or "Nameless Admin"
-	if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
-		NAUIMANAGER.cmdInput.PlaceholderText = isAprilFools() and '🤡 '..adminName..curVer..' 🤡' or NAmanage.getSeasonEmoji()..' '..adminName..curVer..' '..NAmanage.getSeasonEmoji()
-	end
-end)
+cmd.register({
+	name = "unname",
+	description = "Resets the admin UI placeholder name to default",
+	callback = function()
+		adminName = _na_env.NATestingVer and "NA Testing" or "Nameless Admin"
+		if NAUIMANAGER.cmdInput and NAUIMANAGER.cmdInput.PlaceholderText then
+			NAUIMANAGER.cmdInput.PlaceholderText = isAprilFools() and '🤡 '..adminName..curVer..' 🤡' or NAmanage.getSeasonEmoji()..' '..adminName..curVer..' '..NAmanage.getSeasonEmoji()
+		end
+	end,
+})
 
 NAStuff._selectedCommandAddons = NAStuff._selectedCommandAddons or {}
 NAStuff._selectedCommandAddons.specificTools = NAStuff._selectedCommandAddons.specificTools or {}
@@ -5049,247 +5395,339 @@ NAmanage.FreezeUnanchored = NAmanage.FreezeUnanchored or function()
 	return count
 end
 
-cmd.add({"autorespawn", "autore", "arespawn"}, {"autorespawn (autore,arespawn)", "Teleports you back to your death position after respawn"}, function()
-	NAlib.disconnect("auto_respawn")
-	const st = NAStuff._selectedCommandAddons
-	st.autoRespawn = true
-	const function bind(char)
-		if not st.autoRespawn or not char then return end
-		const hum = getHum(char, 5)
-		const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 5)
-		if not hum or not root then return end
-		NAlib.connect("auto_respawn", hum.Died:Connect(function()
-			const ch = getChar()
-			const r = ch and getRoot(ch)
-			st.autoRespawnCFrame = r and r.CFrame or root.CFrame
-		end))
-	end
-	const lp = Services.Players and Services.Players.LocalPlayer
-	if lp then
-		bind(lp.Character)
-		NAlib.connect("auto_respawn", lp.CharacterAdded:Connect(function(char)
-			const cf = st.autoRespawnCFrame
-			bind(char)
-			if cf then
-				const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 8)
-				if root then
-					for _ = 1, 8 do
-						root.CFrame = cf
-						Wait(0.08)
+cmd.register({
+	name = "autorespawn",
+	aliases = { "autore", "arespawn" },
+	description = "Teleports you back to your death position after respawn",
+	usage = "autorespawn (autore,arespawn)",
+	callback = function()
+		NAlib.disconnect("auto_respawn")
+		const st = NAStuff._selectedCommandAddons
+		st.autoRespawn = true
+		const function bind(char)
+			if not st.autoRespawn or not char then return end
+			const hum = getHum(char, 5)
+			const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 5)
+			if not hum or not root then return end
+			NAlib.connect("auto_respawn", hum.Died:Connect(function()
+				const ch = getChar()
+				const r = ch and getRoot(ch)
+				st.autoRespawnCFrame = r and r.CFrame or root.CFrame
+			end))
+		end
+		const lp = Services.Players and Services.Players.LocalPlayer
+		if lp then
+			bind(lp.Character)
+			NAlib.connect("auto_respawn", lp.CharacterAdded:Connect(function(char)
+				const cf = st.autoRespawnCFrame
+				bind(char)
+				if cf then
+					const root = getRoot(char) or char:WaitForChild("HumanoidRootPart", 8)
+					if root then
+						for _ = 1, 8 do
+							root.CFrame = cf
+							Wait(0.08)
+						end
 					end
+				end
+			end))
+		end
+		DebugNotif("AutoRespawn enabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "unautorespawn",
+	aliases = { "unautore", "unarespawn" },
+	description = "Stops AutoRespawn",
+	usage = "unautorespawn (unautore,unarespawn)",
+	callback = function()
+		NAStuff._selectedCommandAddons.autoRespawn = false
+		NAStuff._selectedCommandAddons.autoRespawnCFrame = nil
+		NAlib.disconnect("auto_respawn")
+		DebugNotif("AutoRespawn disabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "guidelete",
+	aliases = { "gdel", "guidel" },
+	description = "Deletes GUI under mouse with Backspace/Delete, or under tap on mobile",
+	usage = "guidelete (gdel,guidel)",
+	callback = function()
+		NAlib.disconnect("gui_delete")
+		NAlib.connect("gui_delete", Services.UserInputService.InputBegan:Connect(function(input, gp)
+			if gp or not input then return end
+			if input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Delete then
+				local pos
+				pcall(function()
+					pos = Services.UserInputService:GetMouseLocation()
+				end)
+				if not pos then
+					const mouse = Services.Players.LocalPlayer and Services.Players.LocalPlayer:GetMouse()
+					pos = mouse and Vector2.new(mouse.X, mouse.Y) or nil
+				end
+				if pos then
+					const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
+					DebugNotif(count > 0 and "Deleted GUI under cursor" or "No GUI under cursor", 2)
 				end
 			end
 		end))
-	end
-	DebugNotif("AutoRespawn enabled", 2)
-end)
-
-cmd.add({"unautorespawn", "unautore", "unarespawn"}, {"unautorespawn (unautore,unarespawn)", "Stops AutoRespawn"}, function()
-	NAStuff._selectedCommandAddons.autoRespawn = false
-	NAStuff._selectedCommandAddons.autoRespawnCFrame = nil
-	NAlib.disconnect("auto_respawn")
-	DebugNotif("AutoRespawn disabled", 2)
-end)
-
-cmd.add({"guidelete", "gdel", "guidel"}, {"guidelete (gdel,guidel)", "Deletes GUI under mouse with Backspace/Delete, or under tap on mobile"}, function()
-	NAlib.disconnect("gui_delete")
-	NAlib.connect("gui_delete", Services.UserInputService.InputBegan:Connect(function(input, gp)
-		if gp or not input then return end
-		if input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.Delete then
-			local pos
-			pcall(function()
-				pos = Services.UserInputService:GetMouseLocation()
-			end)
-			if not pos then
-				const mouse = Services.Players.LocalPlayer and Services.Players.LocalPlayer:GetMouse()
-				pos = mouse and Vector2.new(mouse.X, mouse.Y) or nil
-			end
-			if pos then
+		NAlib.connect("gui_delete", Services.UserInputService.TouchTap:Connect(function(positions, gp)
+			if gp then return end
+			const pos = type(positions) == "table" and positions[1] or positions
+			if typeof(pos) == "Vector2" then
 				const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
-				DebugNotif(count > 0 and "Deleted GUI under cursor" or "No GUI under cursor", 2)
+				DebugNotif(count > 0 and "Deleted GUI under tap" or "No GUI under tap", 2)
 			end
+		end))
+		DebugNotif("GUI delete enabled. PC: Backspace/Delete. Mobile: tap GUI.", 3)
+	end,
+})
+
+cmd.register({
+	name = "unguidelete",
+	aliases = { "noguidelete", "ungdel", "unguidel" },
+	description = "Disables GUI delete",
+	usage = "unguidelete (noguidelete,ungdel,unguidel)",
+	callback = function()
+		NAlib.disconnect("gui_delete")
+		DebugNotif("GUI delete disabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "deleteselectedtool",
+	aliases = { "dst", "dstool", "delstool" },
+	description = "Deletes currently equipped tools",
+	usage = "deleteselectedtool (dst,dstool,delstool)",
+	callback = function()
+		const count = NAmanage.RemoveHeldTools()
+		DebugNotif(count > 0 and ("Deleted "..count.." selected tool(s)") or "No selected tool found", 2)
+	end,
+})
+
+cmd.register({
+	name = "removespecifictool",
+	aliases = { "rstool", "rsptool", "rmsptool" },
+	description = "Automatically removes a specific tool from backpack/character",
+	usage = "removespecifictool <name> (rstool,rsptool,rmsptool)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " ")
+		local ok, msg = NAmanage.StartSpecificToolRemoval(name)
+		DebugNotif(ok and ("Removing tool: "..msg) or msg, ok and 2 or 3)
+	end,
+})
+
+cmd.register({
+	name = "unremovespecifictool",
+	aliases = { "unrstool", "unrsptool", "unrmsptool" },
+	description = "Stops removing a specific tool",
+	usage = "unremovespecifictool <name> (unrstool,unrsptool,unrmsptool)",
+	requiresArguments = true,
+	callback = function(...)
+		const name = Concat({...}, " ")
+		local ok, msg = NAmanage.StopSpecificToolRemoval(name)
+		DebugNotif(ok and ("Stopped removing tool: "..msg) or msg, ok and 2 or 3)
+	end,
+})
+
+cmd.register({
+	name = "clearremovespecifictool",
+	aliases = { "clrrstool", "clearrstool", "crstool" },
+	description = "Stops all specific tool removal loops",
+	usage = "clearremovespecifictool (clrrstool,clearrstool,crstool)",
+	callback = function()
+		const count = NAmanage.ClearSpecificToolRemoval()
+		DebugNotif("Cleared "..count.." specific tool removal loop(s)", 2)
+	end,
+})
+
+cmd.register({
+	name = "propertychanged",
+	aliases = { "changed", "pchanged", "propchanged" },
+	description = "Runs a command when an instance property changes",
+	usage = "propertychanged <path> <property> <command> [args]",
+	requiresArguments = true,
+	callback = function(path, prop, name, ...)
+		if not path or not prop or not name then
+			DebugNotif("Usage: propertychanged <path> <property> <command> [args]", 3)
+			return
 		end
-	end))
-	NAlib.connect("gui_delete", Services.UserInputService.TouchTap:Connect(function(positions, gp)
-		if gp then return end
-		const pos = type(positions) == "table" and positions[1] or positions
-		if typeof(pos) == "Vector2" then
-			const count = NAmanage.DeleteGuiAtPosition(pos.X, pos.Y)
-			DebugNotif(count > 0 and "Deleted GUI under tap" or "No GUI under tap", 2)
+		const obj = NAmanage.ResolveInstPath(path)
+		if typeof(obj) ~= "Instance" then
+			DebugNotif("Object not found: "..tostring(path), 3)
+			return
 		end
-	end))
-	DebugNotif("GUI delete enabled. PC: Backspace/Delete. Mobile: tap GUI.", 3)
-end)
-
-cmd.add({"unguidelete", "noguidelete", "ungdel", "unguidel"}, {"unguidelete (noguidelete,ungdel,unguidel)", "Disables GUI delete"}, function()
-	NAlib.disconnect("gui_delete")
-	DebugNotif("GUI delete disabled", 2)
-end)
-
-cmd.add({"deleteselectedtool", "dst", "dstool", "delstool"}, {"deleteselectedtool (dst,dstool,delstool)", "Deletes currently equipped tools"}, function()
-	const count = NAmanage.RemoveHeldTools()
-	DebugNotif(count > 0 and ("Deleted "..count.." selected tool(s)") or "No selected tool found", 2)
-end)
-
-cmd.add({"removespecifictool", "rstool", "rsptool", "rmsptool"}, {"removespecifictool <name> (rstool,rsptool,rmsptool)", "Automatically removes a specific tool from backpack/character"}, function(...)
-	const name = Concat({...}, " ")
-	local ok, msg = NAmanage.StartSpecificToolRemoval(name)
-	DebugNotif(ok and ("Removing tool: "..msg) or msg, ok and 2 or 3)
-end, true)
-
-cmd.add({"unremovespecifictool", "unrstool", "unrsptool", "unrmsptool"}, {"unremovespecifictool <name> (unrstool,unrsptool,unrmsptool)", "Stops removing a specific tool"}, function(...)
-	const name = Concat({...}, " ")
-	local ok, msg = NAmanage.StopSpecificToolRemoval(name)
-	DebugNotif(ok and ("Stopped removing tool: "..msg) or msg, ok and 2 or 3)
-end, true)
-
-cmd.add({"clearremovespecifictool", "clrrstool", "clearrstool", "crstool"}, {"clearremovespecifictool (clrrstool,clearrstool,crstool)", "Stops all specific tool removal loops"}, function()
-	const count = NAmanage.ClearSpecificToolRemoval()
-	DebugNotif("Cleared "..count.." specific tool removal loop(s)", 2)
-end)
-
-cmd.add({"propertychanged", "changed", "pchanged", "propchanged"}, {"propertychanged <path> <property> <command> [args]", "Runs a command when an instance property changes"}, function(path, prop, name, ...)
-	if not path or not prop or not name then
-		DebugNotif("Usage: propertychanged <path> <property> <command> [args]", 3)
-		return
-	end
-	const obj = NAmanage.ResolveInstPath(path)
-	if typeof(obj) ~= "Instance" then
-		DebugNotif("Object not found: "..tostring(path), 3)
-		return
-	end
-	const args = {...}
-	local okProp, signal = pcall(function()
-		return obj:GetPropertyChangedSignal(tostring(prop))
-	end)
-	if not okProp or not signal then
-		DebugNotif("Invalid property: "..tostring(prop), 3)
-		return
-	end
-	const st = NAStuff._selectedCommandAddons
-	const key = tostring(obj:GetFullName()).."."..tostring(prop).." -> "..tostring(name).." "..Concat(args, " ")
-	if st.propChanged[key] and st.propChanged[key].conn then
-		NAmanage.tryDisconnect(st.propChanged[key].conn)
-	end
-	const conn = signal:Connect(function()
-		const runArgs = { name }
-		for i = 1, #args do
-			runArgs[#runArgs + 1] = args[i]
+		const args = {...}
+		local okProp, signal = pcall(function()
+			return obj:GetPropertyChangedSignal(tostring(prop))
+		end)
+		if not okProp or not signal then
+			DebugNotif("Invalid property: "..tostring(prop), 3)
+			return
 		end
-		cmd.run(runArgs)
-	end)
-	st.propChanged[key] = { conn = conn, obj = obj, prop = tostring(prop), name = tostring(name), args = args }
-	DebugNotif("Listening for "..obj:GetFullName().."."..tostring(prop), 3)
-end, true)
-
-cmd.add({"unpropertychanged", "unchanged", "unpchanged", "unpropchanged"}, {"unpropertychanged [path] [property]", "Stops propertychanged listeners"}, function(path, prop)
-	const st = NAStuff._selectedCommandAddons
-	local count = 0
-	const obj = path and NAmanage.ResolveInstPath(path) or nil
-	for key, rec in st.propChanged do
-		local remove = false
-		if not path then
-			remove = true
-		elseif obj and rec and rec.obj == obj and (not prop or tostring(rec.prop) == tostring(prop)) then
-			remove = true
+		const st = NAStuff._selectedCommandAddons
+		const key = tostring(obj:GetFullName()).."."..tostring(prop).." -> "..tostring(name).." "..Concat(args, " ")
+		if st.propChanged[key] and st.propChanged[key].conn then
+			NAmanage.tryDisconnect(st.propChanged[key].conn)
 		end
-		if remove then
-			NAmanage.tryDisconnect(rec.conn)
-			st.propChanged[key] = nil
-			count += 1
-		end
-	end
-	DebugNotif("Stopped "..count.." propertychanged listener(s)", 2)
-end, true)
+		const conn = signal:Connect(function()
+			const runArgs = { name }
+			for i = 1, #args do
+				runArgs[#runArgs + 1] = args[i]
+			end
+			cmd.run(runArgs)
+		end)
+		st.propChanged[key] = { conn = conn, obj = obj, prop = tostring(prop), name = tostring(name), args = args }
+		DebugNotif("Listening for "..obj:GetFullName().."."..tostring(prop), 3)
+	end,
+})
 
-cmd.add({"loop"}, {"loop [delay] <command> [args]", "Directly starts a command loop without opening the loop popup"}, function(...)
-	const args = {...}
-	local idx = 1
-	local delay = tonumber(args[idx])
-	if delay then
-		idx += 1
-	else
-		delay = 0.05
-	end
-	const name = args[idx]
-	if not name then
-		DebugNotif("Usage: loop [delay] <command> [args]", 3)
-		return
-	end
-	const cmdArgs = {}
-	for i = idx + 1, #args do
-		cmdArgs[#cmdArgs + 1] = args[i]
-	end
-	delay = math.clamp(tonumber(delay) or 0.05, 0, 60)
-	local ok, result, loopData = NAmanage.StartLoop(tostring(name), cmdArgs, delay, NAStuff.LoopMethod)
-	DebugNotif(ok and ("Loop started: "..loopData.commandName.." every "..loopData.interval.."s") or result, ok and 3 or 3)
-end, true)
-
-cmd.add({"unloop"}, {"unloop", "Stops all active command loops"}, function()
-	local count = 0
-	for _, entry in NAmanage.GetLoops() do
-		if entry and entry.key then
-			const ok = NAmanage.StopLoop(entry.key)
-			if ok then
+cmd.register({
+	name = "unpropertychanged",
+	aliases = { "unchanged", "unpchanged", "unpropchanged" },
+	description = "Stops propertychanged listeners",
+	usage = "unpropertychanged [path] [property]",
+	requiresArguments = true,
+	callback = function(path, prop)
+		const st = NAStuff._selectedCommandAddons
+		local count = 0
+		const obj = path and NAmanage.ResolveInstPath(path) or nil
+		for key, rec in st.propChanged do
+			local remove = false
+			if not path then
+				remove = true
+			elseif obj and rec and rec.obj == obj and (not prop or tostring(rec.prop) == tostring(prop)) then
+				remove = true
+			end
+			if remove then
+				NAmanage.tryDisconnect(rec.conn)
+				st.propChanged[key] = nil
 				count += 1
 			end
 		end
-	end
-	DebugNotif("Stopped "..count.." loop(s)", 2)
-end)
+		DebugNotif("Stopped "..count.." propertychanged listener(s)", 2)
+	end,
+})
 
-cmd.add({"repeat"}, {"repeat [amount] [delay] <command> [args]", "Runs a command a repeated amount of times"}, function(...)
-	const args = {...}
-	local amount = tonumber(args[1])
-	local idx = 1
-	if amount then
-		idx = 2
-	else
-		amount = 1
-	end
-	local delay = tonumber(args[idx])
-	if delay then
-		idx += 1
-	else
-		delay = 0
-	end
-	const name = args[idx]
-	if not name then
-		DebugNotif("Usage: repeat [amount] [delay] <command> [args]", 3)
-		return
-	end
-	const cmdArgs = {}
-	for i = idx + 1, #args do
-		cmdArgs[#cmdArgs + 1] = args[i]
-	end
-	amount = math.clamp(math.floor(amount), 1, 1000)
-	delay = math.clamp(delay, 0, 60)
-	SpawnCall(function()
-		for _ = 1, amount do
-			const runArgs = { tostring(name) }
-			for i = 1, #cmdArgs do
-				runArgs[#runArgs + 1] = cmdArgs[i]
-			end
-			cmd.run(runArgs)
-			if delay > 0 then
-				Wait(delay)
-			else
-				Wait()
+cmd.register({
+	name = "loop",
+	description = "Directly starts a command loop without opening the loop popup",
+	usage = "loop [delay] <command> [args]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local idx = 1
+		local delay = tonumber(args[idx])
+		if delay then
+			idx += 1
+		else
+			delay = 0.05
+		end
+		const name = args[idx]
+		if not name then
+			DebugNotif("Usage: loop [delay] <command> [args]", 3)
+			return
+		end
+		const cmdArgs = {}
+		for i = idx + 1, #args do
+			cmdArgs[#cmdArgs + 1] = args[i]
+		end
+		delay = math.clamp(tonumber(delay) or 0.05, 0, 60)
+		local ok, result, loopData = NAmanage.StartLoop(tostring(name), cmdArgs, delay, NAStuff.LoopMethod)
+		DebugNotif(ok and ("Loop started: "..loopData.commandName.." every "..loopData.interval.."s") or result, ok and 3 or 3)
+	end,
+})
+
+cmd.register({
+	name = "unloop",
+	description = "Stops all active command loops",
+	callback = function()
+		local count = 0
+		for _, entry in NAmanage.GetLoops() do
+			if entry and entry.key then
+				const ok = NAmanage.StopLoop(entry.key)
+				if ok then
+					count += 1
+				end
 			end
 		end
-		DebugNotif("Repeated "..tostring(name).." "..amount.." time(s)", 2)
-	end)
-end, true)
+		DebugNotif("Stopped "..count.." loop(s)", 2)
+	end,
+})
 
-cmd.add({"freezeunanchored", "freezeua", "fua"}, {"freezeunanchored (freezeua,fua)", "Freezes unanchored non-character parts"}, function()
-	const count = NAmanage.FreezeUnanchored()
-	DebugNotif("Froze "..count.." unanchored part(s)", 2)
-end)
+cmd.register({
+	name = "repeat",
+	description = "Runs a command a repeated amount of times",
+	usage = "repeat [amount] [delay] <command> [args]",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		local amount = tonumber(args[1])
+		local idx = 1
+		if amount then
+			idx = 2
+		else
+			amount = 1
+		end
+		local delay = tonumber(args[idx])
+		if delay then
+			idx += 1
+		else
+			delay = 0
+		end
+		const name = args[idx]
+		if not name then
+			DebugNotif("Usage: repeat [amount] [delay] <command> [args]", 3)
+			return
+		end
+		const cmdArgs = {}
+		for i = idx + 1, #args do
+			cmdArgs[#cmdArgs + 1] = args[i]
+		end
+		amount = math.clamp(math.floor(amount), 1, 1000)
+		delay = math.clamp(delay, 0, 60)
+		SpawnCall(function()
+			for _ = 1, amount do
+				const runArgs = { tostring(name) }
+				for i = 1, #cmdArgs do
+					runArgs[#runArgs + 1] = cmdArgs[i]
+				end
+				cmd.run(runArgs)
+				if delay > 0 then
+					Wait(delay)
+				else
+					Wait()
+				end
+			end
+			DebugNotif("Repeated "..tostring(name).." "..amount.." time(s)", 2)
+		end)
+	end,
+})
 
-cmd.add({"thawunanchored", "thawua", "unfreezeunanchored", "unfreezeua", "tua"}, {"thawunanchored (thawua,unfreezeua,tua)", "Thaws parts frozen by freezeunanchored"}, function()
-	const count = NAmanage.ThawUnanchored()
-	DebugNotif("Thawed "..count.." frozen part(s)", 2)
-end)
+cmd.register({
+	name = "freezeunanchored",
+	aliases = { "freezeua", "fua" },
+	description = "Freezes unanchored non-character parts",
+	usage = "freezeunanchored (freezeua,fua)",
+	callback = function()
+		const count = NAmanage.FreezeUnanchored()
+		DebugNotif("Froze "..count.." unanchored part(s)", 2)
+	end,
+})
+
+cmd.register({
+	name = "thawunanchored",
+	aliases = { "thawua", "unfreezeunanchored", "unfreezeua", "tua" },
+	description = "Thaws parts frozen by freezeunanchored",
+	usage = "thawunanchored (thawua,unfreezeua,tua)",
+	callback = function()
+		const count = NAmanage.ThawUnanchored()
+		DebugNotif("Thawed "..count.." frozen part(s)", 2)
+	end,
+})
 
 NAStuff.LastInputConns = NAStuff.LastInputConns or {}
 NAStuff.PreferredInputConns = NAStuff.PreferredInputConns or {}
@@ -5415,12 +5853,7 @@ NAgui.txtSize=function(ui,x,y)
 	const size = tonumber(ui.TextSize) or 14
 	const bounds = Vector2.new(tonumber(x) or 100, tonumber(y) or 100)
 
-	local ok, result = pcall(textService.GetTextSize, textService, text, size, font, bounds)
-	if ok and result then
-		return result
-	end
-
-	return Vector2.new(0, 0)
+	return NAmanage.MeasureTextSafe(textService, text, size, font, bounds)
 end
 NAmanage._commandWorkStates = NAmanage.ensureWeakKeyTable and NAmanage.ensureWeakKeyTable(NAmanage._commandWorkStates) or setmetatable({}, { __mode = "k" })
 NAmanage.resetCommandWorkBudget = function()
@@ -5551,6 +5984,71 @@ end
 NAmanage.isCommandDataStale = NAmanage.isCommandDataStale or function()
 	const currentSignature = NAmanage.getCommandBuildSignature and NAmanage.getCommandBuildSignature() or nil
 	return currentSignature ~= (NAStuff.CommandBuildSignatureApplied or nil)
+end
+
+NAmanage.CommandCategories = {"All", "Movement", "Teleport", "Character", "Combat", "Visuals", "Camera", "World", "Tools", "Audio", "Chat", "Players", "Scripting", "Utility", "Plugins"}
+
+do
+	const groups = {
+		{"Movement", "fly vfly cframefly tfly tpfly ws jp jump flyjump infjump jumpboost trussjump edgejump wallhop wallwalk airwalk airmomentum tpwalk tpjump offsetwalk loopwalkspeed loopjumppower bypassspeed loopbypassspeed noclip clip vehiclenoclip vehicleclip vehiclespeed maxslopeangle loopmaxslopeangle climb carpet swim sit antisit lay trip permtrip antitrip antivoid antivoid2 nofall antianchor antivelocity antivelocityinstances antiknockback freeze controllock uncontrollock lockws unlockws lockmouse unlockmouse lockmouse2 unlockmouse2 shiftlock alignmentkeys disablealignmentkeys follow autofollow pathfind orbit uporbit somersault freezeunanchored thawunanchored walltp"};
+		{"Teleport", "goto torandom tweento tpup tpdown thru tptool clickteleport clicktptool gotocampos tweengotocampos teleportgui teleporttoplace tpua setspawn disablespawn tospawn flashback flashbackalt autoflashback autoflashbackalt rewind rewindspeed rewindtime rjre rejoin cancelteleport cancelteleportloop joinjobid jobid serverhop smallserverhop pingserverhop oldserverhop newserverhop versionhop oldversionhop regionhop autorejoin serverlist waypoints setwaypoint setwaypointpos gotowaypoint removewaypoint showwaypoints hidewaypoints showpathwaypoint hidepathwaypoint pathfindwaypoint looppath looptweenpath loopteleportpath loopwalkpath looppathtweenspeed looppathteleportdelay settweenspeed proximitypromptgoto clickdetectorgoto touchinterestgoto gotopartnext gotomodelnext gotofoldernext gotobreak gotopart tweengotopart gotopartfind tweengotopartfind gotopartclass gotomodel gotomodelfind gotofolder gotonpcs creep copyteleport copytween copymoveto copylerp copytptogame copytptoserver copyposition"};
+		{"Character", "reset respawn instantrespawn autorespawn resetlock resetbtn noreset commitoof loopoof gethealth antibreakjoints breakjoints disablehumanoidstate enablehumanoidstate r6 r15 char reselectchar nilchar antinil height strengthen weaken unweaken setmass getmass deletevelocity breakvelocity showcom hidecom predict hide hideacc hidehats nohats invisible visible invisbind bodytransparency material partsize partsizefind offset upsidedown desync raknetdesync netless netbypass fakelag fakeout split naked \x62\x6f\x6f\x62\x73 \x61\x73\x73 \x70\x65\x6e\x69\x73 tail tailsway hatresize grippos seizure hamster cig cigar pipe smoke spook dance runanim animbuilder animationplayer animationassetdata animdata setkiller setpsycho resetanims animcopycore syncanim syncstop animresetcore syncreset mimic mstop animspoofer animationspeed stopanimations refreshanimations disableanimations loopwaveat waveat headbang headstand oganims spooftransform spoofwalk spoofvelocity spoofpart posesplit humspoof spoofstatus unloadspoofs chardebug chardelete chardeletefind chardeleteclass spin ownerid userid username"};
+		{"Combat", "fling verticalfling horizontalfling loopfling loopverticalfling loophorizontalfling flyfling walkfling touchfling clickfling invisfling cartornado anticframeteleport antiteleport antifling antiflingparts antibang reach boxreach resetreach aura npcaura aimbot triggerbot handlekill hitbox hitboxes godmode killnpcs clickkillnpc voidnpcs clickvoidnpc flingnpcs punch swordfighter annoy bang inversebang suslay jerk jerkuser suck hug glue glueback headsit piggyback cbring clickscare"};
+		{"Visuals", "esp espall espenemies espallies espteam chams chamsenemies chamsallies chamsteam locate npcesp npcchams npca npcr touchesp proximityesp clickesp itemesp sitesp vehiclesitesp pesp pespfind unanchored collisionesp nocollisionesp propertyesp shapeesp esplocator folderesp modelesp modelespfind minimap xray echolocation echoping shaders day night time fullbright loopday loopnight loopfullbright loopnoeffect noeffect loopnofog nofog nightmare brightness loopbrightness globalshadows gamma loopgamma flashlight light lighting deletelighting lightingdisable improvetextures oldroblox 2012 2013 2014 2015 2016 invisibleparts deleteinvisparts hovername hoverinventory perfstats stats fps ping fpsping speedometer closespeedometer hideguis hidecurrentguis showguis hidetargetgui showtargetgui toolinvisible renderstreamedregions joinbreakdown streamquota animationassetdata randomizejoinorder physallowsleep physanchors physassemblies physbodytypes collisioncosts jointcoords physowners physregions awakeparts contactpoints mechanismsshown unalignedparts receiveage interpolationthrottle phystree decompositiongeometry drawcontactsforce drawconstraintsforce drawtotalforce forceinstancenames renderboundingboxes rendercsgtriangles renderfrm eagerbulkexecution exportmergebymaterial soundwarnings videocapture forcedrawscale torquedrawscale fluidforcedrawscale forcesmoothingsteps throttleadjusttime renderautofrm meshcachesize undotextures removeads firework"};
+		{"Camera", "cam forcecam freecam freecamgoto freecamgotopart fixcam watch watch2 lookat starenear viewpart viewpartfind firstp thirdp backview frontview worldmodelfp maxzoom minzoom loopmaxzoom loopminzoom cameranoclip fov loopfov sensitivity freemouse cursorvisible cursorfree cursorreset cursorrestore screenorientation sensorrotationscreen landscaperotationscreen portraitrotationscreen defaultrotationscreen"};
+		{"World", "gravity removeterrain delete deletefind deleteclass autodelete autodeletefind autodeleteclass bringpart bringpartfind bringmodel bringmodelfind bringfolder blackhole blackholefollow noblackholefollow breakcars netclaim setsimradius timestop seat vehicleseat clickdelete guidelete npcwalkspeed npcjumppower npcfollow loopnpcfollow sitnpcs unsitnpcs bringnpcs loopbringnpcs actnpc clicknpcws clicknpcjp noprompt prompt antitouch loopantitouch clicktouch fireclickdetectors fireclickdetectorsfind fireproximityprompts fireproximitypromptsfind firetouchinterests firetouchinterestsfind autofireproxi autofireproxifind autofireclick autofireclickfind autotouch autotouchfind noclickdetectorlimits noproximitypromptlimits instantproximityprompts fastprompts promptwalls multiprompts holdinteract unholdinteract promptdistance enableproximitypromptservice disableproximitypromptservice enableproximityprompts disableproximityprompts loopenableproximityprompts"};
+		{"Tools", "tools toolview toolview2 equiptools unequiptools equiptool loopequiptool multitool usetools droptool droptools loopdroptools notools copytools grabtools grabtoolsfind loopgrabtools savetools loadtools preventtools gear backpack unloadbackpack deleteselectedtool removespecifictool clearremovespecifictool nocooldown waitcap notween autopatchtool patchtool ibtools f3x telekinesis gravitygun toolinvisible"};
+		{"Audio", "music audiologger volume reverb forcereverb stealaudio listen vcworld joinvoice mute loopmute oofspam"};
+		{"Chat", "chat privatemessage fakechat chatlogs bubblechat chattranslate uwuify autouwuify uwustutter uwuaffix mimicchat stopmimicchat errorchat clearerror antierror nachat nadisguise rename unname resetfilter"};
+		{"Utility", "unload admin unadmin fpscap unfpscap"};
+		{"Players", "inspectoutfit avatarpreview clearavatarpreview userpreview inspect accountage getidfromusername getuserfromid copyname copydisplay copyid rolewatch rolewatchstop rolewatchleave joingroup trackstaff stoptrackstaff antistaff friend unfriend block unblock invitefriends friendweb massfollowedinto team"};
+		{"Scripting", "url loadstring gcsearch scriptlogger scriptload scripthub gamescripts serverremotespy olddex dex synapsedex decompiler saveinstance partname functionspy rc7 scriptviewer moduleeditor upvalueeditor hydroxide remotespy cobaltspy turtlespy autofireremote autofireremotefind fireremote fireremotes blockremote unblockremote httpspy console oldconsole exportconsole unctest vulnerabilitytest propertychanged"};
+		{"Plugins", "pluginmaker addallplugins addplugin reloadplugin removeplugin removeallplugins"};
+	}
+	const lookup = {}
+	const valid = {}
+	for _, cat in NAmanage.CommandCategories do
+		valid[Lower(cat)] = cat
+	end
+	for _, row in groups do
+		for name in row[2]:gmatch("%S+") do
+			lookup[name] = row[1]
+		end
+	end
+	const function resolve(name)
+		name = Lower(tostring(name or "")):match("[^:]+$") or ""
+		for _ = 1, 4 do
+			if lookup[name] then
+				return lookup[name]
+			end
+			if Sub(name, 1, 2) == "un" then
+				name = Sub(name, 3)
+			elseif Sub(name, 1, 4) == "loop" or Sub(name, 1, 4) == "stop" then
+				name = Sub(name, 5)
+			else
+				break
+			end
+		end
+		return nil
+	end
+	NAmanage.Commands_GetCategory = function(name, meta)
+		meta = type(meta) == "table" and meta or {}
+		if meta.pluginType then
+			return "Plugins"
+		end
+		const chosen = valid[Lower(tostring(meta.category or ""))]
+		if chosen and chosen ~= "All" then
+			return chosen
+		end
+		local cat = resolve(meta.sourceName or name)
+		if not cat then
+			for _, alias in meta.aliases or {} do
+				cat = resolve(alias)
+				if cat then break end
+			end
+		end
+		return cat or "Utility"
+	end
 end
 
 NAmanage.buildCommandDataPackage = function()
@@ -5698,6 +6196,7 @@ NAmanage.buildCommandDataPackage = function()
 			searchable = searchable;
 			aliases = aliasList;
 			pluginType = pluginTag;
+			category = commandMeta.category;
 			desc = desc;
 			requiresArguments = type(data) == "table" and data[3] == true or false;
 			patched = isPatched;
@@ -5895,6 +6394,7 @@ NAmanage.buildCommandDataPackage = function()
 		const cmdName = entry and entry.name
 		if cmdName then
 			const meta = entry.meta or metaByName[cmdName] or {}
+			meta.category = NAmanage.Commands_GetCategory(cmdName, meta)
 			const lowerName = Lower(tostring(cmdName))
 			const extraAliases = {}
 			if type(meta.aliases) == "table" then
@@ -6076,21 +6576,30 @@ NAmanage.cmdResp = function(center)
 			end
 		end
 
-		const list = container:FindFirstChild("List")
+		const button = container:FindFirstChild("CategoryFilter")
+		const menu = container:FindFirstChild("CategoryMenu")
+		const empty = container:FindFirstChild("NoCommands")
+		const hasCats = button and menu and empty
+		const listTop = hasCats and (compact and 55 or 62) or (compact and 27 or 30)
+		const list = NAUIMANAGER.commandsList or container:FindFirstChild("List")
 		if list and list:IsA("GuiObject") then
-			list.Position = compact and UDim2.new(0, 4, 0, 27) or UDim2.new(0, 5, 0, 30)
-			list.Size = compact and UDim2.new(1, -24, 1, -31) or UDim2.new(1, -28, 1, -35)
+			list.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
+			list.Size = UDim2.new(1, compact and -8 or -10, 1, -(listTop + (compact and 4 or 5)))
 		end
-
-		const scrollBar = container:FindFirstChild("CustomScrollBar")
-		if scrollBar and scrollBar:IsA("GuiObject") then
-			scrollBar.Position = compact and UDim2.new(1, -17, 0, 27) or UDim2.new(1, -18, 0, 30)
-			scrollBar.Size = compact and UDim2.new(0, 14, 1, -31) or UDim2.new(0, 16, 1, -35)
-			if list and list:IsA("GuiObject") then
-				scrollBar.Position = UDim2.new(scrollBar.Position.X.Scale, scrollBar.Position.X.Offset, list.Position.Y.Scale, list.Position.Y.Offset)
-				scrollBar.Size = UDim2.new(scrollBar.Size.X.Scale, scrollBar.Size.X.Offset, list.Size.Y.Scale, list.Size.Y.Offset)
+		if hasCats then
+			button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)
+			button.Size = UDim2.new(1, compact and -8 or -10, 0, compact and 22 or 24)
+			button.TextSize = compact and 12 or 14
+			menu.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
+			const avail = nextH + container.Size.Y.Offset - listTop - 4
+			menu.Size = UDim2.new(1, compact and -8 or -10, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
+			if list then
+				empty.Position = list.Position
+				empty.Size = list.Size
 			end
 		end
+
+
 	end
 
 	if center and NAmanage.centerFrame then
@@ -6132,3 +6641,5 @@ NAmanage.Commands_RunInline = function(name, rawArguments)
 		cmd.run(runArgs)
 	end)
 end
+
+NAmanage._routeParts[20] = { 122, 65, 128 }

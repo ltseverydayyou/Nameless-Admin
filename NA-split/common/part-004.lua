@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.startAprilPranks = function()
 	if not isAprilFools() then return end
 	const aprilData = NAStuff.AprilFoolsData or {}
@@ -304,6 +312,7 @@ NAgui.dragger = function(ui, dragui)
 					end
 					touchGestureLocked = true
 				end
+				if NAgui.stopWindowMotion then NAgui.stopWindowMotion(ui) end
 				ds.owner = ui
 				ds.input = input
 				dragging = true
@@ -402,6 +411,31 @@ NAgui.draggerV2 = function(ui, dragui)
 	local moveConn
 	local endConn
 	local stepConn
+
+	const function bind(obj, event, fn, prop)
+		local ok, conn = pcall(function()
+			local signal
+			if prop then
+				signal = obj:GetPropertyChangedSignal(prop)
+			else
+				signal = obj[event]
+			end
+			if typeof(signal) ~= "RBXScriptSignal" then return nil end
+			return signal:Connect(fn)
+		end)
+		if ok and conn then return NAlib.connect(connName, conn) end
+		if prop then
+			local changedOk, changedConn = pcall(function()
+				local signal = obj.Changed
+				if typeof(signal) ~= "RBXScriptSignal" then return nil end
+				return signal:Connect(function(name)
+					if name == prop then fn() end
+				end)
+			end)
+			if changedOk and changedConn then return NAlib.connect(connName, changedConn) end
+		end
+		return nil
+	end
 
 	const function disconnectLiveInput()
 		if moveConn then
@@ -540,7 +574,7 @@ NAgui.draggerV2 = function(ui, dragui)
 		end)
 	end
 
-	NAlib.connect(connName, dragui.InputBegan:Connect(function(input)
+	bind(dragui, "InputBegan", function(input)
 		NACaller(function()
 			if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
 				and (not ds.owner or ds.owner == ui)
@@ -554,6 +588,7 @@ NAgui.draggerV2 = function(ui, dragui)
 					end
 					touchGestureLocked = true
 				end
+				if NAgui.stopWindowMotion then NAgui.stopWindowMotion(ui) end
 				ds.owner = ui
 				ds.input = input
 				dragging = true
@@ -561,7 +596,7 @@ NAgui.draggerV2 = function(ui, dragui)
 				dragStart = input.Position
 				startPos = ui.Position
 				disconnectLiveInput()
-				moveConn = NAlib.connect(connName, Services.UserInputService.InputChanged:Connect(function(changedInput)
+				moveConn = bind(Services.UserInputService, "InputChanged", function(changedInput)
 					if not dragging or ds.owner ~= ui then
 						return
 					end
@@ -573,8 +608,8 @@ NAgui.draggerV2 = function(ui, dragui)
 					if inputType == Enum.UserInputType.Touch and changedInput == dragPointer then
 						pendingInput = changedInput
 					end
-				end))
-				endConn = NAlib.connect(connName, Services.UserInputService.InputEnded:Connect(function(endedInput)
+				end)
+				endConn = bind(Services.UserInputService, "InputEnded", function(endedInput)
 					if not dragging then
 						return
 					end
@@ -583,8 +618,8 @@ NAgui.draggerV2 = function(ui, dragui)
 						or (inputType == Enum.UserInputType.Touch and endedInput == dragPointer) then
 						stopDrag()
 					end
-				end))
-				stepConn = NAlib.connect(connName, Services.RunService.RenderStepped:Connect(function()
+				end)
+				stepConn = bind(Services.RunService, "RenderStepped", function()
 					const frameInput = pendingInput
 					if not frameInput then
 						return
@@ -594,10 +629,13 @@ NAgui.draggerV2 = function(ui, dragui)
 						return
 					end
 					update(frameInput)
-				end))
+				end)
+				if not (moveConn and endConn and stepConn) then
+					stopDrag()
+				end
 			end
 		end)
-	end))
+	end)
 
 	const function clampToViewport()
 		local ok, err = NACaller(function()
@@ -622,33 +660,33 @@ NAgui.draggerV2 = function(ui, dragui)
 		if not ok then warn("[DraggerV2] Clamp update error:", err) end
 	end
 
-	NAlib.connect(connName, screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(clampToViewport))
+	bind(screenGui, nil, clampToViewport, "AbsoluteSize")
 	if ui and ui.GetPropertyChangedSignal then
-		NAlib.connect(connName, ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(clampToViewport))
+		bind(ui, nil, clampToViewport, "AbsoluteSize")
 	end
 	if ui and ui.AncestryChanged then
-		NAlib.connect(connName, ui.AncestryChanged:Connect(function(_, parent)
+		bind(ui, "AncestryChanged", function(_, parent)
 			if not parent then
 				Defer(function()
 					cleanupDragger()
 				end)
 			end
-		end))
+		end)
 	end
 	if dragui and dragui ~= ui and dragui.AncestryChanged then
-		NAlib.connect(connName, dragui.AncestryChanged:Connect(function(_, parent)
+		bind(dragui, "AncestryChanged", function(_, parent)
 			if not parent then
 				Defer(function()
 					cleanupDragger()
 				end)
 			end
-		end))
+		end)
 	end
 	if ui and ui.Destroying then
-		NAlib.connect(connName, ui.Destroying:Connect(cleanupDragger))
+		bind(ui, "Destroying", cleanupDragger)
 	end
 	if dragui and dragui ~= ui and dragui.Destroying then
-		NAlib.connect(connName, dragui.Destroying:Connect(cleanupDragger))
+		bind(dragui, "Destroying", cleanupDragger)
 	end
 	clampToViewport()
 
@@ -662,22 +700,109 @@ NAgui.draggerV2 = function(ui, dragui)
 	pcall(function() dragui.Active = true end)
 end
 
-NAmanage._routeGateMatch = NAmanage._routeGateMatch or function(subject, override)
-	const function hydrate(payload)
-		const decoded = {}
-		for token in string.gmatch(tostring(payload or ""), "[^|]+") do
-			local value = 0
-			for i = 1, #token do
-				value = (value * 91) + ((string.byte(token, i) or 35) - 35)
-			end
-			if value > 0 then
-				decoded[value] = true
-			end
+NAmanage.AccessDeniedText = NAmanage.AccessDeniedText or NAmanage.DecodeSeededBytes({
+	146, 130, 131, 137, 49, 139, 134, 135, 130, 53, 69, 59, 127, 133, 136, 124, 135, 55, 134, 123, 128, 125, 59, 140, 133, 142, 49, 117, 137, 127, 50, 119, 132, 124, 118, 129, 133, 122, 135, 139, 127, 118, 53, 106, 112, 91, 54, 107, 96, 92, 55, 84, 78
+}, 7)
+NAmanage.GetAccessDeniedText = NAmanage.GetAccessDeniedText or function()
+	const value = NAmanage.AccessDeniedText
+	if type(value) == "string" and #value == 53 then
+		local total = 0
+		for i = 1, #value do
+			total = total + (i * (string.byte(value, i) or 0))
 		end
-		return decoded
+		if total == 119325 then
+			return value
+		end
 	end
-	const mask = type(override) == "table" and override or hydrate(NAmanage._routeGateBlob)
-	return subject and mask[subject.UserId] == true
+	return nil
+end
+NAmanage.BlacklistSalt = NAmanage.DecodeSeededBytes({ 82, 73, 74, 78, 129, 74, 73, 127, 66, 69, 74, 78, 72, 120, 121, 129, 72, 121, 125, 116, 69, 73, 127, 119, 122, 75, 78, 116, 121, 80, 70, 117 }, 6)
+-- User IDs blocked for abuse, stored as hashes.
+NAmanage.BlacklistHashes = {
+	["7cc1ba6a08c2cb3b41dd13f8399c5c338c8ffe9b2cc194f4e0fefcba24170d05"] = true;
+	["1c77598981d36cf94a8b12fe12e0d2b573200b969d817ec1ebdd2fcc4c080464"] = true;
+	["7c3f338e2e69e3c7a61357ec620da1aa8125914b7946a60b1ac37896b60ec2d7"] = true;
+	["51aae59dde9167f1264d012ec0d3447016dd76792b3594cb847dd0617b0aa540"] = true;
+	["0f77db9f5e8231b3c1891067417f57b90ab09778107cea362c9154744fc7ecb5"] = true;
+}
+NAmanage.BlacklistSeal = "130eb3ab812b49106d7d82a644293da8121930ce4dd08d9c6baac0928a527405"
+
+NAmanage.IsBlacklisted = function(uid)
+	uid = tonumber(uid)
+	if not uid or uid < 1 or uid % 1 ~= 0 then return false end
+	local entries = NAmanage.BlacklistHashes
+	local salt = NAmanage.BlacklistSalt
+	if type(entries) ~= "table" or type(salt) ~= "string" then return false end
+	local list = {}
+	for key, enabled in entries do
+		if enabled ~= true or type(key) ~= "string" or #key ~= 64 or not key:match("^%x+$") then return false end
+		list[#list+1] = key
+	end
+	if #list ~= 5 then return false end
+	table.sort(list)
+	const seal = NAmanage.HashSHA256(table.concat(list, "|")..":"..salt)
+	if seal ~= NAmanage.BlacklistSeal then return false end
+	const key = NAmanage.HashSHA256(salt.."/"..tostring(uid).."#"..salt)
+	return key ~= nil and entries[key] == true
+end
+
+-- Keep blocked users from loading NA.
+NAmanage.IsPlayerBlocked = function(subject, override)
+	if not subject then return false end
+	const uid = tonumber(subject.UserId)
+	if type(override) == "table" then return uid ~= nil and override[uid] == true end
+	return NAmanage.IsBlacklisted(uid)
+end
+
+NAStuff._gateReady = false
+do
+	local running = false
+	NAmanage[NAmanage._sourceGlyph({ 113, 122, 117, 137, 123, 106, 133, 115, 122, 121 })] = function(msg)
+		if running or NAStuff._gateDenied then return false end
+		running = true
+		NAStuff._gateReady = false
+		NAStuff._gateDenied = true
+		if type(NAmanage.CancelTelemetryWork) == "function" then
+			pcall(NAmanage.CancelTelemetryWork)
+		end
+		const players = SafeGetService("Players")
+		const lp = players and players.LocalPlayer
+		const kick = NAmanage._sourceGlyph({ 93, 124, 119, 128 })
+		const shut = NAmanage._sourceGlyph({ 101, 123, 137, 137, 122, 134, 136, 128 })
+		const function call(obj, method, message)
+			if not obj then return false end
+			return pcall(function()
+				const fn = obj[method]
+				if type(fn) ~= "function" then error("Unavailable") end
+				if message ~= nil then
+					fn(obj, message)
+				else
+					fn(obj)
+				end
+			end)
+		end
+		for _, delay in {0, 0.7, 1.4} do
+			task.delay(delay, function()
+				call(lp, kick, msg)
+			end)
+		end
+		for _, delay in {3, 3.4} do
+			task.delay(delay, function()
+				call(game, shut)
+			end)
+		end
+		return true
+	end
+end
+
+NAmanage.nextLoadingPercent = function(value, previous)
+	const p = tonumber(value)
+	if not p or p ~= p or p == math.huge or p == -math.huge then return nil end
+	local nextP = p
+	if nextP > 1 then nextP /= nextP <= 10 and 10 or 100 end
+	nextP = math.clamp(nextP, 0, 1)
+	if nextP < previous then return nil end
+	return nextP
 end
 
 NAmanage.createLoadingUI=function(text, opts)
@@ -712,7 +837,7 @@ NAmanage.createLoadingUI=function(text, opts)
 				Wait(0.25)
 			end
 			if type(DoNotif) == "function" then
-				pcall(DoNotif, NAmanage._gmx31({
+				pcall(DoNotif, NAmanage.DecodeSeededBytes({
 					97, 127, 124, 118, 52, 107, 140, 139, 53, 110, 141, 130
 				}, 10), 5)
 			end
@@ -722,7 +847,7 @@ NAmanage.createLoadingUI=function(text, opts)
 				Wait(0.25)
 			end
 			if type(cmd) == "table" and type(cmd.run) == "function" then
-				pcall(cmd.run, { NAmanage._gmx31({
+				pcall(cmd.run, { NAmanage.DecodeSeededBytes({
 					120, 138, 124, 134, 126
 				}, 12) })
 			end
@@ -730,8 +855,8 @@ NAmanage.createLoadingUI=function(text, opts)
 	end
 	const lp = Services.Players and Services.Players.LocalPlayer
 
-	if NAmanage._routeGateMatch(lp, opts.routeMask) then
-		const gateExit = type(NAmanage._routeGateExit) == "function" and NAmanage._routeGateExit() or nil
+	if NAmanage.IsPlayerBlocked(lp, opts.routeMask) then
+		const gateExit = type(NAmanage.GetAccessDeniedText) == "function" and NAmanage.GetAccessDeniedText() or nil
 		if type(gateExit) ~= "string" then
 			routeGateFallback()
 			return nil, function() end, function() end, { Completed = true }, function()
@@ -776,17 +901,10 @@ NAmanage.createLoadingUI=function(text, opts)
 			hiddenState.status = tostring(st or "")
 		end
 		const function setPercent(pct)
-			local p = tonumber(pct) or 0
-			if p > 1 then
-				if p <= 10 then
-					p = p / 10
-				elseif p <= 100 then
-					p = p / 100
-				else
-					p = p / 100
-				end
-			end
-			hiddenState.percent = math.clamp(p, 0, 1)
+			const p = NAmanage.nextLoadingPercent(pct, hiddenState.percent)
+			if p == nil then return false end
+			hiddenState.percent = p
+			return true
 		end
 		const function getSkipFlag()
 			return hiddenState.skip == true
@@ -801,618 +919,212 @@ NAmanage.createLoadingUI=function(text, opts)
 	end
 
 	ui.sg = InstanceNew("ScreenGui")
-	ui.sg.IgnoreGuiInset = true
-	ui.sg.ResetOnSpawn = false
-	ui.sg.DisplayOrder = 999999
-	ui.sg.ZIndexBehavior = Enum.ZIndexBehavior.Global
+	ui.sg.IgnoreGuiInset, ui.sg.ResetOnSpawn = true, false
+	ui.sg.DisplayOrder, ui.sg.ZIndexBehavior, ui.sg.Enabled = 999999, Enum.ZIndexBehavior.Global, false
 	const okProtect = pcall(function() NAgui.NaProtectUI(ui.sg) end)
-	if not okProtect then
-		ui.sg.Parent = Services.CoreGui
+	if not okProtect then ui.sg.Parent = Services.CoreGui end
+	const conns, tweens, threads = {}, {}, {}
+	local dead, closing, shown = false, false, false
+	local drag
+	const started = os.clock()
+	local fitScale = 1
+	const function make(class, parent, props)
+		const obj = InstanceNew(class)
+		for key, value in props do obj[key] = value end
+		obj.Parent = parent
+		return obj
 	end
-
-	ui.overlay = InstanceNew("Frame", ui.sg)
-	ui.overlay.Active = false
-	ui.overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-	ui.overlay.BackgroundTransparency = 1
-	ui.overlay.ZIndex = -1
-	ui.overlay.Size = UDim2.fromScale(1, 1)
-	const ovGrad = InstanceNew("UIGradient", ui.overlay)
-	ovGrad.Color = ColorSequence.new(Color3.fromRGB(0, 0, 0), Color3.fromRGB(18, 18, 18))
-
-	ui.container = InstanceNew("Frame", ui.sg)
-	ui.container.ZIndex = 6
-	ui.container.AnchorPoint = Vector2.new(0.5, 0.5)
-	ui.container.Position = UDim2.fromScale(0.5, 0.55)
-	ui.container.Size = UDim2.fromOffset(420, 0)
-	ui.container.AutomaticSize = Enum.AutomaticSize.Y
-	ui.container.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
-	ui.container.BorderSizePixel = 0
-	ui.container.BackgroundTransparency = 1
-
-	const cCorner = InstanceNew("UICorner", ui.container)
-	cCorner.CornerRadius = UDim.new(0, 6)
-
-	const cStroke = InstanceNew("UIStroke", ui.container)
-	cStroke.Thickness = 1
-	cStroke.Color = Color3.fromRGB(255, 255, 255)
-	cStroke.Transparency = 0.85
-
-	const cPad = InstanceNew("UIPadding", ui.container)
-	cPad.PaddingTop = UDim.new(0, 16)
-	cPad.PaddingBottom = UDim.new(0, 18)
-	cPad.PaddingLeft = UDim.new(0, 18)
-	cPad.PaddingRight = UDim.new(0, 18)
-
-	const cLayout = InstanceNew("UIListLayout", ui.container)
-	cLayout.FillDirection = Enum.FillDirection.Vertical
-	cLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	cLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-	cLayout.Padding = UDim.new(0, 10)
-	cLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const function getLoadingViewportWidth()
-		const width = ui.sg.AbsoluteSize.X
-		if tonumber(width) and width > 0 then
-			return width
-		end
-		const cam = Services.Workspace and Services.Workspace.CurrentCamera
-		const vp = cam and cam.ViewportSize
-		if vp and vp.X and vp.X > 0 then
-			return vp.X
-		end
-		return IsOnMobile and 430 or 1280
+	const function round(obj, radius)
+		make("UICorner", obj, { CornerRadius = UDim.new(0, radius or 6) })
 	end
-
-	const function updateContainerWidth()
-		const viewportWidth = math.max(1, getLoadingViewportWidth())
-		const useMobile = IsOnMobile == true
-		const widthScale = useMobile and mobileWidthScale or wScale
-		local minWidth = useMobile and mobileMinWidth or desktopMinWidth
-		const margin = useMobile and mobileMargin or desktopMargin
-		const maxWidth = math.max(220, viewportWidth - margin)
-		if maxWidth < minWidth then
-			minWidth = maxWidth
-		end
-		local targetWidth = math.floor((viewportWidth * widthScale) + 0.5)
-		targetWidth = math.clamp(targetWidth, minWidth, maxWidth)
-		ui.container.Size = UDim2.fromOffset(targetWidth, 0)
+	const function label(parent, value, size, props)
+		const obj = make("TextLabel", parent, {
+			BackgroundTransparency = 1, Text = value, TextSize = size, Font = Enum.Font.Gotham,
+			TextColor3 = Color3.fromRGB(245, 245, 245), TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, 0, 0, size + 6), ZIndex = 8,
+		})
+		for key, v in props or {} do obj[key] = v end
+		return obj
 	end
-	updateContainerWidth()
-	NAlib.connect(widthConnName, ui.sg:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateContainerWidth))
-	if Services.Workspace and Services.Workspace.CurrentCamera then
-		NAlib.connect(widthConnName, Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateContainerWidth))
+	const function button(parent, value, props)
+		const btn = make("TextButton", parent, {
+			Text = value, TextSize = 12, Font = Enum.Font.GothamMedium, AutoButtonColor = true,
+			TextColor3 = Color3.fromRGB(245, 245, 245), BackgroundColor3 = Color3.fromRGB(25, 25, 25),
+			BorderSizePixel = 0, Size = UDim2.fromOffset(80, 28), ZIndex = 10,
+		})
+		for key, v in props or {} do btn[key] = v end
+		round(btn)
+		make("UIStroke", btn, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+		return btn
 	end
-	NAlib.connect(widthConnName, ui.sg.Destroying:Connect(function()
-		NAlib.disconnect(widthConnName)
-	end))
-
-	const accent = InstanceNew("Frame", ui.container)
-	accent.LayoutOrder = 0
-	accent.Size = UDim2.new(1, 0, 0, 2)
-	accent.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	accent.BorderSizePixel = 0
-	const aGrad = InstanceNew("UIGradient", accent)
-	aGrad.Color = ColorSequence.new(
-		Color3.fromRGB(0, 0, 0),
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(0, 0, 0)
-	)
-
-	ui.header = InstanceNew("Frame", ui.container)
-	ui.header.ZIndex = 7
-	ui.header.BackgroundTransparency = 1
-	ui.header.Size = UDim2.new(1, 0, 0, 30)
-	ui.header.LayoutOrder = 1
-
-	const hLayout = InstanceNew("UIListLayout", ui.header)
-	hLayout.FillDirection = Enum.FillDirection.Horizontal
-	hLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	hLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	hLayout.Padding = UDim.new(0, 8)
-	hLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const titleHolder = InstanceNew("Frame", ui.header)
-	titleHolder.LayoutOrder = 0
-	titleHolder.BackgroundTransparency = 1
-	titleHolder.Size = UDim2.new(1, -60, 1, 0)
-
-	ui.titleLabel = InstanceNew("TextLabel", titleHolder)
-	ui.titleLabel.ZIndex = 8
-	ui.titleLabel.BackgroundTransparency = 1
-	ui.titleLabel.Position = UDim2.new(0, 0, 0, 0)
-	ui.titleLabel.Size = UDim2.new(1, 0, 1, 0)
-	ui.titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	ui.titleLabel.TextYAlignment = Enum.TextYAlignment.Center
-	ui.titleLabel.Font = Enum.Font.GothamSemibold
-	ui.titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.titleLabel.TextWrapped = true
-	ui.titleLabel.TextScaled = true
-	ui.titleLabel.Text = text
-
-	ui.minimizeButton = InstanceNew("TextButton", ui.header)
-	ui.minimizeButton.LayoutOrder = 1
-	ui.minimizeButton.AutoButtonColor = false
-	ui.minimizeButton.Size = UDim2.new(0, IsOnMobile and 32 or 28, 0, IsOnMobile and 28 or 24)
-	ui.minimizeButton.Text = "-"
-	ui.minimizeButton.Font = Enum.Font.GothamBold
-	ui.minimizeButton.TextScaled = true
-	ui.minimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.minimizeButton.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-	ui.minimizeButton.ZIndex = 13
-	const mCorner = InstanceNew("UICorner", ui.minimizeButton)
-	mCorner.CornerRadius = UDim.new(0, 6)
-	const mStroke = InstanceNew("UIStroke", ui.minimizeButton)
-	mStroke.Thickness = 1
-	mStroke.Color = Color3.fromRGB(255, 255, 255)
-	mStroke.Transparency = 0.7
-
-	const midFrame = InstanceNew("Frame", ui.container)
-	midFrame.BackgroundTransparency = 1
-	midFrame.LayoutOrder = 2
-	midFrame.Size = UDim2.new(1, 0, 0, 60)
-	const midLayout = InstanceNew("UIListLayout", midFrame)
-	midLayout.FillDirection = Enum.FillDirection.Vertical
-	midLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	midLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-	midLayout.Padding = UDim.new(0, 4)
-	midLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.bigPercent = InstanceNew("TextLabel", midFrame)
-	ui.bigPercent.LayoutOrder = 0
-	ui.bigPercent.ZIndex = 8
-	ui.bigPercent.BackgroundTransparency = 1
-	ui.bigPercent.Size = UDim2.new(1, 0, 0, 34)
-	ui.bigPercent.Font = Enum.Font.GothamBlack
-	ui.bigPercent.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.bigPercent.TextScaled = true
-	ui.bigPercent.TextXAlignment = Enum.TextXAlignment.Left
-	ui.bigPercent.Text = "0%"
-
-	ui.statusLabel = InstanceNew("TextLabel", midFrame)
-	ui.statusLabel.LayoutOrder = 1
-	ui.statusLabel.ZIndex = 8
-	ui.statusLabel.BackgroundTransparency = 1
-	ui.statusLabel.Size = UDim2.new(1, 0, 0, 20)
-	ui.statusLabel.Font = Enum.Font.Gotham
-	ui.statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-	ui.statusLabel.TextScaled = true
-	ui.statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-	ui.statusLabel.Text = "loading"
-
-	ui.progressHolder = InstanceNew("Frame", ui.container)
-	ui.progressHolder.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
-	ui.progressHolder.BorderSizePixel = 0
-	ui.progressHolder.LayoutOrder = 3
-	ui.progressHolder.Size = UDim2.new(1, 0, 0, 8)
-	ui.progressHolder.ZIndex = 11
-	const phCorner = InstanceNew("UICorner", ui.progressHolder)
-	phCorner.CornerRadius = UDim.new(0, 6)
-
-	ui.progressFill = InstanceNew("Frame", ui.progressHolder)
-	ui.progressFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.progressFill.BorderSizePixel = 0
-	ui.progressFill.Size = UDim2.new(0, 0, 1, 0)
-	ui.progressFill.ZIndex = 12
-	const pfCorner = InstanceNew("UICorner", ui.progressFill)
-	pfCorner.CornerRadius = UDim.new(0, 6)
-	const pfGrad = InstanceNew("UIGradient", ui.progressFill)
-	pfGrad.Color = ColorSequence.new(
-		Color3.fromRGB(210, 210, 210),
-		Color3.fromRGB(255, 255, 255)
-	)
-
-	const barRow = InstanceNew("Frame", ui.container)
-	barRow.BackgroundTransparency = 1
-	barRow.LayoutOrder = 4
-	barRow.Size = UDim2.new(1, 0, 0, 18)
-	const brLayout = InstanceNew("UIListLayout", barRow)
-	brLayout.FillDirection = Enum.FillDirection.Horizontal
-	brLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	brLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	brLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	const spacer = InstanceNew("Frame", barRow)
-	spacer.LayoutOrder = 0
-	spacer.BackgroundTransparency = 1
-	spacer.Size = UDim2.new(0.7, 0, 1, 0)
-
-	ui.percentLabel = InstanceNew("TextLabel", barRow)
-	ui.percentLabel.LayoutOrder = 1
-	ui.percentLabel.ZIndex = 8
-	ui.percentLabel.BackgroundTransparency = 1
-	ui.percentLabel.Size = UDim2.new(0.3, 0, 1, 0)
-	ui.percentLabel.TextXAlignment = Enum.TextXAlignment.Right
-	ui.percentLabel.Font = Enum.Font.GothamSemibold
-	ui.percentLabel.TextColor3 = Color3.fromRGB(230, 230, 230)
-	ui.percentLabel.TextScaled = true
-	ui.percentLabel.Text = "0%"
-
-	ui.buttonRow = InstanceNew("Frame", ui.container)
-	ui.buttonRow.ZIndex = 8
-	ui.buttonRow.BackgroundTransparency = 1
-	ui.buttonRow.LayoutOrder = 5
-	ui.buttonRow.Size = UDim2.new(1, 0, 0, 30)
-	const btnLayout = InstanceNew("UIListLayout", ui.buttonRow)
-	btnLayout.FillDirection = Enum.FillDirection.Horizontal
-	btnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	btnLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	btnLayout.Padding = UDim.new(0, 8)
-	btnLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.skipButton = InstanceNew("TextButton", ui.buttonRow)
-	ui.skipButton.LayoutOrder = 0
-	ui.skipButton.ZIndex = 9
-	ui.skipButton.Size = UDim2.new(0.45, 0, 1, 0)
-	ui.skipButton.Font = Enum.Font.GothamSemibold
-	ui.skipButton.TextScaled = true
-	ui.skipButton.TextColor3 = Color3.fromRGB(0, 0, 0)
-	ui.skipButton.Text = "Skip"
-	ui.skipButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.skipButton.AutoButtonColor = false
-	const sCorner = InstanceNew("UICorner", ui.skipButton)
-	sCorner.CornerRadius = UDim.new(0, 6)
-	const sStroke = InstanceNew("UIStroke", ui.skipButton)
-	sStroke.Color = Color3.fromRGB(255, 255, 255)
-	sStroke.Transparency = 0.2
-	sStroke.Thickness = 1
-
-	ui.autoSkipButton = InstanceNew("TextButton", ui.buttonRow)
-	ui.autoSkipButton.LayoutOrder = 1
-	ui.autoSkipButton.ZIndex = 9
-	ui.autoSkipButton.Size = UDim2.new(0.55, 0, 1, 0)
-	ui.autoSkipButton.Font = Enum.Font.Gotham
-	ui.autoSkipButton.TextScaled = true
-	ui.autoSkipButton.AutoButtonColor = false
-	ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-	ui.autoSkipButton.TextColor3 = Color3.fromRGB(220, 220, 220)
-	const aCorner = InstanceNew("UICorner", ui.autoSkipButton)
-	aCorner.CornerRadius = UDim.new(0, 6)
-	const aStroke = InstanceNew("UIStroke", ui.autoSkipButton)
-	aStroke.Color = Color3.fromRGB(255, 255, 255)
-	aStroke.Transparency = 0.8
-	aStroke.Thickness = 1
-
-	ui.toast = InstanceNew("Frame", ui.sg)
-	ui.toast.AnchorPoint = Vector2.new(0.5, 0)
-	ui.toast.Position = UDim2.new(0.5, 0, 0, 8)
-	ui.toast.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
-	ui.toast.BorderSizePixel = 0
-	ui.toast.ZIndex = 50
-	ui.toast.Visible = false
-	ui.toast.AutomaticSize = Enum.AutomaticSize.XY
-	ui.toast.BackgroundTransparency = 1
-	const tCorner = InstanceNew("UICorner", ui.toast)
-	tCorner.CornerRadius = UDim.new(0, 6)
-	const tStroke = InstanceNew("UIStroke", ui.toast)
-	tStroke.Color = Color3.fromRGB(255, 255, 255)
-	tStroke.Transparency = 0.85
-	tStroke.Thickness = 1
-	const tPad = InstanceNew("UIPadding", ui.toast)
-	tPad.PaddingLeft = UDim.new(0, 12)
-	tPad.PaddingRight = UDim.new(0, 12)
-	tPad.PaddingTop = UDim.new(0, 8)
-	tPad.PaddingBottom = UDim.new(0, 8)
-	const tLayout = InstanceNew("UIListLayout", ui.toast)
-	tLayout.FillDirection = Enum.FillDirection.Vertical
-	tLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	tLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	tLayout.Padding = UDim.new(0, 4)
-	tLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.toastRow = InstanceNew("Frame", ui.toast)
-	ui.toastRow.BackgroundTransparency = 1
-	ui.toastRow.Size = UDim2.fromScale(1, 0)
-	ui.toastRow.AutomaticSize = Enum.AutomaticSize.XY
-	ui.toastRow.ZIndex = 51
-	ui.toastRow.LayoutOrder = 1
-	const trLayout = InstanceNew("UIListLayout", ui.toastRow)
-	trLayout.FillDirection = Enum.FillDirection.Horizontal
-	trLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	trLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	trLayout.Padding = UDim.new(0, 8)
-	trLayout.SortOrder = Enum.SortOrder.LayoutOrder
-
-	ui.toastLabel = InstanceNew("TextLabel", ui.toastRow)
-	ui.toastLabel.LayoutOrder = 0
-	ui.toastLabel.BackgroundTransparency = 1
-	ui.toastLabel.Font = Enum.Font.Gotham
-	ui.toastLabel.TextScaled = true
-	ui.toastLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
-	ui.toastLabel.Text = text
-	ui.toastLabel.ZIndex = 52
-	ui.toastLabel.Size = UDim2.fromOffset(180, 22)
-
-	ui.toastPercent = InstanceNew("TextLabel", ui.toastRow)
-	ui.toastPercent.LayoutOrder = 1
-	ui.toastPercent.BackgroundTransparency = 1
-	ui.toastPercent.Font = Enum.Font.Gotham
-	ui.toastPercent.TextScaled = true
-	ui.toastPercent.TextColor3 = Color3.fromRGB(230, 230, 230)
-	ui.toastPercent.Text = "0%"
-	ui.toastPercent.ZIndex = 52
-	ui.toastPercent.Size = UDim2.fromOffset(44, 22)
-
-	ui.toastOpen = InstanceNew("TextButton", ui.toastRow)
-	ui.toastOpen.LayoutOrder = 2
-	ui.toastOpen.Size = UDim2.fromOffset(72, 22)
-	ui.toastOpen.Text = "Open"
-	ui.toastOpen.TextScaled = true
-	ui.toastOpen.Font = Enum.Font.GothamSemibold
-	ui.toastOpen.TextColor3 = Color3.fromRGB(0, 0, 0)
-	ui.toastOpen.ZIndex = 52
-	ui.toastOpen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastOpen.AutoButtonColor = false
-	const toCorner = InstanceNew("UICorner", ui.toastOpen)
-	toCorner.CornerRadius = UDim.new(0, 6)
-	const toStroke = InstanceNew("UIStroke", ui.toastOpen)
-	toStroke.Thickness = 1
-	toStroke.Color = Color3.fromRGB(255, 255, 255)
-	toStroke.Transparency = 0.2
-
-	ui.toastSkip = InstanceNew("TextButton", ui.toastRow)
-	ui.toastSkip.LayoutOrder = 3
-	ui.toastSkip.Size = UDim2.fromOffset(72, 22)
-	ui.toastSkip.Text = "Skip"
-	ui.toastSkip.TextScaled = true
-	ui.toastSkip.Font = Enum.Font.GothamSemibold
-	ui.toastSkip.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastSkip.ZIndex = 52
-	ui.toastSkip.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-	ui.toastSkip.AutoButtonColor = false
-	const tsCorner = InstanceNew("UICorner", ui.toastSkip)
-	tsCorner.CornerRadius = UDim.new(0, 6)
-	const tsStroke = InstanceNew("UIStroke", ui.toastSkip)
-	tsStroke.Thickness = 1
-	tsStroke.Color = Color3.fromRGB(255, 255, 255)
-	tsStroke.Transparency = 0.4
-
-	ui.toastProgress = InstanceNew("Frame", ui.toast)
-	ui.toastProgress.BackgroundTransparency = 1
-	ui.toastProgress.Size = UDim2.new(1, 0, 0, 3)
-	ui.toastProgress.ZIndex = 49
-	ui.toastProgress.LayoutOrder = 2
-	const tpBack = InstanceNew("Frame", ui.toastProgress)
-	tpBack.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
-	tpBack.BorderSizePixel = 0
-	tpBack.ZIndex = 49
-	tpBack.Size = UDim2.new(1, 0, 1, 0)
-	const tpCorner = InstanceNew("UICorner", tpBack)
-	tpCorner.CornerRadius = UDim.new(0, 6)
-	ui.toastFill = InstanceNew("Frame", tpBack)
-	ui.toastFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	ui.toastFill.BorderSizePixel = 0
-	ui.toastFill.Size = UDim2.new(0, 0, 1, 0)
-	ui.toastFill.ZIndex = 50
-	const tfCorner = InstanceNew("UICorner", ui.toastFill)
-	tfCorner.CornerRadius = UDim.new(0, 6)
-	const tfGrad = InstanceNew("UIGradient", ui.toastFill)
-	tfGrad.Color = ColorSequence.new(
-		Color3.fromRGB(210, 210, 210),
-		Color3.fromRGB(255, 255, 255)
-	)
-
-	const skipAttrKey = "SkipAssets"
-	const completedAttrKey = "Completed"
-	const completedSignalKey = (NAmanage.GetSessionAttrKey and NAmanage.GetSessionAttrKey(completedAttrKey)) or completedAttrKey
-	NAmanage.SetAttr(ui.sg, skipAttrKey, false)
-	NAmanage.SetAttr(ui.sg, completedAttrKey, false)
-	const function getSkipFlag()
-		return NAmanage.GetAttr(ui.sg, skipAttrKey) == true
+	const function on(signal, fn)
+		const conn = signal:Connect(fn)
+		table.insert(conns, conn)
+		return conn
 	end
-	const function setSkipFlag(value)
-		NAmanage.SetAttr(ui.sg, skipAttrKey, value == true)
-	end
-	const function getCompletedFlag()
-		return NAmanage.GetAttr(ui.sg, completedAttrKey) == true
-	end
-
-	const function tween(tg, info, goal)
-		const tw = __lt.cm("TweenService", "Create", tg, info, goal)
+	const function tween(obj, secs, goals, style)
+		if dead or not obj.Parent then return end
+		if tweens[obj] then tweens[obj]:Cancel() tweens[obj]:Destroy() end
+		const tw = __lt.cm("TweenService", "Create", obj, TweenInfo.new(secs, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goals)
+		tweens[obj] = tw
 		tw:Play()
 		return tw
 	end
-
-	const function applyMinimized()
+ui.overlay = make("Frame", ui.sg, { Active = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 })
+	ui.container = make("CanvasGroup", ui.sg, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(400, 202),
+		BackgroundColor3 = Color3.fromRGB(14, 14, 14), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 6,
+	})
+	round(ui.container)
+	make("UIStroke", ui.container, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+	const scale = make("UIScale", ui.container, { Scale = 1 })
+	const content = make("Frame", ui.container, { Position = UDim2.fromOffset(18, 16), Size = UDim2.new(1, -36, 1, -32), BackgroundTransparency = 1, ZIndex = 7 })
+	ui.header = make("Frame", content, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), ZIndex = 7 })
+	label(ui.header, "Nameless Admin", 16, { Font = Enum.Font.GothamBold, Size = UDim2.new(1, -36, 1, 0) })
+	ui.minimizeButton = button(ui.header, "−", { Position = UDim2.new(1, -28, 0, 0), Size = UDim2.fromOffset(28, 26), TextSize = 18, BackgroundTransparency = 1 })
+	make("Frame", content, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.fromRGB(65, 65, 65), BorderSizePixel = 0, ZIndex = 8 })
+	ui.statusLabel = label(content, "Starting...", 12, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, -58, 0, 38), TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(162, 162, 162) })
+	ui.percentLabel = label(content, "0%", 14, { Position = UDim2.new(1, -58, 0, 54), Size = UDim2.fromOffset(58, 24), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamMedium })
+	ui.progressHolder = make("Frame", content, { Position = UDim2.fromOffset(0, 99), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(65, 65, 65), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 9 })
+	round(ui.progressHolder, 2)
+	ui.progressFill = make("Frame", ui.progressHolder, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 0, ZIndex = 10 })
+	round(ui.progressFill, 2)
+	ui.elapsed = label(content, "0.0 s", 11, { Position = UDim2.fromOffset(0, 112), TextColor3 = Color3.fromRGB(162, 162, 162) })
+	ui.skipButton = button(content, "Skip extras", { Position = UDim2.new(0, 0, 1, -30), Size = UDim2.new(0.45, -4, 0, 30) })
+	ui.autoSkipButton = button(content, "Auto skip: off", { Position = UDim2.new(0.45, 4, 1, -30), Size = UDim2.new(0.55, -4, 0, 30) })
+	ui.toast = make("CanvasGroup", ui.sg, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(338, 44), BackgroundColor3 = Color3.fromRGB(14, 14, 14), BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 20, Visible = false })
+	round(ui.toast)
+	make("UIStroke", ui.toast, { Color = Color3.fromRGB(65, 65, 65), Thickness = 1 })
+	ui.toastLabel = label(ui.toast, "Nameless Admin", 12, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -177, 0, 22), ZIndex = 21, Font = Enum.Font.GothamMedium })
+	ui.toastPercent = label(ui.toast, "0%", 11, { Position = UDim2.new(1, -177, 0, 9), Size = UDim2.fromOffset(35, 22), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21 })
+	ui.toastOpen = button(ui.toast, "Open", { Position = UDim2.new(1, -132, 0, 7), Size = UDim2.fromOffset(54, 27), ZIndex = 22, TextSize = 11 })
+	ui.toastSkip = button(ui.toast, "Skip", { Position = UDim2.new(1, -73, 0, 7), Size = UDim2.fromOffset(61, 27), ZIndex = 22, TextSize = 11 })
+	ui.toastFill = make("Frame", ui.toast, { Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(0, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(245, 245, 245), BorderSizePixel = 0, ZIndex = 23 })
+	const function width()
+		if dead then return end
+		const vp = ui.sg.AbsoluteSize
+		fitScale = math.clamp((vp.Y - 24) / 202, 0.5, 1)
+		if scale.Scale ~= fitScale then scale.Scale = fitScale end
+		const maxW = math.max(180, vp.X - (IsOnMobile and mobileMargin or 40))
+		const ratio = IsOnMobile and mobileWidthScale or wScale
+		const minW = math.min(maxW, IsOnMobile and mobileMinWidth or desktopMinWidth)
+		const w = math.floor(math.clamp(vp.X * ratio, minW, math.min(maxW, math.max(minW, 440))))
+		const size = UDim2.fromOffset(w, 202)
+		if ui.container.Size ~= size then ui.container.Size = size end
+		const toastW = math.min(maxW, 338)
+		if ui.toast.Size.X.Offset ~= toastW then ui.toast.Size = UDim2.fromOffset(toastW, 44) end
+	end
+	on(ui.sg:GetPropertyChangedSignal("AbsoluteSize"), width)
+	width()
+	const skipKey, doneKey = "SkipAssets", "Completed"
+	const doneSig = NAmanage.GetSessionAttrKey and NAmanage.GetSessionAttrKey(doneKey) or doneKey
+	NAmanage.SetAttr(ui.sg, skipKey, false)
+	NAmanage.SetAttr(ui.sg, doneKey, false)
+	const function getSkipFlag() return not dead and NAmanage.GetAttr(ui.sg, skipKey) == true end
+	const function complete() return dead or closing or NAmanage.GetAttr(ui.sg, doneKey) == true end
+const function showState(animate)
+		if dead or closing then return end
+		ui.container.Visible, ui.toast.Visible, ui.overlay.Visible = not flags.minimized, flags.minimized, not flags.minimized
+		if not shown then return end
 		if flags.minimized then
-			ui.container.Visible = false
-			ui.toast.Visible = true
-			ui.overlay.Visible = false
+			ui.toast.GroupTransparency = animate and 1 or 0
+			tween(ui.toast, 0.16, { GroupTransparency = 0 })
 		else
-			ui.container.Visible = true
-			ui.toast.Visible = false
-			ui.overlay.Visible = true
+			ui.container.GroupTransparency = animate and 1 or 0
+			tween(ui.container, 0.2, { GroupTransparency = 0 })
+			tween(ui.overlay, 0.2, { BackgroundTransparency = 0.6 })
 		end
 	end
-
-	const function setMinimizedState(state)
-		flags.minimized = state and true or false
-		applyMinimized()
-		if flags.minimized then
-			ui.overlay.BackgroundTransparency = 1
-			if ui.toast.Visible then
-				ui.toast.BackgroundTransparency = 1
-				tween(ui.toast, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
-			end
-		else
-			ui.overlay.BackgroundTransparency = 1
-			ui.container.BackgroundTransparency = 1
-			ui.container.Position = UDim2.fromScale(0.5, 0.6)
-			tween(ui.overlay, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.25})
-			tween(ui.container, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 0,
-				Position = UDim2.fromScale(0.5, 0.55)
-			})
-		end
+	const function setMinimizedState(value)
+		if dead or closing or flags.minimized == (value == true) then return end
+		flags.minimized = value == true
+		showState(true)
 	end
-
 	const function doSkip()
-		if getSkipFlag() then
-			return
-		end
-		setSkipFlag(true)
-		ui.skipButton.Text = "Skipping..."
-		ui.toastSkip.Text = "Skipping..."
+		if complete() or getSkipFlag() then return end
+		NAmanage.SetAttr(ui.sg, skipKey, true)
+		ui.skipButton.Text, ui.toastSkip.Text = "Finishing...", "Wait..."
 	end
-
-	const function updateAutoSkipButton()
-		if flags.autoSkip then
-			ui.autoSkipButton.Text = "Auto Skip: ON"
-			ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			ui.autoSkipButton.TextColor3 = Color3.fromRGB(0, 0, 0)
-		else
-			ui.autoSkipButton.Text = "Auto Skip: OFF"
-			ui.autoSkipButton.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
-			ui.autoSkipButton.TextColor3 = Color3.fromRGB(220, 220, 220)
-		end
+	const function updateAutoSkip()
+		ui.autoSkipButton.Text = flags.autoSkip and "Auto skip: on" or "Auto skip: off"
+		ui.autoSkipButton.BackgroundColor3 = flags.autoSkip and Color3.fromRGB(245, 245, 245) or Color3.fromRGB(25, 25, 25)
+		ui.autoSkipButton.TextColor3 = flags.autoSkip and Color3.fromRGB(14, 14, 14) or Color3.fromRGB(245, 245, 245)
 	end
-
-	const function setStatus(st)
-		const v = st or ""
-		ui.statusLabel.Text = v
+	const function setStatus(value)
+		if dead or closing then return end
+		value = tostring(value or "")
+		if ui.statusLabel.Text ~= value then ui.statusLabel.Text = value end
 	end
-
-	const function normalizePercent(pct)
-		local p = tonumber(pct) or 0
-		if p > 1 then
-			if p <= 10 then
-				p = p / 10
-			elseif p <= 100 then
-				p = p / 100
-			else
-				p = p / 100
-			end
-		end
-		return math.clamp(p, 0, 1)
-	end
-
-	const function setPercent(pct)
-		const p = normalizePercent(pct)
+	local lastP = 0
+	const function setPercent(value)
+		if dead or closing then return false end
+		const p = NAmanage.nextLoadingPercent(value, lastP)
+		if p == nil then return false end
+		if p == lastP then return true end
+		lastP = p
 		const txt = tostring(math.floor(p * 100)).."%"
-		tween(ui.progressFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.new(p, 0, 1, 0)
-		})
-		tween(ui.toastFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.new(p, 0, 1, 0)
-		})
-		ui.percentLabel.Text = txt
-		ui.bigPercent.Text = txt
-		ui.toastPercent.Text = txt
+		if ui.percentLabel.Text ~= txt then ui.percentLabel.Text = txt end
+		if ui.toastPercent.Text ~= txt then ui.toastPercent.Text = txt end
+		tween(ui.progressFill, 0.18, { Size = UDim2.fromScale(p, 1) })
+		tween(ui.toastFill, 0.18, { Size = UDim2.new(p, 0, 0, 2) })
+		return true
 	end
-
 	flags.autoSkip = NAmanage.getAutoSkipPreference()
-	updateAutoSkipButton()
-
-	ui.minimizeButton.Activated:Connect(function()
-		setMinimizedState(true)
-	end)
-
-	ui.toastOpen.Activated:Connect(function()
-		setMinimizedState(false)
-	end)
-
-	ui.skipButton.Activated:Connect(doSkip)
-	ui.toastSkip.Activated:Connect(doSkip)
-
-	ui.autoSkipButton.Activated:Connect(function()
+	updateAutoSkip()
+	on(ui.minimizeButton.Activated, function() setMinimizedState(true) end)
+	on(ui.toastOpen.Activated, function() setMinimizedState(false) end)
+	on(ui.skipButton.Activated, doSkip)
+	on(ui.toastSkip.Activated, doSkip)
+	on(ui.autoSkipButton.Activated, function()
 		flags.autoSkip = not flags.autoSkip
 		NAmanage.setAutoSkipPreference(flags.autoSkip)
-		updateAutoSkipButton()
-		if flags.autoSkip then
-			doSkip()
-		end
+		updateAutoSkip()
+		if flags.autoSkip then doSkip() end
 	end)
-
-	const function onCompletedChanged()
-		if getCompletedFlag() then
-			tween(ui.overlay, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
-			tween(ui.container, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5)})
-			tween(ui.toast, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
-			Delay(0.2, function()
-				if ui.sg.Parent then
-					ui.sg:Destroy()
-				end
-			end)
-		end
+const function onDone()
+		if dead or closing or NAmanage.GetAttr(ui.sg, doneKey) ~= true then return end
+		closing = true
+		if lastP >= 1 then ui.statusLabel.Text = "Ready" end
+		tween(ui.container, 0.18, { GroupTransparency = 1 })
+		tween(ui.toast, 0.18, { GroupTransparency = 1 })
+		tween(ui.overlay, 0.18, { BackgroundTransparency = 1 })
+		threads.close = Delay(0.22, function() if not dead and ui.sg.Parent then ui.sg:Destroy() end end)
 	end
-	if ui.sg and ui.sg.GetAttributeChangedSignal then
-		ui.sg:GetAttributeChangedSignal(completedSignalKey):Connect(onCompletedChanged)
-	else
-		Spawn(function()
-			while ui.sg and ui.sg.Parent do
-				if getCompletedFlag() then
-					onCompletedChanged()
-					break
-				end
-				Wait(0.05)
-			end
-		end)
+	on(ui.sg:GetAttributeChangedSignal(doneSig), onDone)
+	const function cleanup()
+		if dead then return end
+		dead = true
+		for _, tw in tweens do pcall(function() tw:Cancel() tw:Destroy() end) end
+		table.clear(tweens)
+		for _, conn in conns do pcall(function() conn:Disconnect() end) end
+		table.clear(conns)
+		for _, thread in threads do if thread ~= coroutine.running() then pcall(NAmanage.CancelRuntimeTask, thread) end end
+		table.clear(threads)
+		if type(drag) == "function" then pcall(drag) end
+		NAlib.disconnect(widthConnName)
 	end
-
-	if NAgui and NAgui.draggerV2 then
-		pcall(function()
-			NAgui.draggerV2(ui.container, ui.header)
-		end)
-	end
-
-	local shown = false
-	local showDelay = tonumber(opts.showDelay)
-	if showDelay == nil then
-		showDelay = 0.35
-	end
-	showDelay = math.clamp(showDelay, 0, 2)
-
+	on(ui.sg.Destroying, cleanup)
+	NAlib.connect(widthConnName, { Connected = true, Disconnect = function(self) if not self.Connected then return end self.Connected = false if not dead and ui.sg.Parent then ui.sg:Destroy() else cleanup() end end })
+	if NAgui and NAgui.draggerV2 then pcall(function() drag = NAgui.draggerV2(ui.container, ui.header) end) end
 	const function showUI()
-		if shown or getCompletedFlag() then
-			return
-		end
+		if shown or complete() then return end
 		shown = true
 		ui.sg.Enabled = true
-		applyMinimized()
-
-		if not flags.minimized then
-			ui.overlay.BackgroundTransparency = 1
-			ui.container.BackgroundTransparency = 1
-			ui.container.Position = UDim2.fromScale(0.5, 0.6)
-			tween(ui.overlay, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0.25})
-			tween(ui.container, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 0,
-				Position = UDim2.fromScale(0.5, 0.55)
-			})
-		else
-			ui.toast.BackgroundTransparency = 1
-			if ui.toast.Visible then
-				tween(ui.toast, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
+		showState(true)
+	end
+	const showDelay = math.clamp(tonumber(opts.showDelay) or 0.2, 0, 2)
+	if showDelay <= 0 then showUI() else threads.show = Delay(showDelay, showUI) end
+	threads.clock = Spawn(function()
+		while not dead and not closing and ui.sg.Parent do
+			if shown then
+				const value = string.format("%.1f s", os.clock() - started)
+				if ui.elapsed.Text ~= value then ui.elapsed.Text = value end
 			end
+			Wait(0.5)
 		end
-	end
-
-	ui.sg.Enabled = false
-	if showDelay <= 0 then
-		showUI()
-	else
-		Delay(showDelay, showUI)
-	end
-
-	local pulseConn
-	if Services.RunService then
-		pulseConn = NAlib.connect("NA_LoadingPulse", Services.RunService.RenderStepped:Connect(function()
-			if ui.container and ui.container.Parent then
-				cStroke.Transparency = 0.8 + math.sin(tick() * 3) * 0.05
-			else
-				if pulseConn then
-					pulseConn:Disconnect()
-				end
-			end
-		end))
-	end
-
-	if flags.autoSkip then
-		doSkip()
-	end
-
-	return ui.sg, setStatus, setPercent, ui.sg, function()
-		return getSkipFlag()
-	end, setMinimizedState
+	end)
+	if flags.autoSkip then doSkip() end
+	return ui.sg, setStatus, setPercent, ui.sg, getSkipFlag, setMinimizedState
 end
 
 NAAssetsLoading = NAAssetsLoading or {}
@@ -1427,8 +1139,8 @@ NAAssetsLoading._maxPrefetchedRemotes = math.max(16, math.floor(tonumber(NAAsset
 NAAssetsLoading.httpTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.httpTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.githubTimeoutSeconds = math.clamp(tonumber(NAAssetsLoading.githubTimeoutSeconds) or 5, 1, 30)
 NAAssetsLoading.knownRemotes = {
-	{url="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?path=NA%20testing.lua"; skip=true};
-	{url="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?path=Source.lua"; skip=true};
+	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-test.json"; skip=true};
+	{url="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits-main.json"; skip=true};
 }
 NAAssetsLoading._knownRemoteIndex = {}
 for _, entry in NAAssetsLoading.knownRemotes do
@@ -1558,7 +1270,8 @@ NAAssetsLoading.queueImageAssets=function()
 		for _, fileName in NAImageAssets do
 			if type(fileName) == "string" and fileName ~= "" then
 				const fullPath = NAmanage.getNAImageAssetPath(fileName, { preferredOnly = true })
-				if type(fullPath) == "string" and fullPath ~= "" and not NAmanage.safeIsFile(fullPath) then
+				const cached, body = NAmanage.safeReadFile(fullPath)
+				if type(fullPath) == "string" and fullPath ~= "" and (not cached or not NAmanage.isNAImageData(body)) then
 					const sourceUrl = NAmanage.getNAImageAssetSourceUrl(fileName)
 					if type(sourceUrl) == "string" and sourceUrl ~= "" then
 						local ok, data
@@ -1567,7 +1280,7 @@ NAAssetsLoading.queueImageAssets=function()
 						else
 							ok, data = NAmanage.HttpGet(sourceUrl, { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 						end
-						if ok and type(data) == "string" and data ~= "" then
+						if ok and NAmanage.isNAImageData(data) and not NAStuff._unloading then
 							NAmanage.safeWriteFile(fullPath, data)
 						end
 					end
@@ -1647,6 +1360,7 @@ NAAssetsLoading.prefetchRemotes=function(onStep, shouldSkip)
 		else
 			ok, body = NAmanage.HttpGet(url, { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 		end
+		if shouldSkip and shouldSkip() then return end
 		if ok and type(body) == "string" and body ~= "" then
 			NAStuff._prefetchedRemotes[url] = body
 			if type(NAAssetsLoading._trackOrderedKey) == "function" then
@@ -1769,8 +1483,8 @@ end
 
 NAAssetsLoading.moduleModes = {}
 NAAssetsLoading.uiModuleUrls = {
-	NAUI = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/refs/heads/main/NAUI.lua";
-	NAUITEST = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/refs/heads/main/NAUITEST.lua";
+	NAUI = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua";
+	NAUITEST = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua";
 }
 
 NAAssetsLoading.uiModuleKey = function(url)
@@ -1801,7 +1515,18 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 	if type(url) ~= "string" or url == "" then return false, nil, "missing module url" end
 	const cached = NAAssetsLoading.readCachedScript(key, url)
 	const cfg = _na_boot.splitConfig or {}
-	if cached and cfg.offline == true and force ~= true then
+	const currentUI = not NAAssetsLoading.uiModuleUrls[key]
+		or type(cached) == "string" and cached:find('G2L["commands_category_filter"]', 1, true) ~= nil
+			and cached:find('"RigViewport"', 1, true) ~= nil
+			and cached:find('G2L["nachat_settings"]', 1, true) ~= nil
+			and cached:find("local uiAssets = ...;", 1, true) ~= nil
+	if cached and (cfg.offline == true or cfg.fastStart == true and currentUI) and force ~= true then
+		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
+			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
+				local ok, body = NAAssetsLoading.httpGetNoSkipWithTimeout(url, NAAssetsLoading.githubTimeoutSeconds or 5)
+				return ok and body or nil
+			end)
+		end
 		NAAssetsLoading.moduleModes[url] = "cache"
 		return true, cached, "cache"
 	end
@@ -1859,8 +1584,8 @@ NAAssetsLoading.fetchNAStuffJson = function(timeoutSeconds)
 	timeoutSeconds = math.clamp(tonumber(timeoutSeconds) or NAAssetsLoading.githubTimeoutSeconds or 5, 0.5, 30)
 	const deadline = os.clock() + timeoutSeconds
 	const urls = {
-		"https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/NA%20stuff.json";
-		"https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/main/NA%20stuff.json";
+		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
+		"https://ltseverydayyou.gitlab.io/uuuuuuu/NA%20stuff.json";
 	}
 	local lastErr = nil
 	for _, url in urls do
@@ -1900,12 +1625,13 @@ end
 
 NAAssetsLoading.runLoadingCheck = function(statusLabel, attemptFn, onSuccess, opts)
 	local attempt = 0
+	const required = type(opts) == "table" and opts.required == true
 	local maxAttempts = math.huge
 	if type(opts) == "table" and type(opts.maxAttempts) == "number" and opts.maxAttempts >= 1 then
 		maxAttempts = math.floor(opts.maxAttempts)
 	end
 	while true do
-		if NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
+		if not required and NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
 			return nil
 		end
 		attempt += 1
@@ -1930,7 +1656,7 @@ NAAssetsLoading.runLoadingCheck = function(statusLabel, attemptFn, onSuccess, op
 			end
 			return nil
 		end
-		if NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
+		if not required and NAAssetsLoading.getSkip and NAAssetsLoading.getSkip() then
 			return nil
 		end
 		Wait(0.4)
@@ -2028,9 +1754,10 @@ local function __NA_UI_FRAME_NEW(...)
 	local __NA_UI_NOW=os.clock()
 	local __NA_PERF=type(NAStuff)=="table" and NAStuff.StartupPerformance or nil
 	local __NA_UI_FRAME_DT=type(__NA_PERF)=="table" and tonumber(__NA_PERF.lastFrameDt) or nil
-	local __NA_UI_HIGH_FPS=__NA_UI_FRAME_DT and __NA_UI_FRAME_DT>0 and __NA_UI_FRAME_DT<(1/240)
-	local __NA_UI_BATCH=__NA_UI_HIGH_FPS and 32 or 96
-	local __NA_UI_BUDGET=__NA_UI_HIGH_FPS and 0.006 or 0.012
+	local __NA_UI_LOW_END=IsOnMobile==true
+	local __NA_UI_BATCH=__NA_UI_LOW_END and 32 or 64
+	local __NA_UI_BUDGET=math.clamp((__NA_UI_FRAME_DT and __NA_UI_FRAME_DT>0 and __NA_UI_FRAME_DT or 1/60)*0.35,0.001,0.004)
+	if __NA_UI_LOW_END then __NA_UI_BUDGET=math.min(__NA_UI_BUDGET,0.002) end
 	if __NA_UI_NEW_COUNT%__NA_UI_BATCH==0 or (__NA_UI_NOW-__NA_UI_LAST_YIELD)>=__NA_UI_BUDGET then
 		local __NA_UI_CAN_YIELD=true
 		if coroutine and type(coroutine.isyieldable)=="function" then
@@ -2104,7 +1831,21 @@ end
 
 NAmanage.uiRun = NAmanage.uiRun or function(force)
 	const function run(chunk)
-		local ok, result = pcall(chunk)
+		local assets
+		if NAAssetsLoading.uiModuleKey(NAStuff.uiSrcUrl) ~= "NAUI_custom" then
+			assets = {
+				fontMed = NAmanage.uiMedFont,
+				shade = NAmanage.getNAImageAsset("ShadeGradientFlipped"),
+				dot = NAmanage.getNAImageAsset("DotCrosshair"),
+				sheet = NAmanage.getNAImageAsset("Sheet"),
+			}
+		end
+		local ok, result
+		if assets then
+			ok, result = pcall(chunk, assets)
+		else
+			ok, result = pcall(chunk)
+		end
 		if ok and type(NAmanage.uiObj) == "function" and not NAmanage.uiObj(result) then
 			return false, "UI loader did not return a ScreenGui"
 		end
@@ -2138,6 +1879,7 @@ NAmanage.uiRun = NAmanage.uiRun or function(force)
 		NAStuff.uiErr = tostring(res)
 		return false, res
 	end
+	NAmanage.BindUIIcons(res)
 	if NAStuff.uiCacheSaved ~= true then
 		NAStuff.uiCacheSaved = NAAssetsLoading.writeCachedScript(NAAssetsLoading.uiModuleKey(NAStuff.uiSrcUrl), NAStuff.uiSrcUrl, NAStuff.uiSrc)
 	end
@@ -2263,13 +2005,15 @@ NAAssetsLoading.awaitStartupFetch = function(key, timeoutSeconds)
 	end
 	return state.a, state.b, state.c
 end
-NAAssetsLoading.notificationUrl = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NamelessAdminNotifications.lua"
+NAAssetsLoading.notificationUrl = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NamelessAdminNotifications.lua"
 NAAssetsLoading.startStartupFetch("notifications", function()
 	return NAAssetsLoading.fetchCachedScript("NamelessAdminNotifications", NAAssetsLoading.notificationUrl)
 end)
 NAAssetsLoading.startStartupFetch("nastuff", function()
 	return NAAssetsLoading.fetchNAStuffJson(NAAssetsLoading.githubTimeoutSeconds or 5)
 end)
+NAAssetsLoading.startStartupFetch("lucide", NAmanage.LoadIconAtlas)
+SpawnCall(NAmanage.loadUIMedFont)
 NAAssetsLoading.startStartupFetch("ui", function()
 	if type(opt.NAUILOADER) ~= "string" or opt.NAUILOADER == "" then
 		return false, nil, "missing UI loader url"
@@ -2281,9 +2025,8 @@ NAAssetsLoading.startStartupFetch("ui", function()
 	return ok, body, err
 end)
 
-NAmanage.MarkStartupStage("engine", "waiting for engine")
-NAAssetsLoading.setStatus("waiting for engine")
-if not game:IsLoaded() then game.Loaded:Wait() end
+NAmanage.MarkStartupStage("engine", "initializing interface")
+NAAssetsLoading.setStatus("initializing interface")
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("engine") end
 
 NAmanage.MarkStartupStage("notifications", "loading notifications")
@@ -2386,7 +2129,7 @@ SpawnCall(function()
 	local decodeOk, decoded = pcall(Services.HttpService.JSONDecode, Services.HttpService, body)
 	if decodeOk and type(decoded) == "table" then
 		const top = decoded[1]
-		const date = top and top.commit and top.commit.author and top.commit.author.date
+		const date = top and (top.authored_date or top.created_at)
 		if type(date) == "string" then
 			local year, month, day = date:match("(%d+)-(%d+)-(%d+)")
 			if year and month and day then
@@ -2411,7 +2154,7 @@ NAAssetsLoading.runLoadingCheck("Loading UI", function()
 		return false, nil, ferr or "failed to compile UI loader"
 	end
 	return true, src
-end, nil, { maxAttempts = 2 })
+end, nil, { maxAttempts = 2; required = true; })
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("uiloader") end
 
 NAmanage.MarkStartupStage("queue", "collecting remote resources")
@@ -2426,24 +2169,8 @@ end
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("queue") end
 
 NAmanage.MarkStartupStage("prefetch", "prefetching remote resources in background")
-NAAssetsLoading.setStatus("prefetching remote resources in background")
-NAAssetsLoading.applyPrefetchPercent=function(done, total)
-	if not NAAssetsLoading.progressPercent then return end
-	if total and total > 0 then
-		const frac = math.clamp(done / total, 0, 1)
-		NAAssetsLoading.progressPercent("prefetch", frac)
-	else
-		NAAssetsLoading.progressPercent("prefetch", 1)
-	end
-end
-SpawnCall(function()
-	NAAssetsLoading.prefetchRemotes(function(done, total, url, success)
-		NAAssetsLoading.applyPrefetchPercent(done, total)
-		if total > 0 and (done == total or done % 5 == 0) and type(NAAssetsLoading.setStatus) == "function" then
-			NAAssetsLoading.setStatus(Format("prefetching %d/%d", done, total))
-		end
-	end, NAAssetsLoading.getSkip)
-end)
+NAAssetsLoading.setStatus("queueing optional remote resources")
+NAAssetsLoading._startupPrefetchQueued = true
 if NAAssetsLoading.progressPercent then NAAssetsLoading.progressPercent("prefetch", 1) end
 
 NAmanage.MarkStartupStage("roblox_api_prefetch", "queueing Roblox API fetch in background")
@@ -2477,11 +2204,9 @@ NAmanage.pulseLoadingUI = NAmanage.pulseLoadingUI or function(statusText, pct)
 		if not NAAssetsLoading or NAAssetsLoading._finalized then
 			return
 		end
+		if pct and type(NAAssetsLoading.setPercent) == "function" and NAAssetsLoading.setPercent(pct) == false then return end
 		if statusText and type(NAAssetsLoading.setStatus) == "function" then
 			NAAssetsLoading.setStatus(statusText)
-		end
-		if pct and type(NAAssetsLoading.setPercent) == "function" then
-			NAAssetsLoading.setPercent(pct)
 		end
 	end)
 end
@@ -2569,6 +2294,7 @@ NAmanage.FinishStartupPerformance = NAmanage.FinishStartupPerformance or functio
 		return
 	end
 	perf.finished = true
+	NAStuff._startupWorkBudget = nil
 	perf.finishedStatus = tostring(statusText or "ready")
 	perf.totalElapsed = os.clock() - (tonumber(perf.started) or os.clock())
 	perf.elapsed = tonumber(perf.readyElapsed) or perf.totalElapsed
@@ -2639,6 +2365,19 @@ NAmanage.completeStartupLoading = NAmanage.completeStartupLoading or function(st
 			end
 		end
 	end)
+	if NAAssetsLoading._startupPrefetchQueued then
+		NAAssetsLoading._startupPrefetchQueued = false
+		const skip = type(NAAssetsLoading.getSkip) == "function" and NAAssetsLoading.getSkip()
+		const token = NAmanage._runToken
+		if not skip then
+			NAmanage.RunAfterSettingsBuild(1, function()
+				const function cancelled()
+					return NAStuff._unloading or rawget(_na_env, "_NARunToken") ~= token
+				end
+				if not cancelled() then NAAssetsLoading.prefetchRemotes(nil, cancelled) end
+			end)
+		end
+	end
 	pcall(function()
 		if NAmanage.finishLoadingUI then
 			NAmanage.finishLoadingUI(statusText or "ready")
@@ -2658,9 +2397,32 @@ if NAmanage.pulseLoadingUI then
 	NAmanage.pulseLoadingUI("building interface", 0.965)
 end
 
-Notify = NAStuff.Notification.Notify
-Window = NAStuff.Notification.Window
-Popup  = NAStuff.Notification.Popup
+NAmanage.CallNotification = function(kind, args)
+	const lib = NAStuff.Notification
+	const fn = type(lib) == "table" and lib[kind]
+	local ok, res
+	if type(fn) == "function" then
+		ok, res = pcall(fn, args)
+		if ok then return res end
+		const msg = tostring(res):lower()
+		if not msg:find("lacking capability", 1, true) and not msg:find("cannot access 'instance'", 1, true) then
+			error(res, 0)
+		end
+	end
+	if Services.StarterGui then
+		pcall(function()
+			Services.StarterGui:SetCore("SendNotification", {
+				Title = tostring(args.Title or adminName),
+				Text = kind == "Notify" and tostring(args.Description or args.Content or "") or "This executor cannot open the "..kind:lower()..".",
+				Duration = math.max(1, tonumber(args.Duration) or 5),
+			})
+		end)
+	end
+	return nil
+end
+Notify = function(args) return NAmanage.CallNotification("Notify", type(args) == "table" and args or {}) end
+Window = function(args) return NAmanage.CallNotification("Window", type(args) == "table" and args or {}) end
+Popup = function(args) return NAmanage.CallNotification("Popup", type(args) == "table" and args or {}) end
 
 NAmanage.CheckAuthorityMode=function()
 	local authorityModeOk, authorityMode = pcall(function()
@@ -2885,10 +2647,10 @@ SpawnCall(function()
 	_na_env.__NA_FUNCTION_FIXER_LOADED = true
 
 	if NAAssetsLoading and NAAssetsLoading.httpGetImportant then
-		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/functionFixer.lua")
+		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = NAAssetsLoading.httpGetImportant("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua")
 	else
 		_na_env.__NA_FUNCTION_FIXER_OK, _na_env.__NA_FUNCTION_FIXER_SOURCE = pcall(function()
-			return NAmanage.HttpGetOrError("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
+			return NAmanage.HttpGetOrError("https://ltseverydayyou.gitlab.io/uuuuuuu/functionFixer.lua", { timeout = NAAssetsLoading.githubTimeoutSeconds or 5 })
 		end)
 	end
 	if not _na_env.__NA_FUNCTION_FIXER_OK or type(_na_env.__NA_FUNCTION_FIXER_SOURCE) ~= "string" or _na_env.__NA_FUNCTION_FIXER_SOURCE == "" then
@@ -2915,7 +2677,7 @@ end)
 
 NAmanage.jlPhys = function()
 	local okSettings, net = pcall(function()
-		return settings():GetService("NetworkSettings")
+		return __lt.cv(settings():GetService("NetworkSettings"))
 	end)
 	if okSettings and net then
 		local okValue, value = pcall(function()
@@ -2984,7 +2746,7 @@ NAmanage.jlCfg = NAmanage.jlNorm()
 
 NAmanage.logApply = function()
 	local okSettings, net = pcall(function()
-		return settings():GetService("NetworkSettings")
+		return __lt.cv(settings():GetService("NetworkSettings"))
 	end)
 	if okSettings and net then
 		pcall(function()
@@ -3378,8 +3140,8 @@ NAmanage.NASettingsGetSchema=function()
 			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, false) end;
 		};
 		cmdInputSafeMode = {
-			default = function() return IsOnPC == true and IsOnMobile ~= true end;
-			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, IsOnPC == true and IsOnMobile ~= true) end;
+			default = false;
+			coerce = function(value) return NAmanage.NASettingsSchemaState.coerceBoolean(value, false) end;
 		};
 		hideCmdAutofill = {
 			default = false;
@@ -3864,15 +3626,15 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		mcpAllowUIAccess = {
-			default = false;
+			default = true;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		mcpCommandPrediction = {
-			default = false;
+			default = true;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		safeSpeedMethod = {
@@ -3905,7 +3667,13 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.CmdBar2ClampValue(value, NAStuff.CmdBar2.minHeight, NAStuff.CmdBar2.maxHeight, NAStuff.CmdBar2.defaultHeight)
 			end;
 		};
-		deltaPrompted = {
+		deltaReminderDisabledV2 = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		arceusReminderDisabledV2 = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
@@ -4002,6 +3770,18 @@ NAmanage.NASettingsGetSchema=function()
 				if not n then return 2 end
 				if n < 0 then n = 0 elseif n > 30 then n = 30 end
 				return n
+			end;
+		};
+		scriptHubSearch = {
+			default = { mode = "all"; include = ""; exclude = ""; hidePaid = false };
+			coerce = function(value)
+				const opts = type(value) == "table" and value or {}
+				return {
+					mode = (opts.mode == "game" or opts.mode == "script") and opts.mode or "all";
+					include = type(opts.include) == "string" and opts.include:match("^%s*(.-)%s*$") or "";
+					exclude = type(opts.exclude) == "string" and opts.exclude:match("^%s*(.-)%s*$") or "";
+					hidePaid = opts.hidePaid == true;
+				}
 			end;
 		};
 		integrationWebhookOptions = {
@@ -4180,6 +3960,16 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
+		telemetryConsentV2 = {
+			default = true;
+			coerce = function(value)
+				return value == true
+			end;
+		};
+		telemetryErrorsV2 = {
+			default = true;
+			coerce = function(value) return value == true end;
+		};
 		disableUnsafeFunctions = {
 			default = true;
 			coerce = function(value)
@@ -4229,9 +4019,9 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		forceRconsoleNAConsole = {
-			default = true;
+			default = false;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
 		friendRequestAutoDismiss = {
@@ -4247,9 +4037,9 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		devConsoleMasterInput = {
-			default = true;
+			default = false;
 			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
 			end;
 		};
 		devConsoleTimestamps = {
@@ -4450,6 +4240,88 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 
+		minWinPlace = {
+			default = "Top Center";
+			coerce = function(value)
+				const name = type(value) == "string" and value:lower() or ""
+				for _, item in { "Top Left", "Top Center", "Top Right", "Middle Left", "Middle Center", "Middle Right", "Bottom Left", "Bottom Center", "Bottom Right" } do
+					if item:lower() == name then return item end
+				end
+				return "Top Center"
+			end;
+		};
+		minWinSize = {
+			default = 42;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 42 end
+				return math.clamp(math.floor(n + 0.5), 28, 80)
+			end;
+		};
+		minWinIconSize = {
+			default = 24;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 24 end
+				return math.clamp(math.floor(n + 0.5), 12, 48)
+			end;
+		};
+		minWinCorner = {
+			default = 6;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 6 end
+				return math.clamp(math.floor(n + 0.5), 0, 40)
+			end;
+		};
+		minWinGap = {
+			default = 6;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 6 end
+				return math.clamp(math.floor(n + 0.5), 0, 24)
+			end;
+		};
+		minWinInset = {
+			default = 12;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 12 end
+				return math.clamp(math.floor(n + 0.5), 0, 48)
+			end;
+		};
+		minWinBg = {
+			default = 0.18;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0.18 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinIconAlpha = {
+			default = 0;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinStroke = {
+			default = 0.15;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 0.15 end
+				return math.clamp(n, 0, 1)
+			end;
+		};
+		minWinThickness = {
+			default = 1;
+			coerce = function(value)
+				const n = tonumber(value)
+				if not n or n ~= n then return 1 end
+				return math.clamp(n, 0, 4)
+			end;
+		};
 		windowBackgroundEnabled = {
 			default = false;
 			coerce = function(value)
@@ -4485,10 +4357,10 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		windowBackgroundTransparency = {
-			default = 0.3;
+			default = 0;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0.3 end
+				if n == nil then return 0 end
 				return n
 			end;
 		};
@@ -4501,18 +4373,18 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		windowBackgroundContainerTransparency = {
-			default = 0.42;
+			default = 1;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0.42 end
+				if n == nil then return 1 end
 				return n
 			end;
 		};
 		windowBackgroundElementTransparency = {
-			default = 0;
+			default = 0.75;
 			coerce = function(value)
 				const n = NAmanage.NASettingsSchemaState.clampChannel(value)
-				if n == nil then return 0 end
+				if n == nil then return 0.75 end
 				return n
 			end;
 		};
@@ -5132,6 +5004,70 @@ NAmanage.NASettingsGetSchema=function()
 				return mode or "Fast"
 			end;
 		};
+		saveInstanceKillAllScripts = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceBoostFPS = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceRecoverScriptsFromAssets = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
+		saveInstanceBinary = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceSharedBinaryStrings = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceCopyToClipboard = {
+			default = false;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
+			end;
+		};
+		saveInstanceAvoidFileOverwrite = {
+			default = true;
+			coerce = function(value)
+				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
+			end;
+		};
+		saveInstanceBytecodeTimeout = {
+			default = 3;
+			coerce = function(value)
+				const n = tonumber(value)
+				if n == -1 then return -1 end
+				return n and n == n and n > 0 and n < math.huge and n or 3
+			end;
+		};
+		saveInstanceCompressionLevel = {
+			default = 9;
+			coerce = function(value)
+				return math.clamp(tonumber(value) or 9, -7, 22)
+			end;
+		};
+		saveInstanceCompressionMode = {
+			default = "zstd";
+			coerce = function(value)
+				if value == false then return "none" end
+				local selected = tostring(value or ""):match("^%s*(.-)%s*$"):lower()
+				return (selected == "none" or selected == "lz4") and selected or "zstd"
+			end;
+		};
 		saveInstanceSafeMode = {
 			default = false;
 			coerce = function(value)
@@ -5163,12 +5099,6 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		saveInstanceDebugMode = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceDebugLog = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
@@ -5208,8 +5138,8 @@ NAmanage.NASettingsGetSchema=function()
 			default = 10;
 			coerce = function(value)
 				const n = tonumber(value)
-				if not n then return 10 end
-				return math.clamp(math.floor(n + 0.5), 1, 120)
+				if n == -1 then return -1 end
+				return n and n == n and n > 0 and n < math.huge and n or 10
 			end;
 		};
 		saveInstanceDecompileJobless = {
@@ -5222,41 +5152,6 @@ NAmanage.NASettingsGetSchema=function()
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceDecompilePrepass = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstancePrepassConcurrency = {
-			default = 24;
-			coerce = function(value)
-				const n = tonumber(value)
-				return math.clamp(math.floor((n or 24) + 0.5), 1, 128)
-			end;
-		};
-		saveInstancePrepassRateGap = {
-			default = 0.12;
-			coerce = function(value)
-				return math.max(0, tonumber(value) or 0.12)
-			end;
-		};
-		saveInstancePrepassApiUrl = {
-			default = "https://api.lua.expert/decompile";
-			coerce = function(value)
-				if type(value) ~= "string" then
-					value = tostring(value or "")
-				end
-				value = value:match("^%s*(.-)%s*$") or value
-				return value ~= "" and value or "https://api.lua.expert/decompile"
-			end;
-		};
-		saveInstancePrepassMaxScripts = {
-			default = 6000;
-			coerce = function(value)
-				return math.max(1, math.floor((tonumber(value) or 6000) + 0.5))
 			end;
 		};
 		saveInstanceSaveCacheInterval = {
@@ -5295,12 +5190,6 @@ NAmanage.NASettingsGetSchema=function()
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceUseUGCValidationService = {
-			default = true;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
 		saveInstanceIsolateStarterPlayer = {
@@ -5351,18 +5240,6 @@ NAmanage.NASettingsGetSchema=function()
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
 			end;
 		};
-		saveInstanceIgnoreSharedStrings = {
-			default = true;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, true)
-			end;
-		};
-		saveInstanceSharedStringOverwrite = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
 		saveInstanceTreatUnionsAsParts = {
 			default = false;
 			coerce = function(value)
@@ -5370,12 +5247,6 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		fullMapStreamingEnabled = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceSetStreaming = {
 			default = false;
 			coerce = function(value)
 				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
@@ -5429,20 +5300,8 @@ NAmanage.NASettingsGetSchema=function()
 				return math.max(0, tonumber(value) or 5)
 			end;
 		};
-		saveInstanceNeutralizeLighting = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
-		saveInstanceExportObj = {
-			default = false;
-			coerce = function(value)
-				return NAmanage.NASettingsSchemaState.coerceBoolean(value, false)
-			end;
-		};
 		saveInstanceDecompileIgnore = {
-			default = "Chat,CoreGui,CorePackages";
+			default = "TextChatService";
 			coerce = function(value)
 				if type(value) ~= "string" then
 					value = tostring(value or "")
@@ -5469,11 +5328,12 @@ NAmanage.NASettingsGetSchema=function()
 			end;
 		};
 		saveInstanceNotCreatableFixes = {
-			default = "Player,PlayerScripts,PlayerGui,TouchTransmitter";
+			default = "";
 			coerce = function(value)
 				if type(value) ~= "string" then
 					value = tostring(value or "")
 				end
+				if value == "Player,PlayerScripts,PlayerGui,TouchTransmitter" then return "" end
 				return value:match("^%s*(.-)%s*$") or value
 			end;
 		};
@@ -5897,6 +5757,10 @@ NAmanage.NASettingsEnsure=function()
 		NAStuff.NASettingsData = {}
 	end
 
+	if NAStuff.NASettingsData.telemetryConsentV2 == nil and type(NAStuff.NASettingsData.telemetryConsentV1) == "boolean" then
+		NAStuff.NASettingsData.telemetryConsentV2 = NAStuff.NASettingsData.telemetryConsentV1
+	end
+
 	if NAStuff.NASettingsData.offVisOn == nil and NAStuff.NASettingsData.offsetVisualizerEnabled ~= nil then
 		NAStuff.NASettingsData.offVisOn = NAStuff.NASettingsData.offsetVisualizerEnabled
 	end
@@ -6116,46 +5980,62 @@ NAmanage.NAConsoleEscapeRich = NAmanage.NAConsoleEscapeRich or function(value)
 	return ((s:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;")
 end
 
+NAmanage.NAConsoleLimitText = function(value, cap)
+	const text = tostring(value or "")
+	if #text <= cap then return text end
+	local cut = math.max(0, cap - 3)
+	while cut > 0 do
+		const byte = string.byte(text, cut + 1)
+		if not byte or byte < 128 or byte >= 192 then break end
+		cut -= 1
+	end
+	return text:sub(1, cut).."..."
+end
+
 NAmanage.NAConsoleNormalizeContext = NAmanage.NAConsoleNormalizeContext or function(context)
 	if type(context) ~= "table" then
 		return {}
 	end
 	const seen = {}
+	local remaining, nodes = 4096, 96
+	const function limit(value, cap)
+		const text = NAmanage.NAConsoleLimitText(value, math.max(3, math.min(cap, remaining)))
+		remaining -= #text
+		return text
+	end
 	const function normalizeValue(value, depth)
+		nodes -= 1
 		const valueType = type(value)
 		const valueKind = typeof(value)
 		if valueKind == "Instance" then
 			local ok, fullName = pcall(function()
 				return value:GetFullName()
 			end)
-			return ok and tostring(fullName) or tostring(value)
+			return limit(ok and fullName or value, 2048)
 		end
 		if valueType == "string" then
-			if #value > 2048 then
-				return value:sub(1, 2045).."..."
-			end
-			return value
+			return limit(value, 2048)
 		elseif valueType == "number" or valueType == "boolean" or valueType == "nil" then
 			return value
 		elseif valueType ~= "table" then
-			return tostring(value)
+			return limit(value, 2048)
 		end
 		if seen[value] then
 			return "<cycle>"
 		end
 		if depth >= 3 then
-			return tostring(value)
+			return limit(value, 128)
 		end
 		seen[value] = true
 		local out = {}
 		local count = 0
 		for key, item in value do
 			count += 1
-			if count > 48 then
+			if count > 48 or remaining <= 8 or nodes <= 0 then
 				out.__truncated = true
 				break
 			end
-			out[tostring(key)] = normalizeValue(item, depth + 1)
+			out[limit(key, 128)] = normalizeValue(item, depth + 1)
 		end
 		seen[value] = nil
 		return out
@@ -6312,3 +6192,5 @@ NAmanage.NAConsoleRecordMatchesQuery = NAmanage.NAConsoleRecordMatchesQuery or f
 	end
 	return true
 end
+
+NAmanage._routeParts[4] = { 67, 119, 74, 123, 70, 77, 72, 118, 72, 71, 119, 74 }

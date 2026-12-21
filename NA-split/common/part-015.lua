@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 do
 	const cfgs = {
 		product = {
@@ -576,15 +584,8 @@ do
 	NAmanage.PurchaseWindow_Init = function()
 		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
 		if not (frame and frame.Parent) then return false end
-		const mini = NAmanage.GetAttr(frame, "NAMenuMinimized") == true
-		if bound ~= frame or mini then
-			const wide, tall = NAmanage.ExecutorWindowSizing.GetSaved(frame, "NAMenuStoredSizeX", "NAMenuStoredSizeY")
+		if bound ~= frame then
 			NAgui.menu(frame)
-			if mini and wide and tall then
-				const size = UDim2.fromOffset(wide, tall)
-				if frame.Size ~= size then frame.Size = size end
-				saveSize(frame)
-			end
 			if NAgui.RegisterStrokesFrom then NAgui.RegisterStrokesFrom(frame) end
 			bound = frame
 		end
@@ -614,9 +615,11 @@ do
 			self:bind(self.buttons[kind].Activated, function() self:select(kind) end)
 		end
 		self:bind(self.gui:GetPropertyChangedSignal("Size"), function() saveSize(self.gui) end)
-		self:bind(self.gui:GetPropertyChangedSignal("Visible"), function()
-			if not self.gui.Visible then self:close() end
-		end)
+		const function closeIfHidden()
+			if not self.gui.Visible and NAmanage.GetAttr(self.gui, "NAMenuMinimized") ~= true then self:close() end
+		end
+		self:bind(self.gui:GetPropertyChangedSignal("Visible"), closeIfHidden)
+		self:bind(self.gui:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey("NAMenuMinimized")), closeIfHidden)
 		self:bind(self.gui.Destroying, function() self:close() end)
 		self:bind(self.gui.AncestryChanged, function()
 			if not self.gui.Parent then self:close() end
@@ -648,7 +651,7 @@ do
 		if NAmanage.WindowAppearance and NAmanage.WindowAppearance.applyFrame then
 			pcall(NAmanage.WindowAppearance.applyFrame, liveWin.gui)
 		end
-		if not liveWin.gui.Visible then liveWin.gui.Visible = true end
+		NAgui.setWindowVisible(liveWin.gui, true)
 		liveWin:select(kind)
 		if value and value ~= "" then live[kind]:add(value) end
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, liveWin.gui) end
@@ -663,8 +666,8 @@ do
 	NAmanage.PurchaseWindow_Open = open
 	NAmanage.PurchaseWindow_Toggle = function()
 		const frame = NAUIMANAGER and NAUIMANAGER.PurchaseFrame
-		if frame and frame.Visible then
-			frame.Visible = false
+		if NAgui.isWindowOpen(frame) then
+			NAgui.closeWindow(frame)
 			return true
 		end
 		return open()
@@ -674,100 +677,158 @@ do
 		if liveWin then liveWin:close() end
 	end)
 
-	cmd.add({"devproducts","products"},{"devproducts [id] (products)","Open the Products tab, capture prompts, and send fake purchase completion signals"},function(id)
-		open("product", id)
-	end)
+	cmd.register({
+		name = "devproducts",
+		aliases = { "products" },
+		description = "Open the Products tab, capture prompts, and send fake purchase completion signals",
+		usage = "devproducts [id] (products)",
+		callback = function(id)
+			open("product", id)
+		end,
+	})
 
-	cmd.add({"gamepasses","passes"},{"gamepasses [id] (passes)","Open the Game Passes tab, capture prompts, and send fake purchase completion signals"},function(id)
-		open("pass", id)
-	end)
+	cmd.register({
+		name = "gamepasses",
+		aliases = { "passes" },
+		description = "Open the Game Passes tab, capture prompts, and send fake purchase completion signals",
+		usage = "gamepasses [id] (passes)",
+		callback = function(id)
+			open("pass", id)
+		end,
+	})
 end
 
-cmd.add({"listen"}, {"listen <player>", "Listen to your target's voice chat"}, function(plr)
-	const trg = getPlr(plr)
+cmd.register({
+	name = "listen",
+	description = "Listen to your target's voice chat",
+	usage = "listen <player>",
+	requiresArguments = true,
+	callback = function(plr)
+		const trg = getPlr(plr)
 
-	for _, plr in next, trg do
-		const Root = getRoot(plr.Character)
-		if Root then
-			__lt.cm("SoundService", "SetListener", Enum.ListenerType.ObjectPosition, Root)
-		end
-	end
-end,true)
-
-cmd.add({"vcworld","vcdefault"},{"vcworld <on/off>","Toggle default spatial voice routing"},function(mode)
-	const vcs = SafeGetService("VoiceChatService")
-	const m = Lower(tostring(mode or ""))
-	if m ~= "on" and m ~= "off" then
-		DoNotif("Usage: vcworld <on/off>",2)
-		return
-	end
-	const target = (m == "on")
-	NAlib.setProperty(vcs,"EnableDefaultVoice",target)
-end,true)
-
-cmd.add({"unlisten"}, {"unlisten", "Stops listening"}, function()
-	__lt.cm("SoundService", "SetListener", Enum.ListenerType.Camera)
-end)
-
-cmd.add({"gear"}, {"gear [id]", "This is client sided and will probably not work"}, function(assetId)
-	assetId = tostring(assetId or ""):match("%d+")
-	if not assetId or assetId == "" then
-		DoNotif("Please provide a gear asset ID.", 3)
-		return
-	end
-
-	local ok, objects = pcall(function()
-		return game:GetObjects("rbxassetid://"..assetId)
-	end)
-	if not ok or not objects or #objects == 0 then
-		DoNotif("Failed to load gear "..assetId, 3)
-		return
-	end
-
-	local gear
-	for _, object in objects do
-		if typeof(object) == "Instance" then
-			if object:IsA("Tool") then
-				gear = object
-				break
-			end
-
-			const nestedTool = object:FindFirstChildWhichIsA("Tool", true)
-			if nestedTool then
-				gear = nestedTool
-				break
+		for _, plr in next, trg do
+			const Root = getRoot(plr.Character)
+			if Root then
+				__lt.cm("SoundService", "SetListener", Enum.ListenerType.ObjectPosition, Root)
 			end
 		end
-	end
+	end,
+})
 
-	if not gear then
-		DoNotif("Asset "..assetId.." did not contain a gear tool.", 3)
-		return
-	end
+cmd.register({
+	name = "vcworld",
+	aliases = { "vcdefault" },
+	description = "Toggle default spatial voice routing",
+	usage = "vcworld <on/off>",
+	requiresArguments = true,
+	callback = function(mode)
+		const vcs = SafeGetService("VoiceChatService")
+		const m = Lower(tostring(mode or ""))
+		if m ~= "on" and m ~= "off" then
+			DoNotif("Usage: vcworld <on/off>",2)
+			return
+		end
+		const target = (m == "on")
+		NAlib.setProperty(vcs,"EnableDefaultVoice",target)
+	end,
+})
 
-	const backpack = getBp()
-	if not backpack then
-		DoNotif("Unable to access your backpack.", 3)
-		return
-	end
+cmd.register({
+	name = "unlisten",
+	description = "Stops listening",
+	callback = function()
+		__lt.cm("SoundService", "SetListener", Enum.ListenerType.Camera)
+	end,
+})
 
-	gear.Parent = backpack
-end)
+cmd.register({
+	name = "gear",
+	description = "This is client sided and will probably not work",
+	usage = "gear [id]",
+	callback = function(assetId)
+		assetId = tostring(assetId or ""):match("%d+")
+		if not assetId or assetId == "" then
+			DoNotif("Please provide a gear asset ID.", 3)
+			return
+		end
+
+		local ok, objects = pcall(function()
+			return game:GetObjects("rbxassetid://"..assetId)
+		end)
+		if not ok or not objects or #objects == 0 then
+			DoNotif("Failed to load gear "..assetId, 3)
+			return
+		end
+
+		local gear
+		for _, object in objects do
+			if typeof(object) == "Instance" then
+				if object:IsA("Tool") then
+					gear = object
+					break
+				end
+
+				const nestedTool = object:FindFirstChildWhichIsA("Tool", true)
+				if nestedTool then
+					gear = nestedTool
+					break
+				end
+			end
+		end
+
+		if not gear then
+			DoNotif("Asset "..assetId.." did not contain a gear tool.", 3)
+			return
+		end
+
+		const backpack = getBp()
+		if not backpack then
+			DoNotif("Unable to access your backpack.", 3)
+			return
+		end
+
+		gear.Parent = backpack
+	end,
+})
 
 if IsOnPC then
-	cmd.add({"lockmouse", "lockm"}, {"lockmouse (lockm)", "Default Mouse Behaviour (idk any description)"}, function()
-		NAgui.doModal(false)
-	end)
-	cmd.add({"unlockmouse", "unlockm"}, {"unlockmouse (unlockm)", "Unlocks your mouse (fr this time)"}, function()
-		NAgui.doModal(true)
-	end)
-	cmd.add({"lockmouse2", "lockm2"}, {"lockmouse2 (lockm2)", "Locks your mouse in the center"}, function()
-		Services.UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-	end)
+	cmd.register({
+		name = "lockmouse",
+		aliases = { "lockm" },
+		description = "Default Mouse Behaviour (idk any description)",
+		usage = "lockmouse (lockm)",
+		callback = function()
+			NAgui.doModal(false)
+		end,
+	})
+	cmd.register({
+		name = "unlockmouse",
+		aliases = { "unlockm" },
+		description = "Unlocks your mouse (fr this time)",
+		usage = "unlockmouse (unlockm)",
+		callback = function()
+			NAgui.doModal(true)
+		end,
+	})
+	cmd.register({
+		name = "lockmouse2",
+		aliases = { "lockm2" },
+		description = "Locks your mouse in the center",
+		usage = "lockmouse2 (lockm2)",
+		callback = function()
+			Services.UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		end,
+	})
 
-	cmd.add({"unlockmouse2", "unlockm2"}, {"unlockmouse2 (unlockm2)", "Unlocks your mouse"}, function()
-		Services.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	end)
+	cmd.register({
+		name = "unlockmouse2",
+		aliases = { "unlockm2" },
+		description = "Unlocks your mouse",
+		usage = "unlockmouse2 (unlockm2)",
+		callback = function()
+			Services.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end,
+	})
 
 	NAStuff.MouseTools = type(NAStuff.MouseTools) == "table" and NAStuff.MouseTools or {}
 	NAStuff.MouseTools.defaults = type(NAStuff.MouseTools.defaults) == "table" and NAStuff.MouseTools.defaults or {}
@@ -942,21 +1003,45 @@ if IsOnPC then
 		NAStuff.MouseTools.restore(false)
 	end, 100)
 
-	cmd.add({"cursorvisible", "mousevisible"}, {"cursorvisible (mousevisible)", "Forces the mouse cursor to remain visible without changing its lock mode"}, function()
-		NAStuff.MouseTools.start("visible", "Mouse cursor visibility is now enforced")
-	end)
+	cmd.register({
+		name = "cursorvisible",
+		aliases = { "mousevisible" },
+		description = "Forces the mouse cursor to remain visible without changing its lock mode",
+		usage = "cursorvisible (mousevisible)",
+		callback = function()
+			NAStuff.MouseTools.start("visible", "Mouse cursor visibility is now enforced")
+		end,
+	})
 
-	cmd.add({"cursorfree", "mousefree"}, {"cursorfree (mousefree)", "Forces the mouse cursor to remain visible and unlocked"}, function()
-		NAStuff.MouseTools.start("free", "Mouse cursor is now visible and unlocked")
-	end)
+	cmd.register({
+		name = "cursorfree",
+		aliases = { "mousefree" },
+		description = "Forces the mouse cursor to remain visible and unlocked",
+		usage = "cursorfree (mousefree)",
+		callback = function()
+			NAStuff.MouseTools.start("free", "Mouse cursor is now visible and unlocked")
+		end,
+	})
 
-	cmd.add({"cursorreset", "mousereset"}, {"cursorreset (mousereset)", "Forces Roblox's default visible and unlocked cursor"}, function()
-		NAStuff.MouseTools.start("reset", "Roblox's default cursor is now enforced")
-	end)
+	cmd.register({
+		name = "cursorreset",
+		aliases = { "mousereset" },
+		description = "Forces Roblox's default visible and unlocked cursor",
+		usage = "cursorreset (mousereset)",
+		callback = function()
+			NAStuff.MouseTools.start("reset", "Roblox's default cursor is now enforced")
+		end,
+	})
 
-	cmd.add({"cursorrestore", "mouserestore"}, {"cursorrestore (mouserestore)", "Stops cursor enforcement and restores the saved game cursor state"}, function()
-		NAStuff.MouseTools.restore(true)
-	end)
+	cmd.register({
+		name = "cursorrestore",
+		aliases = { "mouserestore" },
+		description = "Stops cursor enforcement and restores the saved game cursor state",
+		usage = "cursorrestore (mouserestore)",
+		callback = function()
+			NAStuff.MouseTools.restore(true)
+		end,
+	})
 end
 
 
@@ -975,6 +1060,21 @@ NAmanage.SetWeldReplicationRoot = function(Root, TargetPart)
 end
 
 NAmanage.AcquireWeldReplicationRoot = function(Root)
+	local Character = Root.Parent
+	if Character then
+		for _, accessory in Character:QueryDescendants("Accessory") do
+			local constraint = accessory:FindFirstChildWhichIsA("RigidConstraint", true)
+			if constraint and constraint.Enabled then
+				constraint.Enabled = false
+				task.delay(0.05, function()
+					if constraint.Parent then
+						constraint.Enabled = true
+					end
+				end)
+			end
+		end
+	end
+
 	NAStuff.weldReplicationState = NAStuff.weldReplicationState or setmetatable({}, { __mode = "k" })
 	local states = NAStuff.weldReplicationState
 	local state = states[Root]
@@ -1168,51 +1268,61 @@ NAmanage.RegisterUnloadCleanup("headsit_cleanup", function()
 	stopHeadSit(false)
 end, 60)
 
-cmd.add({"headsit"}, {"headsit <player|npc:filter>", "Sit on a player or NPC's head"}, function(...)
-	const query = Concat({...}, " ")
-	const targets = getPlr(query)
-	const plr = targets and targets[1]
-	if not plr then return end
+cmd.register({
+	name = "headsit",
+	description = "Sit on a player or NPC's head",
+	usage = "headsit <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(...)
+		const query = Concat({...}, " ")
+		const targets = getPlr(query)
+		const plr = targets and targets[1]
+		if not plr then return end
 
-	stopHeadSit(false)
-
-	const char = getChar()
-	const hum = char and getHum(char)
-	const targetChar = NAmanage.PlayerArgChar(plr)
-	const targetHead = targetChar and getHead(targetChar)
-	if not char or not char.Parent
-		or not hum or not hum.Parent or hum.Health <= 0
-		or not targetHead or not targetHead.Parent then
-		return
-	end
-
-	NAStuff.headsitActive = true
-	hum.Sit = true
-	headsitWeld = NAmanage.WeldToPlayerPart(targetHead, CFrame.new(0, 1.6, 0.4), LocalPlayer, nil)
-	if not headsitWeld then
-		NAStuff.headsitActive = false
-		hum.Sit = false
-		return
-	end
-
-	NAlib.connect("headsit_died", NAmanage.ConnectHumanoidDeath(hum, function()
 		stopHeadSit(false)
-	end))
-	NAlib.connect("headsit_jump", hum:GetPropertyChangedSignal("Jump"):Connect(function()
-		if hum.Jump then
-			stopHeadSit(false)
-		end
-	end))
-	NAlib.connect("headsit_state", hum.StateChanged:Connect(function(_, state)
-		if state == Enum.HumanoidStateType.Jumping then
-			stopHeadSit(false)
-		end
-	end))
-end, true)
 
-cmd.add({"unheadsit"}, {"unheadsit", "Stop the headsit command."}, function()
-	stopHeadSit(true)
-end)
+		const char = getChar()
+		const hum = char and getHum(char)
+		const targetChar = NAmanage.PlayerArgChar(plr)
+		const targetHead = targetChar and getHead(targetChar)
+		if not char or not char.Parent
+			or not hum or not hum.Parent or hum.Health <= 0
+			or not targetHead or not targetHead.Parent then
+			return
+		end
+
+		NAStuff.headsitActive = true
+		hum.Sit = true
+		headsitWeld = NAmanage.WeldToPlayerPart(targetHead, CFrame.new(0, 1.6, 0.4), LocalPlayer, nil)
+		if not headsitWeld then
+			NAStuff.headsitActive = false
+			hum.Sit = false
+			return
+		end
+
+		NAlib.connect("headsit_died", NAmanage.ConnectHumanoidDeath(hum, function()
+			stopHeadSit(false)
+		end))
+		NAlib.connect("headsit_jump", hum:GetPropertyChangedSignal("Jump"):Connect(function()
+			if hum.Jump then
+				stopHeadSit(false)
+			end
+		end))
+		NAlib.connect("headsit_state", hum.StateChanged:Connect(function(_, state)
+			if state == Enum.HumanoidStateType.Jumping then
+				stopHeadSit(false)
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unheadsit",
+	description = "Stop the headsit command.",
+	callback = function()
+		stopHeadSit(true)
+	end,
+})
 
 piggybackWeld = nil
 
@@ -1237,53 +1347,66 @@ NAmanage.RegisterUnloadCleanup("piggyback_cleanup", function()
 	stopPiggyback()
 end, 60)
 
-cmd.add({"piggyback", "pback"}, {"piggyback <player> (pback)", "Attach to a player's back while sitting"}, function(...)
-	const query = Concat({...}, " ")
-	const targets = getPlr(query)
-	const plr = targets and targets[1]
-	if not plr then return end
+cmd.register({
+	name = "piggyback",
+	aliases = { "pback" },
+	description = "Attach to a player's back while sitting",
+	usage = "piggyback <player> (pback)",
+	requiresArguments = true,
+	callback = function(...)
+		const query = Concat({...}, " ")
+		const targets = getPlr(query)
+		const plr = targets and targets[1]
+		if not plr then return end
 
-	stopPiggyback()
-
-	const char = getChar()
-	const hum = char and getHum(char)
-	const targetChar = NAmanage.PlayerArgChar(plr)
-	const targetPart = targetChar and (
-		targetChar:FindFirstChild("UpperTorso")
-		or targetChar:FindFirstChild("Torso")
-		or getRoot(targetChar)
-	)
-	if not char or not char.Parent
-		or not hum or not hum.Parent or hum.Health <= 0
-		or not targetPart or not targetPart.Parent then
-		return
-	end
-
-	hum.Sit = true
-	piggybackWeld = NAmanage.WeldToPlayerPart(targetPart, CFrame.new(0, 0.25, 1.15) * CFrame.Angles(0, math.pi, 0), LocalPlayer, nil)
-	if not piggybackWeld then
-		hum.Sit = false
-		return
-	end
-
-	NAlib.connect("piggyback_died", NAmanage.ConnectHumanoidDeath(hum, function()
 		stopPiggyback()
-	end))
-	NAlib.connect("piggyback_jump", hum:GetPropertyChangedSignal("Jump"):Connect(function()
-		if hum.Jump then
-			stopPiggyback()
-		end
-	end))
-	NAlib.connect("piggyback_state", hum.StateChanged:Connect(function(_, state)
-		if state == Enum.HumanoidStateType.Jumping then
-			stopPiggyback()
-		end
-	end))
-end, true)
 
-cmd.add({"unpiggyback", "unpback"}, {"unpiggyback (unpback)", "Stop piggybacking a player"}, function()
-	stopPiggyback()
-end)
+		const char = getChar()
+		const hum = char and getHum(char)
+		const targetChar = NAmanage.PlayerArgChar(plr)
+		const targetPart = targetChar and (
+			targetChar:FindFirstChild("UpperTorso")
+			or targetChar:FindFirstChild("Torso")
+			or getRoot(targetChar)
+		)
+		if not char or not char.Parent
+			or not hum or not hum.Parent or hum.Health <= 0
+			or not targetPart or not targetPart.Parent then
+			return
+		end
+
+		hum.Sit = true
+		piggybackWeld = NAmanage.WeldToPlayerPart(targetPart, CFrame.new(0, 0.25, 1.15) * CFrame.Angles(0, math.pi, 0), LocalPlayer, nil)
+		if not piggybackWeld then
+			hum.Sit = false
+			return
+		end
+
+		NAlib.connect("piggyback_died", NAmanage.ConnectHumanoidDeath(hum, function()
+			stopPiggyback()
+		end))
+		NAlib.connect("piggyback_jump", hum:GetPropertyChangedSignal("Jump"):Connect(function()
+			if hum.Jump then
+				stopPiggyback()
+			end
+		end))
+		NAlib.connect("piggyback_state", hum.StateChanged:Connect(function(_, state)
+			if state == Enum.HumanoidStateType.Jumping then
+				stopPiggyback()
+			end
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unpiggyback",
+	aliases = { "unpback" },
+	description = "Stop piggybacking a player",
+	usage = "unpiggyback (unpback)",
+	callback = function()
+		stopPiggyback()
+	end,
+})
 
 NAmanage.wallTpFlat = NAmanage.wallTpFlat or function(v)
 	if typeof(v) ~= "Vector3" then
@@ -1544,164 +1667,204 @@ NAmanage.wallTpStop = NAmanage.wallTpStop or function(silent)
 	end
 end
 
-cmd.add({"walltp","wtp"},{"walltp","Toggles wall top teleport (BETA)"},function()
-	if NAlib.isConnected("walltp_loop") then
+cmd.register({
+	name = "walltp",
+	aliases = { "wtp" },
+	description = "Toggles wall top teleport (BETA)",
+	callback = function()
+		if NAlib.isConnected("walltp_loop") then
+			NAmanage.wallTpStop()
+			return
+		end
+
+		const st = { acc = 0, last = nil, t = 0 }
+		NAStuff.wallTpState = st
+
+		NAlib.reconnect("walltp_loop", Services.RunService.Heartbeat:Connect(function(dt)
+			st.acc += dt
+			if st.acc < 0.06 then
+				return
+			end
+			st.acc = 0
+
+			const char = getChar()
+			const root = char and getRoot(char)
+			const hum = char and getHum(char)
+			if not (char and root and hum and hum.Health > 0) then
+				return
+			end
+
+			const hit = NAmanage.wallTpHit(char, root, hum)
+			if not hit then
+				st.last = nil
+				return
+			end
+
+			const part = hit.Instance
+			if not (part and part:IsA("BasePart")) then
+				return
+			end
+
+			const now = os.clock()
+			if st.last == part and now - st.t < 0.4 then
+				return
+			end
+
+			local top, topY = NAmanage.wallTpTop(part, hit)
+			if not (top and topY) then
+				return
+			end
+			if root.Position.Y > topY + 1.5 then
+				return
+			end
+
+			st.last = part
+			st.t = now
+
+			const rs = NAlib.isProperty(root, "Size") or Vector3.new(2, 2, 1)
+			const hip = tonumber(hum.HipHeight) or 2
+			const pad = math.max(hip + rs.Y * 0.5 + 0.35, rs.Y + 1)
+			const pos = top + Vector3.new(0, pad, 0)
+			const look = NAmanage.wallTpFlat(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+			const cf = CFrame.new(pos, pos + look)
+
+			pcall(function() root.AssemblyLinearVelocity = Vector3.zero end)
+			pcall(function() root.AssemblyAngularVelocity = Vector3.zero end)
+			pcall(function() root.Velocity = Vector3.zero end)
+			pcall(function() root.RotVelocity = Vector3.zero end)
+
+			if not NAmanage.safePivotModel(char, cf) then
+				NAmanage.UG_setRootCFrame(root, cf)
+			end
+		end))
+
+		DoNotif("WallTP enabled", 2)
+	end,
+})
+
+cmd.register({
+	name = "unwalltp",
+	aliases = { "nowalltp" },
+	description = "Disables wall top teleport",
+	usage = "unwalltp (nowalltp)",
+	callback = function()
 		NAmanage.wallTpStop()
-		return
-	end
+	end,
+})
 
-	const st = { acc = 0, last = nil, t = 0 }
-	NAStuff.wallTpState = st
-
-	NAlib.reconnect("walltp_loop", Services.RunService.Heartbeat:Connect(function(dt)
-		st.acc += dt
-		if st.acc < 0.06 then
-			return
-		end
-		st.acc = 0
-
+cmd.register({
+	name = "wallhop",
+	description = "wallhop helper",
+	callback = function()
 		const char = getChar()
-		const root = char and getRoot(char)
-		const hum = char and getHum(char)
-		if not (char and root and hum and hum.Health > 0) then
-			return
-		end
+		const root = getRoot(char)
+		const hum = getHum()
 
-		const hit = NAmanage.wallTpHit(char, root, hum)
-		if not hit then
-			st.last = nil
-			return
-		end
+		NAlib.disconnect("wallhop_loop")
 
-		const part = hit.Instance
-		if not (part and part:IsA("BasePart")) then
-			return
-		end
+		local canHop = true
 
-		const now = os.clock()
-		if st.last == part and now - st.t < 0.4 then
-			return
-		end
+		NAlib.connect("wallhop_loop", Services.RunService.PreSimulation:Connect(function()
+			if not char or not root or not hum or hum.Health <= 0 then
+				NAlib.disconnect("wallhop_loop")
+				return
+			end
 
-		local top, topY = NAmanage.wallTpTop(part, hit)
-		if not (top and topY) then
-			return
-		end
-		if root.Position.Y > topY + 1.5 then
-			return
-		end
+			const params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Blacklist
+			params.FilterDescendantsInstances = {char}
 
-		st.last = part
-		st.t = now
+			const origin = root.Position + Vector3.new(0, -1, 0)
+			const direction = root.CFrame.LookVector * 1.5
+			const wallResult = Services.Workspace:Raycast(origin, direction, params)
 
-		const rs = NAlib.isProperty(root, "Size") or Vector3.new(2, 2, 1)
-		const hip = tonumber(hum.HipHeight) or 2
-		const pad = math.max(hip + rs.Y * 0.5 + 0.35, rs.Y + 1)
-		const pos = top + Vector3.new(0, pad, 0)
-		const look = NAmanage.wallTpFlat(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
-		const cf = CFrame.new(pos, pos + look)
+			if wallResult and hum.FloorMaterial == Enum.Material.Air then
+				const hitPart = wallResult.Instance
+				const topPoint = wallResult.Position + Vector3.new(0, 0.1, 0)
+				const upperCheck = Services.Workspace:Raycast(topPoint, Vector3.new(0, 2, 0), params)
 
-		pcall(function() root.AssemblyLinearVelocity = Vector3.zero end)
-		pcall(function() root.AssemblyAngularVelocity = Vector3.zero end)
-		pcall(function() root.Velocity = Vector3.zero end)
-		pcall(function() root.RotVelocity = Vector3.zero end)
+				if upperCheck and upperCheck.Instance ~= hitPart then
+					if root.Velocity.Y < -1 and canHop then
+						canHop = false
 
-		if not NAmanage.safePivotModel(char, cf) then
-			NAmanage.UG_setRootCFrame(root, cf)
-		end
-	end))
+						const originalYaw = root.Orientation.Y
+						const flickAngle = 35 * (math.random(0,1) == 0 and -1 or 1)
+						const newYaw = originalYaw + flickAngle
 
-	DoNotif("WallTP enabled", 2)
-end)
+						NAmanage.UG_setRootCFrame(root, CFrame.new((NAmanage.UG_clientPosition(root) or root.Position)) * CFrame.Angles(0, math.rad(newYaw), 0))
+						NAmanage.LaunchHumanoid(hum, root)
 
-cmd.add({"unwalltp","nowalltp"},{"unwalltp (nowalltp)","Disables wall top teleport"},function()
-	NAmanage.wallTpStop()
-end)
-
-cmd.add({"wallhop"},{"wallhop","wallhop helper"},function()
-	const char = getChar()
-	const root = getRoot(char)
-	const hum = getHum()
-
-	NAlib.disconnect("wallhop_loop")
-
-	local canHop = true
-
-	NAlib.connect("wallhop_loop", Services.RunService.PreSimulation:Connect(function()
-		if not char or not root or not hum or hum.Health <= 0 then
-			NAlib.disconnect("wallhop_loop")
-			return
-		end
-
-		const params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Blacklist
-		params.FilterDescendantsInstances = {char}
-
-		const origin = root.Position + Vector3.new(0, -1, 0)
-		const direction = root.CFrame.LookVector * 1.5
-		const wallResult = Services.Workspace:Raycast(origin, direction, params)
-
-		if wallResult and hum.FloorMaterial == Enum.Material.Air then
-			const hitPart = wallResult.Instance
-			const topPoint = wallResult.Position + Vector3.new(0, 0.1, 0)
-			const upperCheck = Services.Workspace:Raycast(topPoint, Vector3.new(0, 2, 0), params)
-
-			if upperCheck and upperCheck.Instance ~= hitPart then
-				if root.Velocity.Y < -1 and canHop then
-					canHop = false
-
-					const originalYaw = root.Orientation.Y
-					const flickAngle = 35 * (math.random(0,1) == 0 and -1 or 1)
-					const newYaw = originalYaw + flickAngle
-
-					NAmanage.UG_setRootCFrame(root, CFrame.new((NAmanage.UG_clientPosition(root) or root.Position)) * CFrame.Angles(0, math.rad(newYaw), 0))
-					NAmanage.LaunchHumanoid(hum, root)
-
-					Delay(0.1, function()
-						if root and root.Parent then
-							NAmanage.UG_setRootCFrame(root, CFrame.new((NAmanage.UG_clientPosition(root) or root.Position)) * CFrame.Angles(0, math.rad(originalYaw), 0))
-						end
-					end)
+						Delay(0.1, function()
+							if root and root.Parent then
+								NAmanage.UG_setRootCFrame(root, CFrame.new((NAmanage.UG_clientPosition(root) or root.Position)) * CFrame.Angles(0, math.rad(originalYaw), 0))
+							end
+						end)
+					end
 				end
 			end
-		end
 
-		if root.Velocity.Y > 0 then
-			canHop = true
-		end
-	end))
-end)
+			if root.Velocity.Y > 0 then
+				canHop = true
+			end
+		end))
+	end,
+})
 
-cmd.add({"unwallhop"},{"unwallhop","disable wallhop helper"},function()
-	NAlib.disconnect("wallhop_loop")
-end)
+cmd.register({
+	name = "unwallhop",
+	description = "disable wallhop helper",
+	callback = function()
+		NAlib.disconnect("wallhop_loop")
+	end,
+})
 
-cmd.add({"joinvoice", "joinvc"},{"joinvoice","let's you use vc if you were suspended"},function()
-	__lt.cm("VoiceChatService", "joinVoice")
-end)
+cmd.register({
+	name = "joinvoice",
+	aliases = { "joinvc" },
+	description = "let's you use vc if you were suspended",
+	callback = function()
+		__lt.cm("VoiceChatService", "joinVoice")
+	end,
+})
 
-cmd.add({"jump"},{"jump","jump."},function()
-	const char = getChar()
-	const hum = getHum(char)
-	const root = char and getRoot(char)
-	if not hum or not root then return end
+cmd.register({
+	name = "jump",
+	description = "jump.",
+	callback = function()
+		const char = getChar()
+		const hum = getHum(char)
+		const root = char and getRoot(char)
+		if not hum or not root then return end
 
-	NAmanage.LaunchHumanoid(hum, root)
-end)
+		NAmanage.LaunchHumanoid(hum, root)
+	end,
+})
 
-cmd.add({"loopjump","bhop"},{"loopjump (bhop)","Continuously jump."},function()
-	NAlib.disconnect("loopjump")
-	NAlib.connect("loopjump",Services.RunService.RenderStepped:Connect(function()
-		const h=getHum()
-		if h and h:GetState()~=Enum.HumanoidStateType.Freefall and h.FloorMaterial~=Enum.Material.Air then
-			NAmanage.LaunchHumanoid(h)
-		end
-	end))
-end)
+cmd.register({
+	name = "loopjump",
+	aliases = { "bhop" },
+	description = "Continuously jump.",
+	usage = "loopjump (bhop)",
+	callback = function()
+		NAlib.disconnect("loopjump")
+		NAlib.connect("loopjump",Services.RunService.RenderStepped:Connect(function()
+			const h=getHum()
+			if h and h:GetState()~=Enum.HumanoidStateType.Freefall and h.FloorMaterial~=Enum.Material.Air then
+				NAmanage.LaunchHumanoid(h)
+			end
+		end))
+	end,
+})
 
-cmd.add({"unloopjump","unbhop"},{"unloopjump (unbhop)","Stop continuous jumping."},function()
-	NAlib.disconnect("loopjump")
-end)
+cmd.register({
+	name = "unloopjump",
+	aliases = { "unbhop" },
+	description = "Stop continuous jumping.",
+	usage = "unloopjump (unbhop)",
+	callback = function()
+		NAlib.disconnect("loopjump")
+	end,
+})
 
 NAStuff.jb = NAStuff.jb or {}
 NAStuff.jb.on = NAStuff.jb.on == true
@@ -1744,7 +1907,7 @@ end
 
 NAmanage.JBAlive = function()
 	const c = getChar()
-	const h = c and getHum(c) or getHum()
+	const h = c and c:FindFirstChildOfClass("Humanoid",true)
 	const r = c and getRoot(c)
 	if not h or not r or h.Health <= 0 then return nil end
 	return c, h, r
@@ -1776,7 +1939,7 @@ NAmanage.JBApply = function(h, r)
 		h = h or h2
 		r = r or r2
 	end
-	if not h or not r or h.Health <= 0 then return end
+	if not h or not h:IsA("Humanoid") or not r or h.Health <= 0 then return end
 
 	st.ready = false
 	st.busy = true
@@ -1879,101 +2042,130 @@ NAmanage.JBHook = function()
 	end
 end
 
-cmd.add({"jumpboost","jboost"},{"jumpboost <number> (jboost)","Adds extra jump velocity without changing JumpPower"},function(...)
-	const a = {...}
-	const n = math.clamp(tonumber(a[1]) or 1, -500, 500)
+cmd.register({
+	name = "jumpboost",
+	aliases = { "jboost" },
+	description = "Adds extra jump velocity without changing JumpPower",
+	usage = "jumpboost <number> (jboost)",
+	requiresArguments = true,
+	callback = function(...)
+		const a = {...}
+		const n = math.clamp(tonumber(a[1]) or 1, -500, 500)
 
-	NAStuff.jb = NAStuff.jb or {}
-	NAStuff.jb.on = n ~= 0
-	NAStuff.jb.amt = n
-	NAStuff.jb.req = 0
-	NAStuff.jb.ground = false
-	NAStuff.jb.ready = false
-	NAStuff.jb.busy = false
-	NAStuff.jb.seq = (tonumber(NAStuff.jb.seq) or 0) + 1
-
-	NAlib.disconnect("jumpboost")
-	NAlib.disconnect("jumpboost_input")
-	NAlib.disconnect("jumpboost_char")
-	NAlib.disconnect("jumpboost_jump")
-	NAlib.disconnect("jumpboost_state")
-	NAlib.disconnect("jumpboost_step")
-
-	if n == 0 then
-		DoNotif("JumpBoost off", 2)
-		return
-	end
-
-	NAmanage.JBHook()
-	DoNotif("JumpBoost +"..tostring(n), 2)
-end, true)
-
-cmd.add({"unjumpboost","unjboost"},{"unjumpboost (unjboost)","Disables extra jump boost"},function()
-	if type(NAStuff.jb) == "table" then
-		NAStuff.jb.on = false
-		NAStuff.jb.amt = 0
+		NAStuff.jb = NAStuff.jb or {}
+		NAStuff.jb.on = n ~= 0
+		NAStuff.jb.amt = n
 		NAStuff.jb.req = 0
 		NAStuff.jb.ground = false
 		NAStuff.jb.ready = false
 		NAStuff.jb.busy = false
 		NAStuff.jb.seq = (tonumber(NAStuff.jb.seq) or 0) + 1
-	end
 
-	NAlib.disconnect("jumpboost")
-	NAlib.disconnect("jumpboost_input")
-	NAlib.disconnect("jumpboost_char")
-	NAlib.disconnect("jumpboost_jump")
-	NAlib.disconnect("jumpboost_state")
-	NAlib.disconnect("jumpboost_step")
+		NAlib.disconnect("jumpboost")
+		NAlib.disconnect("jumpboost_input")
+		NAlib.disconnect("jumpboost_char")
+		NAlib.disconnect("jumpboost_jump")
+		NAlib.disconnect("jumpboost_state")
+		NAlib.disconnect("jumpboost_step")
 
-	DoNotif("JumpBoost off", 2)
-end)
+		if n == 0 then
+			DoNotif("JumpBoost off", 2)
+			return
+		end
 
-cmd.add({"trussjump","tj","trussj"},{"trussjump","Boost off trusses when you jump"},function() -- totally didn't stole this idea from FE2 lmao
-	NAlib.disconnect("trussjump_spawn") NAlib.disconnect("trussjump_jump")
-	const function hook()
-		const hm=getHum()
-		if not hm then return false end
-		NAlib.disconnect("trussjump_jump")
-		NAlib.connect("trussjump_jump",hm.Jumping:Connect(function(isJump)
-			NACaller(function()
-				const char=getChar()
-				const rt=char and getRoot(char)
-				const h=getHum()
-				if isJump and h and rt and h:GetState()==Enum.HumanoidStateType.Jumping then
-					h:SetStateEnabled(Enum.HumanoidStateType.Climbing,false)
-					const hor=Vector3.new(rt.Velocity.X,0,rt.Velocity.Z)
-					rt.Velocity=hor+Vector3.new(0,h.JumpPower*1.1,0)
-					Delay(0.2,function() h:SetStateEnabled(Enum.HumanoidStateType.Climbing,true) end)
-				end
-			end)
-		end))
-		return true
-	end
-	local attempts=5
-	while attempts>0 and not hook() do
-		attempts-=1
-		Wait(1)
-	end
-	if not getHum() then DoNotif("failed to hook to Humanoid",2) end
-	NAlib.connect("trussjump_spawn",LocalPlayer.CharacterAdded:Connect(function()
-		local attempts2=5
-		while attempts2>0 and not hook() do
-			attempts2-=1
+		NAmanage.JBHook()
+		DoNotif("JumpBoost +"..tostring(n), 2)
+	end,
+})
+
+cmd.register({
+	name = "unjumpboost",
+	aliases = { "unjboost" },
+	description = "Disables extra jump boost",
+	usage = "unjumpboost (unjboost)",
+	callback = function()
+		if type(NAStuff.jb) == "table" then
+			NAStuff.jb.on = false
+			NAStuff.jb.amt = 0
+			NAStuff.jb.req = 0
+			NAStuff.jb.ground = false
+			NAStuff.jb.ready = false
+			NAStuff.jb.busy = false
+			NAStuff.jb.seq = (tonumber(NAStuff.jb.seq) or 0) + 1
+		end
+
+		NAlib.disconnect("jumpboost")
+		NAlib.disconnect("jumpboost_input")
+		NAlib.disconnect("jumpboost_char")
+		NAlib.disconnect("jumpboost_jump")
+		NAlib.disconnect("jumpboost_state")
+		NAlib.disconnect("jumpboost_step")
+
+		DoNotif("JumpBoost off", 2)
+	end,
+})
+
+cmd.register({
+	name = "trussjump",
+	aliases = { "tj", "trussj" },
+	description = "Boost off trusses when you jump",
+	requiresArguments = true,
+	callback = function() -- totally didn't stole this idea from FE2 lmao
+		NAlib.disconnect("trussjump_spawn") NAlib.disconnect("trussjump_jump")
+		const function hook()
+			const hm=getHum()
+			if not hm then return false end
+			NAlib.disconnect("trussjump_jump")
+			NAlib.connect("trussjump_jump",hm.Jumping:Connect(function(isJump)
+				NACaller(function()
+					const char=getChar()
+					const rt=char and getRoot(char)
+					const h=getHum()
+					if isJump and h and rt and h:GetState()==Enum.HumanoidStateType.Jumping then
+						h:SetStateEnabled(Enum.HumanoidStateType.Climbing,false)
+						const hor=Vector3.new(rt.Velocity.X,0,rt.Velocity.Z)
+						rt.Velocity=hor+Vector3.new(0,h.JumpPower*1.1,0)
+						Delay(0.2,function() h:SetStateEnabled(Enum.HumanoidStateType.Climbing,true) end)
+					end
+				end)
+			end))
+			return true
+		end
+		local attempts=5
+		while attempts>0 and not hook() do
+			attempts-=1
 			Wait(1)
 		end
 		if not getHum() then DoNotif("failed to hook to Humanoid",2) end
-	end))
-	DebugNotif("Trussjump enabled",2)
-end,true)
+		NAlib.connect("trussjump_spawn",LocalPlayer.CharacterAdded:Connect(function()
+			local attempts2=5
+			while attempts2>0 and not hook() do
+				attempts2-=1
+				Wait(1)
+			end
+			if not getHum() then DoNotif("failed to hook to Humanoid",2) end
+		end))
+		DebugNotif("Trussjump enabled",2)
+	end,
+})
 
-cmd.add({"untrussjump","untj","untrussj"},{"untrussjump","Disable trussjump"},function()
-	NAlib.disconnect("trussjump_spawn") NAlib.disconnect("trussjump_jump")
-end)
+cmd.register({
+	name = "untrussjump",
+	aliases = { "untj", "untrussj" },
+	description = "Disable trussjump",
+	callback = function()
+		NAlib.disconnect("trussjump_spawn") NAlib.disconnect("trussjump_jump")
+	end,
+})
 
-cmd.add({"chattranslate","ctranslate","chatt"},{"chattranslate","the very old chat translator came back after years"},function()
-	NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/translatoooor");
-end)
+cmd.register({
+	name = "chattranslate",
+	aliases = { "ctranslate", "chatt" },
+	description = "the very old chat translator came back after years",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/translatoooor");
+	end,
+})
 
 standParts = {}
 headstandWeld = nil
@@ -1991,30 +2183,40 @@ originalIO.stopHeadstand = function()
 	standParts = {}
 end
 
-cmd.add({"headstand"}, {"headstand <player|npc:filter>", "Stand on a player or NPC's head."}, function(p)
-	originalIO.stopHeadstand()
-
-	const targets = getPlr(p)
-	if #targets == 0 then return end
-
-	const plr = targets[1]
-	const char = getChar()
-	const hum = char and getHum(char)
-	const targetChar = NAmanage.PlayerArgChar(plr)
-	const targetRoot = targetChar and getRoot(targetChar)
-	if not char or not hum or not targetRoot then return end
-
-	headstandWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0, 4.6, 0.4), LocalPlayer, nil)
-	if not headstandWeld then return end
-
-	NAlib.connect("headstand_died", NAmanage.ConnectHumanoidDeath(hum, function()
+cmd.register({
+	name = "headstand",
+	description = "Stand on a player or NPC's head.",
+	usage = "headstand <player|npc:filter>",
+	requiresArguments = true,
+	callback = function(p)
 		originalIO.stopHeadstand()
-	end))
-end, true)
 
-cmd.add({"unheadstand"}, {"unheadstand", "Stop the headstand command."}, function()
-	originalIO.stopHeadstand()
-end)
+		const targets = getPlr(p)
+		if #targets == 0 then return end
+
+		const plr = targets[1]
+		const char = getChar()
+		const hum = char and getHum(char)
+		const targetChar = NAmanage.PlayerArgChar(plr)
+		const targetRoot = targetChar and getRoot(targetChar)
+		if not char or not hum or not targetRoot then return end
+
+		headstandWeld = NAmanage.WeldToPlayerPart(targetRoot, CFrame.new(0, 4.6, 0.4), LocalPlayer, nil)
+		if not headstandWeld then return end
+
+		NAlib.connect("headstand_died", NAmanage.ConnectHumanoidDeath(hum, function()
+			originalIO.stopHeadstand()
+		end))
+	end,
+})
+
+cmd.register({
+	name = "unheadstand",
+	description = "Stop the headstand command.",
+	callback = function()
+		originalIO.stopHeadstand()
+	end,
+})
 
 _na_env.NamelessWs = nil
 _na_env.NamelessSpeed = nil
@@ -2586,173 +2788,233 @@ NAmanage.SyncSpeedMethodState = function()
 	end
 end
 
-cmd.add({"loopwalkspeed", "loopws", "lws"}, {"loopwalkspeed <number> (loopws,lws)", "Loop walkspeed"}, function(...)
-	const val = tonumber(...) or 16
-	if NAStuff.SafeSpeedMethod ~= false then
-		_na_env.NamelessSpeed = val
+cmd.register({
+	name = "loopwalkspeed",
+	aliases = { "loopws", "lws" },
+	description = "Loop walkspeed",
+	usage = "loopwalkspeed <number> (loopws,lws)",
+	requiresArguments = true,
+	callback = function(...)
+		const val = tonumber(...) or 16
+		if NAStuff.SafeSpeedMethod ~= false then
+			_na_env.NamelessSpeed = val
+			NAStuff.loopws = false
+			_na_env.NamelessWs = nil
+			NAmanage.RefreshVelocityWalkSpeed()
+			return
+		end
+		_na_env.NamelessWs = val
+		NAStuff.loopws = true
+		NAmanage.StartLegacyLoopWalkSpeed(val)
+	end,
+})
+
+cmd.register({
+	name = "unloopwalkspeed",
+	aliases = { "unloopws", "unlws", "unspeed" },
+	description = "Disable loop walkspeed",
+	callback = function()
+		if NAStuff.SafeSpeedMethod ~= false then
+			_na_env.NamelessSpeed = nil
+			NAmanage.StopVelocityWalkSpeed()
+			return
+		end
 		NAStuff.loopws = false
 		_na_env.NamelessWs = nil
-		NAmanage.RefreshVelocityWalkSpeed()
-		return
-	end
-	_na_env.NamelessWs = val
-	NAStuff.loopws = true
-	NAmanage.StartLegacyLoopWalkSpeed(val)
-end, true)
-
-cmd.add({"unloopwalkspeed", "unloopws", "unlws", "unspeed"}, {"unloopwalkspeed", "Disable loop walkspeed"}, function()
-	if NAStuff.SafeSpeedMethod ~= false then
-		_na_env.NamelessSpeed = nil
-		NAmanage.StopVelocityWalkSpeed()
-		return
-	end
-	NAStuff.loopws = false
-	_na_env.NamelessWs = nil
-	NAmanage.StopLegacyLoopWalkSpeed()
-end)
+		NAmanage.StopLegacyLoopWalkSpeed()
+	end,
+})
 
 _na_env.NamelessJP = nil
 NAStuff.loopjp = false
 
-cmd.add({"loopjumppower", "loopjp", "ljp"}, {"loopjumppower <number> (loopjp,ljp)", "Loop JumpPower"}, function(...)
-	const val = tonumber(...) or 50
-	_na_env.NamelessJP = val
-	NAStuff.loopjp = true
-
-	NAlib.disconnect("loopjp_apply")
-	NAlib.disconnect("loopjp_mode")
-	NAlib.disconnect("loopjp_char")
-
-	const function applyJP()
-		const hum = getHum()
-		if not hum then return end
+cmd.register({
+	name = "loopjumppower",
+	aliases = { "loopjp", "ljp" },
+	description = "Loop JumpPower",
+	usage = "loopjumppower <number> (loopjp,ljp)",
+	requiresArguments = true,
+	callback = function(...)
+		const val = tonumber(...) or 50
+		_na_env.NamelessJP = val
+		NAStuff.loopjp = true
 
 		NAlib.disconnect("loopjp_apply")
 		NAlib.disconnect("loopjp_mode")
+		NAlib.disconnect("loopjp_char")
 
-		const function syncJumpValue()
-			if not NAStuff.loopjp or not hum.Parent then return end
+		const function applyJP()
+			const hum = getHum()
+			if not hum then return end
 
-			if hum.UseJumpPower then
-				if hum.JumpPower ~= val then
-					hum.JumpPower = val
-				end
-			else
-				const jumpHeight = NAmanage.GetJumpHeightFromJumpPower(val) or val
-				if hum.JumpHeight ~= jumpHeight then
-					hum.JumpHeight = jumpHeight
+			NAlib.disconnect("loopjp_apply")
+			NAlib.disconnect("loopjp_mode")
+
+			const function syncJumpValue()
+				if not NAStuff.loopjp or not hum.Parent then return end
+
+				if hum.UseJumpPower then
+					if hum.JumpPower ~= val then
+						hum.JumpPower = val
+					end
+				else
+					const jumpHeight = NAmanage.GetJumpHeightFromJumpPower(val) or val
+					if hum.JumpHeight ~= jumpHeight then
+						hum.JumpHeight = jumpHeight
+					end
 				end
 			end
+
+			syncJumpValue()
+
+			NAlib.connect("loopjp_apply", hum:GetPropertyChangedSignal("JumpPower"):Connect(syncJumpValue))
+			NAlib.connect("loopjp_apply", hum:GetPropertyChangedSignal("JumpHeight"):Connect(syncJumpValue))
+			NAlib.connect("loopjp_mode", hum:GetPropertyChangedSignal("UseJumpPower"):Connect(syncJumpValue))
 		end
 
-		syncJumpValue()
+		applyJP()
 
-		NAlib.connect("loopjp_apply", hum:GetPropertyChangedSignal("JumpPower"):Connect(syncJumpValue))
-		NAlib.connect("loopjp_apply", hum:GetPropertyChangedSignal("JumpHeight"):Connect(syncJumpValue))
-		NAlib.connect("loopjp_mode", hum:GetPropertyChangedSignal("UseJumpPower"):Connect(syncJumpValue))
-	end
+		NAlib.connect("loopjp_char", LocalPlayer.CharacterAdded:Connect(function()
+			while not getHum() do Wait(.1) end
+			if NAStuff.loopjp then applyJP() end
+		end))
+	end,
+})
 
-	applyJP()
+cmd.register({
+	name = "unloopjumppower",
+	aliases = { "unloopjp", "unljp" },
+	description = "Disable loop jump power",
+	usage = "unloopjumppower (unloopjp,unljp)",
+	callback = function()
+		NAStuff.loopjp = false
+		NAlib.disconnect("loopjp_apply")
+		NAlib.disconnect("loopjp_mode")
+		NAlib.disconnect("loopjp_char")
+	end,
+})
 
-	NAlib.connect("loopjp_char", LocalPlayer.CharacterAdded:Connect(function()
-		while not getHum() do Wait(.1) end
-		if NAStuff.loopjp then applyJP() end
-	end))
-end, true)
+cmd.register({
+	name = "stopanimations",
+	aliases = { "stopanims", "stopanim", "noanim" },
+	description = "Stops running animations",
+	usage = "stopanimations (stopanims,stopanim,noanim)",
+	callback = function()
+		const char = Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character
+		const hum = NAmanage.GetAnimationHost()
+		if not hum then return end
 
-cmd.add({"unloopjumppower", "unloopjp", "unljp"}, {"unloopjumppower (unloopjp,unljp)", "Disable loop jump power"}, function()
-	NAStuff.loopjp = false
-	NAlib.disconnect("loopjp_apply")
-	NAlib.disconnect("loopjp_mode")
-	NAlib.disconnect("loopjp_char")
-end)
-
-cmd.add({"stopanimations", "stopanims", "stopanim", "noanim"}, {"stopanimations (stopanims,stopanim,noanim)", "Stops running animations"}, function()
-	const char = Services.Players.LocalPlayer and Services.Players.LocalPlayer.Character
-	const hum = getHum()
-	if not hum then return end
-
-	for _, track in hum:GetPlayingAnimationTracks() do
-		track:Stop()
-	end
-end)
-
-cmd.add({"refreshanimations", "refreshanimation", "refreshanims", "refreshanim"}, {"refreshanimations (refreshanimation,refreshanims,refreshanim)", "Reload character animations"}, function()
-	const char=getChar()
-	if not char then
-		DoNotif("Character unavailable",2)
-		return
-	end
-	const humanoid=getPlrHum(char)
-	const animate=char:FindFirstChild("Animate")
-	if not humanoid or not animate then
-		DoNotif("Failed to locate Animate or Humanoid",3)
-		return
-	end
-	animate.Disabled=true
-	pcall(function()
-		for _,track in humanoid:GetPlayingAnimationTracks() do
+		for _, track in hum:GetPlayingAnimationTracks() do
 			track:Stop()
 		end
-	end)
-	animate.Disabled=false
-	DoNotif("Animations refreshed",2)
-end)
+	end,
+})
+
+cmd.register({
+	name = "refreshanimations",
+	aliases = { "refreshanimation", "refreshanims", "refreshanim" },
+	description = "Reload character animations",
+	usage = "refreshanimations (refreshanimation,refreshanims,refreshanim)",
+	callback = function()
+		const char=getChar()
+		if not char then
+			DoNotif("Character unavailable",2)
+			return
+		end
+		const humanoid=getPlrHum(char)
+		const animate=char:FindFirstChild("Animate")
+		if not humanoid or not animate then
+			DoNotif("Failed to locate Animate or Humanoid",3)
+			return
+		end
+		animate.Disabled=true
+		pcall(function()
+			for _,track in humanoid:GetPlayingAnimationTracks() do
+				track:Stop()
+			end
+		end)
+		animate.Disabled=false
+		DoNotif("Animations refreshed",2)
+	end,
+})
 
 loopwave = false
 
-cmd.add({"loopwaveat", "loopwat"}, {"loopwaveat <player|npc:filter> (loopwat)", "Wave to a player or NPC in a loop"}, function(...)
-	loopwave = true
-	const playerName = (...)
-	const targets = getPlr(playerName)
-	for _, plr in next, targets do
-		const char = getChar()
-		const oldCFrame = NAmanage.UG_clientCFrame(getRoot(char)) or getRoot(char).CFrame
-		repeat
-			Wait(0.2)
-			const targetChar = NAmanage.PlayerArgChar(plr)
-			const targetRoot = targetChar and getRoot(targetChar)
-			if not targetRoot then break end
-			const targetCFrame = targetRoot.CFrame
-			const waveAnim = InstanceNew("Animation")
-			if getHum().RigType == Enum.HumanoidRigType.R15 then
-				waveAnim.AnimationId = "rbxassetid://507770239"
-			else
-				waveAnim.AnimationId = "rbxassetid://128777973"
-			end
-			NAmanage.UG_setRootCFrame(getRoot(char), targetCFrame * CFrame.new(0, 0, -3))
-			const charPos = char.PrimaryPart.Position
-			const tpos = targetRoot.Position
-			const newCFrame = CFrame.new(charPos, Vector3.new(tpos.X, charPos.Y, tpos.Z))
-			NAmanage.UG_pivotModel(Services.Players.LocalPlayer.Character, newCFrame)
-			const wave = getHum():LoadAnimation(waveAnim)
-			wave:Play(-1, 5, -1)
-			Wait(1.6)
-			wave:Stop()
-		until not loopwave
-		NAmanage.UG_setClientCFrame(getRoot(char), oldCFrame)
-	end
-end, true)
+cmd.register({
+	name = "loopwaveat",
+	aliases = { "loopwat" },
+	description = "Wave to a player or NPC in a loop",
+	usage = "loopwaveat <player|npc:filter> (loopwat)",
+	requiresArguments = true,
+	callback = function(...)
+		loopwave = true
+		const playerName = (...)
+		const targets = getPlr(playerName)
+		for _, plr in next, targets do
+			const char = getChar()
+			const root = char and getRoot(char)
+			const hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not (root and hum) then return end
+			const oldCFrame = NAmanage.UG_clientCFrame(root) or root.CFrame
+			repeat
+				Wait(0.2)
+				if getChar() ~= char or not root.Parent or not hum.Parent then break end
+				const targetChar = NAmanage.PlayerArgChar(plr)
+				const targetRoot = targetChar and getRoot(targetChar)
+				if not targetRoot then break end
+				const targetCFrame = targetRoot.CFrame
+				const waveAnim = InstanceNew("Animation")
+				if hum.RigType == Enum.HumanoidRigType.R15 then
+					waveAnim.AnimationId = "rbxassetid://507770239"
+				else
+					waveAnim.AnimationId = "rbxassetid://128777973"
+				end
+				NAmanage.UG_setRootCFrame(root, targetCFrame * CFrame.new(0, 0, -3))
+				const charPos = root.Position
+				const tpos = targetRoot.Position
+				const newCFrame = CFrame.new(charPos, Vector3.new(tpos.X, charPos.Y, tpos.Z))
+				NAmanage.UG_pivotModel(char, newCFrame)
+				const wave = hum:LoadAnimation(waveAnim)
+				wave:Play(-1, 5, -1)
+				Wait(1.6)
+				wave:Stop()
+			until not loopwave
+			if root.Parent then NAmanage.UG_setClientCFrame(root, oldCFrame) end
+		end
+	end,
+})
 
-cmd.add({"unloopwaveat", "unloopwat"}, {"unloopwaveat (unloopwat)", "Stops the loopwaveat command"}, function()
-	loopwave = false
-end)
+cmd.register({
+	name = "unloopwaveat",
+	aliases = { "unloopwat" },
+	description = "Stops the loopwaveat command",
+	usage = "unloopwaveat (unloopwat)",
+	callback = function()
+		loopwave = false
+	end,
+})
 
-cmd.add({"tools", "gears"}, {"tools (gears)", "Copies tools from ReplicatedStorage and Lighting"}, function()
-	function copyTools(source)
-		for _, className in { "Tool", "HopperBin" } do
-			for _, item in NAmanage.QueryDescendants(source, className) do
-				item:Clone().Parent = getBp()
+cmd.register({
+	name = "tools",
+	aliases = { "gears" },
+	description = "Copies tools from ReplicatedStorage and Lighting",
+	usage = "tools (gears)",
+	callback = function()
+		function copyTools(source)
+			for _, className in { "Tool", "HopperBin" } do
+				for _, item in NAmanage.QueryDescendants(source, className) do
+					item:Clone().Parent = getBp()
+				end
 			end
 		end
-	end
 
-	copyTools(Services.Lighting)
-	copyTools(Services.ReplicatedStorage)
+		copyTools(Services.Lighting)
+		copyTools(Services.ReplicatedStorage)
 
-	Wait()
-	DebugNotif("Copied tools from ReplicatedStorage and Lighting", 3)
-end)
+		Wait()
+		DebugNotif("Copied tools from ReplicatedStorage and Lighting", 3)
+	end,
+})
 
 NAStuff.tviewBillboards = NAStuff.tviewBillboards or {}
 NAStuff.tviewAddConn = NAStuff.tviewAddConn or nil
@@ -2957,448 +3219,474 @@ NAmanage.tvEnsure=function(plr)
 	onCharAdded(getPlrChar(plr) or plr.Character)
 end
 
-cmd.add({"toolview", "tview"}, {"toolview <player> (tview)", "3D tool viewer above a player's head"}, function(...)
-	const args = {...}
-	const firstArg = args[1]
-	const lowerFirst = type(firstArg) == "string" and Lower(firstArg)
-	const isGlobal = lowerFirst == "all" or lowerFirst == "others"
-	const targets = getPlr(NAmanage.PlayerQueryFromArgs(Unpack(args)))
-	if #targets == 0 and not isGlobal then
-		DoNotif("No players found", 2)
-		return
-	end
-
-	for _, plr in targets do
-		if plr and plr.Parent then
-			NAmanage.tvEnsure(plr)
-		end
-	end
-
-	if isGlobal then
-		if NAStuff.tviewAddConn then NAStuff.tviewAddConn:Disconnect() end
-		if NAStuff.tviewRemoveConn then NAStuff.tviewRemoveConn:Disconnect() end
-		NAStuff.tviewGlobalMode = lowerFirst
-		NAStuff.tviewAddConn = Services.Players.PlayerAdded:Connect(function(plr)
-			if NAStuff.tviewGlobalMode == "others" and plr == Services.Players.LocalPlayer then return end
-			NAmanage.tvEnsure(plr)
-		end)
-		NAStuff.tviewRemoveConn = Services.Players.PlayerRemoving:Connect(function(plr)
-			NAmanage.tvDetach(plr)
-		end)
-	end
-end, true)
-
-cmd.add({"untoolview", "untview"}, {"untview <player> (untview)", "Removes the tool viewer above a player's head"}, function(...)
-	const args = {...}
-	const firstArg = args[1]
-	const lowerFirst = type(firstArg) == "string" and Lower(firstArg)
-	const targets = getPlr(NAmanage.PlayerQueryFromArgs(Unpack(args)))
-	if #targets == 0 and not (lowerFirst == "all" or lowerFirst == "others") then
-		DoNotif("No players found", 2)
-		return
-	end
-
-	for _, plr in targets do
-		NAmanage.tvDetach(plr)
-	end
-
-	if lowerFirst == "all" or lowerFirst == "others" or lowerFirst == NAStuff.tviewGlobalMode then
-		if NAStuff.tviewAddConn then NAStuff.tviewAddConn:Disconnect() NAStuff.tviewAddConn = nil end
-		if NAStuff.tviewRemoveConn then NAStuff.tviewRemoveConn:Disconnect() NAStuff.tviewRemoveConn = nil end
-		NAStuff.tviewGlobalMode = nil
-	end
-end, true)
-
-cmd.add({"toolview2", "tview2"}, {"toolview2 (tview2)", "Live-updating tool viewer"}, function()
-	if renderConn then renderConn:Disconnect() end
-	NAlib.disconnect("toolviewer_render")
-	renderConn = nil
-	if playerAddConn then playerAddConn:Disconnect() end
-	if playerRemoveConn then playerRemoveConn:Disconnect() end
-	for _, c in toolConnections do NACaller(function() if c and c.Disconnect then c:Disconnect() end end) end
-	toolConnections = {}
-
-	if idkwhyididntmakethisbruh then idkwhyididntmakethisbruh:Destroy() idkwhyididntmakethisbruh = nil end
-
-	idkwhyididntmakethisbruh = InstanceNew("ScreenGui")
-	NAgui.NaProtectUI(idkwhyididntmakethisbruh)
-	idkwhyididntmakethisbruh.Name = "ToolViewGui"
-	idkwhyididntmakethisbruh.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	const main = InstanceNew("Frame")
-	main.Name = "Main"
-	main.Size = UDim2.new(0.4, 0, 0.5, 0)
-	main.Position = UDim2.new(0.5, 0, 0.5, 0)
-	main.AnchorPoint = Vector2.new(0.5, 0.5)
-	main.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	main.BorderSizePixel = 0
-	main.ZIndex = 10
-	main.Active = true
-	main.Selectable = true
-	main.Parent = idkwhyididntmakethisbruh
-	InstanceNew("UICorner", main).CornerRadius = UDim.new(0, 6)
-
-	const topbar = InstanceNew("Frame")
-	topbar.Size = UDim2.new(1, 0, 0, 35)
-	topbar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-	topbar.BorderSizePixel = 0
-	topbar.ZIndex = 11
-	topbar.Active = true
-	topbar.Selectable = true
-	topbar.Parent = main
-	InstanceNew("UICorner", topbar).CornerRadius = UDim.new(0, 6)
-
-	const title = InstanceNew("TextLabel")
-	title.Text = "Tool Viewer"
-	title.Size = UDim2.new(1, -70, 1, 0)
-	title.Position = UDim2.new(0, 10, 0, 0)
-	title.BackgroundTransparency = 1
-	title.TextColor3 = Color3.new(1, 1, 1)
-	title.Font = Enum.Font.SourceSansBold
-	title.TextSize = 18
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.ZIndex = 11
-	title.Parent = topbar
-
-	const closeBtn = InstanceNew("TextButton")
-	closeBtn.Size = UDim2.new(0, 30, 1, 0)
-	closeBtn.Position = UDim2.new(1, -35, 0, 0)
-	closeBtn.Text = "X"
-	closeBtn.Font = Enum.Font.SourceSansBold
-	closeBtn.TextSize = 16
-	closeBtn.TextColor3 = Color3.new(1, 1, 1)
-	closeBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
-	closeBtn.ZIndex = 11
-	closeBtn.Parent = topbar
-	InstanceNew("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
-
-	const minimizeBtn = InstanceNew("TextButton")
-	minimizeBtn.Size = UDim2.new(0, 30, 1, 0)
-	minimizeBtn.Position = UDim2.new(1, -70, 0, 0)
-	minimizeBtn.Text = "-"
-	minimizeBtn.Font = Enum.Font.SourceSansBold
-	minimizeBtn.TextSize = 16
-	minimizeBtn.TextColor3 = Color3.new(1, 1, 1)
-	minimizeBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-	minimizeBtn.ZIndex = 11
-	minimizeBtn.Parent = topbar
-	InstanceNew("UICorner", minimizeBtn).CornerRadius = UDim.new(0, 6)
-
-	const scroll = InstanceNew("ScrollingFrame")
-	scroll.Name = "Content"
-	scroll.Size = UDim2.new(1, 0, 1, -35)
-	scroll.Position = UDim2.new(0, 0, 0, 35)
-	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	scroll.ScrollBarThickness = 6
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.ZIndex = 10
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.Parent = main
-
-	const list = InstanceNew("UIListLayout")
-	list.Padding = UDim.new(0, 12)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = scroll
-
-	const sections = {}
-	const pendingUpdates = {}
-	local isOpen = true
-
-	const function untrackConn(conn)
-		for i = #toolConnections, 1, -1 do
-			if toolConnections[i] == conn then
-				table.remove(toolConnections, i)
-			end
-		end
-	end
-
-	const function disconnectAll(list)
-		for i = #list, 1, -1 do
-			const conn = list[i]
-			NACaller(function()
-				if conn and conn.Disconnect then conn:Disconnect() end
-			end)
-			untrackConn(conn)
-			list[i] = nil
-		end
-	end
-
-	const function registerConn(store, conn)
-		if conn then
-			Insert(store, conn)
-			Insert(toolConnections, conn)
-		end
-	end
-
-	const function makeToolBtn(tool, isEquipped)
-		const hasImg = tool.TextureId and tool.TextureId ~= ""
-		const btn = hasImg and InstanceNew("ImageButton") or InstanceNew("TextButton")
-		btn.Size = UDim2.new(0, 50, 0, 50)
-		btn.Name = tool.Name
-		btn.BackgroundColor3 = isEquipped and NAStuff.TOOLVIEW_EQUIPPED_COLOR or NAStuff.TOOLVIEW_IDLE_COLOR
-		btn.AutoButtonColor = false
-		btn.ZIndex = 10
-		InstanceNew("UICorner", btn).CornerRadius = UDim.new(0, 6)
-
-		if hasImg then
-			btn.Image = tool.TextureId
-		else
-			btn.Text = tool.Name
-			btn.TextScaled = true
-			btn.TextColor3 = Color3.new(1, 1, 1)
-			btn.Font = Enum.Font.SourceSans
-		end
-
-		return btn
-	end
-
-	const function updateTools(plr)
-		const sec = sections[plr]
-		if not sec or not sec.Holder or not sec.Holder.Parent then return end
-
-		for _, btn in sec.Holder:GetChildren() do
-			if btn:IsA("GuiButton") then btn:Destroy() end
-		end
-
-		if not plr then return end
-
-		const tools = {}
-
-		const bp = plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack")
-		if bp then
-			for _, t in bp:GetChildren() do
-				if t:IsA("Tool") then Insert(tools, t) end
-			end
-		end
-
-		const char = NAmanage.PlayerArgChar(plr)
-		if char then
-			for _, t in char:GetChildren() do
-				if t:IsA("Tool") then Insert(tools, t) end
-			end
-		end
-
-		table.sort(tools, function(a, b)
-			return Lower((a and a.Name) or "") < Lower((b and b.Name) or "")
-		end)
-
-		for _, t in tools do
-			if t then
-				makeToolBtn(t, char and t.Parent == char).Parent = sec.Holder
-			end
-		end
-	end
-
-	const function queueUpdate(plr)
-		if not isOpen or pendingUpdates[plr] then return end
-		pendingUpdates[plr] = true
-		task.defer(function()
-			pendingUpdates[plr] = nil
-			if isOpen and sections[plr] then
-				updateTools(plr)
-			end
-		end)
-	end
-
-	const function createSection(plr)
-		if not plr then return end
-		if sections[plr] then
-			updateTools(plr)
+cmd.register({
+	name = "toolview",
+	aliases = { "tview" },
+	description = "3D tool viewer above a player's head",
+	usage = "toolview <player> (tview)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const firstArg = args[1]
+		const lowerFirst = type(firstArg) == "string" and Lower(firstArg)
+		const isGlobal = lowerFirst == "all" or lowerFirst == "others"
+		const targets = getPlr(NAmanage.PlayerQueryFromArgs(Unpack(args)))
+		if #targets == 0 and not isGlobal then
+			DoNotif("No players found", 2)
 			return
 		end
 
-		const frame = InstanceNew("Frame")
-		frame.Size = UDim2.new(1, -10, 0, 100)
-		frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-		frame.BorderSizePixel = 0
-		frame.ZIndex = 10
-		frame.Parent = scroll
-		InstanceNew("UICorner", frame).CornerRadius = UDim.new(0, 6)
-
-		const name = InstanceNew("TextLabel")
-		name.Size = UDim2.new(1, -10, 0, 30)
-		name.Position = UDim2.new(0, 5, 0, 5)
-		name.BackgroundTransparency = 1
-		name.Text = nameChecker(plr)
-		name.Font = Enum.Font.SourceSansSemibold
-		name.TextSize = 18
-		name.TextColor3 = Color3.new(1, 1, 1)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.ZIndex = 10
-		name.Parent = frame
-
-		const holder = InstanceNew("ScrollingFrame")
-		holder.Name = "ToolHolder"
-		holder.Position = UDim2.new(0, 5, 0, 35)
-		holder.Size = UDim2.new(1, -10, 0, 55)
-		holder.CanvasSize = UDim2.new(0, 0, 0, 0)
-		holder.ScrollBarThickness = 4
-		holder.ScrollingDirection = Enum.ScrollingDirection.X
-		holder.AutomaticCanvasSize = Enum.AutomaticSize.X
-		holder.BackgroundTransparency = 1
-		holder.BorderSizePixel = 0
-		holder.ZIndex = 10
-		holder.Parent = frame
-
-		const hList = InstanceNew("UIListLayout")
-		hList.Padding = UDim.new(0, 6)
-		hList.FillDirection = Enum.FillDirection.Horizontal
-		hList.SortOrder = Enum.SortOrder.LayoutOrder
-		hList.Parent = holder
-
-		const sec = {
-			Frame = frame,
-			Holder = holder,
-			charConns = {},
-			backpackConns = {},
-			playerConns = {}
-		}
-		sections[plr] = sec
-
-		const function connectBackpack(bp)
-			disconnectAll(sec.backpackConns)
-			if typeof(bp) ~= "Instance" then return end
-			registerConn(sec.backpackConns, NAmanage.childAdd(bp, function(item)
-				if item:IsA("Tool") then queueUpdate(plr) end
-			end, function(item)
-				return item and item:IsA("Tool")
-			end))
-			registerConn(sec.backpackConns, NAmanage.childRem(bp, function(item)
-				if item:IsA("Tool") then queueUpdate(plr) end
-			end, function(item)
-				return item and item:IsA("Tool")
-			end))
+		for _, plr in targets do
+			if plr and plr.Parent then
+				NAmanage.tvEnsure(plr)
+			end
 		end
 
-		const function connectCharacter(char)
-			disconnectAll(sec.charConns)
-			if typeof(char) ~= "Instance" then return end
-			registerConn(sec.charConns, NAmanage.childAdd(char, function(item)
-				if item:IsA("Tool") then queueUpdate(plr) end
-			end, function(item)
-				return item and item:IsA("Tool")
-			end))
-			registerConn(sec.charConns, NAmanage.childRem(char, function(item)
-				if item:IsA("Tool") then queueUpdate(plr) end
-			end, function(item)
-				return item and item:IsA("Tool")
-			end))
+		if isGlobal then
+			if NAStuff.tviewAddConn then NAStuff.tviewAddConn:Disconnect() end
+			if NAStuff.tviewRemoveConn then NAStuff.tviewRemoveConn:Disconnect() end
+			NAStuff.tviewGlobalMode = lowerFirst
+			NAStuff.tviewAddConn = Services.Players.PlayerAdded:Connect(function(plr)
+				if NAStuff.tviewGlobalMode == "others" and plr == Services.Players.LocalPlayer then return end
+				NAmanage.tvEnsure(plr)
+			end)
+			NAStuff.tviewRemoveConn = Services.Players.PlayerRemoving:Connect(function(plr)
+				NAmanage.tvDetach(plr)
+			end)
+		end
+	end,
+})
+
+cmd.register({
+	name = "untoolview",
+	aliases = { "untview" },
+	description = "Removes the tool viewer above a player's head",
+	usage = "untview <player> (untview)",
+	requiresArguments = true,
+	callback = function(...)
+		const args = {...}
+		const firstArg = args[1]
+		const lowerFirst = type(firstArg) == "string" and Lower(firstArg)
+		const targets = getPlr(NAmanage.PlayerQueryFromArgs(Unpack(args)))
+		if #targets == 0 and not (lowerFirst == "all" or lowerFirst == "others") then
+			DoNotif("No players found", 2)
+			return
 		end
 
-		registerConn(sec.playerConns, NAmanage.childAdd(plr, function(child)
-			if typeof(child) == "Instance" and child:IsA("Backpack") then
-				connectBackpack(child)
-				queueUpdate(plr)
-			end
-		end, function(child)
-			return typeof(child) == "Instance" and child:IsA("Backpack")
-		end))
-		registerConn(sec.playerConns, NAmanage.childRem(plr, function(child)
-			if typeof(child) == "Instance" and child:IsA("Backpack") then
-				disconnectAll(sec.backpackConns)
-				queueUpdate(plr)
-			end
-		end, function(child)
-			return typeof(child) == "Instance" and child:IsA("Backpack")
-		end))
-		registerConn(sec.playerConns, plr.CharacterAdded:Connect(function(char)
-			connectCharacter(char)
-			queueUpdate(plr)
-		end))
-		registerConn(sec.playerConns, plr.CharacterRemoving:Connect(function()
-			disconnectAll(sec.charConns)
-			queueUpdate(plr)
-		end))
+		for _, plr in targets do
+			NAmanage.tvDetach(plr)
+		end
 
-		connectBackpack(plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack"))
-		connectCharacter(plr.Character or getPlrChar(plr))
-		updateTools(plr)
-	end
+		if lowerFirst == "all" or lowerFirst == "others" or lowerFirst == NAStuff.tviewGlobalMode then
+			if NAStuff.tviewAddConn then NAStuff.tviewAddConn:Disconnect() NAStuff.tviewAddConn = nil end
+			if NAStuff.tviewRemoveConn then NAStuff.tviewRemoveConn:Disconnect() NAStuff.tviewRemoveConn = nil end
+			NAStuff.tviewGlobalMode = nil
+		end
+	end,
+})
 
-	const function removeSection(plr)
-		const sec = sections[plr]
-		if not sec then return end
-		pendingUpdates[plr] = nil
-		disconnectAll(sec.charConns)
-		disconnectAll(sec.backpackConns)
-		disconnectAll(sec.playerConns)
-		if sec.Frame then sec.Frame:Destroy() end
-		sections[plr] = nil
-	end
-
-	for _, plr in __lt.cm("Players", "GetPlayers") do
-		createSection(plr)
-	end
-
-	playerAddConn = Services.Players.PlayerAdded:Connect(function(plr)
-		createSection(plr)
-	end)
-	playerRemoveConn = Services.Players.PlayerRemoving:Connect(function(plr)
-		removeSection(plr)
-	end)
-
-	local minimized = false
-	MouseButtonFix(minimizeBtn, function()
-		minimized = not minimized
-		scroll.Visible = not minimized
-		main.Size = minimized and UDim2.new(0.4, 0, 0.05, 0) or UDim2.new(0.4, 0, 0.5, 0)
-	end)
-
-	MouseButtonFix(closeBtn, function()
-		isOpen = false
+cmd.register({
+	name = "toolview2",
+	aliases = { "tview2" },
+	description = "Live-updating tool viewer",
+	usage = "toolview2 (tview2)",
+	callback = function()
 		if renderConn then renderConn:Disconnect() end
 		NAlib.disconnect("toolviewer_render")
 		renderConn = nil
 		if playerAddConn then playerAddConn:Disconnect() end
 		if playerRemoveConn then playerRemoveConn:Disconnect() end
-		const toRemove = {}
-		for plr in sections do
-			Insert(toRemove, plr)
-		end
-		for _, plr in toRemove do
-			removeSection(plr)
-		end
 		for _, c in toolConnections do NACaller(function() if c and c.Disconnect then c:Disconnect() end end) end
 		toolConnections = {}
+
 		if idkwhyididntmakethisbruh then idkwhyididntmakethisbruh:Destroy() idkwhyididntmakethisbruh = nil end
-	end)
 
-	NAgui.dragger(main,topbar)
-end)
+		idkwhyididntmakethisbruh = InstanceNew("ScreenGui")
+		NAgui.NaProtectUI(idkwhyididntmakethisbruh)
+		idkwhyididntmakethisbruh.Name = "ToolViewGui"
+		idkwhyididntmakethisbruh.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+		const main = InstanceNew("Frame")
+		main.Name = "Main"
+		main.Size = UDim2.new(0.4, 0, 0.5, 0)
+		main.Position = UDim2.new(0.5, 0, 0.5, 0)
+		main.AnchorPoint = Vector2.new(0.5, 0.5)
+		main.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+		main.BorderSizePixel = 0
+		main.ZIndex = 10
+		main.Active = true
+		main.Selectable = true
+		main.Parent = idkwhyididntmakethisbruh
+		InstanceNew("UICorner", main).CornerRadius = UDim.new(0, 6)
 
-cmd.add({"waveat", "wat"}, {"waveat <player|npc:filter> (wat)", "Wave to a player or NPC"}, function(...)
-	const playerName = (...)
-	const targets = getPlr(playerName)
-	if #targets == 0 then return end
-	const plr = targets[1]
-	const char = getChar()
-	const humanoid = getHum()
-	const localRoot = getRoot(char)
-	const oldCFrame = NAmanage.UG_clientCFrame(localRoot) or localRoot.CFrame
-	const targetRoot = getRoot(NAmanage.PlayerArgChar(plr))
-	if targetRoot then
-		NAmanage.UG_setClientCFrame(localRoot, targetRoot.CFrame * CFrame.new(0, 0, -3))
-		const charPos = char.PrimaryPart.Position
-		const targetHRP = getRoot(NAmanage.PlayerArgChar(plr))
-		if targetHRP then
-			const newCFrame = CFrame.new(charPos, Vector3.new(targetHRP.Position.X, charPos.Y, targetHRP.Position.Z))
-			NAmanage.UG_pivotModel(Services.Players.LocalPlayer.Character, newCFrame)
+		const topbar = InstanceNew("Frame")
+		topbar.Size = UDim2.new(1, 0, 0, 35)
+		topbar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+		topbar.BorderSizePixel = 0
+		topbar.ZIndex = 11
+		topbar.Active = true
+		topbar.Selectable = true
+		topbar.Parent = main
+		InstanceNew("UICorner", topbar).CornerRadius = UDim.new(0, 6)
+
+		const title = InstanceNew("TextLabel")
+		title.Text = "Tool Viewer"
+		title.Size = UDim2.new(1, -70, 1, 0)
+		title.Position = UDim2.new(0, 10, 0, 0)
+		title.BackgroundTransparency = 1
+		title.TextColor3 = Color3.new(1, 1, 1)
+		title.Font = Enum.Font.SourceSansBold
+		title.TextSize = 18
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.ZIndex = 11
+		title.Parent = topbar
+
+		const closeBtn = InstanceNew("TextButton")
+		closeBtn.Size = UDim2.new(0, 30, 1, 0)
+		closeBtn.Position = UDim2.new(1, -35, 0, 0)
+		closeBtn.Text = "X"
+		closeBtn.Font = Enum.Font.SourceSansBold
+		closeBtn.TextSize = 16
+		closeBtn.TextColor3 = Color3.new(1, 1, 1)
+		closeBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+		closeBtn.ZIndex = 11
+		closeBtn.Parent = topbar
+		InstanceNew("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+		const minimizeBtn = InstanceNew("TextButton")
+		minimizeBtn.Size = UDim2.new(0, 30, 1, 0)
+		minimizeBtn.Position = UDim2.new(1, -70, 0, 0)
+		minimizeBtn.Text = "-"
+		minimizeBtn.Font = Enum.Font.SourceSansBold
+		minimizeBtn.TextSize = 16
+		minimizeBtn.TextColor3 = Color3.new(1, 1, 1)
+		minimizeBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+		minimizeBtn.ZIndex = 11
+		minimizeBtn.Parent = topbar
+		InstanceNew("UICorner", minimizeBtn).CornerRadius = UDim.new(0, 6)
+
+		const scroll = InstanceNew("ScrollingFrame")
+		scroll.Name = "Content"
+		scroll.Size = UDim2.new(1, 0, 1, -35)
+		scroll.Position = UDim2.new(0, 0, 0, 35)
+		scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+		scroll.ScrollBarThickness = 6
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ZIndex = 10
+		scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		scroll.Parent = main
+
+		const list = InstanceNew("UIListLayout")
+		list.Padding = UDim.new(0, 12)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = scroll
+
+		const sections = {}
+		const pendingUpdates = {}
+		local isOpen = true
+
+		const function untrackConn(conn)
+			for i = #toolConnections, 1, -1 do
+				if toolConnections[i] == conn then
+					table.remove(toolConnections, i)
+				end
+			end
 		end
-		const waveAnim = InstanceNew("Animation")
-		if IsR15() then
-			waveAnim.AnimationId = "rbxassetid://507770239"
-		else
-			waveAnim.AnimationId = "rbxassetid://128777973"
+
+		const function disconnectAll(list)
+			for i = #list, 1, -1 do
+				const conn = list[i]
+				NACaller(function()
+					if conn and conn.Disconnect then conn:Disconnect() end
+				end)
+				untrackConn(conn)
+				list[i] = nil
+			end
 		end
-		const wave = humanoid:LoadAnimation(waveAnim)
-		wave:Play(-1, 5, -1)
-		Wait(1.6)
-		wave:Stop()
-		NAmanage.UG_setClientCFrame(localRoot, oldCFrame)
-	end
-end, true)
+
+		const function registerConn(store, conn)
+			if conn then
+				Insert(store, conn)
+				Insert(toolConnections, conn)
+			end
+		end
+
+		const function makeToolBtn(tool, isEquipped)
+			const hasImg = tool.TextureId and tool.TextureId ~= ""
+			const btn = hasImg and InstanceNew("ImageButton") or InstanceNew("TextButton")
+			btn.Size = UDim2.new(0, 50, 0, 50)
+			btn.Name = tool.Name
+			btn.BackgroundColor3 = isEquipped and NAStuff.TOOLVIEW_EQUIPPED_COLOR or NAStuff.TOOLVIEW_IDLE_COLOR
+			btn.AutoButtonColor = false
+			btn.ZIndex = 10
+			InstanceNew("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+			if hasImg then
+				btn.Image = tool.TextureId
+			else
+				btn.Text = tool.Name
+				btn.TextScaled = true
+				btn.TextColor3 = Color3.new(1, 1, 1)
+				btn.Font = Enum.Font.SourceSans
+			end
+
+			return btn
+		end
+
+		const function updateTools(plr)
+			const sec = sections[plr]
+			if not sec or not sec.Holder or not sec.Holder.Parent then return end
+
+			for _, btn in sec.Holder:GetChildren() do
+				if btn:IsA("GuiButton") then btn:Destroy() end
+			end
+
+			if not plr then return end
+
+			const tools = {}
+
+			const bp = plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack")
+			if bp then
+				for _, t in bp:GetChildren() do
+					if t:IsA("Tool") then Insert(tools, t) end
+				end
+			end
+
+			const char = NAmanage.PlayerArgChar(plr)
+			if char then
+				for _, t in char:GetChildren() do
+					if t:IsA("Tool") then Insert(tools, t) end
+				end
+			end
+
+			table.sort(tools, function(a, b)
+				return Lower((a and a.Name) or "") < Lower((b and b.Name) or "")
+			end)
+
+			for _, t in tools do
+				if t then
+					makeToolBtn(t, char and t.Parent == char).Parent = sec.Holder
+				end
+			end
+		end
+
+		const function queueUpdate(plr)
+			if not isOpen or pendingUpdates[plr] then return end
+			pendingUpdates[plr] = true
+			task.defer(function()
+				pendingUpdates[plr] = nil
+				if isOpen and sections[plr] then
+					updateTools(plr)
+				end
+			end)
+		end
+
+		const function createSection(plr)
+			if not plr then return end
+			if sections[plr] then
+				updateTools(plr)
+				return
+			end
+
+			const frame = InstanceNew("Frame")
+			frame.Size = UDim2.new(1, -10, 0, 100)
+			frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+			frame.BorderSizePixel = 0
+			frame.ZIndex = 10
+			frame.Parent = scroll
+			InstanceNew("UICorner", frame).CornerRadius = UDim.new(0, 6)
+
+			const name = InstanceNew("TextLabel")
+			name.Size = UDim2.new(1, -10, 0, 30)
+			name.Position = UDim2.new(0, 5, 0, 5)
+			name.BackgroundTransparency = 1
+			name.Text = nameChecker(plr)
+			name.Font = Enum.Font.SourceSansSemibold
+			name.TextSize = 18
+			name.TextColor3 = Color3.new(1, 1, 1)
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.ZIndex = 10
+			name.Parent = frame
+
+			const holder = InstanceNew("ScrollingFrame")
+			holder.Name = "ToolHolder"
+			holder.Position = UDim2.new(0, 5, 0, 35)
+			holder.Size = UDim2.new(1, -10, 0, 55)
+			holder.CanvasSize = UDim2.new(0, 0, 0, 0)
+			holder.ScrollBarThickness = 4
+			holder.ScrollingDirection = Enum.ScrollingDirection.X
+			holder.AutomaticCanvasSize = Enum.AutomaticSize.X
+			holder.BackgroundTransparency = 1
+			holder.BorderSizePixel = 0
+			holder.ZIndex = 10
+			holder.Parent = frame
+
+			const hList = InstanceNew("UIListLayout")
+			hList.Padding = UDim.new(0, 6)
+			hList.FillDirection = Enum.FillDirection.Horizontal
+			hList.SortOrder = Enum.SortOrder.LayoutOrder
+			hList.Parent = holder
+
+			const sec = {
+				Frame = frame,
+				Holder = holder,
+				charConns = {},
+				backpackConns = {},
+				playerConns = {}
+			}
+			sections[plr] = sec
+
+			const function connectBackpack(bp)
+				disconnectAll(sec.backpackConns)
+				if typeof(bp) ~= "Instance" then return end
+				registerConn(sec.backpackConns, NAmanage.childAdd(bp, function(item)
+					if item:IsA("Tool") then queueUpdate(plr) end
+				end, function(item)
+					return item and item:IsA("Tool")
+				end))
+				registerConn(sec.backpackConns, NAmanage.childRem(bp, function(item)
+					if item:IsA("Tool") then queueUpdate(plr) end
+				end, function(item)
+					return item and item:IsA("Tool")
+				end))
+			end
+
+			const function connectCharacter(char)
+				disconnectAll(sec.charConns)
+				if typeof(char) ~= "Instance" then return end
+				registerConn(sec.charConns, NAmanage.childAdd(char, function(item)
+					if item:IsA("Tool") then queueUpdate(plr) end
+				end, function(item)
+					return item and item:IsA("Tool")
+				end))
+				registerConn(sec.charConns, NAmanage.childRem(char, function(item)
+					if item:IsA("Tool") then queueUpdate(plr) end
+				end, function(item)
+					return item and item:IsA("Tool")
+				end))
+			end
+
+			registerConn(sec.playerConns, NAmanage.childAdd(plr, function(child)
+				if typeof(child) == "Instance" and child:IsA("Backpack") then
+					connectBackpack(child)
+					queueUpdate(plr)
+				end
+			end, function(child)
+				return typeof(child) == "Instance" and child:IsA("Backpack")
+			end))
+			registerConn(sec.playerConns, NAmanage.childRem(plr, function(child)
+				if typeof(child) == "Instance" and child:IsA("Backpack") then
+					disconnectAll(sec.backpackConns)
+					queueUpdate(plr)
+				end
+			end, function(child)
+				return typeof(child) == "Instance" and child:IsA("Backpack")
+			end))
+			registerConn(sec.playerConns, plr.CharacterAdded:Connect(function(char)
+				connectCharacter(char)
+				queueUpdate(plr)
+			end))
+			registerConn(sec.playerConns, plr.CharacterRemoving:Connect(function()
+				disconnectAll(sec.charConns)
+				queueUpdate(plr)
+			end))
+
+			connectBackpack(plr:FindFirstChildOfClass("Backpack") or plr:FindFirstChild("Backpack"))
+			connectCharacter(plr.Character or getPlrChar(plr))
+			updateTools(plr)
+		end
+
+		const function removeSection(plr)
+			const sec = sections[plr]
+			if not sec then return end
+			pendingUpdates[plr] = nil
+			disconnectAll(sec.charConns)
+			disconnectAll(sec.backpackConns)
+			disconnectAll(sec.playerConns)
+			if sec.Frame then sec.Frame:Destroy() end
+			sections[plr] = nil
+		end
+
+		for _, plr in __lt.cm("Players", "GetPlayers") do
+			createSection(plr)
+		end
+
+		playerAddConn = Services.Players.PlayerAdded:Connect(function(plr)
+			createSection(plr)
+		end)
+		playerRemoveConn = Services.Players.PlayerRemoving:Connect(function(plr)
+			removeSection(plr)
+		end)
+
+		local minimized = false
+		MouseButtonFix(minimizeBtn, function()
+			minimized = not minimized
+			scroll.Visible = not minimized
+			main.Size = minimized and UDim2.new(0.4, 0, 0.05, 0) or UDim2.new(0.4, 0, 0.5, 0)
+		end)
+
+		MouseButtonFix(closeBtn, function()
+			isOpen = false
+			if renderConn then renderConn:Disconnect() end
+			NAlib.disconnect("toolviewer_render")
+			renderConn = nil
+			if playerAddConn then playerAddConn:Disconnect() end
+			if playerRemoveConn then playerRemoveConn:Disconnect() end
+			const toRemove = {}
+			for plr in sections do
+				Insert(toRemove, plr)
+			end
+			for _, plr in toRemove do
+				removeSection(plr)
+			end
+			for _, c in toolConnections do NACaller(function() if c and c.Disconnect then c:Disconnect() end end) end
+			toolConnections = {}
+			if idkwhyididntmakethisbruh then idkwhyididntmakethisbruh:Destroy() idkwhyididntmakethisbruh = nil end
+		end)
+
+		NAgui.dragger(main,topbar)
+	end,
+})
+
+
+cmd.register({
+	name = "waveat",
+	aliases = { "wat" },
+	description = "Wave to a player or NPC",
+	usage = "waveat <player|npc:filter> (wat)",
+	requiresArguments = true,
+	callback = function(...)
+		const playerName = (...)
+		const targets = getPlr(playerName)
+		if #targets == 0 then return end
+		const plr = targets[1]
+		const char = getChar()
+		const humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		const localRoot = char and getRoot(char)
+		if not (localRoot and humanoid) then return end
+		const oldCFrame = NAmanage.UG_clientCFrame(localRoot) or localRoot.CFrame
+		const targetRoot = NAmanage.PlayerArgRoot(plr)
+		if targetRoot then
+			NAmanage.UG_setClientCFrame(localRoot, targetRoot.CFrame * CFrame.new(0, 0, -3))
+			const charPos = localRoot.Position
+			const pos = targetRoot.Position
+			const newCFrame = CFrame.new(charPos, Vector3.new(pos.X, charPos.Y, pos.Z))
+			NAmanage.UG_pivotModel(char, newCFrame)
+			const waveAnim = InstanceNew("Animation")
+			if humanoid.RigType == Enum.HumanoidRigType.R15 then
+				waveAnim.AnimationId = "rbxassetid://507770239"
+			else
+				waveAnim.AnimationId = "rbxassetid://128777973"
+			end
+			const wave = humanoid:LoadAnimation(waveAnim)
+			wave:Play(-1, 5, -1)
+			Wait(1.6)
+			wave:Stop()
+			NAmanage.UG_setClientCFrame(localRoot, oldCFrame)
+		end
+	end,
+})
 
 bang, bangAnim, bangLoop, bangDied, bangParts = nil, nil, nil, nil, {}
 headbangWeld = nil
@@ -3416,32 +3704,47 @@ originalIO.stopHeadbang = function()
 	bangParts = {}
 end
 
-cmd.addRestricted({"headbang", "mouthbang", "headfuck", "mouthfuck", "facebang", "facefuck", "hb", "mb"}, {"headbang <player> (mouthbang,headfuck,mouthfuck,facebang,facefuck,hb,mb)", "Bang them in the mouth because you are gay"}, function(h, d)
-	originalIO.stopHeadbang()
-	const speed = d or 10
-	const players = h and h ~= "" and getPlr(h) or {}
-	const plr = players[1]
-	if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
-	const targetChar = plr and plr.Character
-	const targetHead = targetChar and getHead(targetChar)
-	if not targetHead then return end
+cmd.register({
+	name = "headbang",
+	aliases = { "mouthbang", "headfuck", "mouthfuck", "facebang", "facefuck", "hb", "mb" },
+	description = "Bang them in the mouth because you are gay",
+	usage = "headbang <player> (mouthbang,headfuck,mouthfuck,facebang,facefuck,hb,mb)",
+	requiresArguments = true,
+	sfwRestricted = true,
+	callback = function(h, d)
+		originalIO.stopHeadbang()
+		const speed = d or 10
+		const players = h and h ~= "" and getPlr(h) or {}
+		const plr = players[1]
+		if h and h ~= "" and not plr then return DoNotif("No targets found", 2) end
+		const targetChar = plr and plr.Character
+		const targetHead = targetChar and getHead(targetChar)
+		if not targetHead then return end
 
-	bangAnim = InstanceNew("Animation")
-	bangAnim.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://148840371" or "rbxassetid://5918726674"
-	const humanoid = getHum()
-	if not humanoid then return end
-	bang = humanoid:LoadAnimation(bangAnim)
-	bang:Play(0.1, 1, 1)
-	bang:AdjustSpeed(speed)
+		bangAnim = InstanceNew("Animation")
+		bangAnim.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://148840371" or "rbxassetid://5918726674"
+		const humanoid = getHum()
+		if not humanoid then return end
+		bang = humanoid:LoadAnimation(bangAnim)
+		bang:Play(0.1, 1, 1)
+		bang:AdjustSpeed(speed)
 
-	headbangWeld = NAmanage.WeldToPlayerPart(targetHead, CFrame.new(0, 1, -1.1), LocalPlayer, nil)
-	if not headbangWeld then return originalIO.stopHeadbang() end
-	bangDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopHeadbang)
-end, true)
+		headbangWeld = NAmanage.WeldToPlayerPart(targetHead, CFrame.new(0, 1, -1.1), LocalPlayer, nil)
+		if not headbangWeld then return originalIO.stopHeadbang() end
+		bangDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopHeadbang)
+	end,
+})
 
-cmd.addRestricted({"unheadbang", "unmouthbang", "unhb", "unmb"}, {"unheadbang (unmouthbang,unhb,unmb)", "Stops headbang"}, function()
-	originalIO.stopHeadbang()
-end)
+cmd.register({
+	name = "unheadbang",
+	aliases = { "unmouthbang", "unhb", "unmb" },
+	description = "Stops headbang",
+	usage = "unheadbang (unmouthbang,unhb,unmb)",
+	sfwRestricted = true,
+	callback = function()
+		originalIO.stopHeadbang()
+	end,
+})
 
 jerkAnim, jerkTrack, jerkLoop, jerkDied, jerkParts = nil, nil, nil, nil, {}
 jerkWeld = nil
@@ -3458,33 +3761,48 @@ originalIO.stopJerkUser = function()
 	jerkParts = {}
 end
 
-cmd.addRestricted({"jerkuser", "jorkuser", "handjob", "hjob", "handj"}, {"jerkuser <player> (jorkuser, handjob, hjob, handj)", "Lay under them and vibe"}, function(h, d)
-	if not IsR6() then DoNotif("command requires R6",3) return end
-	originalIO.stopJerkUser()
-	const players = getPlr(h)
-	if #players == 0 then return end
-	const targetChar = players[1].Character
-	const targetRoot = targetChar and getRoot(targetChar)
-	const char = getChar()
-	const humanoid = char and getHum(char)
-	if not targetRoot or not humanoid then return end
+cmd.register({
+	name = "jerkuser",
+	aliases = { "jorkuser", "handjob", "hjob", "handj" },
+	description = "Lay under them and vibe",
+	usage = "jerkuser <player> (jorkuser, handjob, hjob, handj)",
+	requiresArguments = true,
+	sfwRestricted = true,
+	callback = function(h, d)
+		if not IsR6() then DoNotif("command requires R6",3) return end
+		originalIO.stopJerkUser()
+		const players = getPlr(h)
+		if #players == 0 then return end
+		const targetChar = players[1].Character
+		const targetRoot = targetChar and getRoot(targetChar)
+		const char = getChar()
+		const humanoid = char and getHum(char)
+		if not targetRoot or not humanoid then return end
 
-	jerkAnim = InstanceNew("Animation")
-	jerkAnim.AnimationId = "rbxassetid://95383980"
-	jerkTrack = humanoid:LoadAnimation(jerkAnim)
-	jerkTrack.Looped = true
-	jerkTrack:Play()
-	humanoid.Sit = true
+		jerkAnim = InstanceNew("Animation")
+		jerkAnim.AnimationId = "rbxassetid://95383980"
+		jerkTrack = humanoid:LoadAnimation(jerkAnim)
+		jerkTrack.Looped = true
+		jerkTrack:Play()
+		humanoid.Sit = true
 
-	const jerkOffset = CFrame.new(0, -2.5, -0.25) * CFrame.Angles(math.pi * 0.5, 0, math.pi)
-	jerkWeld = NAmanage.WeldToPlayerPart(targetRoot, jerkOffset, LocalPlayer, nil)
-	if not jerkWeld then return originalIO.stopJerkUser() end
-	jerkDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopJerkUser)
-end, true)
+		const jerkOffset = CFrame.new(0, -2.5, -0.25) * CFrame.Angles(math.pi * 0.5, 0, math.pi)
+		jerkWeld = NAmanage.WeldToPlayerPart(targetRoot, jerkOffset, LocalPlayer, nil)
+		if not jerkWeld then return originalIO.stopJerkUser() end
+		jerkDied = NAmanage.ConnectHumanoidDeath(humanoid, originalIO.stopJerkUser)
+	end,
+})
 
-cmd.addRestricted({"unjerkuser", "unjorkuser", "unhandjob", "unhjob", "unhandj"}, {"unjerkuser (unjorkuser, unhandjob, unhjob, unhandj)", "Stop the jerk user action"}, function()
-	originalIO.stopJerkUser()
-end)
+cmd.register({
+	name = "unjerkuser",
+	aliases = { "unjorkuser", "unhandjob", "unhjob", "unhandj" },
+	description = "Stop the jerk user action",
+	usage = "unjerkuser (unjorkuser, unhandjob, unhjob, unhandj)",
+	sfwRestricted = true,
+	callback = function()
+		originalIO.stopJerkUser()
+	end,
+})
 
 suckLOOP = nil
 suckANIM = nil
@@ -3503,491 +3821,544 @@ originalIO.stopSuck = function()
 	suckLOOP = nil
 end
 
-cmd.addRestricted({"suck","dicksuck"},{"suck <player> <number>","suck it"},function(h,d)
-	originalIO.stopSuck()
-	const speed = d or 10
-	const targets = getPlr(h)
-	if #targets == 0 then return end
-	const targetChar = targets[1].Character
-	const targetRoot = targetChar and getRoot(targetChar)
-	if not targetRoot then return end
+cmd.register({
+	name = "suck",
+	aliases = { "dicksuck" },
+	description = "suck it",
+	usage = "suck <player> <number>",
+	requiresArguments = true,
+	sfwRestricted = true,
+	callback = function(h,d)
+		originalIO.stopSuck()
+		const speed = d or 10
+		const targets = getPlr(h)
+		if #targets == 0 then return end
+		const targetChar = targets[1].Character
+		const targetRoot = targetChar and getRoot(targetChar)
+		if not targetRoot then return end
 
-	suckANIM = InstanceNew("Animation")
-	suckANIM.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://189854234" or "rbxassetid://5918726674"
-	const hum = getHum()
-	if not hum then return end
-	doSUCKING = hum:LoadAnimation(suckANIM)
-	doSUCKING:Play(0.1,1,1)
-	doSUCKING:AdjustSpeed(speed)
+		suckANIM = InstanceNew("Animation")
+		suckANIM.AnimationId = not IsR15(Services.Players.LocalPlayer) and "rbxassetid://189854234" or "rbxassetid://5918726674"
+		const hum = getHum()
+		if not hum then return end
+		doSUCKING = hum:LoadAnimation(suckANIM)
+		doSUCKING:Play(0.1,1,1)
+		doSUCKING:AdjustSpeed(speed)
 
-	const suckOffset = CFrame.new(0,-2.3,-1.3) * CFrame.Angles(0,math.pi,0)
-	suckWeld = NAmanage.WeldToPlayerPart(targetRoot, suckOffset, LocalPlayer, nil)
-	if not suckWeld then return originalIO.stopSuck() end
-	suckDIED = NAmanage.ConnectHumanoidDeath(hum, originalIO.stopSuck)
-end,true)
+		const suckOffset = CFrame.new(0,-2.3,-1.3) * CFrame.Angles(0,math.pi,0)
+		suckWeld = NAmanage.WeldToPlayerPart(targetRoot, suckOffset, LocalPlayer, nil)
+		if not suckWeld then return originalIO.stopSuck() end
+		suckDIED = NAmanage.ConnectHumanoidDeath(hum, originalIO.stopSuck)
+	end,
+})
 
-cmd.addRestricted({"unsuck","undicksuck"},{"unsuck","no more fun"},function()
-	originalIO.stopSuck()
-end)
+cmd.register({
+	name = "unsuck",
+	aliases = { "undicksuck" },
+	description = "no more fun",
+	sfwRestricted = true,
+	callback = function()
+		originalIO.stopSuck()
+	end,
+})
 
-cmd.add({"improvetextures"},{"improvetextures","Switches Textures"},function()
-	opt.hiddenprop(SafeGetService("MaterialService"), "Use2022Materials", true)
-end)
+cmd.register({
+	name = "improvetextures",
+	description = "Switches Textures",
+	callback = function()
+		opt.hiddenprop(SafeGetService("MaterialService"), "Use2022Materials", true)
+	end,
+})
 
-cmd.add({"undotextures"},{"undotextures","Switches Textures"},function()
-	opt.hiddenprop(SafeGetService("MaterialService"), "Use2022Materials", false)
-end)
+cmd.register({
+	name = "undotextures",
+	description = "Switches Textures",
+	callback = function()
+		opt.hiddenprop(SafeGetService("MaterialService"), "Use2022Materials", false)
+	end,
+})
 
-cmd.add({"serverlist","serverlister","slist"},{"serverlist (serverlister,slist)","open the native server browser"},function()
-	if type(NAmanage.ServerList_Toggle) == "function" then
-		NAmanage.ServerList_Toggle()
-	else
-		DoNotif("Server List is unavailable.", 3, "Nameless Admin")
-	end
-end)
-
-cmd.add({"keyboard"},{"keyboard","provides a keyboard gui for mobile users"},function()
-	NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/VirtualKeyboard.lua");
-end)
-
-cmd.add({"autoclicker"},{"autoclicker","provides a autoclicker gui"},function()
-	NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/AutoClicker.luau");
-end)
-
-cmd.add({"backpack"},{"backpack","provides a custom backpack gui"},function()
-	NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/mobileBACKPACK.lua");
-end)
-
-cmd.add({"unloadbackpack","unbackpack"},{"unloadbackpack (unbackpack)","unloads the custom backpack gui"},function()
-	local env = (getgenv and getgenv()) or _G
-	local unload = type(env) == "table" and rawget(env, "__NA_MobileBackpackUnload") or nil
-	if type(unload) ~= "function" then
-		DoNotif("Custom backpack is not loaded.", 2)
-		return
-	end
-	local ok, err = pcall(unload)
-	if ok then
-		DoNotif("Custom backpack unloaded.", 2)
-	else
-		DoNotif("Failed to unload custom backpack: "..tostring(err), 4)
-	end
-end)
-
--- patched
-cmd.addPatched({"reserveserver","privateserver","ps","rs"},{"reserveserver [code/link] [instanceId] | reserveserver debug [placeId] [seed]","Teleports to a reserved server or creates one if code is missing"},function(code,instanceArg,debugInput)
-	const md5={}
-	const hmac={}
-	const base64={}
-	do
-		const T={
-			0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
-			0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
-			0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
-			0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
-			0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
-			0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
-			0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
-			0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391
-		}
-		const function add(a,b)
-			const lsw=bit32.band(a,0xFFFF)+bit32.band(b,0xFFFF)
-			const msw=bit32.rshift(a,16)+bit32.rshift(b,16)+bit32.rshift(lsw,16)
-			return bit32.bor(bit32.lshift(msw,16),bit32.band(lsw,0xFFFF))
-		end
-		const function rol(x,n) return bit32.bor(bit32.lshift(x,n),bit32.rshift(x,32-n)) end
-		const function F(x,y,z) return bit32.bor(bit32.band(x,y),bit32.band(bit32.bnot(x),z)) end
-		const function G(x,y,z) return bit32.bor(bit32.band(x,z),bit32.band(y,bit32.bnot(z))) end
-		const function H(x,y,z) return bit32.bxor(x,bit32.bxor(y,z)) end
-		const function I(x,y,z) return bit32.bxor(y,bit32.bor(x,bit32.bnot(z))) end
-		function md5.sum(message)
-			local a,b,c,d=0x67452301,0xefcdab89,0x98badcfe,0x10325476
-			const message_len=#message
-			local padded_message=message.."\128"
-			while #padded_message%64~=56 do
-				padded_message=padded_message.."\0"
-			end
-			local len_bytes=""
-			const len_bits=message_len*8
-			for i=0,7 do
-				len_bytes=len_bytes..string.char(bit32.band(bit32.rshift(len_bits,i*8),0xFF))
-			end
-			padded_message=padded_message..len_bytes
-			for i=1,#padded_message,64 do
-				const chunk=padded_message:sub(i,i+63)
-				const X={}
-				for j=0,15 do
-					local b1,b2,b3,b4=chunk:byte(j*4+1,j*4+4)
-					X[j]=bit32.bor(b1,bit32.lshift(b2,8),bit32.lshift(b3,16),bit32.lshift(b4,24))
-				end
-				const aa,bb,cc,dd=a,b,c,d
-				const s={7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21}
-				for j=0,63 do
-					local f,k,si
-					if j<16 then f=F(b,c,d) k=j si=j%4
-					elseif j<32 then f=G(b,c,d) k=(1+5*j)%16 si=4+(j%4)
-					elseif j<48 then f=H(b,c,d) k=(5+3*j)%16 si=8+(j%4)
-					else f=I(b,c,d) k=(7*j)%16 si=12+(j%4) end
-					local t=add(a,f)
-					t=add(t,X[k])
-					t=add(t,T[j+1])
-					t=rol(t,s[si+1])
-					const nb=add(b,t)
-					a,b,c,d=d,nb,b,c
-				end
-				a=add(a,aa) b=add(b,bb) c=add(c,cc) d=add(d,dd)
-			end
-			const function to_le(n)
-				local s=""
-				for i=0,3 do s=s..string.char(bit32.band(bit32.rshift(n,i*8),0xFF)) end
-				return s
-			end
-			return to_le(a)..to_le(b)..to_le(c)..to_le(d)
-		end
-	end
-	function hmac.new(key,msg,hash_func)
-		if #key>64 then key=hash_func(key) end
-		local o="" local i=""
-		for n=1,64 do
-			const by=(n<=#key and string.byte(key,n)) or 0
-			o=o..string.char(bit32.bxor(by,0x5C))
-			i=i..string.char(bit32.bxor(by,0x36))
-		end
-		return hash_func(o..hash_func(i..msg))
-	end
-	do
-		const b="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-		function base64.encode(data)
-			return ((data:gsub(".",function(x)
-				local r,bv="",x:byte()
-				for i=8,1,-1 do r=r..(bv%2^i-bv%2^(i-1)>0 and "1" or "0") end
-				return r
-			end).."0000"):gsub("%d%d%d?%d?%d?%d?",function(x)
-				if #x<6 then return "" end
-				local c=0
-				for i=1,6 do c=c+((x:sub(i,i)=="1") and 2^(6-i) or 0) end
-				return b:sub(c+1,c+1)
-			end)..({"","==","="})[#data%3+1])
-		end
-	end
-	const function isLikelyAccessCode(s)
-		if not s then return false end
-		if #s<20 then return false end
-		if not s:match("%d$") then return false end
-		if s:find("[_%-]") then return true end
-		return s:find("[A-Za-z]")~=nil
-	end
-	const function normalizePrivateServerInput(raw)
-		raw=tostring(raw or ""):match("^%s*(.-)%s*$")
-		if raw=="" then return nil,nil end
-		local accessPart, instancePart = raw:match("^(%S+)%s+([%w%-]+)$")
-		if accessPart and instancePart and isLikelyAccessCode(accessPart) then
-			return accessPart,"accessCode",instancePart
-		end
-		local linkCode=raw:match("[?&]privateServerLinkCode=([^&%s]+)") or raw:match("[?&]linkCode=([^&%s]+)")
-		if linkCode and Services.HttpService and Services.HttpService.UrlDecode then
-			local ok,decoded=pcall(function() return Services.HttpService:UrlDecode(linkCode) end)
-			if ok and decoded and decoded~="" then linkCode=decoded end
-		end
-		if linkCode and linkCode~="" then
-			return linkCode,"linkCode"
-		end
-		if isLikelyAccessCode(raw) then
-			local explicitInstance=instanceArg and tostring(instanceArg):match("^%s*(.-)%s*$") or nil
-			if explicitInstance=="" then explicitInstance=nil end
-			return raw,"accessCode",explicitInstance
-		end
-		return raw,"seed"
-	end
-	const function uuidFromBytes(bytes)
-		const hex={}
-		for i=1,16 do
-			hex[i]=Format("%02x",string.byte(bytes,i) or 0)
-		end
-		const s=Concat(hex,"")
-		return s:sub(1,8).."-"..s:sub(9,12).."-"..s:sub(13,16).."-"..s:sub(17,20).."-"..s:sub(21,32)
-	end
-	const function GenerateAccessCode(placeId,seed)
-		local firstBytes
-		if seed and seed~="" then
-			const dig=md5.sum(tostring(seed)..":"..tostring(placeId))
-			const t={}
-			for i=1,16 do t[i]=string.byte(dig,i) end
-			t[7]=bit32.bor(bit32.band(t[7],0x0F),0x40)
-			t[9]=bit32.bor(bit32.band(t[9],0x3F),0x80)
-			firstBytes=string.char(Unpack(t))
+cmd.register({
+	name = "serverlist",
+	aliases = { "serverlister", "slist" },
+	description = "open the native server browser",
+	usage = "serverlist (serverlister,slist)",
+	callback = function()
+		if type(NAmanage.ServerList_Toggle) == "function" then
+			NAmanage.ServerList_Toggle()
 		else
-			const uuid={}
-			for i=1,16 do uuid[i]=math.random(0,255) end
-			uuid[7]=bit32.bor(bit32.band(uuid[7],0x0F),0x40)
-			uuid[9]=bit32.bor(bit32.band(uuid[9],0x3F),0x80)
-			firstBytes=""
-			for i=1,16 do firstBytes=firstBytes..string.char(uuid[i]) end
+			DoNotif("Server List is unavailable.", 3, "Nameless Admin")
 		end
-		local pid=placeId
-		local placeIdBytes=""
-		for _=1,8 do placeIdBytes=placeIdBytes..string.char(pid%256) pid=math.floor(pid/256) end
-		const content=firstBytes..placeIdBytes
-		const key="e4Yn8ckbCJtw2sv7qmbg"
-		const sig=hmac.new(key,content,md5.sum)
-		local final=base64.encode(sig..content)
-		final=final:gsub("%+","-"):gsub("/","_")
-		local pad=0
-		final=final:gsub("=",function() pad=pad+1 return "" end)
-		return final..tostring(pad),uuidFromBytes(firstBytes)
-	end
-	const function buildLaunchParams(placeInfo,accessCode,variant)
-		const pid=placeInfo and placeInfo.PlaceId or game.PlaceId
-		const instanceId=placeInfo and placeInfo.GeneratedInstanceId
-		if variant=="linkOnly" then
-			return {linkCode=accessCode}
-		elseif variant=="accessPlace" then
-			return {placeId=pid,accessCode=accessCode}
-		elseif variant=="accessOnly" then
-			return {accessCode=accessCode}
-		elseif variant=="reservedPlace" then
-			return {placeId=pid,reservedServerAccessCode=accessCode}
-		elseif variant=="reservedOnly" then
-			return {reservedServerAccessCode=accessCode}
-		elseif variant=="instancePlace" then
-			return {placeId=pid,gameInstanceId=instanceId}
-		elseif variant=="instanceOnly" then
-			return {gameInstanceId=instanceId}
-		elseif variant=="instanceAccess" then
-			return {placeId=pid,gameInstanceId=instanceId,accessCode=accessCode}
-		elseif variant=="instanceReserved" then
-			return {placeId=pid,gameInstanceId=instanceId,reservedServerAccessCode=accessCode}
-		elseif variant=="instanceLink" then
-			return {placeId=pid,gameInstanceId=instanceId,linkCode=accessCode}
-		end
-		return {placeId=pid,linkCode=accessCode}
-	end
-	const function encodeDebugPayload(placeInfo,accessCode,codeKind,variant)
-		const launchParams=buildLaunchParams(placeInfo,accessCode,variant)
-		const events={}
-		for _,event in (NAStuff.ExperienceDebugEvents or {}) do
-			events[#events+1]={t=event.t,name=event.name,values=event.values}
-		end
-		const payload={
-			mode="reserveserver",
-			variant=variant,
-			codeKind=codeKind,
-			placeId=placeInfo and placeInfo.PlaceId or game.PlaceId,
-			gameInstanceId=placeInfo and placeInfo.GeneratedInstanceId or nil,
-			accessCode=accessCode,
-			launchParams=launchParams,
-			jobId=tostring(game.JobId or ""),
-			currentPlaceId=game.PlaceId,
-			gameId=game.GameId,
-			events=events,
-		}
-		local okSnapshot,snapshotText=NAmanage.ExperienceDebugSnapshot("Reserved server copy debug")
-		if okSnapshot then
-			payload.snapshot=snapshotText
-		end
-		local okJson,json=pcall(function()
-			return Services.HttpService:JSONEncode(payload)
-		end)
-		if okJson then
-			return json
-		end
-		return NAmanage.ExperienceDebugValue(payload)
-	end
-	const function copyDebugPayload(placeInfo,accessCode,codeKind,variant)
-		const payload=encodeDebugPayload(placeInfo,accessCode,codeKind,variant)
-		if type(setclipboard)=="function" then
-			local ok,err=pcall(setclipboard,payload)
-			if ok then
-				DoNotif("Reserved server debug payload copied.",4)
-				return true
-			end
-			DoNotif("Clipboard failed: "..tostring(err),4)
-		else
-			DoNotif(payload,8)
-		end
-		return false
-	end
-	const function attemptTeleport(placeInfo,accessCode,codeKind,variant,opts)
-		variant=variant or "linkPlace"
-		opts=type(opts)=="table" and opts or {}
-		if variant:find("instance") and not (placeInfo and placeInfo.GeneratedInstanceId) then
-			DoNotif("No generated instance id is available for this code. Generate a new code without pasting one first.",5)
+	end,
+})
+
+cmd.register({
+	name = "keyboard",
+	description = "provides a keyboard gui for mobile users",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/VirtualKeyboard.lua");
+	end,
+})
+
+cmd.register({
+	name = "autoclicker",
+	description = "provides a autoclicker gui",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/AutoClicker.luau");
+	end,
+})
+
+cmd.register({
+	name = "backpack",
+	description = "provides a custom backpack gui",
+	callback = function()
+		NAmanage.RunURL("https://ltseverydayyou.gitlab.io/uuuuuuu/mobileBACKPACK.lua");
+	end,
+})
+
+cmd.register({
+	name = "unloadbackpack",
+	aliases = { "unbackpack" },
+	description = "unloads the custom backpack gui",
+	usage = "unloadbackpack (unbackpack)",
+	callback = function()
+		local env = (getgenv and getgenv()) or _G
+		local unload = type(env) == "table" and rawget(env, "__NA_MobileBackpackUnload") or nil
+		if type(unload) ~= "function" then
+			DoNotif("Custom backpack is not loaded.", 2)
 			return
 		end
-		const launchParams=buildLaunchParams(placeInfo,accessCode,variant)
-		NAmanage.ExperienceDebugConnect()
-		NAmanage.ExperienceDebugSnapshot("Before "..variant)
-		const launchOpts={
-			placeName = placeInfo and placeInfo.Name or nil;
-			action = "JOINING RESERVED SERVER";
-			detail = codeKind == "linkCode" and "Using reserved server link code" or "Using reserved server access code";
-		}
-		if opts.source then launchOpts.source=opts.source end
-		if opts.callback then launchOpts.callback=opts.callback end
-		local ok,err=NAmanage.LaunchExperience(launchParams,launchOpts)
+		local ok, err = pcall(unload)
 		if ok then
-			DoNotif(Format("LaunchExperience %s using %s: %s",variant,codeKind=="linkCode" and "link code" or "access code",accessCode),4)
-			Spawn(function()
-				Wait(1)
-				NAmanage.ExperienceDebugSnapshot("After "..variant.." +1s")
-				if opts.copyAfter then
-					copyDebugPayload(placeInfo,accessCode,codeKind,variant)
+			DoNotif("Custom backpack unloaded.", 2)
+		else
+			DoNotif("Failed to unload custom backpack: "..tostring(err), 4)
+		end
+	end,
+})
+
+-- patched
+cmd.register({
+	name = "reserveserver",
+	aliases = { "privateserver", "ps", "rs" },
+	description = "Teleports to a reserved server or creates one if code is missing",
+	usage = "reserveserver [code/link] [instanceId] | reserveserver debug [placeId] [seed]",
+	patched = true,
+	callback = function(code,instanceArg,debugInput)
+		const md5={}
+		const hmac={}
+		const base64={}
+		do
+			const T={
+				0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+				0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+				0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+				0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+				0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+				0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+				0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+				0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391
+			}
+			const function add(a,b)
+				const lsw=bit32.band(a,0xFFFF)+bit32.band(b,0xFFFF)
+				const msw=bit32.rshift(a,16)+bit32.rshift(b,16)+bit32.rshift(lsw,16)
+				return bit32.bor(bit32.lshift(msw,16),bit32.band(lsw,0xFFFF))
+			end
+			const function rol(x,n) return bit32.bor(bit32.lshift(x,n),bit32.rshift(x,32-n)) end
+			const function F(x,y,z) return bit32.bor(bit32.band(x,y),bit32.band(bit32.bnot(x),z)) end
+			const function G(x,y,z) return bit32.bor(bit32.band(x,z),bit32.band(y,bit32.bnot(z))) end
+			const function H(x,y,z) return bit32.bxor(x,bit32.bxor(y,z)) end
+			const function I(x,y,z) return bit32.bxor(y,bit32.bor(x,bit32.bnot(z))) end
+			function md5.sum(message)
+				local a,b,c,d=0x67452301,0xefcdab89,0x98badcfe,0x10325476
+				const message_len=#message
+				local padded_message=message.."\128"
+				while #padded_message%64~=56 do
+					padded_message=padded_message.."\0"
 				end
-				Wait(4)
-				NAmanage.ExperienceDebugSnapshot("After "..variant.." +5s")
-				if opts.copyAfter5 then
-					copyDebugPayload(placeInfo,accessCode,codeKind,variant)
+				local len_bytes=""
+				const len_bits=message_len*8
+				for i=0,7 do
+					len_bytes=len_bytes..string.char(bit32.band(bit32.rshift(len_bits,i*8),0xFF))
 				end
+				padded_message=padded_message..len_bytes
+				for i=1,#padded_message,64 do
+					const chunk=padded_message:sub(i,i+63)
+					const X={}
+					for j=0,15 do
+						local b1,b2,b3,b4=chunk:byte(j*4+1,j*4+4)
+						X[j]=bit32.bor(b1,bit32.lshift(b2,8),bit32.lshift(b3,16),bit32.lshift(b4,24))
+					end
+					const aa,bb,cc,dd=a,b,c,d
+					const s={7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21}
+					for j=0,63 do
+						local f,k,si
+						if j<16 then f=F(b,c,d) k=j si=j%4
+						elseif j<32 then f=G(b,c,d) k=(1+5*j)%16 si=4+(j%4)
+						elseif j<48 then f=H(b,c,d) k=(5+3*j)%16 si=8+(j%4)
+						else f=I(b,c,d) k=(7*j)%16 si=12+(j%4) end
+						local t=add(a,f)
+						t=add(t,X[k])
+						t=add(t,T[j+1])
+						t=rol(t,s[si+1])
+						const nb=add(b,t)
+						a,b,c,d=d,nb,b,c
+					end
+					a=add(a,aa) b=add(b,bb) c=add(c,cc) d=add(d,dd)
+				end
+				const function to_le(n)
+					local s=""
+					for i=0,3 do s=s..string.char(bit32.band(bit32.rshift(n,i*8),0xFF)) end
+					return s
+				end
+				return to_le(a)..to_le(b)..to_le(c)..to_le(d)
+			end
+		end
+		function hmac.new(key,msg,hash_func)
+			if #key>64 then key=hash_func(key) end
+			local o="" local i=""
+			for n=1,64 do
+				const by=(n<=#key and string.byte(key,n)) or 0
+				o=o..string.char(bit32.bxor(by,0x5C))
+				i=i..string.char(bit32.bxor(by,0x36))
+			end
+			return hash_func(o..hash_func(i..msg))
+		end
+		do
+			const b="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+			function base64.encode(data)
+				return ((data:gsub(".",function(x)
+					local r,bv="",x:byte()
+					for i=8,1,-1 do r=r..(bv%2^i-bv%2^(i-1)>0 and "1" or "0") end
+					return r
+				end).."0000"):gsub("%d%d%d?%d?%d?%d?",function(x)
+					if #x<6 then return "" end
+					local c=0
+					for i=1,6 do c=c+((x:sub(i,i)=="1") and 2^(6-i) or 0) end
+					return b:sub(c+1,c+1)
+				end)..({"","==","="})[#data%3+1])
+			end
+		end
+		const function isLikelyAccessCode(s)
+			if not s then return false end
+			if #s<20 then return false end
+			if not s:match("%d$") then return false end
+			if s:find("[_%-]") then return true end
+			return s:find("[A-Za-z]")~=nil
+		end
+		const function normalizePrivateServerInput(raw)
+			raw=tostring(raw or ""):match("^%s*(.-)%s*$")
+			if raw=="" then return nil,nil end
+			local accessPart, instancePart = raw:match("^(%S+)%s+([%w%-]+)$")
+			if accessPart and instancePart and isLikelyAccessCode(accessPart) then
+				return accessPart,"accessCode",instancePart
+			end
+			local linkCode=raw:match("[?&]privateServerLinkCode=([^&%s]+)") or raw:match("[?&]linkCode=([^&%s]+)")
+			if linkCode and Services.HttpService and Services.HttpService.UrlDecode then
+				local ok,decoded=pcall(function() return Services.HttpService:UrlDecode(linkCode) end)
+				if ok and decoded and decoded~="" then linkCode=decoded end
+			end
+			if linkCode and linkCode~="" then
+				return linkCode,"linkCode"
+			end
+			if isLikelyAccessCode(raw) then
+				local explicitInstance=instanceArg and tostring(instanceArg):match("^%s*(.-)%s*$") or nil
+				if explicitInstance=="" then explicitInstance=nil end
+				return raw,"accessCode",explicitInstance
+			end
+			return raw,"seed"
+		end
+		const function uuidFromBytes(bytes)
+			const hex={}
+			for i=1,16 do
+				hex[i]=Format("%02x",string.byte(bytes,i) or 0)
+			end
+			const s=Concat(hex,"")
+			return s:sub(1,8).."-"..s:sub(9,12).."-"..s:sub(13,16).."-"..s:sub(17,20).."-"..s:sub(21,32)
+		end
+		const function GenerateAccessCode(placeId,seed)
+			local firstBytes
+			if seed and seed~="" then
+				const dig=md5.sum(tostring(seed)..":"..tostring(placeId))
+				const t={}
+				for i=1,16 do t[i]=string.byte(dig,i) end
+				t[7]=bit32.bor(bit32.band(t[7],0x0F),0x40)
+				t[9]=bit32.bor(bit32.band(t[9],0x3F),0x80)
+				firstBytes=string.char(Unpack(t))
+			else
+				const uuid={}
+				for i=1,16 do uuid[i]=math.random(0,255) end
+				uuid[7]=bit32.bor(bit32.band(uuid[7],0x0F),0x40)
+				uuid[9]=bit32.bor(bit32.band(uuid[9],0x3F),0x80)
+				firstBytes=""
+				for i=1,16 do firstBytes=firstBytes..string.char(uuid[i]) end
+			end
+			local pid=placeId
+			local placeIdBytes=""
+			for _=1,8 do placeIdBytes=placeIdBytes..string.char(pid%256) pid=math.floor(pid/256) end
+			const content=firstBytes..placeIdBytes
+			const key="e4Yn8ckbCJtw2sv7qmbg"
+			const sig=hmac.new(key,content,md5.sum)
+			local final=base64.encode(sig..content)
+			final=final:gsub("%+","-"):gsub("/","_")
+			local pad=0
+			final=final:gsub("=",function() pad=pad+1 return "" end)
+			return final..tostring(pad),uuidFromBytes(firstBytes)
+		end
+		const function buildLaunchParams(placeInfo,accessCode,variant)
+			const pid=placeInfo and placeInfo.PlaceId or game.PlaceId
+			const instanceId=placeInfo and placeInfo.GeneratedInstanceId
+			if variant=="linkOnly" then
+				return {linkCode=accessCode}
+			elseif variant=="accessPlace" then
+				return {placeId=pid,accessCode=accessCode}
+			elseif variant=="accessOnly" then
+				return {accessCode=accessCode}
+			elseif variant=="reservedPlace" then
+				return {placeId=pid,reservedServerAccessCode=accessCode}
+			elseif variant=="reservedOnly" then
+				return {reservedServerAccessCode=accessCode}
+			elseif variant=="instancePlace" then
+				return {placeId=pid,gameInstanceId=instanceId}
+			elseif variant=="instanceOnly" then
+				return {gameInstanceId=instanceId}
+			elseif variant=="instanceAccess" then
+				return {placeId=pid,gameInstanceId=instanceId,accessCode=accessCode}
+			elseif variant=="instanceReserved" then
+				return {placeId=pid,gameInstanceId=instanceId,reservedServerAccessCode=accessCode}
+			elseif variant=="instanceLink" then
+				return {placeId=pid,gameInstanceId=instanceId,linkCode=accessCode}
+			end
+			return {placeId=pid,linkCode=accessCode}
+		end
+		const function encodeDebugPayload(placeInfo,accessCode,codeKind,variant)
+			const launchParams=buildLaunchParams(placeInfo,accessCode,variant)
+			const events={}
+			for _,event in (NAStuff.ExperienceDebugEvents or {}) do
+				events[#events+1]={t=event.t,name=event.name,values=event.values}
+			end
+			const payload={
+				mode="reserveserver",
+				variant=variant,
+				codeKind=codeKind,
+				placeId=placeInfo and placeInfo.PlaceId or game.PlaceId,
+				gameInstanceId=placeInfo and placeInfo.GeneratedInstanceId or nil,
+				accessCode=accessCode,
+				launchParams=launchParams,
+				jobId=tostring(game.JobId or ""),
+				currentPlaceId=game.PlaceId,
+				gameId=game.GameId,
+				events=events,
+			}
+			local okSnapshot,snapshotText=NAmanage.ExperienceDebugSnapshot("Reserved server copy debug")
+			if okSnapshot then
+				payload.snapshot=snapshotText
+			end
+			local okJson,json=pcall(function()
+				return Services.HttpService:JSONEncode(payload)
 			end)
-		else
-			DoNotif("LaunchExperience "..variant.." failed: "..tostring(err),5)
-			NAmanage.ExperienceDebugSnapshot("Failed "..variant)
+			if okJson then
+				return json
+			end
+			return NAmanage.ExperienceDebugValue(payload)
 		end
-	end
-	const function copyCode(accessCode)
-		if setclipboard then setclipboard(accessCode) DoNotif("Reserved server code copied to clipboard") return true end
-		DoNotif("Clipboard unavailable")
-		return false
-	end
-	const codeMode=Lower(tostring(code or ""))
-	const debugMode=codeMode=="debug" or codeMode=="debugrun"
-	const debugRun=codeMode=="debugrun"
-	const debugPlaceId=debugMode and (tonumber(instanceArg) or PlaceId) or nil
-	local providedRaw
-	if debugMode then
-		providedRaw=debugInput and tostring(debugInput) or nil
-		instanceArg=nil
-	else
-		providedRaw=code and tostring(code) or nil
-	end
-	if providedRaw and #providedRaw<1 then providedRaw=nil end
-	const assetService=SafeGetService("AssetService")
-	local places={}
-	local fetchErr
-	if debugMode then
-		places[#places+1]={Name=Format("Debug Place %d",debugPlaceId),PlaceId=debugPlaceId}
-	elseif assetService then
-		local ok,pages=pcall(function() return __lt.cm("AssetService", "GetGamePlacesAsync") end)
-		if ok and pages then
-			while true do
-				for _,place in pages:GetCurrentPage() do
-					places[#places+1]={Name=place.Name or "",PlaceId=place.PlaceId}
+		const function copyDebugPayload(placeInfo,accessCode,codeKind,variant)
+			const payload=encodeDebugPayload(placeInfo,accessCode,codeKind,variant)
+			if type(setclipboard)=="function" then
+				local ok,err=pcall(setclipboard,payload)
+				if ok then
+					DoNotif("Reserved server debug payload copied.",4)
+					return true
 				end
-				if pages.IsFinished then break end
-				local advOk,advErr=pcall(function() pages:AdvanceToNextPageAsync() end)
-				if not advOk then fetchErr=advErr break end
+				DoNotif("Clipboard failed: "..tostring(err),4)
+			else
+				DoNotif(payload,8)
 			end
-		else
-			fetchErr=pages
+			return false
 		end
-	else
-		fetchErr="AssetService unavailable"
-	end
-	const marketplace=SafeGetService("MarketplaceService")
-	local currentPlaceName=Format("Place %d",game.PlaceId)
-	if marketplace then
-		local ok,info=pcall(function() return __lt.cm("MarketplaceService", "GetProductInfo", game.PlaceId) end)
-		if ok and info and info.Name and info.Name~="" then currentPlaceName=info.Name end
-	end
-	const seen,processed={},{}
-	for _,info in places do
-		if info.PlaceId and not seen[info.PlaceId] then
-			seen[info.PlaceId]=true
-			if not info.Name or info.Name=="" then info.Name=Format("Place %d",info.PlaceId) end
-			processed[#processed+1]=info
-		end
-	end
-	places=processed
-	if debugMode then
-		-- Keep debug mode focused on the requested place id.
-	elseif not seen[game.PlaceId] then
-		Insert(places,1,{Name=currentPlaceName,PlaceId=game.PlaceId})
-	else
-		for _,info in places do if info.PlaceId==game.PlaceId then info.Name=currentPlaceName break end end
-	end
-	if fetchErr then DoNotif("Some places may be missing: "..tostring(fetchErr)) end
-	const function resolveName(info) return (info and info.Name and info.Name~="") and info.Name or Format("Place %d",info and info.PlaceId or game.PlaceId) end
-	const function showOptions(selectedInfo)
-		if not selectedInfo then DoNotif("Invalid place selection") return end
-		local codeToUse,codeKind,providedInstanceId=normalizePrivateServerInput(providedRaw)
-		local generatedInstanceId
-		if codeKind=="seed" then
-			codeToUse,generatedInstanceId=GenerateAccessCode(selectedInfo.PlaceId,codeToUse)
-			codeKind="accessCode"
-		elseif not codeToUse then
-			codeToUse,generatedInstanceId=GenerateAccessCode(selectedInfo.PlaceId,nil)
-			codeKind="accessCode"
-		end
-		selectedInfo.GeneratedInstanceId=generatedInstanceId or providedInstanceId
-		const instanceIdToUse=selectedInfo.GeneratedInstanceId
-		const defaultVariant=instanceIdToUse and "instanceAccess" or "linkPlace"
-		const placeLabel=resolveName(selectedInfo)
-		const description=Format("Place: %s\nPlaceId: %d\n%s: %s%s",placeLabel,selectedInfo.PlaceId,codeKind=="linkCode" and "LinkCode" or "AccessCode",codeToUse,instanceIdToUse and ("\nGameInstanceId: "..instanceIdToUse) or "")
-		const buttons={}
-		const function defaultJoin(opts)
-			if codeKind=="accessCode" and not instanceIdToUse then
-				DoNotif("Pasted access codes need a gameInstanceId. Use: reserveserver <accessCode> <gameInstanceId>",6)
-				return
-			end
-			attemptTeleport(selectedInfo,codeToUse,codeKind,defaultVariant,opts)
-		end
-		const function copyCurrentDebug()
-			copyDebugPayload(selectedInfo,codeToUse,codeKind,defaultVariant)
-		end
-		const function addVariantButton(text,variant,opts)
+		const function attemptTeleport(placeInfo,accessCode,codeKind,variant,opts)
+			variant=variant or "linkPlace"
 			opts=type(opts)=="table" and opts or {}
-			if variant:find("instance",1,true) and not instanceIdToUse then
+			if variant:find("instance") and not (placeInfo and placeInfo.GeneratedInstanceId) then
+				DoNotif("No generated instance id is available for this code. Generate a new code without pasting one first.",5)
 				return
 			end
-			buttons[#buttons+1]={Text=text,Callback=function()
-				attemptTeleport(selectedInfo,codeToUse,codeKind,variant,opts)
-			end}
+			const launchParams=buildLaunchParams(placeInfo,accessCode,variant)
+			NAmanage.ExperienceDebugConnect()
+			NAmanage.ExperienceDebugSnapshot("Before "..variant)
+			const launchOpts={
+				placeName = placeInfo and placeInfo.Name or nil;
+				action = "JOINING RESERVED SERVER";
+				detail = codeKind == "linkCode" and "Using reserved server link code" or "Using reserved server access code";
+			}
+			if opts.source then launchOpts.source=opts.source end
+			if opts.callback then launchOpts.callback=opts.callback end
+			local ok,err=NAmanage.LaunchExperience(launchParams,launchOpts)
+			if ok then
+				DoNotif(Format("LaunchExperience %s using %s: %s",variant,codeKind=="linkCode" and "link code" or "access code",accessCode),4)
+				Spawn(function()
+					Wait(1)
+					NAmanage.ExperienceDebugSnapshot("After "..variant.." +1s")
+					if opts.copyAfter then
+						copyDebugPayload(placeInfo,accessCode,codeKind,variant)
+					end
+					Wait(4)
+					NAmanage.ExperienceDebugSnapshot("After "..variant.." +5s")
+					if opts.copyAfter5 then
+						copyDebugPayload(placeInfo,accessCode,codeKind,variant)
+					end
+				end)
+			else
+				DoNotif("LaunchExperience "..variant.." failed: "..tostring(err),5)
+				NAmanage.ExperienceDebugSnapshot("Failed "..variant)
+			end
 		end
-		buttons[#buttons+1]={Text="Copy & Join",Callback=function() copyCode(codeToUse) defaultJoin() end}
-		buttons[#buttons+1]={Text=instanceIdToUse and "Join instance + access" or "Join linkCode",Callback=defaultJoin}
-		buttons[#buttons+1]={Text="Copy debug payload",Callback=copyCurrentDebug}
-		addVariantButton("Join linkCode","linkPlace")
-		addVariantButton("Join link FromSource","linkPlace",{source="NamelessAdminReserveServer"})
-		addVariantButton("Join link Callback","linkPlace",{source="NamelessAdminReserveServer",callback=function(...)
-			NAmanage.ExperienceDebugRecord("Launch callback",NAmanage.ExperienceDebugValue({...}))
-			NAmanage.ExperienceDebugSnapshot("Launch callback")
-		end})
-		addVariantButton("Try link only","linkOnly")
-		addVariantButton("Try access + place","accessPlace")
-		addVariantButton("Try access only","accessOnly")
-		addVariantButton("Try reserved + place","reservedPlace")
-		addVariantButton("Try reserved only","reservedOnly")
-		addVariantButton("Try instance + place","instancePlace")
-		addVariantButton("Try instance only","instanceOnly")
-		addVariantButton("Try instance + access","instanceAccess")
-		addVariantButton("Try instance + reserved","instanceReserved")
-		addVariantButton("Try instance + link","instanceLink")
-		buttons[#buttons+1]={Text="Debug snapshot",Callback=function() NAmanage.ExperienceDebugConnect() NAmanage.ExperienceDebugSnapshot("Reserved server debug") end}
+		const function copyCode(accessCode)
+			if setclipboard then setclipboard(accessCode) DoNotif("Reserved server code copied to clipboard") return true end
+			DoNotif("Clipboard unavailable")
+			return false
+		end
+		const codeMode=Lower(tostring(code or ""))
+		const debugMode=codeMode=="debug" or codeMode=="debugrun"
+		const debugRun=codeMode=="debugrun"
+		const debugPlaceId=debugMode and (tonumber(instanceArg) or PlaceId) or nil
+		local providedRaw
 		if debugMode then
-			buttons[#buttons+1]={Text="Copy code + id",Callback=function()
-				const text=Format("%s %s",tostring(codeToUse),tostring(instanceIdToUse or ""))
-				if type(setclipboard)=="function" then
-					pcall(setclipboard,text)
-					DoNotif("Reserved server code/id copied.",4)
-				else
-					DoNotif(text,8)
+			providedRaw=debugInput and tostring(debugInput) or nil
+			instanceArg=nil
+		else
+			providedRaw=code and tostring(code) or nil
+		end
+		if providedRaw and #providedRaw<1 then providedRaw=nil end
+		const assetService=SafeGetService("AssetService")
+		local places={}
+		local fetchErr
+		if debugMode then
+			places[#places+1]={Name=Format("Debug Place %d",debugPlaceId),PlaceId=debugPlaceId}
+		elseif assetService then
+			local ok,pages=pcall(function() return __lt.cm("AssetService", "GetGamePlacesAsync") end)
+			if ok and pages then
+				while true do
+					for _,place in pages:GetCurrentPage() do
+						places[#places+1]={Name=place.Name or "",PlaceId=place.PlaceId}
+					end
+					if pages.IsFinished then break end
+					local advOk,advErr=pcall(function() pages:AdvanceToNextPageAsync() end)
+					if not advOk then fetchErr=advErr break end
 				end
-			end}
+			else
+				fetchErr=pages
+			end
+		else
+			fetchErr="AssetService unavailable"
+		end
+		const marketplace=SafeGetService("MarketplaceService")
+		local currentPlaceName=Format("Place %d",game.PlaceId)
+		if marketplace then
+			local ok,info=pcall(function() return __lt.cm("MarketplaceService", "GetProductInfo", game.PlaceId) end)
+			if ok and info and info.Name and info.Name~="" then currentPlaceName=info.Name end
+		end
+		const seen,processed={},{}
+		for _,info in places do
+			if info.PlaceId and not seen[info.PlaceId] then
+				seen[info.PlaceId]=true
+				if not info.Name or info.Name=="" then info.Name=Format("Place %d",info.PlaceId) end
+				processed[#processed+1]=info
+			end
+		end
+		places=processed
+		if debugMode then
+			-- Keep debug mode focused on the requested place id.
+		elseif not seen[game.PlaceId] then
+			Insert(places,1,{Name=currentPlaceName,PlaceId=game.PlaceId})
+		else
+			for _,info in places do if info.PlaceId==game.PlaceId then info.Name=currentPlaceName break end end
+		end
+		if fetchErr then DoNotif("Some places may be missing: "..tostring(fetchErr)) end
+		const function resolveName(info) return (info and info.Name and info.Name~="") and info.Name or Format("Place %d",info and info.PlaceId or game.PlaceId) end
+		const function showOptions(selectedInfo)
+			if not selectedInfo then DoNotif("Invalid place selection") return end
+			local codeToUse,codeKind,providedInstanceId=normalizePrivateServerInput(providedRaw)
+			local generatedInstanceId
+			if codeKind=="seed" then
+				codeToUse,generatedInstanceId=GenerateAccessCode(selectedInfo.PlaceId,codeToUse)
+				codeKind="accessCode"
+			elseif not codeToUse then
+				codeToUse,generatedInstanceId=GenerateAccessCode(selectedInfo.PlaceId,nil)
+				codeKind="accessCode"
+			end
+			selectedInfo.GeneratedInstanceId=generatedInstanceId or providedInstanceId
+			const instanceIdToUse=selectedInfo.GeneratedInstanceId
+			const defaultVariant=instanceIdToUse and "instanceAccess" or "linkPlace"
+			const placeLabel=resolveName(selectedInfo)
+			const description=Format("Place: %s\nPlaceId: %d\n%s: %s%s",placeLabel,selectedInfo.PlaceId,codeKind=="linkCode" and "LinkCode" or "AccessCode",codeToUse,instanceIdToUse and ("\nGameInstanceId: "..instanceIdToUse) or "")
+			const buttons={}
+			const function defaultJoin(opts)
+				if codeKind=="accessCode" and not instanceIdToUse then
+					DoNotif("Pasted access codes need a gameInstanceId. Use: reserveserver <accessCode> <gameInstanceId>",6)
+					return
+				end
+				attemptTeleport(selectedInfo,codeToUse,codeKind,defaultVariant,opts)
+			end
+			const function copyCurrentDebug()
+				copyDebugPayload(selectedInfo,codeToUse,codeKind,defaultVariant)
+			end
+			const function addVariantButton(text,variant,opts)
+				opts=type(opts)=="table" and opts or {}
+				if variant:find("instance",1,true) and not instanceIdToUse then
+					return
+				end
+				buttons[#buttons+1]={Text=text,Callback=function()
+					attemptTeleport(selectedInfo,codeToUse,codeKind,variant,opts)
+				end}
+			end
+			buttons[#buttons+1]={Text="Copy & Join",Callback=function() copyCode(codeToUse) defaultJoin() end}
+			buttons[#buttons+1]={Text=instanceIdToUse and "Join instance + access" or "Join linkCode",Callback=defaultJoin}
+			buttons[#buttons+1]={Text="Copy debug payload",Callback=copyCurrentDebug}
+			addVariantButton("Join linkCode","linkPlace")
+			addVariantButton("Join link FromSource","linkPlace",{source="NamelessAdminReserveServer"})
+			addVariantButton("Join link Callback","linkPlace",{source="NamelessAdminReserveServer",callback=function(...)
+				NAmanage.ExperienceDebugRecord("Launch callback",NAmanage.ExperienceDebugValue({...}))
+				NAmanage.ExperienceDebugSnapshot("Launch callback")
+			end})
+			addVariantButton("Try link only","linkOnly")
+			addVariantButton("Try access + place","accessPlace")
+			addVariantButton("Try access only","accessOnly")
+			addVariantButton("Try reserved + place","reservedPlace")
+			addVariantButton("Try reserved only","reservedOnly")
+			addVariantButton("Try instance + place","instancePlace")
+			addVariantButton("Try instance only","instanceOnly")
+			addVariantButton("Try instance + access","instanceAccess")
+			addVariantButton("Try instance + reserved","instanceReserved")
+			addVariantButton("Try instance + link","instanceLink")
+			buttons[#buttons+1]={Text="Debug snapshot",Callback=function() NAmanage.ExperienceDebugConnect() NAmanage.ExperienceDebugSnapshot("Reserved server debug") end}
+			if debugMode then
+				buttons[#buttons+1]={Text="Copy code + id",Callback=function()
+					const text=Format("%s %s",tostring(codeToUse),tostring(instanceIdToUse or ""))
+					if type(setclipboard)=="function" then
+						pcall(setclipboard,text)
+						DoNotif("Reserved server code/id copied.",4)
+					else
+						DoNotif(text,8)
+					end
+				end}
+			end
+			buttons[#buttons+1]={Text="Cancel",Callback=function() DoNotif("Cancelled reserved server request") end}
+			Popup({Title="Reserved Server Ready",Description=description,Buttons=buttons})
+			if debugRun then
+				copyCurrentDebug()
+				defaultJoin({copyAfter=true,copyAfter5=true})
+			end
+		end
+		const buttons={}
+		for _,info in places do
+			const label=Format("%s (%d)",resolveName(info),info.PlaceId)
+			buttons[#buttons+1]={Text=label,Callback=function() showOptions(info) end}
 		end
 		buttons[#buttons+1]={Text="Cancel",Callback=function() DoNotif("Cancelled reserved server request") end}
-		Popup({Title="Reserved Server Ready",Description=description,Buttons=buttons})
-		if debugRun then
-			copyCurrentDebug()
-			defaultJoin({copyAfter=true,copyAfter5=true})
-		end
-	end
-	const buttons={}
-	for _,info in places do
-		const label=Format("%s (%d)",resolveName(info),info.PlaceId)
-		buttons[#buttons+1]={Text=label,Callback=function() showOptions(info) end}
-	end
-	buttons[#buttons+1]={Text="Cancel",Callback=function() DoNotif("Cancelled reserved server request") end}
-	Popup({Title="Select Place",Description=debugMode and "Debug mode: choose the generated test target." or (providedRaw and "Choose the place for the reserved server code." or "Choose a place to create a reserved server."),Buttons=buttons})
-end)
+		Popup({Title="Select Place",Description=debugMode and "Debug mode: choose the generated test target." or (providedRaw and "Choose the place for the reserved server code." or "Choose a place to create a reserved server."),Buttons=buttons})
+	end,
+})
 
 HumanModCons = {}
 
@@ -4272,3 +4643,5 @@ originalIO.stopMultiTool=function(silent)
 		DoNotif("Multitool disabled.", 2)
 	end
 end
+
+NAmanage._routeParts[15] = { 140, 133 }

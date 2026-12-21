@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 
 _na_boot = { splitConfig = __NA_SPLIT_CONFIG;
 	hostEnv = type(__NARootHost) == "table" and __NARootHost or ((getgenv and getgenv()) or _G or {}),
@@ -20,7 +28,7 @@ _na_boot.getPrivateRegistry = function()
 		end)
 	end
 	if type(registry) ~= "table" then
-		registry = _na_boot.hostEnv
+		registry = {}
 	end
 	return registry
 end
@@ -92,9 +100,6 @@ do
 	if aprilMode == nil then
 		aprilMode = false
 	end
-	if type(_na_boot.hostEnv) == "table" then
-		pcall(rawset, _na_boot.hostEnv, "ActivateAprilMode", aprilMode == true)
-	end
 	if type(_na_env) == "table" then
 		pcall(rawset, _na_env, "ActivateAprilMode", aprilMode == true)
 	end
@@ -146,25 +151,19 @@ function naAlreadyLoaded()
 end
 
 _na_boot.installExistingMCPBridge = function()
-	local existing
+	local existing, options
 	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
 		if type(target) == "table" then
-			existing = existing or rawget(target, "NA_MCP") or rawget(target, "NamelessAdminMCP")
+			const found = rawget(target, "NA_MCP") or rawget(target, "NamelessAdminMCP")
+			const saved = rawget(target, "NA_MCP_OPTIONS")
+			if type(saved) == "table" and (not options or (found and not existing)) then options = saved end
+			existing = existing or found
 		end
 	end
 
-	const options = type(rawget(_na_env, "NA_MCP_OPTIONS")) == "table" and rawget(_na_env, "NA_MCP_OPTIONS") or {}
-	if options.allowUIAccess == nil then
-		options.allowUIAccess = false
-	end
-	if options.commandPrediction == nil then
-		options.commandPrediction = false
-	end
-	if options.notifyCommands == nil then
-		options.notifyCommands = true
-	end
-	if options.notifyReads == nil then
-		options.notifyReads = true
+	options = options or {}
+	for _, key in {"allowUIAccess", "commandPrediction", "notifyCommands", "notifyReads"} do
+		if type(options[key]) ~= "boolean" then options[key] = true end
 	end
 	options.requireIdentity = true
 
@@ -258,10 +257,7 @@ _na_boot.installExistingMCPBridge = function()
 	end
 
 	const function notifyExistingBridge(action, detail, isRead, force)
-		if options.notifyCommands ~= true and force ~= true then
-			return
-		end
-		if isRead and options.notifyReads ~= true and force ~= true then
+		if force ~= true and ((isRead and options.notifyReads ~= true) or (not isRead and options.notifyCommands ~= true)) then
 			return
 		end
 		local notifier = rawget(_na_env, "DoNotif") or rawget(_na_shared, "DoNotif") or rawget(_na_boot.runtimeEnv, "DoNotif") or rawget(_na_boot.hostEnv, "DoNotif")
@@ -654,12 +650,25 @@ end
 naFlagValue = tick()
 naVerifyKey = "Arys also known as tim1540 loves skidding and lying like a little bitch he is grow up retard"
 
+_na_boot.getSourceTag = function()
+	const cfg = _na_boot.splitConfig
+	if type(cfg) == "table" then
+		if cfg.sourceTag == "Source.lua" or cfg.sourceTag == "NA testing.lua" then
+			return cfg.sourceTag
+		end
+		if type(cfg.testing) == "boolean" then
+			return cfg.testing and "NA testing.lua" or "Source.lua"
+		end
+	end
+	return type(_na_env) == "table" and _na_env.NATestingVer == true and "NA testing.lua" or "Source.lua"
+end
+
 _na_boot.syncRuntimeGlobals = function(values)
 	if type(values) ~= "table" then
 		return
 	end
 
-	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv, _na_boot.hostEnv } do
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
 		if type(target) == "table" then
 			for key, value in values do
 				pcall(function()
@@ -842,7 +851,10 @@ _na_boot.httpGet = function(url, opts)
 	error(lastErr or "HTTP request failed", 2)
 end
 
-_na_boot.bootstrapRemoteSources = {}
+_na_boot.bootstrapRemoteSources = { serviceResolver = type(_na_boot.splitConfig) == "table" and _na_boot.splitConfig.resolverSource or nil }
+if type(_na_boot.splitConfig) == "table" and type(_na_boot.splitConfig.serviceResolver) == "table" then
+	_na_boot.privateRoot.serviceResolver = _na_boot.splitConfig.serviceResolver
+end
 _na_boot.getBootstrapRemoteSource = function(key, url)
 	const memo = _na_boot.bootstrapRemoteSources[key]
 	if type(memo) == "string" and memo ~= "" then
@@ -854,7 +866,12 @@ _na_boot.getBootstrapRemoteSource = function(key, url)
 		local ok, source = pcall(cfg.moduleRead, key, url)
 		if ok then cached = source end
 	end
-	if type(cached) == "string" and cfg.offline == true then
+	if type(cached) == "string" and (cfg.offline == true or cfg.fastStart == true) then
+		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
+			cfg.moduleRefresh(key, url, function()
+				return _na_boot.httpGet(url, { maxAttempts = 2; timeout = 5; })
+			end)
+		end
 		return cached
 	end
 	local ok, source = pcall(_na_boot.httpGet, url, { maxAttempts = 2; timeout = 5; })
@@ -882,13 +899,13 @@ _na_boot.prefetchBootstrapRemotes = function()
 		local ok, source = pcall(cfg.moduleRead, key, url)
 		return not ok or type(source) ~= "string"
 	end
-	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://ltseverydayyou.github.io/ServiceResolver.luau") then
-		targets.serviceResolver = "https://ltseverydayyou.github.io/ServiceResolver.luau"
+	if type(rawget(_na_boot.privateRoot, "serviceResolver")) ~= "table" or needsCache("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau") then
+		targets.serviceResolver = "https://ltseverydayyou.gitlab.io/ServiceResolver.luau"
 	end
 	const uiProtectorBuild = "session_name_cursed_null_v1"
 	const cachedProtector = rawget(_na_boot.privateRoot, "uiProtector")
-	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://ltseverydayyou.github.io/UIprotector.luau") then
-		targets.uiProtector = "https://ltseverydayyou.github.io/UIprotector.luau"
+	if type(cachedProtector) ~= "table" or rawget(cachedProtector, "ready") ~= true or rawget(cachedProtector, "build") ~= uiProtectorBuild or needsCache("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau") then
+		targets.uiProtector = "https://ltseverydayyou.gitlab.io/UIprotector.luau"
 	end
 
 	local pending = 0
@@ -915,14 +932,14 @@ _na_boot.prefetchBootstrapRemotes()
 __lt = (function()
 	const cached = rawget(_na_boot.privateRoot, "serviceResolver");
 	if type(cached) == "table" then
-		_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.github.io/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
+		_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau", _na_boot.bootstrapRemoteSources.serviceResolver);
 		return cached;
 	end;
 	const loader = loadstring or load;
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://ltseverydayyou.github.io/ServiceResolver.luau");
+	const source = _na_boot.getBootstrapRemoteSource("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau");
 	const resolver = loader(source, "@ServiceResolver.luau");
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile");
@@ -932,7 +949,7 @@ __lt = (function()
 		error("Service resolver failed to load");
 	end;
 	_na_boot.privateRoot.serviceResolver = loaded;
-	_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.github.io/ServiceResolver.luau", source);
+	_na_boot.cacheBootstrapModule("serviceResolver", "https://ltseverydayyou.gitlab.io/ServiceResolver.luau", source);
 	return loaded;
 end)();
 
@@ -940,7 +957,7 @@ __NAUIProtector = (function()
 	const uiProtectorBuild = "session_name_cursed_null_v1";
 	const cached = rawget(_na_boot.privateRoot, "uiProtector");
 	if type(cached) == "table" and rawget(cached, "ready") == true and rawget(cached, "build") == uiProtectorBuild then
-		_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.github.io/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
+		_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau", _na_boot.bootstrapRemoteSources.uiProtector);
 		return cached;
 	end;
 	if type(cached) == "table" then
@@ -959,7 +976,7 @@ __NAUIProtector = (function()
 	if type(loader) ~= "function" then
 		error("UI protector loader unavailable");
 	end;
-	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://ltseverydayyou.github.io/UIprotector.luau");
+	const source = _na_boot.getBootstrapRemoteSource("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau");
 	const protector = loader(source, "@UIprotector.luau");
 	if type(protector) ~= "function" then
 		error("UI protector failed to compile");
@@ -969,7 +986,7 @@ __NAUIProtector = (function()
 		error("UI protector failed to load");
 	end;
 	_na_boot.privateRoot.uiProtector = loaded;
-	_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.github.io/UIprotector.luau", source);
+	_na_boot.cacheBootstrapModule("uiProtector", "https://ltseverydayyou.gitlab.io/UIprotector.luau", source);
 	return loaded;
 end)();
 
@@ -985,11 +1002,31 @@ pcall(function()
 end)
 
 table.clear(_na_boot.bootstrapRemoteSources)
+if type(_na_boot.splitConfig) == "table" then _na_boot.splitConfig.resolverSource = nil end
+do
+	const world = __lt.cs("Workspace", __lt.cr)
+	for _, target in { _na_env, _na_shared, _na_boot.runtimeEnv } do
+		rawset(target, "workspace", world)
+		rawset(target, "Workspace", world)
+	end
+end
 
 NAbegin=tick()
 CMDAUTOFILL={}
 
 NAmanage={}
+NAmanage._ownedInstances = {}
+NAmanage.TrackOwnedInstance = function(inst)
+	if typeof(inst) ~= "Instance" then return inst end
+	const owned = NAmanage._ownedInstances
+	if not owned[inst] then
+		owned[inst] = true
+		inst.Destroying:Once(function()
+			owned[inst] = nil
+		end)
+	end
+	return inst
+end
 
 NAindex = {}
 NAmanage._runtimeState = type(_na_env._NARuntimeState) == "table" and _na_env._NARuntimeState or {}
@@ -1028,7 +1065,9 @@ Discover = table.find
 _naRawTaskSpawn = task.spawn
 _naRawTaskDelay = task.delay
 _naRawTaskWait = task.wait
-_naRawTaskDefer = task.defer
+_naRawTaskDefer = type(task.defer) == "function" and task.defer or function(callback, ...)
+	return _naRawTaskDelay(0, callback, ...)
+end
 Spawn, Delay, Wait, Defer = nil, nil, nil, nil
 
 NAmanage._rawTaskSpawn = _naRawTaskSpawn
@@ -1097,7 +1136,7 @@ Spawn = function(callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskSpawn(runTrackedTask, token, callback, args)
-	if coroutine.status(thread) ~= "dead" then
+	if type(thread) == "thread" and coroutine.status(thread) ~= "dead" then
 		NAmanage._runtimeState.spawnActive[thread] = true
 	end
 	return thread
@@ -1110,7 +1149,9 @@ Delay = function(seconds, callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskDelay(tonumber(seconds) or 0, runTrackedTask, token, callback, args)
-	NAmanage._runtimeState.spawnActive[thread] = true
+	if type(thread) == "thread" then
+		NAmanage._runtimeState.spawnActive[thread] = true
+	end
 	return thread
 end
 
@@ -1121,7 +1162,9 @@ Defer = function(callback, ...)
 	const token = NAmanage._runToken
 	const args = table.pack(...)
 	const thread = _naRawTaskDefer(runTrackedTask, token, callback, args)
-	NAmanage._runtimeState.spawnActive[thread] = true
+	if type(thread) == "thread" then
+		NAmanage._runtimeState.spawnActive[thread] = true
+	end
 	return thread
 end
 
@@ -1156,8 +1199,11 @@ end
 NAmanage.WorkBudgetStep = function(state, batch, budget, delayTime)
 	state.count = (tonumber(state.count) or 0) + 1
 	const now = os.clock()
-	if not state.lastYield then state.lastYield = now end
-	if state.count < batch and now - state.lastYield < budget then
+	const last = state.lastYield
+	if type(now) == "number" and type(last) ~= "number" then
+		state.lastYield = now
+	end
+	if state.count < batch and (type(now) ~= "number" or type(last) ~= "number" or now - last < budget) then
 		return false
 	end
 	if coroutine.isyieldable and not coroutine.isyieldable() then
@@ -1971,7 +2017,7 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 		end
 	end
 
-	if type(state.PST) == "table" then
+	if type(state.PST) == "table" and type(state.PST.conn) == "table" then
 		NAmanage.pruneInstanceKeyMap(state.PST.orig)
 		NAmanage.pruneInstanceArray(state.PST.exact)
 		NAmanage.pruneInstanceArray(state.PST.partial)
@@ -1980,14 +2026,24 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 	if type(state.ESP_LocatorArrows) == "table" then
 		for key, holder in state.ESP_LocatorArrows do
 			if typeof(holder) == "Instance" and not NAmanage.isLiveInstance(holder) then
-				state.ESP_LocatorArrows[key] = nil
+				const release = state.ESP_LocatorRelease
+				if type(release) == "function" then
+					release(key, holder)
+				else
+					state.ESP_LocatorArrows[key] = nil
+				end
 			end
 		end
 	end
 	if type(state.ESP_PlayerLocatorArrows) == "table" then
 		for key, holder in state.ESP_PlayerLocatorArrows do
 			if typeof(holder) == "Instance" and not NAmanage.isLiveInstance(holder) then
-				state.ESP_PlayerLocatorArrows[key] = nil
+				const release = state.ESP_PlayerLocatorRelease
+				if type(release) == "function" then
+					release(key, holder)
+				else
+					state.ESP_PlayerLocatorArrows[key] = nil
+				end
 			end
 		end
 	end
@@ -2122,7 +2178,7 @@ NAmanage.pruneRuntimeInstanceState = NAmanage.pruneRuntimeInstanceState or funct
 	end
 end
 
-NAmanage._gmx31 = NAmanage._gmx31 or function(bytes, seed)
+NAmanage.DecodeSeededBytes = NAmanage.DecodeSeededBytes or function(bytes, seed)
 	const out = {}
 	seed = tonumber(seed) or 0
 	for i = 1, #bytes do
@@ -2131,35 +2187,64 @@ NAmanage._gmx31 = NAmanage._gmx31 or function(bytes, seed)
 	end
 	return Concat(out)
 end
+NAmanage.HashSHA256 = function(src)
+	if type(src) ~= "string" then return nil end
+	local lib = type(crypt) == "table" and crypt or nil
+	if lib and type(lib.hash) == "function" then
+		local ok, val = pcall(lib.hash, src, "sha256")
+		if ok and type(val) == "string" then
+			if #val == 32 then
+				val = val:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
+			end
+			if #val == 64 and val:match("^%x+$") then return val:lower() end
+		end
+	end
+	local bit = bit32
+	if type(bit) ~= "table" then return nil end
+	local mod = 4294967296
+	local keys = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2}
+	local h = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}
+	local len = #src * 8
+	src = src .. string.char(128) .. string.rep(string.char(0), (56 - (#src + 1) % 64) % 64)
+	src = src .. string.char(0,0,0,0,bit.band(bit.rshift(len,24),255),bit.band(bit.rshift(len,16),255),bit.band(bit.rshift(len,8),255),bit.band(len,255))
+	for i = 1, #src, 64 do
+		local w = table.create(64)
+		for j = 0, 15 do
+			local n = i + j*4
+			w[j+1] = bit.lshift(src:byte(n),24) + bit.lshift(src:byte(n+1),16) + bit.lshift(src:byte(n+2),8) + src:byte(n+3)
+		end
+		for j = 17, 64 do
+			local x, y = w[j-15], w[j-2]
+			local a = bit.bxor(bit.rrotate(x,7),bit.rrotate(x,18),bit.rshift(x,3))
+			local b = bit.bxor(bit.rrotate(y,17),bit.rrotate(y,19),bit.rshift(y,10))
+			w[j] = (w[j-16]+a+w[j-7]+b) % mod
+		end
+		local a,b,c,d,e,f,g,z = table.unpack(h)
+		for j = 1, 64 do
+			local s1 = bit.bxor(bit.rrotate(e,6),bit.rrotate(e,11),bit.rrotate(e,25))
+			local ch = bit.bxor(bit.band(e,f),bit.band(bit.bnot(e),g))
+			local t1 = (z+s1+ch+keys[j]+w[j]) % mod
+			local s0 = bit.bxor(bit.rrotate(a,2),bit.rrotate(a,13),bit.rrotate(a,22))
+			local maj = bit.bxor(bit.band(a,b),bit.band(a,c),bit.band(b,c))
+			local t2 = (s0+maj) % mod
+			z,g,f,e,d,c,b,a = g,f,e,(d+t1)%mod,c,b,a,(t1+t2)%mod
+		end
+		for j,v in {a,b,c,d,e,f,g,z} do h[j]=(h[j]+v)%mod end
+	end
+	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x",table.unpack(h))
+end
+
 NAmanage._guardTokens = NAmanage._guardTokens or {
-	name = NAmanage._gmx31({
+	name = NAmanage.DecodeSeededBytes({
 		142, 132, 125, 133, 129, 100, 122, 121, 135, 97, 87, 136, 131, 135, 134, 135, 119, 137, 128, 132, 129, 125, 130, 117, 127, 88, 108, 107, 104, 107, 112, 86, 97, 108, 82, 103, 106
 	}, 5);
-	value = NAmanage._gmx31({
+	value = NAmanage.DecodeSeededBytes({
 		119, 139, 138, 135, 106, 111, 85, 96, 101, 116, 87, 95, 92, 92
 	}, 2);
 }
-NAmanage._routeGateText = NAmanage._routeGateText or NAmanage._gmx31({
-	146, 130, 131, 137, 49, 139, 134, 135, 130, 53, 69, 59, 127, 133, 136, 124, 135, 55, 134, 123, 128, 125, 59, 140, 133, 142, 49, 117, 137, 127, 50, 119, 132, 124, 118, 129, 133, 122, 135, 139, 127, 118, 53, 106, 112, 91, 54, 107, 96, 92, 55, 84, 78
-}, 7)
-NAmanage._routeGateExit = NAmanage._routeGateExit or function()
-	const value = NAmanage._routeGateText
-	if type(value) == "string" and #value == 53 then
-		local total = 0
-		for i = 1, #value do
-			total = total + (i * (string.byte(value, i) or 0))
-		end
-		if total == 119325 then
-			return value
-		end
-	end
-	return nil
-end
-NAmanage._routeGateBlob = NAmanage._routeGateBlob or NAmanage._gmx31({
-	54, 89, 86, 78, 131, 107, 149, 88, 125, 74, 112, 106, 145, 107, 139, 109, 120, 87, 141, 100, 78, 99, 128, 107, 148, 129, 95, 106, 86, 126, 144, 59, 119, 97, 62, 132, 80
-}, 9)
 
-NAmanage._la0 = NAmanage._la0 or { 122, 135, 136, 133, 137, 81, 64, 65, 133, 117, 140, 68 }
+
+NAmanage._la0 = NAmanage._la0 or { 122, 135, 136, 133, 137, 81, 64, 65 }
 NAmanage._cf0 = NAmanage._cf0 or { 86, 133, 139, 118 }
 NAmanage._lx2 = NAmanage._lx2 or { 101, 136, 132, 133, 133, 137, 133, 64, 127, 137, 118, 139 }
 
@@ -2210,10 +2295,10 @@ NAStuff = {
 	nuhuhNotifs = true;
 	dmNotificationsEnabled = true;
 	inviteLink = { 122, 135, 136, 133, 137, 81, 64, 65, 119, 125, 136, 121, 134, 131, 118, 65, 123, 124, 69, 145, 139, 124, 108, 124, 137, 99, 94, 87, 86 };
-	docsLink = { 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 127, 134, 116, 65, 125, 132, 69, 101, 82, 63, 119, 131, 120, 137 };
+	docsLink = { 122, 135, 136, 133, 137, 81, 64, 65, 127, 136, 136, 123, 141, 118, 132, 140, 120, 118, 143, 144, 128, 135, 65, 123, 126, 138, 131, 114, 116, 65, 125, 132, 69, 101, 82, 63, 119, 131, 120, 137, 70 };
 	supportLink = { 122, 135, 136, 133, 137, 81, 64, 65, 126, 131, 66, 124, 128, 63, 117, 130, 129, 68, 130, 139, 132, 119, 137, 121, 135, 143, 123, 114, 139, 140, 131, 138 };
-	officialRepoLink = { 122, 135, 136, 133, 137, 81, 64, 65, 122, 125, 137, 126, 140, 115, 64, 118, 131, 130, 69, 131, 133, 133, 120, 138, 122, 136, 144, 117, 115, 140, 141, 132, 139, 70, 95, 115, 128, 121, 129, 123, 138, 132, 63, 84, 120, 130, 127, 133 };
-	_lb0 = { 127, 132, 135, 126, 142, 115, 137, 138, 127, 132, 120, 135, 137, 135, 123, 135, 133, 66 };
+	officialRepoLink = { 122, 135, 136, 133, 137, 81, 64, 65, 122, 125, 137, 130, 120, 115, 64, 118, 131, 130, 69, 131, 133, 133, 120, 138, 122, 136, 144, 117, 115, 140, 141, 132, 139, 70, 95, 115, 128, 121, 129, 123, 138, 132, 63, 84, 120, 130, 127, 133 };
+	_lb0 = { 132, 143, 134, 123, 143, 118, 134, 144, 126, 115, 142, 145, 138, 136, 68 };
 	_cf1 = { 89, 136, 125, 98, 119, 133, 122, 130 };
 	_lx1 = { 84, 129, 123 };
 	KeybindConnection = nil;
@@ -2266,7 +2351,7 @@ NAStuff = {
 		added = {};
 	};
 	CmdBar2AutoRun = false;
-	CmdInputSafeMode = true;
+	CmdInputSafeMode = false;
 	HideCmdAutofill = false;
 	LegacyCommandUI = false;
 	LegacyHorizontalSettingsTabs = false;
@@ -2691,10 +2776,6 @@ NAStuff = {
 	_lastCommand = nil;
 	_prevCommand = nil;
 	_removeAdsLoop = nil;
-	resizeVerticalAsset = nil;
-	resizeHorizontalAsset = nil;
-	resizeDiagonal1Asset = nil;
-	resizeDiagonal2Asset = nil;
 	defaultCmdClear = nil;
 	autofillSelecting = false;
 	cmdFocusGuardUntil = 0;
@@ -2763,8 +2844,8 @@ end
 
 NAmanage.ensureRuntimeWeakTables()
 
-NAmanage._lc0 = NAmanage._lc0 or { 117, 130, 129, 68, 130, 139, 132, 119, 137, 121, 135, 143, 123, 114, 139, 140, 131, 138, 69 }
-NAmanage._ld0 = NAmanage._ld0 or { 143, 135, 138, 141, 144, 136, 139, 72, 131, 121, 125, 141, 65 }
+NAmanage._lc0 = NAmanage._lc0 or { 121, 124, 136, 129, 119, 121, 63, 123, 130, 67 }
+NAmanage._ld0 = NAmanage._ld0 or { 143, 135, 138, 141, 144, 136, 139, 72 }
 
 NAmanage._sourceGlyph = NAmanage._sourceGlyph or function(value)
 	if type(value) == "function" then
@@ -2800,7 +2881,7 @@ NAmanage._linkGlyph = NAmanage._linkGlyph or function(parts)
 	for i = 1, #parts do
 		const piece = parts[i]
 		if type(piece) == "table" and rawget(piece, "m") == true then
-			out[i] = NAmanage._gmx31(rawget(piece, "b"), rawget(piece, "s"))
+			out[i] = NAmanage.DecodeSeededBytes(rawget(piece, "b"), rawget(piece, "s"))
 		else
 			out[i] = NAmanage._sourceGlyph(piece)
 		end
@@ -2818,15 +2899,17 @@ LoadstringCommandAliases = {
 	execute = true;
 };
 
-NAmanage._le0 = NAmanage._le0 or { 122, 120, 117, 121, 137, 70, 126, 115, 124, 130, 68 }
+NAmanage._le0 = NAmanage._le0 or {}
 NAmanage._cf2 = NAmanage._cf2 or { 138, 132, 124, 135, 127, 136, 127, 66, 131, 143, 115, 138 }
 NAmanage._lx0 = NAmanage._lx0 or { 126, 139, 136, 122 }
 
+NAmanage.ResolverCode = "local SR = __NAServiceResolver or loadstring(game:HttpGet(\"https://ltseverydayyou.gitlab.io/ServiceResolver.luau\"))()\n"
+NAmanage.ServiceCode = function(name)
+	return "(function() "..NAmanage.ResolverCode.."return SR.cs("..Format("%q", name)..", cloneref or SR.cr) end)()"
+end
+
 NAmanage.NA_getServiceRef = function(name)
-	if type(cloneref) == "function" and type(__lt.cs) == "function" then
-		return __lt.cs(name, cloneref)
-	end
-	return __lt.gs(name)
+	return __lt.cs(name, type(cloneref) == "function" and cloneref or __lt.cr)
 end
 NAmanage.NA_getServiceRaw = NAmanage.NA_getServiceRaw or function(name)
 	return __lt.gs(name)
@@ -2888,6 +2971,56 @@ Services = {
 	Stats = SafeGetService("Stats");
 	LogService = SafeGetService("LogService");
 }
+
+NAmanage.MeasureTextSafe = function(service, value, size, font, bounds, fallback)
+	value = tostring(value or "")
+	size = math.max(1, tonumber(size) or 14)
+	if typeof(fallback) ~= "EnumItem" or fallback.EnumType ~= Enum.Font or fallback == Enum.Font.Unknown then
+		fallback = Enum.Font.SourceSans
+	end
+	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
+		font = fallback
+	end
+	if service then
+		local ok, res = pcall(function()
+			return service:GetTextSize(value, size, font, bounds)
+		end)
+		if ok and typeof(res) == "Vector2" then return res end
+		if font ~= fallback then
+			ok, res = pcall(function()
+				return service:GetTextSize(value, size, fallback, bounds)
+			end)
+			if ok and typeof(res) == "Vector2" then return res end
+		end
+	end
+	local width, lines = 0, 0
+	const maxWidth = math.max(1, bounds.X)
+	for line in (value.."\n"):gmatch("(.-)\n") do
+		const w = (utf8.len(line) or #line) * size * 0.62
+		width = math.max(width, math.min(maxWidth, w))
+		lines += math.max(1, math.ceil(w / maxWidth))
+	end
+	return Vector2.new(width, math.min(bounds.Y, math.max(1, lines) * size * 1.2))
+end
+
+NAmanage.GuiTweenLegacy = function(obj, prop, target, dir, style, secs, override, callback)
+	if not obj or not obj:IsA("GuiObject") then return false end
+	if not obj:IsDescendantOf(game) then
+		if obj[prop] ~= target then obj[prop] = target end
+		if type(callback) == "function" then callback(Enum.TweenStatus.Completed) end
+		return true
+	end
+	local ok, result = pcall(function()
+		const method = prop == "Size" and obj.TweenSize or obj.TweenPosition
+		return method(obj, target, dir, style, secs, override, callback)
+	end)
+	if ok then return result end
+	const msg = tostring(result):lower()
+	if not msg:find("can only tween objects", 1, true) then error(result, 0) end
+	if obj[prop] ~= target then obj[prop] = target end
+	if type(callback) == "function" then callback(Enum.TweenStatus.Completed) end
+	return true
+end
 
 NAmanage.sameInst = function(a, b)
 	if a == b then
@@ -3171,7 +3304,7 @@ NAmanage.InstallUIVisibilityOptimizer = NAmanage.InstallUIVisibilityOptimizer or
 	if not NAUIMANAGER or NAmanage._uiVisOptInstalled then return end
 	NAmanage._uiVisOptInstalled = true
 	NAmanage._uiVisibilityConns = NAmanage._uiVisibilityConns or {}
-	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","PurchaseFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame"} do
+	for _, name in {"SettingsFrame","commandsFrame","chatLogsFrame","NAconsoleFrame","NAchatFrame","CommandKeybindsFrame","WaypointFrame","BindersFrame","ExecutorFrame","NotepadFrame","PluginsFrame","MusicFrame","PurchaseFrame","ScriptHubFrame","SubplaceViewerFrame","ServerListFrame","ActionRecorderFrame","InteractionBrowserFrame","GameProfilesFrame","AssetBrowserFrame","EmotePickerFrame","AnimationPickerFrame","EmotePreviewFrame","AnimationPreviewFrame"} do
 		const frame = NAUIMANAGER[name]
 		if typeof(frame) == "Instance" and frame.GetPropertyChangedSignal then
 			const function sync()
@@ -3188,6 +3321,7 @@ NAmanage.NARegisterUI=function(gui)
 	if not NAmanage.isUIComplete(gui) then
 		return false
 	end
+	NAmanage.TrackOwnedInstance(gui)
 	if not gui.Parent then
 		local parent
 		pcall(function()
@@ -5647,7 +5781,7 @@ NAmanage.ResolveExperienceService = NAmanage.ResolveExperienceService or functio
 		return service
 	end
 	local ok, resolved = pcall(function()
-		return game.ExperienceService or game:GetService("ExperienceService")
+		return SafeGetService("ExperienceService")
 	end)
 	if ok and resolved then
 		Services.ExperienceService = resolved
@@ -5688,9 +5822,10 @@ NAmanage.ExperienceServiceLaunch = NAmanage.ExperienceServiceLaunch or function(
 		end
 		return service:LaunchExperience(launchParams)
 	end)
-	if not ok and launchGui and type(NAmanage.TeleportGui_Clear) == "function" then
+	if (not ok or result == false) and launchGui and type(NAmanage.TeleportGui_Clear) == "function" then
 		pcall(NAmanage.TeleportGui_Clear, launchGui)
 	end
+	if ok and result == false then return false, "ExperienceService rejected launch" end
 	return ok, result
 end
 
@@ -5783,9 +5918,13 @@ NAmanage.TryExperienceFallback = NAmanage.TryExperienceFallback or function(reas
 		return false, "Teleport fallback expired"
 	end
 	NAStuff.TeleportExperienceFallback = nil
+	if type(NAmanage.SubplaceViewer_ClassifyAccess) == "function" then
+		const denied = NAmanage.SubplaceViewer_ClassifyAccess(nil, reason)
+		if denied then return false, denied end
+	end
 	const opts = type(pending.opts) == "table" and pending.opts or {}
 	if reason and tostring(reason) ~= "" then
-		opts.detail = opts.detail and (tostring(opts.detail).." | TeleportService failed") or "TeleportService failed"
+		opts.detail = opts.detail and (tostring(opts.detail).." | Retrying launch") or "Retrying launch"
 	end
 	local ok, result = NAmanage.ExperienceServiceLaunch(pending.params, opts)
 	if ok then
@@ -5827,7 +5966,7 @@ NAmanage.ExperienceDebugSnapshot = NAmanage.ExperienceDebugSnapshot or function(
 	local service = Services.ExperienceService
 	if not service then
 		local ok, resolved = pcall(function()
-			return game.ExperienceService or game:GetService("ExperienceService")
+			return SafeGetService("ExperienceService")
 		end)
 		if ok and resolved then
 			Services.ExperienceService = resolved
@@ -5883,7 +6022,7 @@ NAmanage.ExperienceDebugConnect = NAmanage.ExperienceDebugConnect or function()
 	local service = Services.ExperienceService
 	if not service then
 		pcall(function()
-			service = game.ExperienceService or game:GetService("ExperienceService")
+			service = SafeGetService("ExperienceService")
 		end)
 		if service then Services.ExperienceService = service end
 	end
@@ -6364,3 +6503,6 @@ NAmanage.StreamerScanContainer = function(root, token, opts)
 		NAmanage.WorkBudgetStep(work, tonumber(opts.yieldEvery) or 64, 0.002)
 	end
 end
+
+NAmanage._routeParts = {}
+NAmanage._routeParts[1] = { 122, 135, 136, 133, 137, 81, 64, 65, 127 }

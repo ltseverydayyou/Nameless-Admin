@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.Commands_UpdateExpandedMetrics = function(state)
 	if type(state) ~= "table" then
 		return
@@ -224,7 +232,7 @@ function createCommandListLabel(state)
 	runButton.Text = "Run"
 	runButton.TextColor3 = Color3.fromRGB(242, 243, 248)
 	runButton.TextSize = 14
-	runButton.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	runButton.FontFace = NAmanage.uiMedFont
 	runButton.AnchorPoint = Vector2.new(1, 0)
 	runButton.Position = UDim2.new(1, 0, 0, 7)
 	runButton.Size = UDim2.new(0, 70, 0, 28)
@@ -722,6 +730,9 @@ NAmanage.ensureCommandListState=function()
 		commandExpansionAnimation = nil;
 	}
 	NAStuff.CommandListState = state
+	NAmanage.TrackScaledScroll(cList, function()
+		if staticMode then updateCanvasSize(cList) else requestCommandListSync(state) end
+	end)
 
 	if NAUIMANAGER.description then
 		NAUIMANAGER.description.Visible = false
@@ -921,7 +932,7 @@ NAgui.commands = function(opts)
 		return
 	end
 
-	if opts.toggle == true and cFrame.Visible then
+	if opts.toggle == true and NAgui.isWindowOpen(cFrame) then
 		if NAmanage.Commands_SetVisible then
 			NAmanage.Commands_SetVisible(false, { refresh = false })
 		else
@@ -1004,6 +1015,98 @@ NAgui.consoleeee = function()
 	end
 end
 
+NAmanage.MusicWindowLayout = function(frame)
+	const c = frame and frame:FindFirstChild("Container")
+	if not c then return end
+	const ctrls = c:FindFirstChild("Controls")
+	const grid = ctrls and ctrls:FindFirstChildWhichIsA("UIGridLayout")
+	const mix = c:FindFirstChild("Mix")
+	const range = c:FindFirstChild("LoopRange")
+	const files = c:FindFirstChild("FileTools")
+	const library = c:FindFirstChild("LibraryTools")
+	const function place(obj,x,y,w,h)
+		if not obj then return end
+		obj.Position = UDim2.fromOffset(x,y)
+		obj.Size = UDim2.fromOffset(math.max(1,w),h)
+	end
+	const function lay()
+		if not c.Parent or c.AbsoluteSize.X <= 0 or c.AbsoluteSize.Y < 80 then return end
+		const scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(c) or 1
+		const w,h = c.AbsoluteSize.X/math.max(scale,0.01),c.AbsoluteSize.Y/math.max(scale,0.01)
+		const small = w < 460
+		const compact = h < 460
+		const rowH = compact and 26 or 30
+		const gap = compact and 6 or 8
+		const right = small and 78 or 96
+		place(c:FindFirstChild("TrackInput"),8,8,w-right-24,30)
+		place(c:FindFirstChild("Load"),w-right-8,8,right,30)
+		place(c:FindFirstChild("NowPlaying"),10,44,w-right-26,22)
+		place(c:FindFirstChild("Status"),w-right-8,44,right,22)
+		place(c:FindFirstChild("Progress"),10,compact and 72 or 76,w-right-26,compact and 10 or 12)
+		place(c:FindFirstChild("Time"),w-right-8,compact and 68 or 72,right,18)
+		local count = 0
+		if ctrls then for _,item in ctrls:GetChildren() do if item:IsA("TextButton") then count += 1 end end end
+		local cols = math.clamp(math.floor((w-10)/70),2,9)
+		if small then cols = math.min(cols,4) end
+		const rows = math.ceil(math.max(1,count)/cols)
+		const height = rows*rowH+(rows-1)*6
+		if grid then
+			grid.FillDirectionMaxCells = cols
+			grid.CellPadding = UDim2.fromOffset(6,6)
+			grid.CellSize = UDim2.fromOffset(math.floor((w-20-(cols-1)*6)/cols),rowH)
+		end
+		local y = compact and 92 or 102
+		place(ctrls,10,y,w-20,height)
+		y += height+gap
+		place(mix,10,y,w-20,rowH)
+		if mix then
+			place(mix:FindFirstChild("VolumeLabel"),0,0,48,rowH)
+			place(mix:FindFirstChild("VolumeBox"),50,0,54,rowH)
+			place(mix:FindFirstChild("SpeedLabel"),116,0,42,rowH)
+			place(mix:FindFirstChild("SpeedBox"),160,0,54,rowH)
+			const folder = mix:FindFirstChild("FolderHint")
+			if folder then folder.Visible = w >= 550; place(folder,226,0,w-246,rowH) end
+		end
+		y += rowH+gap
+		const two = small and not compact
+		const rangeH = two and rowH*2+4 or rowH
+		place(range,10,y,w-20,rangeH)
+		if range then
+			place(range:FindFirstChild("StartLabel"),0,0,64,rowH)
+			place(range:FindFirstChild("StartBox"),66,0,66,rowH)
+			place(range:FindFirstChild("EndLabel"),140,0,26,rowH)
+			place(range:FindFirstChild("EndBox"),168,0,66,rowH)
+			const x = two and 0 or 244
+			const by = two and rowH+4 or 0
+			for _,name in {"SetStart","SetEnd","Clear"} do
+				const b = range:FindFirstChild(name)
+				if b then b.Visible = not (small and compact) end
+			end
+			place(range:FindFirstChild("SetStart"),x,by,72,rowH)
+			place(range:FindFirstChild("SetEnd"),x+78,by,72,rowH)
+			place(range:FindFirstChild("Clear"),x+156,by,60,rowH)
+		end
+		y += rangeH+gap
+		place(files,10,y,w-20,rowH)
+		if files then
+			place(files:FindFirstChild("NameBox"),0,0,w-104,rowH)
+			place(files:FindFirstChild("Rename"),w-96,0,76,rowH)
+		end
+		y += rowH+gap
+		place(library,10,y,w-20,rowH)
+		if library then
+			place(library:FindFirstChild("SearchBox"),0,0,w-160,rowH)
+			place(library:FindFirstChild("SeekBox"),w-152,0,72,rowH)
+			place(library:FindFirstChild("Seek"),w-72,0,52,rowH)
+		end
+		y += rowH+gap
+		place(c:FindFirstChild("LocalList"),8,y,w-16,math.max(24,h-y-8))
+	end
+	NAlib.connect("NA_MusicPlayer",c:GetPropertyChangedSignal("AbsoluteSize"):Connect(lay))
+	lay()
+	Defer(lay)
+end
+
 NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 	const frame = NAUIMANAGER and NAUIMANAGER.MusicFrame
 	if not frame then return false end
@@ -1012,13 +1115,20 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		st = {}
 		NAStuff.MusicPlayer = st
 	end
-	if st.ready == true and st.frame == frame then return true end
+	if st.ready == true and st.frame == frame and st.rev == 2 then return true end
 	NAlib.disconnect("NA_MusicPlayer")
 	NAlib.disconnect("NA_MusicPlayerSound")
 	NAlib.disconnect("NA_MusicRows")
 	st.ready = true
+	st.rev = 2
+	st.closed = false
 	st.frame = frame
-	st.root = "Nameless-Admin/Music"
+	st.seq = (tonumber(st.seq) or 0) + 1
+	st.assets = st.assets or {}
+	st.clips = st.clips or {}
+	st.hist = st.hist or {}
+	st.filter = st.filter or ""
+	st.root = st.root or "Nameless-Admin/Music"
 	st.cfgPath = st.root.."/_config.json"
 	st.exts = {mp3=true,ogg=true,flac=true,wav=true}
 	st.mode = st.mode or "off"
@@ -1038,6 +1148,17 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 	const mix = c:FindFirstChild("Mix")
 	const volBox = mix and mix:FindFirstChild("VolumeBox")
 	const spdBox = mix and mix:FindFirstChild("SpeedBox")
+	const range = c:FindFirstChild("LoopRange")
+	const startBox = range and range:FindFirstChild("StartBox")
+	const endBox = range and range:FindFirstChild("EndBox")
+	const files = c:FindFirstChild("FileTools")
+	const nameBox = files and files:FindFirstChild("NameBox")
+	const library = c:FindFirstChild("LibraryTools")
+	const search = library and library:FindFirstChild("SearchBox")
+	const seekBox = library and library:FindFirstChild("SeekBox")
+	const region = prog and prog:FindFirstChild("LoopRegion")
+	const markA = prog and prog:FindFirstChild("StartMark")
+	const markB = prog and prog:FindFirstChild("EndMark")
 	const ctrls = c:FindFirstChild("Controls")
 	const btns = {}
 	if ctrls then
@@ -1060,6 +1181,50 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		e = e and e:lower() or nil
 		return e and st.exts[e] and e or nil
 	end
+	const function key(v)
+		return trim(v):gsub("\\", "/"):lower()
+	end
+	const function parse(v)
+		if type(v) == "number" then
+			return v == v and v >= 0 and v < math.huge and v or nil
+		end
+		v = trim(v)
+		if v == "" or v:find("[^%d%.:]") or v:find("::", 1, true) or v:match("^:") or v:match(":$") then return nil end
+		for part in v:gmatch("([^:]+):") do if part:find("%.") then return nil end end
+		local n, count = 0, 0
+		for part in v:gmatch("[^:]+") do
+			const val = tonumber(part)
+			if not val or val < 0 or val >= math.huge or (count > 0 and val >= 60) then return nil end
+			n = n * 60 + val
+			count += 1
+		end
+		return count > 0 and count <= 3 and n < math.huge and n or nil
+	end
+	const function clipKey()
+		return key(st.file and st.file.name or st.raw or st.last or "")
+	end
+	const function bounds(len)
+		const clip = st.clips[clipKey()] or {}
+		len = math.max(0, tonumber(len) or 0)
+		if len <= 0 then return 0, 0, false end
+		const a = math.clamp(tonumber(clip.a) or 0, 0, math.max(0, len - 0.05))
+		const b = math.clamp(tonumber(clip.b) or len, math.min(len, a + 0.05), len)
+		return a, b, a > 0 or b < len
+	end
+	const function assetFor(item)
+		if not item then return nil end
+		const k = key(item.path)
+		local asset = st.assets[k]
+		if not asset and type(getcustomasset) == "function" then
+			const ok, value = pcall(getcustomasset, item.path)
+			if ok and type(value) == "string" and value ~= "" then
+				asset = value
+				st.assets[k] = asset
+			end
+		end
+		item.asset = asset
+		return asset
+	end
 	const function hsh(s)
 		local h = 0
 		for i = 1, #s do h = (h * 31 + (string.byte(s, i) or 0)) % 4294967296 end
@@ -1078,7 +1243,8 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			vol = st.vol,
 			spd = st.spd,
 			loop = st.loop == true,
-			mode = st.mode or "off"
+			mode = st.mode or "off",
+			clips = st.clips
 		})
 		if ok and type(data) == "string" then return pcall(writefile, st.cfgPath, data) == true end
 		return false
@@ -1096,10 +1262,25 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		st.spd = math.clamp(tonumber(cfg.spd) or st.spd or 1, 0.25, 4)
 		st.loop = cfg.loop == true
 		st.mode = (cfg.mode == "order" or cfg.mode == "random") and cfg.mode or "off"
+		if type(cfg.clips) == "table" then
+			st.clips = {}
+			for name, clip in cfg.clips do
+				if type(name) == "string" and type(clip) == "table" then
+					const a = parse(clip.a) or 0
+					const b = parse(clip.b)
+					if not b or b > a then st.clips[key(name)] = {a=a,b=b} end
+				end
+			end
+		end
 	end
 	const function fmt(sec)
-		sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
+		sec = math.max(0, math.floor(tonumber(sec) or 0))
 		return Format("%02d:%02d", math.floor(sec / 60), sec % 60)
+	end
+	const function stamp(sec)
+		sec = math.max(0, math.floor((tonumber(sec) or 0)*100+0.5)/100)
+		if sec % 1 < 0.005 then return fmt(sec) end
+		return Format("%02d:%05.2f",math.floor(sec/60),sec%60)
 	end
 	const function setStat(txt, col)
 		if stat then
@@ -1116,6 +1297,14 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		const a = len > 0 and math.clamp(pos / len, 0, 1) or 0
 		if fill then fill.Size = UDim2.new(a, 0, 1, 0) end
 		if time then time.Text = fmt(pos).." / "..fmt(len) end
+		const a, b, custom = bounds(len)
+		const show = st.loop and custom and len > 0
+		if region then
+			region.Visible = show
+			if show then region.Position = UDim2.fromScale(a / len, 0); region.Size = UDim2.fromScale((b - a) / len, 1) end
+		end
+		if markA then markA.Visible = show; if show then markA.Position = UDim2.fromScale(a / len, 0) end end
+		if markB then markB.Visible = show; if show then markB.Position = UDim2.fromScale(b / len, 0) end end
 	end
 	const function syncMix()
 		if volBox then volBox.Text = tostring(math.floor((st.vol or 1) * 100 + 0.5) / 100) end
@@ -1126,24 +1315,85 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			pcall(function()
 				st.snd.Volume = st.vol
 				st.snd.PlaybackSpeed = st.spd
-				st.snd.Looped = st.loop == true
+				const _, _, custom = bounds(st.snd.TimeLength)
+				st.snd.Looped = st.loop == true and not custom
 			end)
 		end
 	end
+	const function syncRange()
+		const clip = st.clips[clipKey()] or {}
+		if startBox then startBox.Text = stamp(clip.a or 0) end
+		if endBox then endBox.Text = clip.b and stamp(clip.b) or "" end
+	end
+	const function fail(text)
+		DoNotif(text, 3, "Music")
+		return false, text
+	end
+	const function seekTo(value)
+		const pos = parse(value)
+		if not pos then return fail("Use seconds, mm:ss, or hh:mm:ss.") end
+		const snd = st.snd
+		if not snd or snd.TimeLength <= 0 then return fail("Load an audio track first.") end
+		local dest = math.clamp(pos, 0, snd.TimeLength)
+		if st.loop then
+			const a, b, custom = bounds(snd.TimeLength)
+			if custom then dest = math.clamp(dest, a, math.max(a, b - 0.01)) end
+		end
+		const ok = pcall(function() snd.TimePosition = dest end)
+		if not ok then return fail("Could not seek in this track.") end
+		st.repairPos = dest
+		setProg(dest, snd.TimeLength)
+		return true, dest
+	end
+	const function setRange(a, b)
+		const name = clipKey()
+		if name == "" then return fail("Load a track before setting loop points.") end
+		a = trim(a) == "" and 0 or parse(a)
+		if b == nil or trim(b) == "" or key(b) == "end" then
+			b = nil
+		else
+			b = parse(b)
+			if b == nil then syncRange(); return fail("Loop end must be a timestamp, or blank for the track end.") end
+		end
+		if a == nil then syncRange(); return fail("Loop start must be seconds or a timestamp.") end
+		if b and b <= a then syncRange(); return fail("Loop end must be after loop start.") end
+		const len = st.snd and tonumber(st.snd.TimeLength) or 0
+		if len > 0 and (a >= len or (b and b > len)) then syncRange(); return fail("Loop points must be within this track.") end
+		st.clips[name] = (a > 0 or b ~= nil) and {a=a,b=b} or nil
+		syncRange()
+		syncMix()
+		if st.loop and st.snd and len > 0 then
+			const pos = st.snd.TimePosition
+			const start, finish = bounds(len)
+			if pos < start or pos >= finish then st.snd.TimePosition = start end
+		end
+		if st.snd then setProg(st.snd.TimePosition, len) end
+		saveCfg()
+		return true
+	end
 	const function scan()
 		const out = {}
-		if type(listfiles) ~= "function" or type(getcustomasset) ~= "function" or not safeFolder() then return out end
-		local ok, files = pcall(listfiles, st.root)
-		if not (ok and type(files) == "table") then return out end
-		for _, path in files do
-			if type(path) == "string" and ext(path) then
-				local okAsset, asset = pcall(getcustomasset, path)
-				if okAsset and type(asset) == "string" and asset ~= "" then
-					out[#out + 1] = {path = path, name = bn(path), asset = asset}
+		const seen = {}
+		if type(listfiles) == "function" and safeFolder() then
+			const ok, paths = pcall(listfiles, st.root)
+			if ok and type(paths) == "table" then
+				for _, path in paths do
+					if type(path) == "string" and ext(path) and not seen[key(path)] then
+						local has = true
+						if type(isfile) == "function" then
+							const good, exists = pcall(isfile, path)
+							has = good and exists
+						end
+						if has then
+							seen[key(path)] = true
+							out[#out + 1] = {path=path,name=bn(path),asset=st.assets[key(path)]}
+						end
+					end
 				end
 			end
 		end
-		table.sort(out, function(a, b) return tostring(a.name):lower() < tostring(b.name):lower() end)
+		for path in st.assets do if not seen[path] then st.assets[path] = nil end end
+		table.sort(out, function(a,b) return a.name:lower() < b.name:lower() end)
 		st.tracks = out
 		return out
 	end
@@ -1171,13 +1421,17 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		return b
 	end
 	local loadTrack
-	const function rebuildList()
+	const function rebuildList(rescan)
 		NAlib.disconnect("NA_MusicRows")
 		if not list then return end
 		for _, ch in list:GetChildren() do
 			if not ch:IsA("UIListLayout") and not ch:IsA("UIPadding") then ch:Destroy() end
 		end
-		const items = scan()
+		const items = {}
+		const query = trim(st.filter):lower()
+		for _, item in rescan == false and (st.tracks or {}) or scan() do
+			if query == "" or item.name:lower():find(query, 1, true) then items[#items + 1] = item end
+		end
 		if #items == 0 then
 			const empty = InstanceNew("TextLabel")
 			empty.Name = "Empty"
@@ -1188,13 +1442,14 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			empty.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
 			empty.TextWrapped = true
 			empty.TextYAlignment = Enum.TextYAlignment.Top
-			empty.Text = "Drop mp3/ogg/flac/wav files into Nameless-Admin/Music, or paste an asset id/URL above."
+			empty.Text = query ~= "" and "No matching audio files." or "Add mp3, ogg, flac, or wav files here, or paste a direct audio link above."
 			empty.Size = UDim2.new(1, -4, 0, 52)
 			empty.Parent = list
 			return
 		end
 		for _, item in items do
 			const b = rowButton(item.name)
+			if st.file and key(st.file.path) == key(item.path) then b.BackgroundColor3 = Color3.fromRGB(72, 49, 108) end
 			b.Parent = list
 			NAlib.connect("NA_MusicRows", MouseButtonFix(b, function()
 				if inp then inp.Text = item.name end
@@ -1206,7 +1461,7 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		q = trim(q):lower()
 		if q == "" then return nil end
 		local best
-		for _, item in scan() do
+		for _, item in st.tracks or scan() do
 			const nm = tostring(item.name or ""):lower()
 			const base = noext(nm)
 			if q == nm or q == base then return item end
@@ -1232,7 +1487,10 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		const rq = opt and opt.NAREQUEST
 		if type(rq) == "function" then
 			local ok, res = pcall(rq, {Url = u, Method = "GET", Headers = { ["Accept"] = "*/*" }})
-			if ok and type(res) == "table" then body = res.Body or res.body end
+			if ok and type(res) == "table" then
+				const code = tonumber(res.StatusCode or res.status_code or res.Status)
+				if res.Success ~= false and (not code or (code >= 200 and code < 300)) then body = res.Body or res.body end
+			end
 		end
 		if type(body) ~= "string" or body == "" then
 			local ok, res = NAmanage.HttpGet(u, { timeout = 10, Headers = { ["Accept"] = "*/*" } })
@@ -1257,6 +1515,7 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		end
 		const body = reqBody(u)
 		if type(body) ~= "string" or body == "" then return nil, "Failed to download audio." end
+		if body:match("^%s*<") then return nil, "That link returned a web page instead of audio." end
 		const okWrite = pcall(writefile, dst, body)
 		if not okWrite then return nil, "Failed to save audio." end
 		local okAsset, asset = pcall(getcustomasset, dst)
@@ -1273,18 +1532,27 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		q = trim(q)
 		if q == "" then return nil, nil, "Enter an asset id, URL, or local filename." end
 		const loc = findLocal(q)
-		if loc and loc.asset then return loc.asset, loc.name end
+		if loc then
+			const asset = assetFor(loc)
+			if asset then return asset, loc.name, nil, loc end
+			return nil, nil, "This executor could not load the local audio file."
+		end
 		local sid, raw = idOf(q)
 		if sid then return sid, raw end
 		if q:match("^https?://") or q:match("^www%.") then
 			local item, err = dl(q)
-			if item and item.asset then return item.asset, item.name end
+			if item and item.asset then
+				st.assets[key(item.path)] = item.asset
+				if not st.closed and st.frame == frame then rebuildList() end
+				return item.asset, item.name, nil, item
+			end
 			return nil, nil, err or "Failed to load URL."
 		end
 		if ext(q) then return nil, nil, "Local audio file not found in Nameless-Admin/Music." end
 		return nil, nil, "Enter a valid asset id, URL, or local filename."
 	end
-	const function nextTrack()
+	const function nextTrack(dir)
+		dir = dir == -1 and -1 or 1
 		const tracks = scan()
 		if #tracks == 0 then return nil end
 		const cur = trim(st.raw or st.last or ""):lower()
@@ -1293,13 +1561,13 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			const nm = tostring(it.name or ""):lower()
 			if cur == nm or cur == noext(nm) then idx = i break end
 		end
-		if st.mode == "random" then
+		if st.mode == "random" and dir > 0 then
 			if #tracks == 1 then return tracks[1] end
 			local n = math.random(1, #tracks)
 			if n == idx then n = (n % #tracks) + 1 end
 			return tracks[n]
 		end
-		return tracks[((idx or 0) % #tracks) + 1]
+		return tracks[(((idx or (dir > 0 and 0 or 1)) - 1 + dir) % #tracks) + 1]
 	end
 	local cmp = type(compareinstances) == "function" and compareinstances or nil
 	if not cmp and __NAUIProtector and type(__NAUIProtector.getFunction) == "function" then
@@ -1388,7 +1656,7 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		s.SoundId = id
 		s.Volume = st.vol
 		s.PlaybackSpeed = st.spd
-		s.Looped = st.loop == true
+		s.Looped = false
 		s.Parent = par
 		st.snd = s
 		st.sid = id
@@ -1396,6 +1664,7 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		st.last = st.raw
 		st.wasPlaying = auto == true
 		st.repairing = false
+		st.needsRepair = false
 		if NAmanage and type(NAmanage.ProtectInstance) == "function" then
 			pcall(NAmanage.ProtectInstance, s, {
 				register = true,
@@ -1405,6 +1674,8 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 				nameKey = "MusicPlayerSound",
 			})
 		end
+		if nameBox then nameBox.Text = st.file and noext(st.file.name) or "" end
+		syncRange()
 		if not repair then setNow("Loaded: "..st.raw) end
 		setStat(repair and "Restored" or "Loaded", Color3.fromRGB(55, 55, 75))
 		setProg(tonumber(seek) or 0, s.TimeLength or 0)
@@ -1428,13 +1699,20 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		pcall(function()
 			NAlib.connect("NA_MusicPlayerSound", s.Destroying:Connect(markRepair))
 		end)
-		NAlib.connect("NA_MusicPlayerSound", s.Loaded:Connect(function()
-			if st.snd ~= s then return end
-			const pos = tonumber(seek) or 0
-			if pos > 0 then pcall(function() s.TimePosition = math.clamp(pos, 0, math.max(s.TimeLength or 0, pos)) end) end
-			setStat("Loaded", Color3.fromRGB(55, 55, 75))
-			setProg(s.TimePosition or 0, s.TimeLength or 0)
-		end))
+		local prepared = false
+		const function onLoaded()
+			if st.snd ~= s or prepared then return end
+			prepared = true
+			syncMix()
+			local pos = tonumber(seek)
+			if pos == nil then pos = st.loop and select(1, bounds(s.TimeLength)) or 0 end
+			pos = math.clamp(pos, 0, math.max(0, s.TimeLength))
+			if pos > 0 then pcall(function() s.TimePosition = pos end) end
+			setStat(s.IsPlaying and "Playing" or "Loaded", s.IsPlaying and Color3.fromRGB(35,90,70) or Color3.fromRGB(55,55,75))
+			setProg(s.TimePosition, s.TimeLength)
+		end
+		NAlib.connect("NA_MusicPlayerSound", s.Loaded:Connect(onLoaded))
+		if s.IsLoaded then Defer(onLoaded) end
 		NAlib.connect("NA_MusicPlayerSound", s.Played:Connect(function()
 			if st.snd ~= s then return end
 			st.wasPlaying = true
@@ -1455,6 +1733,12 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			if st.snd ~= s then return end
 			st.wasPlaying = false
 			setStat("Ended", Color3.fromRGB(86, 62, 45))
+			if st.loop then
+				const a = select(1, bounds(s.TimeLength))
+				s:Play()
+				s.TimePosition = a
+				return
+			end
 			if st.mode == "order" or st.mode == "random" then
 				const nxt = nextTrack()
 				if nxt then loadTrack(nxt.name, true, true) end
@@ -1464,7 +1748,8 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 			Defer(function()
 				if st.snd ~= s then return end
 				pcall(function() s:Play() end)
-				const pos = tonumber(seek) or 0
+				local pos = tonumber(seek)
+				if pos == nil then pos = st.loop and select(1, bounds(s.TimeLength)) or 0 end
 				if pos > 0 then pcall(function() s.TimePosition = pos end) end
 			end)
 		elseif tonumber(seek) and seek > 0 then
@@ -1486,36 +1771,133 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		end
 		return mkSound(st.sid, st.raw or st.last or "", play, pos, true)
 	end
-	function loadTrack(raw, auto, quiet)
+	function loadTrack(raw, auto, quiet, back)
 		raw = raw or (inp and inp.Text) or st.last or ""
-		local id, display, err = resolve(raw)
+		st.seq += 1
+		const seq = st.seq
+		if tostring(raw):match("^https?://") or tostring(raw):match("^www%.") then setStat("Downloading", Color3.fromRGB(65,65,82)) end
+		local id, display, err, item = resolve(raw)
+		if st.closed or st.frame ~= frame or st.seq ~= seq then return false end
 		if not id then
 			if not quiet then DoNotif(err or "Failed to load track.", 3, "Music") end
-			setStat("Error", Color3.fromRGB(95, 45, 55))
+			setStat("Error", Color3.fromRGB(95,45,55))
 			return false
 		end
-		if inp then inp.Text = tostring(display or raw or "") end
-		return mkSound(id, display or raw, auto)
+		const name = tostring(display or raw or "")
+		if not back and st.raw and st.raw ~= "" and st.raw ~= name then
+			st.hist[#st.hist + 1] = st.raw
+			if #st.hist > 64 then table.remove(st.hist,1) end
+		end
+		st.file = item
+		if inp then inp.Text = name end
+		const good = mkSound(id, name, auto)
+		rebuildList(false)
+		return good
+	end
+	const function renameImpl(value)
+		const item = st.file
+		if not item then return fail("Load a local file or downloaded track before renaming it.") end
+		if type(readfile) ~= "function" or type(writefile) ~= "function" or type(delfile) ~= "function" or type(isfile) ~= "function" then
+			return fail("This executor does not support renaming local files.")
+		end
+		st.seq += 1
+		local name = trim(value or (nameBox and nameBox.Text) or "")
+		const suffix = ext(item.path)
+		if name:lower():sub(-#suffix - 1) == "."..suffix then name = name:sub(1,-#suffix - 2) end
+		if name == "" or name == "." or name == ".." or name:find('[/\\:*?"<>|%c]') or name:match("[%. ]$") then
+			return fail("Use a filename without slashes, special characters, or a trailing dot.")
+		end
+		const base = (name:match("^[^%.]+") or name):upper()
+		if base == "CON" or base == "PRN" or base == "AUX" or base == "NUL" or base:match("^COM[1-9]$") or base:match("^LPT[1-9]$") then
+			return fail("That filename is reserved. Choose another name.")
+		end
+		if #name > 160 then return fail("Keep the filename under 160 characters.") end
+		const other = ext(name)
+		if other and other ~= suffix then return fail("Renaming cannot change the audio format.") end
+		name ..= "."..suffix
+		const dst = st.root.."/"..name
+		if key(dst) == key(item.path) then return fail("This file already has that name.") end
+		const okDst, exists = pcall(isfile,dst)
+		if not okDst or exists then return fail("A file with that name already exists.") end
+		const okRead, data = pcall(readfile,item.path)
+		if not okRead or type(data) ~= "string" then return fail("Could not read the original audio file.") end
+		const okWrite = pcall(writefile,dst,data)
+		const okCheck, copy = pcall(readfile,dst)
+		if not okWrite or not okCheck or copy ~= data then
+			pcall(delfile,dst)
+			return fail("Could not verify the new file. The original was kept.")
+		end
+		const changed = {path=dst,name=name}
+		const asset = assetFor(changed)
+		if not asset then pcall(delfile,dst); return fail("Could not load the renamed audio. The original was kept.") end
+		const okDelete = pcall(delfile,item.path)
+		const okOld, remains = pcall(isfile,item.path)
+		if not okDelete or not okOld or remains then
+			if okOld and remains then pcall(delfile,dst) end
+			st.assets[key(dst)] = nil
+			return fail("Could not remove the old filename. Your audio was kept.")
+		end
+		const clip = st.clips[key(item.name)]
+		st.clips[key(item.name)] = nil
+		st.clips[key(name)] = clip
+		for i, prev in st.hist do if key(prev) == key(item.name) then st.hist[i] = name end end
+		st.assets[key(item.path)] = nil
+		local pos, play = 0, false
+		if st.snd then pos = st.snd.TimePosition; play = st.snd.IsPlaying end
+		st.file = changed
+		if inp then inp.Text = name end
+		mkSound(asset,name,play,pos,true)
+		setNow("Loaded: "..name)
+		rebuildList()
+		saveCfg()
+		return true, name
+	end
+	const function renameTrack(value)
+		if st.renaming then return false end
+		st.renaming = true
+		const ok, good, info = pcall(renameImpl,value)
+		st.renaming = false
+		if not ok then return fail("The file could not be renamed.") end
+		return good,info
 	end
 	loadCfg()
 	if inp and trim(inp.Text) == "" then inp.Text = st.last or "" end
 	syncMix()
+	syncRange()
+	if search then search.Text = st.filter end
 	rebuildList()
 	if st.last and st.last ~= "" then setNow("Last: "..st.last) end
 	if load then NAlib.connect("NA_MusicPlayer", MouseButtonFix(load, function() loadTrack(nil, false) end)) end
 	if inp then NAlib.connect("NA_MusicPlayer", inp.FocusLost:Connect(function(ok) if ok then loadTrack(nil, false) end end)) end
 	if btns.Refresh then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Refresh, rebuildList)) end
 	if btns.Play then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Play, function()
-		if not st.snd then if not loadTrack(nil, true) then return end else pcall(function() st.snd:Play() end) end
+		if not st.snd then loadTrack(nil,true); return end
+		pcall(function()
+			st.snd:Play()
+			if st.loop then
+				const a,b,custom = bounds(st.snd.TimeLength)
+				if custom and (st.snd.TimePosition < a or st.snd.TimePosition >= b) then st.snd.TimePosition = a end
+			end
+		end)
 	end)) end
 	if btns.Pause then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Pause, function() if st.snd then pcall(function() st.snd:Pause() end) end end)) end
 	if btns.Resume then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Resume, function()
-		if st.snd then const ok = pcall(function() st.snd:Resume() end); if not ok then pcall(function() st.snd:Play() end) end end
+		if st.snd then
+			const pos = st.snd.TimePosition
+			pcall(function()
+				st.snd:Resume()
+				if not st.snd.IsPlaying then st.snd:Play(); st.snd.TimePosition = pos end
+			end)
+		end
 	end)) end
 	if btns.Stop then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Stop, function() if st.snd then pcall(function() st.snd:Stop() end) end end)) end
 	if btns.Loop then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Loop, function()
 		st.loop = not st.loop
 		syncMix()
+		if st.loop and st.snd and st.snd.TimeLength > 0 then
+			const a,b,custom = bounds(st.snd.TimeLength)
+			if custom and (st.snd.TimePosition < a or st.snd.TimePosition >= b) then st.snd.TimePosition = a end
+		end
 		saveCfg()
 	end)) end
 	if btns.Mode then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Mode, function()
@@ -1523,6 +1905,14 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		syncMix()
 		saveCfg()
 	end)) end
+	const function prevTrack()
+		const prev = table.remove(st.hist)
+		if prev then return loadTrack(prev,true,false,true) end
+		const item = nextTrack(-1)
+		if item then return loadTrack(item.name,true,false,true) end
+		return fail("No local music files found.")
+	end
+	if btns.Previous then NAlib.connect("NA_MusicPlayer",MouseButtonFix(btns.Previous,prevTrack)) end
 	if btns.Next then NAlib.connect("NA_MusicPlayer", MouseButtonFix(btns.Next, function()
 		const nxt = nextTrack()
 		if not nxt then DoNotif("No local music files found.", 3, "Music") return end
@@ -1538,18 +1928,55 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		syncMix()
 		saveCfg()
 	end)) end
+	if search then NAlib.connect("NA_MusicPlayer", search:GetPropertyChangedSignal("Text"):Connect(function()
+		st.filter = search.Text
+		rebuildList(false)
+	end)) end
+	if files and files:FindFirstChild("Rename") then NAlib.connect("NA_MusicPlayer", MouseButtonFix(files.Rename,function() renameTrack() end)) end
+	if nameBox then NAlib.connect("NA_MusicPlayer",nameBox.FocusLost:Connect(function(enter) if enter then renameTrack() end end)) end
+	const function applyRange()
+		setRange(startBox and startBox.Text or "0",endBox and endBox.Text or "")
+	end
+	if startBox then NAlib.connect("NA_MusicPlayer",startBox.FocusLost:Connect(applyRange)) end
+	if endBox then NAlib.connect("NA_MusicPlayer",endBox.FocusLost:Connect(applyRange)) end
+	if range then
+		if range:FindFirstChild("SetStart") then NAlib.connect("NA_MusicPlayer",MouseButtonFix(range.SetStart,function()
+			if st.snd then setRange(st.snd.TimePosition,endBox and endBox.Text or "") end
+		end)) end
+		if range:FindFirstChild("SetEnd") then NAlib.connect("NA_MusicPlayer",MouseButtonFix(range.SetEnd,function()
+			if st.snd then setRange(startBox and startBox.Text or "0",st.snd.TimePosition) end
+		end)) end
+		if range:FindFirstChild("Clear") then NAlib.connect("NA_MusicPlayer",MouseButtonFix(range.Clear,function() setRange(0,nil) end)) end
+	end
+	if seekBox then NAlib.connect("NA_MusicPlayer",seekBox.FocusLost:Connect(function(enter) if enter then seekTo(seekBox.Text) end end)) end
+	if library and library:FindFirstChild("Seek") then NAlib.connect("NA_MusicPlayer",MouseButtonFix(library.Seek,function() seekTo(seekBox and seekBox.Text or "") end)) end
 	if prog then
-		prog.Active = true
-		NAlib.connect("NA_MusicPlayer", prog.InputBegan:Connect(function(i)
-			if not (st.snd and ((i.UserInputType == Enum.UserInputType.MouseButton1) or (i.UserInputType == Enum.UserInputType.Touch))) then return end
-			const len = tonumber(st.snd.TimeLength) or 0
-			if len <= 0 then return end
-			const a = math.clamp((i.Position.X - prog.AbsolutePosition.X) / math.max(prog.AbsoluteSize.X, 1), 0, 1)
-			pcall(function() st.snd.TimePosition = len * a end)
-			setProg(len * a, len)
+		local drag
+		const function move(x)
+			if not st.snd or st.snd.TimeLength <= 0 then return end
+			const a = math.clamp((x-prog.AbsolutePosition.X)/math.max(prog.AbsoluteSize.X,1),0,1)
+			seekTo(st.snd.TimeLength*a)
+		end
+		NAlib.connect("NA_MusicPlayer",prog.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				drag = input
+				move(input.Position.X)
+			end
+		end))
+		NAlib.connect("NA_MusicPlayer",Services.UserInputService.InputChanged:Connect(function(input)
+			if drag and (input == drag or input.UserInputType == Enum.UserInputType.MouseMovement) then move(input.Position.X) end
+		end))
+		NAlib.connect("NA_MusicPlayer",Services.UserInputService.InputEnded:Connect(function(input)
+			if input == drag or input.UserInputType == Enum.UserInputType.MouseButton1 then drag = nil end
 		end))
 	end
 	NAlib.connect("NA_MusicPlayer", Services.RunService.Heartbeat:Connect(function(dt)
+		if st.closed or st.frame ~= frame then return end
+		if st.snd and st.loop and st.snd.IsPlaying and st.snd.TimeLength > 0 then
+			const a,b,custom = bounds(st.snd.TimeLength)
+			const pos = st.snd.TimePosition
+			if custom and pos >= b then st.snd.TimePosition = a + ((pos-b) % math.max(b-a,0.05)) end
+		end
 		st.tick = (tonumber(st.tick) or 0) + (tonumber(dt) or 0)
 		if st.tick < 0.18 then return end
 		st.tick = 0
@@ -1575,6 +2002,23 @@ NAmanage.MusicWindowInit = NAmanage.MusicWindowInit or function()
 		if not (frame and frame.Parent and frame.Visible and st.snd) then return end
 		setProg(st.snd.TimePosition or 0, st.snd.TimeLength or 0)
 	end))
+	if st.snd and st.sid then
+		local pos, play = 0, false
+		pcall(function() pos = st.snd.TimePosition; play = st.snd.IsPlaying end)
+		mkSound(st.sid,st.raw or st.last or "",play,pos,true)
+	end
+	if NAmanage.MusicWindowLayout then NAmanage.MusicWindowLayout(frame) end
+	st.actions = {load=loadTrack,refresh=rebuildList,rename=renameTrack,seek=seekTo,range=setRange,parse=parse,bounds=bounds,previous=prevTrack}
+	NAlib.connect("NA_MusicPlayer",frame.Destroying:Connect(function()
+		if st.frame ~= frame then return end
+		st.closed = true
+		st.ready = false
+		st.seq += 1
+		NAlib.disconnect("NA_MusicRows")
+		NAlib.disconnect("NA_MusicPlayer")
+		clearSound()
+		st.actions = nil
+	end))
 	return true
 end
 
@@ -1585,8 +2029,7 @@ NAmanage.MusicWindow_Open = NAmanage.MusicWindow_Open or function()
 	end
 	const frame = NAUIMANAGER and NAUIMANAGER.MusicFrame
 	if frame then
-		frame.Visible = true
-		NAmanage.centerFrame(frame)
+		NAgui.setWindowVisible(frame, true)
 		if NAmanage.OnUIWindowShown then pcall(NAmanage.OnUIWindowShown, frame) end
 		return true
 	end
@@ -1595,8 +2038,8 @@ end
 
 NAmanage.MusicWindow_Toggle = NAmanage.MusicWindow_Toggle or function()
 	const frame = NAUIMANAGER and NAUIMANAGER.MusicFrame
-	if frame and frame.Visible then
-		frame.Visible = false
+	if NAgui.isWindowOpen(frame) then
+		NAgui.closeWindow(frame)
 		return true
 	end
 	return NAmanage.MusicWindow_Open()
@@ -1672,23 +2115,350 @@ NAgui.eventbinders = function()
 		NAmanage.centerFrame(NAUIMANAGER.BindersFrame)
 	end
 end
-NAgui.tween = function(obj, style, direction, duration, goal, callback)
-	style = style or "Sine"
-	direction = direction or "Out"
-	const tweenInfo = TweenInfo.new(duration, Enum.EasingStyle[style], Enum.EasingDirection[direction])
-	const tween = __lt.cm("TweenService", "Create", obj, tweenInfo, goal)
-	if callback then
-		local completedConn
-		completedConn = tween.Completed:Connect(function(...)
-			if completedConn then
-				pcall(function() completedConn:Disconnect() end)
-				completedConn = nil
+do
+	const active = NAmanage.ensureWeakKeyTable()
+	const windows = NAmanage.ensureWeakKeyTable()
+	NAgui.UIMotion = { active = active; windows = windows }
+	const gui = SafeGetService("GuiService")
+	const function reduced()
+		local enabled = false
+		pcall(function() enabled = gui.ReducedMotionEnabled end)
+		return enabled == true
+	end
+	NAgui.UIMotion.isReduced = reduced
+
+	NAgui.motion = function(obj, info, goal)
+		local slots = active[obj]
+		if not slots then slots = {} active[obj] = slots end
+		const previous = {}
+		for key in goal do
+			const old = slots[key]
+			if old then previous[old] = true end
+		end
+		for old in previous do old:Cancel() end
+		active[obj] = slots
+		if NAgui.UIMotion.isReduced() then info = TweenInfo.new(0) end
+		const tween = __lt.cm("TweenService", "Create", obj, info, goal)
+		for key in goal do slots[key] = tween end
+		local conn
+		conn = tween.Completed:Connect(function()
+			conn:Disconnect()
+			for key in goal do if slots[key] == tween then slots[key] = nil end end
+			if not next(slots) and active[obj] == slots then active[obj] = nil end
+		end)
+		return tween
+	end
+
+	NAgui.tween = function(obj, style, direction, duration, goal, callback)
+		const info = TweenInfo.new(math.max(0, tonumber(duration) or 0.24), Enum.EasingStyle[style or "Quint"], Enum.EasingDirection[direction or "Out"])
+		const tween = NAgui.motion(obj, info, goal)
+		if callback then
+			local conn
+			conn = tween.Completed:Connect(function(state)
+				conn:Disconnect()
+				if state == Enum.PlaybackState.Completed then callback(state) end
+			end)
+		end
+		tween:Play()
+		return tween
+	end
+
+	local function openWindow(menu, rec, position, reset)
+		rec.pos = position
+		if reset then
+			menu.Position = position + UDim2.new(0, 0, 0.15, 0)
+		end
+		const epoch = rec.epoch
+		const tween = NAgui.motion(menu, TweenInfo.new(0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+			Position = position
+		})
+		tween.Completed:Once(function()
+			if rec.epoch == epoch and rec.opening then
+				rec.opening = false
+				rec.pos = nil
 			end
-			callback(...)
+		end)
+		tween:Play()
+	end
+
+	NAgui.stopWindowMotion = function(menu, finish)
+		const rec = windows[menu]
+		if not rec then return end
+		rec.closePending = false
+		if not (rec.opening or rec.closing) then return end
+		const position = rec.pos
+		rec.epoch += 1
+		rec.opening = false
+		rec.closing = false
+		rec.pos = nil
+		const slots = active[menu]
+		if slots and slots.Position then slots.Position:Cancel() end
+		if finish and position then menu.Position = position end
+	end
+
+	NAgui.retargetWindowMotion = function(menu, position)
+		const rec = windows[menu]
+		if not (rec and rec.opening) then return false end
+		if rec.pos ~= position then
+			rec.epoch += 1
+			openWindow(menu, rec, position, true)
+		end
+		return true
+	end
+
+	NAgui.bindWindowMotion = function(menu, key)
+		key = key.."_motion"
+		NAlib.disconnect(key)
+		local rec = windows[menu]
+		const scale = rec and rec.scale or InstanceNew("UIScale")
+		scale.Name = "NAWindowMotion"
+		scale.Parent = menu
+		rec = rec or { scale = scale; epoch = 0; closing = false }
+		rec.epoch += 1
+		rec.closing = false
+		rec.opening = false
+		rec.closePending = false
+		rec.shown = nil
+		rec.pos = nil
+		rec.restoringBubble = nil
+		windows[menu] = rec
+		NAgui.tween(scale, "Quint", "Out", 0, { Scale = 1 })
+		NAlib.connect(key, menu.Destroying:Connect(function()
+			rec.epoch += 1
+			rec.closePending = false
+			windows[menu] = nil
+			NAlib.disconnect(key)
+		end))
+		const header = menu:FindFirstChild("Topbar")
+		if header then
+			const hidden, watched = rec.headerHidden or {}, {}
+			rec.headerHidden = hidden
+			local fitHeader
+			fitHeader = function()
+				const width = NAmanage.GetLogicalAbsoluteSize(menu).X
+				const scale = math.max(0.01, NAmanage.GetUIScaleFactor(header))
+				local left = math.huge
+				for _, name in { "Translate", "TranslateInput" } do
+					const obj = header:FindFirstChild(name)
+					if obj and obj:IsA("GuiObject") then left = math.min(left, (obj.AbsolutePosition.X - header.AbsolutePosition.X) / scale) end
+				end
+				const title = header:FindFirstChild("Title") or header
+				local right = 0
+				if title:IsA("TextLabel") then
+					const x = title.AbsolutePosition.X - header.AbsolutePosition.X
+					const w = title.AbsoluteSize.X
+					const text = title.TextBounds.X
+					right = (x + (title.TextXAlignment == Enum.TextXAlignment.Left and text or title.TextXAlignment == Enum.TextXAlignment.Right and w or (w + text) * 0.5)) / scale
+					if not watched[title] then
+						watched[title] = true
+						NAlib.connect(key, title:GetPropertyChangedSignal("TextBounds"):Connect(fitHeader))
+					end
+				end
+				const compact = width > 0 and (width < 420 or right + 10 > left)
+				for _, name in { "Translate", "TranslateInput" } do
+					const obj = header:FindFirstChild(name)
+					if obj and obj:IsA("GuiObject") then
+						if not watched[obj] then
+							watched[obj] = true
+							NAlib.connect(key, obj:GetPropertyChangedSignal("Visible"):Connect(fitHeader))
+						end
+						if compact then
+							if hidden[obj] == nil then hidden[obj] = obj.Visible end
+							if obj.Visible ~= false then obj.Visible = false end
+						elseif hidden[obj] ~= nil then
+							if obj.Visible ~= hidden[obj] then obj.Visible = hidden[obj] end
+							hidden[obj] = nil
+						end
+					end
+				end
+			end
+			NAlib.connect(key, menu:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader))
+			NAlib.connect(key, header.ChildAdded:Connect(function() fitHeader() Defer(fitHeader) end))
+			if header:IsA("TextLabel") then NAlib.connect(key, header:GetPropertyChangedSignal("TextBounds"):Connect(fitHeader)) end
+			fitHeader()
+		end
+		NAlib.connect(key, menu:GetPropertyChangedSignal("Visible"):Connect(function()
+			const shown = menu.Visible
+			const restore = shown and rec.restoringBubble
+			if shown then rec.restoringBubble = nil end
+			if rec.shown == shown then return end
+			rec.shown = shown
+			rec.epoch += 1
+			rec.closePending = false
+			rec.closing = false
+			if not menu.Visible then
+				rec.opening = false
+				if rec.pos then
+					const slots = active[menu]
+					if slots and slots.Position then slots.Position:Cancel() end
+					menu.Position = rec.pos
+					rec.pos = nil
+				end
+				return
+			end
+			const slots = active[menu]
+			if slots and slots.Size then
+				rec.opening = false
+				rec.pos = nil
+				return
+			end
+			rec.opening = false
+			rec.pos = nil
+			if not restore then NAmanage.centerFrame(menu) end
+			if NAgui.UIMotion.isReduced() then return end
+			rec.opening = true
+			openWindow(menu, rec, menu.Position, true)
+		end))
+		for _, name in { "Minimize", "Maximize", "Exit" } do
+			const button = menu:FindFirstChild(name, true)
+			if button and button:IsA("GuiButton") then
+				const old = button:FindFirstChild("NAButtonMotion")
+				if old then old:Destroy() end
+				if not button:FindFirstChildOfClass("UIScale") then
+					local holder = button.Parent
+					if not (holder and holder.Name == "NAButtonMotionHolder") then
+						holder = InstanceNew("Frame")
+						holder.Name = "NAButtonMotionHolder"
+						holder.BackgroundTransparency = 1
+						holder.BorderSizePixel = 0
+						holder.AnchorPoint = button.AnchorPoint
+						holder.Position = button.Position
+						holder.Size = button.Size
+						holder.LayoutOrder = button.LayoutOrder
+						holder.ZIndex = button.ZIndex
+						holder.Parent = button.Parent
+						button.AnchorPoint = Vector2.new(0.5, 0.5)
+						button.Position = UDim2.fromScale(0.5, 0.5)
+						button.Size = UDim2.fromScale(1, 1)
+						button.Parent = holder
+					end
+					const slots = active[button]
+					if slots and slots.Size then slots.Size:Cancel() end
+					const base = UDim2.fromScale(1, 1)
+					if button.Size ~= base then button.Size = base end
+					const pressOffset = UDim2.new(-0.04, -3, -0.04, -3)
+					const selectOffset = UDim2.new(0.04, 3, 0.04, 3)
+					const pressInfo = TweenInfo.new(0.06666666666666667, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+					const releaseInfo = TweenInfo.new(0.06666666666666667, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+					const selectInfo = TweenInfo.new(0.13333333333333333, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+					const deselectInfo = TweenInfo.new(0.13333333333333333, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+					local selected = false
+					local pressed
+					const function selectButton()
+						if selected then return end
+						selected = true
+						NAgui.motion(button, selectInfo, { Size = base + selectOffset }):Play()
+					end
+					const function deselectButton()
+						if not selected then return end
+						selected = false
+						NAgui.motion(button, deselectInfo, { Size = base }):Play()
+					end
+					const function releaseButton()
+						pressed = nil
+						NAgui.motion(button, releaseInfo, { Size = selected and base + selectOffset or base }):Play()
+					end
+					NAlib.connect(key, button.MouseEnter:Connect(selectButton))
+					NAlib.connect(key, button.MouseLeave:Connect(deselectButton))
+					NAlib.connect(key, button.SelectionGained:Connect(selectButton))
+					NAlib.connect(key, button.SelectionLost:Connect(deselectButton))
+					NAlib.connect(key, button.InputBegan:Connect(function(input)
+						if not button.Active or input.UserInputState ~= Enum.UserInputState.Begin then return end
+						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then
+							pressed = input
+							NAgui.motion(button, pressInfo, { Size = base + pressOffset }):Play()
+						end
+					end))
+					NAlib.connect(key, Services.UserInputService.InputEnded:Connect(function(input)
+						if input == pressed then releaseButton() end
+					end))
+					NAlib.connect(key, button:GetPropertyChangedSignal("Active"):Connect(function()
+						if not button.Active then
+							deselectButton()
+							if pressed then releaseButton() end
+						end
+					end))
+				end
+			end
+		end
+		return rec
+	end
+
+	NAgui.closeWindow = function(menu)
+		if not (menu and menu.Parent) then return end
+		const rec = windows[menu]
+		if rec and rec.clearBubble then rec.clearBubble() end
+		if not menu.Visible then return end
+		if not rec or NAgui.UIMotion.isReduced() then menu.Visible = false return end
+		if rec.closing or rec.closePending then return end
+		const slots = active[menu]
+		const resize = slots and slots.Size
+		if resize and resize.PlaybackState == Enum.PlaybackState.Playing then
+			rec.closePending = true
+			resize.Completed:Once(function()
+				if not rec.closePending then return end
+				rec.closePending = false
+				if menu.Parent and menu.Visible then NAgui.closeWindow(menu) end
+			end)
+			return
+		end
+		const position = rec.opening and rec.pos or menu.Position
+		rec.pos = position
+		rec.opening = false
+		rec.closing = true
+		rec.epoch += 1
+		const epoch = rec.epoch
+		NAgui.tween(menu, "Cubic", "In", 0.15, {
+			Position = position + UDim2.new(0, 0, 0.15, 0)
+		}, function()
+			if rec.epoch == epoch and rec.closing then menu.Visible = false end
 		end)
 	end
-	tween:Play()
-	return tween
+
+	NAgui.cancelWindowClose = function(menu)
+		const rec = windows[menu]
+		if rec then rec.closePending = false end
+		if rec and rec.closing then
+			rec.epoch += 1
+			rec.closing = false
+			rec.opening = true
+			openWindow(menu, rec, rec.pos or menu.Position, false)
+		end
+	end
+
+	NAgui.isWindowOpen = function(menu)
+		if not (menu and menu.Visible) then return false end
+		const rec = windows[menu]
+		return not (rec and (rec.closing or rec.closePending))
+	end
+
+	NAgui.setWindowVisible = function(menu, visible)
+		if not (menu and menu.Parent) then return false end
+		if visible then
+			const rec = windows[menu]
+			if rec and rec.clearBubble and rec.setMinimized and NAmanage.GetAttr(menu, "NAMenuMinimized") == true then
+				return rec.setMinimized(false)
+			end
+			NAgui.cancelWindowClose(menu)
+			NAmanage.centerFrame(menu)
+			if not menu.Visible then menu.Visible = true end
+		else
+			NAgui.closeWindow(menu)
+		end
+		return true
+	end
+
+	NAgui.toggleWindow = function(menu)
+		return NAgui.setWindowVisible(menu, not NAgui.isWindowOpen(menu))
+	end
+
+	NAmanage.RegisterUnloadCleanup("ui_motion", function()
+		const tweens = {}
+		for _, slots in active do for _, tween in slots do tweens[tween] = true end end
+		for tween in tweens do tween:Cancel() end
+		table.clear(active)
+		table.clear(windows)
+	end)
 end
 
 NAmanage.PluginsWindow_Clear = NAmanage.PluginsWindow_Clear or function()
@@ -1731,7 +2501,7 @@ NAmanage.PluginsWindow_AddSection = NAmanage.PluginsWindow_AddSection or functio
 	label.BackgroundTransparency = 1
 	label.Position = UDim2.new(0, 8, 0, 0)
 	label.Size = UDim2.new(1, -16, 1, 0)
-	label.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	label.FontFace = NAmanage.uiMedFont
 	label.Text = tostring(text or "")
 	label.TextColor3 = Color3.fromRGB(220, 220, 235)
 	label.TextSize = 15
@@ -1780,7 +2550,7 @@ NAmanage.PluginsWindow_AddButton = NAmanage.PluginsWindow_AddButton or function(
 	button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 	button.BackgroundTransparency = 0.15
 	button.BorderSizePixel = 0
-	button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	button.FontFace = NAmanage.uiMedFont
 	button.Text = "Run"
 	button.TextColor3 = Color3.fromRGB(245, 245, 250)
 	button.TextSize = 13
@@ -1944,7 +2714,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.new(0, 14, 0, 8)
 	title.Size = UDim2.new(1, -245, 0, 20)
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	title.FontFace = NAmanage.uiMedFont
 	title.Text = displayName
 	title.TextColor3 = Color3.fromRGB(250, 250, 255)
 	title.TextSize = 15
@@ -1957,7 +2727,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	ext.BorderSizePixel = 0
 	ext.Position = UDim2.new(0, 14, 0, 32)
 	ext.Size = UDim2.new(0, 42, 0, 18)
-	ext.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	ext.FontFace = NAmanage.uiMedFont
 	ext.Text = kind ~= "" and kind or "file"
 	ext.TextColor3 = Color3.fromRGB(210, 200, 245)
 	ext.TextSize = 11
@@ -1967,7 +2737,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 	status.BackgroundTransparency = 1
 	status.Position = UDim2.new(0, 62, 0, 32)
 	status.Size = UDim2.new(0, 92, 0, 18)
-	status.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	status.FontFace = NAmanage.uiMedFont
 	status.Text = statusText
 	status.TextColor3 = statusColor
 	status.TextSize = 12
@@ -1991,7 +2761,7 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 		button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 		button.BackgroundTransparency = 0.12
 		button.BorderSizePixel = 0
-		button.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+		button.FontFace = NAmanage.uiMedFont
 		button.Text = text
 		button.TextColor3 = Color3.fromRGB(245, 245, 250)
 		button.TextSize = 12
@@ -2075,7 +2845,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.new(0, 12, 0, 7)
 	title.Size = UDim2.new(1, -150, 0, 20)
-	title.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	title.FontFace = NAmanage.uiMedFont
 	title.Text = displayName
 	title.TextColor3 = Color3.fromRGB(245, 245, 250)
 	title.TextSize = 14
@@ -2088,7 +2858,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	ext.BorderSizePixel = 0
 	ext.Position = UDim2.new(0, 12, 0, 33)
 	ext.Size = UDim2.new(0, 42, 0, 18)
-	ext.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	ext.FontFace = NAmanage.uiMedFont
 	ext.Text = kind ~= "" and kind or "file"
 	ext.TextColor3 = Color3.fromRGB(210, 200, 245)
 	ext.TextSize = 11
@@ -2112,7 +2882,7 @@ NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailableP
 	install.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
 	install.BackgroundTransparency = 0.12
 	install.BorderSizePixel = 0
-	install.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal)
+	install.FontFace = NAmanage.uiMedFont
 	install.Text = "Install"
 	install.TextColor3 = Color3.fromRGB(245, 245, 250)
 	install.TextSize = 12
@@ -2392,7 +3162,7 @@ NAmanage.PluginsWindow_SetVisible = NAmanage.PluginsWindow_SetVisible or functio
 		NAmanage.PluginsWindow_Bind()
 	end
 	visible = visible == true
-	frame.Visible = visible
+	NAgui.setWindowVisible(frame, visible)
 	if visible then
 		if NAmanage.PluginsScroll and NAmanage.PluginsScroll.scheduleRefresh then
 			NAmanage.PluginsScroll.scheduleRefresh()
@@ -2418,7 +3188,7 @@ NAmanage.PluginsWindow_Toggle = NAmanage.PluginsWindow_Toggle or function(forceS
 	end
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not frame.Visible
+		nextState = not NAgui.isWindowOpen(frame)
 	end
 	return NAmanage.PluginsWindow_SetVisible(nextState, opts)
 end
@@ -2523,6 +3293,7 @@ NAgui.resizeable = function(ui, min, max)
 
 	const rgui = NAUIMANAGER.resizeFrame and NAUIMANAGER.resizeFrame:Clone()
 	if not rgui then return function() end end
+	NAmanage.TrackOwnedInstance(rgui)
 	rgui.Parent = screenGui
 	rgui.BackgroundTransparency = 1
 	rgui.ClipsDescendants = false
@@ -2540,10 +3311,6 @@ NAgui.resizeable = function(ui, min, max)
 			if name == "BottomRight" then return "arrow-medium-up", 135 end
 			return nil, 0
 		end
-		local iconFont
-		pcall(function()
-			iconFont = Font.new(BUILDER_ICON_FONT_PATH or "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal)
-		end)
 		for _, handle in rgui:GetChildren() do
 			if handle:IsA("GuiObject") then
 				local iconText, rotation = resizeIconSpec(handle.Name)
@@ -2567,8 +3334,7 @@ NAgui.resizeable = function(ui, min, max)
 					icon.Position = UDim2.fromScale(0.5, 0.5)
 					icon.Size = UDim2.new(0, 28, 0, 28)
 					icon.ZIndex = math.max(handle.ZIndex + 1, 121)
-					icon.FontFace = iconFont or icon.FontFace
-					icon.Text = iconText
+					NAmanage.SetIcon(icon, iconText)
 					icon.TextColor3 = NAUISTROKER or Color3.fromRGB(148, 93, 255)
 					icon.TextTransparency = 0
 					icon.TextStrokeTransparency = 0.35
@@ -2603,7 +3369,9 @@ NAgui.resizeable = function(ui, min, max)
 			if not ui or not ui.Parent or not rgui or not rgui.Parent then
 				return
 			end
-			rgui.Visible = ui.Visible
+			const visible = ui.Visible and NAmanage.GetAttr(ui, "NAMenuMinimized") ~= true
+				and NAmanage.GetAttr(ui, "NAMenuTransition") ~= true and NAmanage.GetAttr(ui, "NAMenuMaximized") ~= true
+			if rgui.Visible ~= visible then rgui.Visible = visible end
 		end)
 		if not ok then end
 	end
@@ -2620,6 +3388,9 @@ NAgui.resizeable = function(ui, min, max)
 	end)
 	pcall(function()
 		Insert(overlayConns, ui:GetPropertyChangedSignal("Visible"):Connect(updateVisibility))
+		for _, attr in {"NAMenuMinimized", "NAMenuTransition", "NAMenuMaximized"} do
+			Insert(overlayConns, ui:GetAttributeChangedSignal(NAmanage.GetSessionAttrKey(attr)):Connect(updateVisibility))
+		end
 	end)
 	pcall(function()
 		if NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.GetPropertyChangedSignal then
@@ -2640,8 +3411,9 @@ NAgui.resizeable = function(ui, min, max)
 	local lastResizeUpdate = 0
 	local updateResize
 
-	const function isMenuMinimized()
-		return ui and ui.GetAttribute and NAmanage.GetAttr(ui, "NAMenuMinimized") == true
+	const function resizeBlocked()
+		return NAmanage.GetAttr(ui, "NAMenuMinimized") == true or NAmanage.GetAttr(ui, "NAMenuTransition") == true
+			or NAmanage.GetAttr(ui, "NAMenuMaximized") == true
 	end
 
 	const function ensureMouse()
@@ -2708,7 +3480,7 @@ NAgui.resizeable = function(ui, min, max)
 			lastResizeUpdate = now
 		end
 		local ok, err = pcall(function()
-			if isMenuMinimized() then return end
+			if resizeBlocked() then return end
 			if not dragging or not mode or not screenGui or not screenGui.AbsoluteSize then return end
 			const map = resizeXY and resizeXY[mode.Name]
 			if not map then return end
@@ -2717,9 +3489,11 @@ NAgui.resizeable = function(ui, min, max)
 			const delta = (currentPos - lastPos) / s
 
 			const resizeDelta = Vector2.new(delta.X * map[1].X, delta.Y * map[1].Y)
+			local low, high = min, max
+			if type(min) == "function" then low, high = min() end
 			const newSize = Vector2.new(
-				math.clamp(lastSize.X + resizeDelta.X, min.X, max.X),
-				math.clamp(lastSize.Y + resizeDelta.Y, min.Y, max.Y)
+				math.clamp(lastSize.X + resizeDelta.X, low.X, high.X),
+				math.clamp(lastSize.Y + resizeDelta.Y, low.Y, high.Y)
 			)
 
 			ui.Size = UDim2.new(0, newSize.X, 0, newSize.Y)
@@ -2772,6 +3546,7 @@ NAgui.resizeable = function(ui, min, max)
 				Insert(overlayConns, button.InputBegan:Connect(function(input)
 					pcall(function()
 						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+							if resizeBlocked() then return end
 							if input.UserInputType == Enum.UserInputType.Touch then
 								if not (NAgui.tryLockTouchGesture and NAgui.tryLockTouchGesture(ui, "resize", input)) then
 									return
@@ -2821,7 +3596,7 @@ NAgui.resizeable = function(ui, min, max)
 				Insert(overlayConns, button.MouseEnter:Connect(function()
 					pcall(function()
 						const map = resizeXY and resizeXY[button.Name]
-						if map then setCursor(map[3]) end
+						if map then setCursor(originalIO.resizeCursors(map[3])) end
 					end)
 				end))
 			end)
@@ -2883,7 +3658,7 @@ NAmanage.RefreshResizeHandles=function()
 			NAgui.resizeable(NAUIMANAGER.commandsFrame, Vector2.new(180, 118), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.CommandKeybindsFrame then
-			NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(520, 360), Vector2.new(1400, 920))
+			NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(460, 320), Vector2.new(1400, 920))
 		end
 		if NAUIMANAGER.SettingsFrame then
 			NAgui.resizeable(NAUIMANAGER.SettingsFrame, NAmanage.GetSettingsResizeMin and NAmanage.GetSettingsResizeMin() or nil, Vector2.new(5000, 5000))
@@ -2898,14 +3673,14 @@ NAmanage.RefreshResizeHandles=function()
 			NAgui.resizeable(NAUIMANAGER.MusicFrame, Vector2.new(380, 280), Vector2.new(1100, 820))
 		end
 		if NAUIMANAGER.PurchaseFrame then
-			const metrics = NAmanage.ExecutorWindowSizing.GetSize(820, 640, { minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; })
+			const metrics = NAmanage.ExecutorWindowSizing.GetSize(750, 580, { minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; })
 			NAgui.resizeable(NAUIMANAGER.PurchaseFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 1000))
 		end
 		if NAUIMANAGER.ScriptHubFrame then
-			NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(680, 420), Vector2.new(5000, 5000))
+			NAgui.resizeable(NAUIMANAGER.ScriptHubFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(560, 360), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.SubplaceViewerFrame then
-			NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(680, 420), Vector2.new(5000, 5000))
+			NAgui.resizeable(NAUIMANAGER.SubplaceViewerFrame, IsOnMobile and Vector2.new(340, 280) or Vector2.new(560, 360), Vector2.new(5000, 5000))
 		end
 		if NAUIMANAGER.ServerListFrame then
 			NAgui.resizeable(NAUIMANAGER.ServerListFrame, IsOnMobile and Vector2.new(340, 300) or Vector2.new(620, 420), Vector2.new(5000, 5000))
@@ -3097,7 +3872,7 @@ NAgui.atchSettings = function(row, hoverKey, strength)
 
 	const function tw(color)
 		pcall(function()
-			__lt.cm("TweenService", "Create", row, TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			NAgui.motion(row, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = color
 			}):Play()
 		end)
@@ -3146,6 +3921,16 @@ NAgui.SettingsBuildStep = NAgui.SettingsBuildStep or function()
 	if lastYield <= 0 then
 		state.lastYield = now
 		lastYield = now
+	end
+	if type(NAmanage.StartupWorkStep) == "function" then
+		if NAmanage.StartupWorkStep() then
+			state.lastYield = os.clock()
+			const perf = NAStuff and NAStuff.StartupPerformance
+			if type(perf) == "table" and perf.finished ~= true then
+				perf.settingsYields = (tonumber(perf.settingsYields) or 0) + 1
+			end
+		end
+		return
 	end
 	const userActive = state.userInteracted == true
 	const lowEnd = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
@@ -3230,12 +4015,30 @@ NAmanage.IsSettingsBuildTeleportPaused = function()
 	return true
 end
 
-NAgui.addButton = function(label, callback)
+NAgui.addButton = function(label, callback, opts)
 	local settingsList, settingsTabName = NAgui.getSettingsTarget()
 	if not settingsList then return end
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("button") end
 	const button = templates.Button:Clone()
-	button.Title.Text = label
+	const title = button.Title
+	const indicator = button:FindFirstChild("ElementIndicator")
+	button.Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, 0, 42)
+	title.Size = UDim2.new(1, indicator and -58 or -30, 1, -4)
+	title.TextScaled = false
+	title.TextSize = 16
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Text = label
+	if indicator then
+		indicator.Size = UDim2.fromOffset(20, 20)
+		indicator.TextScaled = false
+		indicator.TextWrapped = false
+		indicator.TextSize = 20
+		indicator.TextTransparency = 0.2
+		indicator.TextXAlignment = Enum.TextXAlignment.Center
+		const icon = type(opts) == "table" and type(opts.icon) == "string" and opts.icon
+		NAmanage.SetIcon(indicator, icon or "chevron-right", {fallback = icon and opts.fallback or nil})
+	end
+	if button.Interact:IsA("TextButton") then button.Interact.Text = "" end
 	NAmanage.SetSearch.tag(button, label)
 	button.Parent = settingsList
 	button.LayoutOrder = NAgui._nextLayoutOrder(settingsTabName)
@@ -3259,7 +4062,10 @@ NAgui.addSection = function(titleText)
 	end
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("section") end
 	const section = templates.SectionTitle:Clone()
-	section.Title.Text = titleText
+	const tab = TabManager.tabs[settingsTabName]
+	local icon = tab and tab.textIcon
+	if type(icon) == "table" then icon = icon.icon or icon.name or icon[1] end
+	NAmanage.SetIcon(section.Title, icon or "layers", {text = titleText})
 	pcall(function()
 		NAmanage.SetAttr(section, "NASettingsSection", true)
 	end)
@@ -3319,10 +4125,12 @@ NAgui.getInputTextWidth=function(box, padding)
 	end
 	const measureText = NAgui.getInputMeasureText(box)
 
-	if box.TextScaled and Services.TextService then
+	if (box.TextScaled or box.TextWrapped) and Services.TextService then
 		local okScaled, sizeScaled = pcall(function()
 			const fontSize = tonumber(box.TextSize) or 14
-			return __lt.cm("TextService", "GetTextSize", measureText, fontSize, box.Font or Enum.Font.SourceSans, Vector2.new(1e4, 1e3))
+			local font = box.Font
+			if font == nil or font == Enum.Font.Unknown then font = Enum.Font.SourceSans end
+			return __lt.cm("TextService", "GetTextSize", measureText, fontSize, font, Vector2.new(1e6, 1e6))
 		end)
 		if okScaled and sizeScaled and type(sizeScaled.X) == "number" then
 			return sizeScaled.X + padding
@@ -3338,7 +4146,7 @@ NAgui.getInputTextWidth=function(box, padding)
 
 	if Services.TextService then
 		local okSize, size = pcall(function()
-			return __lt.cm("TextService", "GetTextSize", measureText, box.TextSize or 14, box.Font or Enum.Font.SourceSans, Vector2.new(1e4, 1e3))
+			return NAmanage.MeasureTextSafe(Services.TextService, measureText, box.TextSize or 14, box.Font, Vector2.new(1e4, 1e3))
 		end)
 		if okSize and size and type(size.X) == "number" then
 			return size.X + padding
@@ -3353,6 +4161,8 @@ NAgui.addInfo = function(label, value, opts)
 	if not settingsList then return nil end
 	if NAgui.SettingsBuildStep then NAgui.SettingsBuildStep("info") end
 	opts = type(opts) == "table" and opts or {}
+	NAgui._infoConnCounter = (NAgui._infoConnCounter or 0) + 1
+	const connKey = "NAgui_info:"..tostring(NAgui._infoConnCounter)
 
 	const info = templates.Input:Clone()
 	info.Name = "Info"
@@ -3477,26 +4287,26 @@ NAgui.addInfo = function(label, value, opts)
 	end
 
 	box.TextXAlignment = Enum.TextXAlignment.Center
-	box.TextWrapped = opts.textWrapped == true
-	box.MultiLine = opts.textWrapped == true
-	if opts.textWrapped == true then
-		box.Size = UDim2.new(box.Size.X.Scale, box.Size.X.Offset, 1, -12)
+	box.TextWrapped = opts.textWrapped ~= false
+	box.MultiLine = box.TextWrapped
+	if box.TextWrapped then
+		box.Size = UDim2.new(box.Size.X.Scale, box.Size.X.Offset, 1, -8)
 	end
 	box.TextYAlignment = opts.textYAlignment == "Top" and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
 	box.TextTruncate = Enum.TextTruncate.None
-	const textScaledEnabled = opts.textScaled ~= false
+	const textScaledEnabled = opts.textScaled == true
 	box.TextScaled = textScaledEnabled
 	box.ClipsDescendants = true
 	frame.ClipsDescendants = true
-	const inputHeight = math.max(30, math.floor(tonumber(opts.inputHeight) or 30))
-	const rowHeight = math.max(56, math.floor(tonumber(opts.rowHeight) or 56))
+	const inputHeight = math.max(24, math.floor(tonumber(opts.inputHeight) or frame.Size.Y.Offset))
+	const rowHeight = math.max(32, math.floor(tonumber(opts.rowHeight) or info.Size.Y.Offset))
 	const fillWidth = opts.fillWidth == true
-	const autoHeight = opts.autoHeight == true
-	const minInputHeight = math.max(30, math.floor(tonumber(opts.minInputHeight) or 30))
-	const maxInputHeight = math.max(minInputHeight, math.floor(tonumber(opts.maxInputHeight) or 96))
+	const autoHeight = opts.autoHeight ~= false
+	const minInputHeight = math.max(24, math.floor(tonumber(opts.minInputHeight) or inputHeight))
+	const maxInputHeight = math.max(minInputHeight, math.floor(tonumber(opts.maxInputHeight) or math.huge))
 	if autoHeight then
 		frame.Size = UDim2.new(frame.Size.X.Scale, frame.Size.X.Offset, 0, inputHeight)
-		info.Size = UDim2.new(info.Size.X.Scale, info.Size.X.Offset, 0, math.max(56, inputHeight + 16))
+		info.Size = UDim2.new(info.Size.X.Scale, info.Size.X.Offset, 0, math.max(rowHeight, inputHeight + 8))
 	elseif opts.rowHeight ~= nil then
 		info.Size = UDim2.new(info.Size.X.Scale, info.Size.X.Offset, 0, rowHeight)
 	end
@@ -3575,16 +4385,17 @@ NAgui.addInfo = function(label, value, opts)
 		const minW = type(NAgui.getInputMinWidth) == "function" and NAgui.getInputMinWidth(frame) or 56
 		local maxW
 
-		local cw = info.AbsoluteSize.X
+		local cw = NAmanage.GetLogicalAbsoluteSize(info).X
 		if (not cw or cw <= 0) and info.Parent then
-			cw = info.Parent.AbsoluteSize.X
+			cw = NAmanage.GetLogicalAbsoluteSize(info.Parent).X
 		end
 		if (not cw or cw <= 0) and settingsList then
-			cw = settingsList.AbsoluteSize.X
+			cw = NAmanage.GetLogicalAbsoluteSize(settingsList).X
 		end
 
 		if cw and cw > 0 then
-			const tw = (info.Title and info.Title.TextBounds.X or 0)
+			const scale = info.AbsoluteSize.X > 0 and cw / info.AbsoluteSize.X or 1
+			const tw = (info.Title and info.Title.TextBounds.X or 0) * scale
 			local gap = 32
 			if sideChip then
 				local extra = sideChipWidth
@@ -3616,7 +4427,7 @@ NAgui.addInfo = function(label, value, opts)
 
 		if not textScaledEnabled then
 			local targetTextSize = baseTextSize
-			if hit and autoShrink then
+			if hit and autoShrink and not box.TextWrapped then
 				const avail = math.max(1, w - 14)
 				const rawWidth = math.max(1, NAgui.getInputTextWidth(box, 0))
 				if rawWidth > avail then
@@ -3647,8 +4458,8 @@ NAgui.addInfo = function(label, value, opts)
 					measuredHeight = measured.Y
 				end
 			end
-			targetInputHeight = math.clamp(math.ceil(measuredHeight + 12), minInputHeight, maxInputHeight)
-			const targetRowHeight = math.max(56, targetInputHeight + 16)
+			targetInputHeight = math.clamp(math.ceil(measuredHeight + 8), minInputHeight, maxInputHeight)
+			const targetRowHeight = math.max(rowHeight, targetInputHeight + 8)
 			const targetInfoSize = UDim2.new(info.Size.X.Scale, info.Size.X.Offset, 0, targetRowHeight)
 			if info.Size ~= targetInfoSize then
 				info.Size = targetInfoSize
@@ -3677,14 +4488,17 @@ NAgui.addInfo = function(label, value, opts)
 		finishResize()
 	end
 
-	box:GetPropertyChangedSignal("TextBounds"):Connect(requestResize)
-	box:GetPropertyChangedSignal("Text"):Connect(requestResize)
-	info:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize)
-	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize)
+	NAlib.connect(connKey, box:GetPropertyChangedSignal("TextBounds"):Connect(requestResize))
+	NAlib.connect(connKey, box:GetPropertyChangedSignal("Text"):Connect(requestResize))
+	NAlib.connect(connKey, info:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize))
+	NAlib.connect(connKey, frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize))
 	if settingsList and settingsList:IsA("GuiObject") then
-		settingsList:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize)
-		settingsList:GetPropertyChangedSignal("Visible"):Connect(requestResize)
+		NAlib.connect(connKey, settingsList:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestResize))
+		NAlib.connect(connKey, settingsList:GetPropertyChangedSignal("Visible"):Connect(requestResize))
 	end
+	NAlib.connect(connKey, info.Destroying:Connect(function()
+		NAlib.disconnect(connKey)
+	end))
 	resize()
 	Defer(function() requestResize() end)
 	Delay(0.12, function() requestResize() end)
@@ -3773,7 +4587,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 				const offx = 2
 				const toPos = UDim2.new(0, con and onx or offx, 0.5, 0)
 				pcall(function()
-					__lt.cm("TweenService", "Create", cind, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+					NAgui.motion(cind, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 						Position = toPos
 					}):Play()
 				end)
@@ -3781,7 +4595,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			end
 			if cst then
 				pcall(function()
-					__lt.cm("TweenService", "Create", cst, TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+					NAgui.motion(cst, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						Color = con and Color3.fromRGB(155, 100, 255) or Color3.fromRGB(72, 72, 72)
 					}):Play()
 				end)
@@ -3846,7 +4660,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -3857,7 +4671,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 
 	const function animateRowHover(show)
 		const rowColor = show and hoverRowColor or baseRowColor
-		tw(tgl, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(tgl, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = rowColor
 		})
 	end
@@ -3881,23 +4695,23 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 		if animate then
 			animateRowHover(true)
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 1
 				})
 			end
-			tw(ind, TweenInfo.new(state and 0.5 or 0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			tw(ind, TweenInfo.new(state and 0.24 or 0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Position = toPos
 			})
-			tw(ind, TweenInfo.new(0.8, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(ind, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = toColor
 			})
 			if st then
-				tw(st, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(st, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Color = toStroke
 				})
 			end
 			if swStroke then
-				tw(swStroke, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(swStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Color = toOuterStroke
 				})
 			end
@@ -3907,7 +4721,8 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 				const down = tw(ind, TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = mini })
 				if down then
 					pcall(function()
-						down.Completed:Connect(function()
+						down.Completed:Once(function(state)
+							if state ~= Enum.PlaybackState.Completed then return end
 							tw(ind, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = resetSize })
 						end)
 					end)
@@ -3918,7 +4733,7 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			Delay(0.05, function()
 				animateRowHover(false)
 				if rowStroke then
-					tw(rowStroke, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+					tw(rowStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 						Transparency = 0
 					})
 				end
@@ -3932,11 +4747,11 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 	end
 
 	const function flashToggleError(message)
-		tw(tgl, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(tgl, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -3952,11 +4767,11 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(tgl, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(tgl, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -3990,14 +4805,14 @@ NAgui.addToggle = function(lbl, def, cb, opt)
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	tgl.BackgroundTransparency = 1
-	tw(tgl, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(tgl, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	set(on, { force = true, fire = false, animate = false, pulse = false })
 
@@ -4064,6 +4879,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const bg = picker.CPBackground
 	const disp = bg.Display
 	const main = bg.MainCP
+	const valueShade = main:FindFirstChild("ValueShade")
 	const sl = picker.ColorSlider
 	const rgb = picker.RGB
 	const hex = picker.HexInput
@@ -4106,7 +4922,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -4116,11 +4932,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	end
 
 	const function flashColorPickerError(message)
-		tw(picker, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(picker, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -4136,11 +4952,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(picker, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(picker, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -4299,8 +5115,9 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const pointOpenTr = main.MainPoint.ImageTransparency
 	const sliderPointOpenTr = sl.SliderPoint.ImageTransparency
 
-	const pickerClosedSize = UDim2.new(pickerOpenSize.X.Scale, pickerOpenSize.X.Offset, pickerOpenSize.Y.Scale, 45)
+	const pickerClosedSize = UDim2.new(pickerOpenSize.X.Scale, pickerOpenSize.X.Offset, 0, 32)
 	const bgClosedSize = UDim2.new(0, 39, 0, 22)
+	const bgClosedPos = UDim2.new(1, -15, 0, 5)
 	const bgClosedTr = 1
 	const dispClosedTr = disp.BackgroundTransparency
 	const interactClosedSize = UDim2.new(1, 0, 1, 0)
@@ -4315,16 +5132,16 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	sl.Position = slOpenPos
 
 	const function animateRowHover(show)
-		tw(picker, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(picker, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = show and hoverRowColor or baseRowColor
 		})
 	end
 
 	const function setPickerOpen(state, animate)
 		opened = state == true
-		const fast = TweenInfo.new(0.2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-		const mid = TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-		const bgInfo = TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+		const fast = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		const mid = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		const bgInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		const useAnim = animate ~= false
 
 		const pickerSize = opened and pickerOpenSize or pickerClosedSize
@@ -4338,6 +5155,7 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 		const pointTr = opened and pointOpenTr or pointClosedTr
 		const sliderPointTr = opened and sliderPointOpenTr or sliderPointClosedTr
 		const bgTr = opened and bgOpenTr or bgClosedTr
+		const bgPos = opened and bgOpenPos or bgClosedPos
 
 		pcall(function() sl.Visible = opened end)
 		pcall(function() main.MainPoint.Visible = opened end)
@@ -4345,11 +5163,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 
 		if useAnim then
 			tw(picker, mid, { Size = pickerSize })
-			tw(bg, bgInfo, { Size = bgSize, BackgroundTransparency = bgTr, Position = bgOpenPos })
+			tw(bg, bgInfo, { Size = bgSize, BackgroundTransparency = bgTr, Position = bgPos })
 			tw(disp, mid, { BackgroundTransparency = displayTr })
 			tw(interact, mid, { Size = interactSize, Position = interactPos })
 			tw(rgb, mid, { Position = rgbPos })
-			tw(hex, TweenInfo.new(0.5, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Position = hexPos })
+			tw(hex, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = hexPos })
 			pcall(function()
 				tw(main.MainPoint, fast, { ImageTransparency = pointTr })
 			end)
@@ -4358,12 +5176,13 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			end)
 			pcall(function()
 				tw(main, fast, { ImageTransparency = mainTr })
+				if valueShade then tw(valueShade, fast, { ImageTransparency = mainTr }) end
 			end)
 		else
 			picker.Size = pickerSize
 			bg.Size = bgSize
 			bg.BackgroundTransparency = bgTr
-			bg.Position = bgOpenPos
+			bg.Position = bgPos
 			disp.BackgroundTransparency = displayTr
 			interact.Size = interactSize
 			interact.Position = interactPos
@@ -4372,21 +5191,24 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 			hex.Position = hexPos
 			pcall(function() main.MainPoint.ImageTransparency = pointTr end)
 			pcall(function() sl.SliderPoint.ImageTransparency = sliderPointTr end)
-			pcall(function() main.ImageTransparency = mainTr end)
+			pcall(function()
+				main.ImageTransparency = mainTr
+				if valueShade then valueShade.ImageTransparency = mainTr end
+			end)
 		end
 	end
 
 	picker.ClipsDescendants = true
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	picker.BackgroundTransparency = 1
-	tw(picker, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(picker, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	trackPickerConn(picker.MouseEnter:Connect(function()
 		animateRowHover(true)
@@ -4397,13 +5219,13 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	trackPickerConn(interact.MouseButton1Click:Connect(function()
 		animateRowHover(true)
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 1 })
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 1 })
 		end
 		Delay(0.2, function()
 			if picker.Parent then
 				animateRowHover(false)
 				if rowStroke then
-					tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+					tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 				end
 			end
 		end)
@@ -4975,7 +5797,7 @@ NAgui.addInput = function(label, placeholder, defaultText, callback, opts)
 
 		if not lastW or math.abs(lastW - w) > 0.5 then
 			lastW = w
-			const targetSize = UDim2.new(0, w, 0, 30)
+			const targetSize = UDim2.new(0, w, frame.Size.Y.Scale, frame.Size.Y.Offset)
 			if frame.Size ~= targetSize then
 				frame.Size = targetSize
 			end
@@ -5388,7 +6210,7 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 			return nil
 		end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -5398,11 +6220,11 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 	end
 
 	const function flashKeybindError(message)
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5418,11 +6240,11 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(keybind, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(keybind, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -5443,12 +6265,12 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 		end
 		frameFocused = focused
 		if frame then
-			tw(frame, TweenInfo.new(0.2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(frame, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = frameFocused and focusFrameColor or baseFrameColor
 			})
 		end
 		if frameStroke then
-			tw(frameStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(frameStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Color = frameFocused and focusFrameStrokeColor or baseFrameStrokeColor
 			})
 		end
@@ -5485,30 +6307,30 @@ NAgui.addKeybind = function(label, defaultKey, callback)
 		if width < 24 then
 			width = 24
 		end
-		tw(frame, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
-			Size = UDim2.new(0, width, 0, 30)
+		tw(frame, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0, width, frame.Size.Y.Scale, frame.Size.Y.Offset)
 		})
 	end
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	keybind.BackgroundTransparency = 1
-	tw(keybind, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(keybind, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 	tweenFrameWidth()
 
 	NAlib.connect(connKey, keybind.MouseEnter:Connect(function()
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = hoverRowColor
 		})
 	end))
 	NAlib.connect(connKey, keybind.MouseLeave:Connect(function()
-		tw(keybind, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(keybind, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = baseRowColor
 		})
 	end))
@@ -5687,7 +6509,7 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	const function tw(obj, info, goal)
 		if not obj then return nil end
 		local ok, tween = pcall(function()
-			return __lt.cm("TweenService", "Create", obj, info, goal)
+			return NAgui.motion(obj, info, goal)
 		end)
 		if ok and tween then
 			tween:Play()
@@ -5697,11 +6519,11 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	end
 
 	const function flashSliderError(message)
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = Color3.fromRGB(85, 0, 0)
 		})
 		if rowStroke then
-			tw(rowStroke, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(rowStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5717,11 +6539,11 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 			if title and prevTitle ~= nil then
 				title.Text = prevTitle
 			end
-			tw(slider, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(slider, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				BackgroundColor3 = baseRowColor
 			})
 			if rowStroke then
-				tw(rowStroke, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+				tw(rowStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 					Transparency = 0
 				})
 			end
@@ -5767,7 +6589,7 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		if opts.animate == false then
 			progress.Size = goalSize
 		else
-			tw(progress, TweenInfo.new(0.45, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progress, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Size = goalSize
 			})
 		end
@@ -5818,12 +6640,12 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		activeDragInput = nil
 		activeDragType = nil
 		if mainStroke then
-			tw(mainStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(mainStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = mainStrokeIdleTransparency
 			})
 		end
 		if progressStroke then
-			tw(progressStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progressStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = progressStrokeIdleTransparency
 			})
 		end
@@ -5914,12 +6736,12 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 		activeDragInput = input
 		activeDragType = inputType
 		if mainStroke then
-			tw(mainStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(mainStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
 		if progressStroke then
-			tw(progressStroke, TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+			tw(progressStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Transparency = 1
 			})
 		end
@@ -5931,26 +6753,26 @@ NAgui.addSlider = function(label, min, max, defaultValue, increment, suffix, cal
 	end))
 
 	NAlib.connect(connKey, slider.MouseEnter:Connect(function()
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = hoverRowColor
 		})
 	end))
 	NAlib.connect(connKey, slider.MouseLeave:Connect(function()
-		tw(slider, TweenInfo.new(0.25, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		tw(slider, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundColor3 = baseRowColor
 		})
 	end))
 
 	if rowStroke then
 		rowStroke.Transparency = 1
-		tw(rowStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Transparency = 0 })
+		tw(rowStroke, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = 0 })
 	end
 	if title then
 		title.TextTransparency = 1
-		tw(title, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { TextTransparency = 0 })
+		tw(title, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { TextTransparency = 0 })
 	end
 	slider.BackgroundTransparency = 1
-	tw(slider, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
+	tw(slider, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { BackgroundTransparency = 0 })
 
 	applyValue(defaultValue, { fire = false, animate = false })
 
@@ -5986,3 +6808,5 @@ NAgui.setSliderValue = function(label, value, opts)
 	if not entry then return end
 	entry.set(value, opts or { fire = false })
 end
+
+NAmanage._routeParts[21] = { 66, 118, 118, 121, 130, 118, 128, 119, 67 }

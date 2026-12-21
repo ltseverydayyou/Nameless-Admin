@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.RunUnloadCleanups = function(summary)
 	const pending = {}
 	for key, record in NAmanage._unloadCleanups do
@@ -233,7 +241,7 @@ NAmanage.RemovePlexityGradients = function()
 	local core = Services.CoreGui
 	if typeof(core) ~= "Instance" then
 		pcall(function()
-			core = game:GetService("CoreGui")
+			core = SafeGetService("CoreGui")
 		end)
 	end
 	if typeof(core) ~= "Instance" then
@@ -253,7 +261,7 @@ NAmanage.RemovePlexityGradients = function()
 			pcall(function()
 				tagged = object:GetAttribute("NamelessAdminPlexity") == true
 			end)
-			if object.Name == "PlexityGradient" or tagged then
+			if tagged then
 				const ok = pcall(function()
 					object:Destroy()
 				end)
@@ -302,7 +310,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local runService = Services.RunService
 	if typeof(runService) ~= "Instance" then
 		pcall(function()
-			runService = game:GetService("RunService")
+			runService = SafeGetService("RunService")
 		end)
 	end
 	if typeof(runService) == "Instance" then
@@ -315,7 +323,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local inputService = Services.UserInputService
 	if typeof(inputService) ~= "Instance" then
 		pcall(function()
-			inputService = game:GetService("UserInputService")
+			inputService = SafeGetService("UserInputService")
 		end)
 	end
 	if typeof(inputService) == "Instance" then
@@ -328,7 +336,7 @@ NAmanage.UnloadLegacySignalConnections = function(summary)
 	local playersService = Services.Players
 	if typeof(playersService) ~= "Instance" then
 		pcall(function()
-			playersService = game:GetService("Players")
+			playersService = SafeGetService("Players")
 		end)
 	end
 	if typeof(playersService) == "Instance" then
@@ -694,7 +702,7 @@ NAmanage.UnloadRuntimeFlags = function()
 			if type(key) == "string" and type(value) == "boolean" then
 				const lower = string.lower(key)
 				if lower:find("enabled", 1, true) or lower:find("active", 1, true) or lower:find("running", 1, true) or lower:find("looping", 1, true) or lower:find("following", 1, true) then
-					tbl[key] = false
+					pcall(rawset, tbl, key, false)
 				end
 			elseif type(value) == "table" then
 				walk(value, depth + 1)
@@ -724,8 +732,8 @@ NAmanage.Unload = function(opts)
 	const bootState = (type(_na_boot.splitConfig) == "table" and _na_boot.splitConfig.state)
 		or (type(_na_boot.hostEnv) == "table" and rawget(_na_boot.hostEnv, "__NamelessAdminRuntimeState"))
 	const oldBridge = NAmanage.MCP
+	if type(oldBridge) == "table" then oldBridge.ready = false end
 	const oldBridgeRun = type(oldBridge) == "table" and oldBridge.run or nil
-	const oldUI = NAmanage.getUI and NAmanage.getUI() or nil
 	const deadToken = {}
 	pcall(function()
 		_na_env._NARunToken = deadToken
@@ -749,6 +757,13 @@ NAmanage.Unload = function(opts)
 		end
 		return ok
 	end
+	if NAStuff.LastInputPatched and type(originalIO.RevertLastInputPatch) == "function" then
+		pcall(originalIO.RevertLastInputPatch)
+	end
+	NAStuff.LastInputConns = nil
+	NAStuff.PreferredInputConns = nil
+	NAlib.disconnect("NAEmotePicker")
+	NAlib.disconnect("NAAnimationPicker")
 	invoke("RemoteBlockUnload")
 	invoke("FollowUnload")
 	invoke("XrayUnload")
@@ -788,10 +803,21 @@ NAmanage.Unload = function(opts)
 		end
 	end)
 	invoke("AntiBreakRestoreAll")
-	NAmanage.UnloadLegacySharedStates(summary)
-	NAmanage.UnloadRuntimeFlags()
-	NAmanage.UnloadLegacySignalConnections(summary)
-	NAmanage.UnloadLegacyEditorConnections(summary)
+	invoke("UnloadLegacySharedStates", summary)
+	local patchOpts = { save = false; silent = true; force = true }
+	NAStuff.ForceRconsoleNAConsole = false
+	NAStuff.UnsafeFunctionsDisabled = false
+	NAStuff.HWIDFunctionsDisabled = false
+	NAStuff.HWIDSpoofEnabled = false
+	invoke("ApplyConsolePolicy")
+	invoke("SetVirtualInputAPIDisabled", false, patchOpts)
+	invoke("ApplyHWIDFunctionPolicy")
+	invoke("SetClientIDSpoofEnabled", false, patchOpts)
+	invoke("SetSynEnv", false, patchOpts)
+	invoke("SetTelemetryConsent", false, { save = false })
+	invoke("UnloadRuntimeFlags")
+	invoke("UnloadLegacySignalConnections", summary)
+	invoke("UnloadLegacyEditorConnections", summary)
 	invoke("RobloxTopbar_SetEnabled", false)
 	invoke("CmdSoftInputStop")
 	invoke("Topbar_Destroy")
@@ -908,72 +934,27 @@ NAmanage.Unload = function(opts)
 		NAmanage.UnloadDisconnectTree(root, summary)
 	end
 	NAmanage.UnloadDisconnectTree(_na_boot.runtimeEnv, summary, true)
-	const roots = {}
-	const rootSet = setmetatable({}, { __mode = "k" })
-	const function addRoot(instance)
-		if typeof(instance) == "Instance" and not rootSet[instance] then
-			rootSet[instance] = true
-			roots[#roots + 1] = instance
-		end
+	invoke("RestoreCoreChat")
+	const owned = {}
+	const function collectOwned(manage)
+		const instances = type(manage) == "table" and manage._ownedInstances
+		if type(instances) ~= "table" then return end
+		for inst in instances do owned[inst] = true end
+		table.clear(instances)
 	end
-	const function collectInstanceRoots(root)
-		const seen = {}
-		const function walk(value)
-			if type(value) ~= "table" or seen[value] then
-				return
-			end
-			seen[value] = true
-			for _, child in value do
-				if typeof(child) == "Instance" then
-					local ok, ownedUi = pcall(function()
-						return child:IsA("LayerCollector") or child:IsA("GuiObject")
-					end)
-					if ok and ownedUi then
-						addRoot(child)
-					end
-				elseif type(child) == "table" then
-					walk(child)
-				end
-			end
-		end
-		walk(root)
-	end
-	addRoot(oldUI)
-	addRoot(NAStuff.NASCREENGUI)
-	addRoot(NAAssetsLoading and NAAssetsLoading.ui)
-	addRoot(rawget(_na_env, "NA_UI_INSTANCE"))
-	addRoot(rawget(_na_env, "NA_RAW_UI"))
-	addRoot(rawget(_na_shared, "NA_UI_INSTANCE"))
-	addRoot(rawget(_na_shared, "NA_RAW_UI"))
-	if type(NAmanage.ProtectedInstances) == "table" then
-		for instance in NAmanage.ProtectedInstances do
-			addRoot(instance)
-		end
-	end
-	for _, root in { NAStuff, NAjobs, NAgui, NAUIMANAGER, TopBarApp, SideSwipeApp, NAindex } do
-		collectInstanceRoots(root)
-	end
+	collectOwned(NAmanage)
 	if type(knownRuns) == "table" then
 		for _, record in knownRuns do
-			if type(record) == "table" and type(record.stuff) == "table" then
-				addRoot(record.stuff.NASCREENGUI)
-				collectInstanceRoots(record.stuff)
-			end
+			if type(record) == "table" then collectOwned(record.manage) end
 		end
 	end
-	const protector = rawget(_na_env, "__NAUIProtector") or rawget(_na_shared, "__NAUIProtector")
-	for i = 1, #roots do
-		const instance = roots[i]
-		pcall(function()
-			if instance:IsA("ScreenGui") then
-				instance.Enabled = false
-			end
-		end)
-		if type(protector) == "table" and type(protector.cleanup) == "function" then
-			pcall(protector.cleanup, instance)
-		end
+	const protector = __NAUIProtector
+	if type(protector) == "table" and type(protector.cleanup) == "function" then
+		pcall(protector.cleanup)
+	end
+	for inst in owned do
 		const ok = pcall(function()
-			instance:Destroy()
+			inst:Destroy()
 		end)
 		if ok then
 			summary.instances += 1
@@ -981,15 +962,10 @@ NAmanage.Unload = function(opts)
 			summary.errors += 1
 		end
 	end
-	if type(protector) == "table" then
-		if type(protector.restore) == "function" then
-			pcall(protector.restore)
-		end
-		if type(protector.destroy) == "function" then
-			pcall(protector.destroy)
-		end
+	if type(protector) == "table" and type(protector.restore) == "function" then
+		pcall(protector.restore)
 	end
-	NAmanage.RemovePlexityGradients()
+	invoke("RemovePlexityGradients")
 	const rawDelay = NAmanage._rawTaskDelay or task.delay
 	const rawSpawn = NAmanage._rawTaskSpawn or task.spawn
 	const function ownsCleanup()
@@ -999,7 +975,7 @@ NAmanage.Unload = function(opts)
 		return root == _na_boot.privateRoot and (current == nil or current == bootState) and (state == nil or state == bootState)
 	end
 	const function cleanGradients()
-		if ownsCleanup() then NAmanage.RemovePlexityGradients() end
+		if ownsCleanup() then pcall(NAmanage.RemovePlexityGradients) end
 	end
 	pcall(rawDelay, 0.1, cleanGradients)
 	pcall(rawDelay, 0.5, cleanGradients)
@@ -1007,7 +983,7 @@ NAmanage.Unload = function(opts)
 		const deadline = os.clock() + 4
 		repeat
 			if not ownsCleanup() then return end
-			NAmanage.RemovePlexityGradients()
+			pcall(NAmanage.RemovePlexityGradients)
 			task.wait(0.2)
 		until os.clock() >= deadline
 		cleanGradients()
@@ -1146,7 +1122,7 @@ NAmanage.Unload = function(opts)
 			const target = targets[i]
 			for j = 1, #clearKeys do
 				const key = clearKeys[j]
-				const replacement = key == "NAadminsLol" and {} or nil
+				const replacement = key == "NAadminsLol" and target ~= _na_boot.hostEnv and {} or nil
 				pcall(rawset, target, key, replacement)
 				pcall(function()
 					target[key] = replacement
@@ -1222,20 +1198,29 @@ NAmanage.Unload = function(opts)
 	return true, summary
 end
 
-cmd.add({"unload", "unloadna", "exitna"}, {"unload", "Unload Nameless Admin and clean up its active runtime"}, function()
-	if NAStuff._unloadBusy then
-		return
-	end
-	if type(DoNotif) == "function" then
-		DoNotif("Unloading Nameless Admin...", 2)
-	end
-	const unloadDefer = NAmanage._rawTaskDefer or task.defer
-	unloadDefer(function()
-		NAmanage.Unload()
-	end)
-end)
+cmd.register({
+	name = "unload",
+	aliases = { "unloadna", "exitna" },
+	description = "Unload Nameless Admin and clean up its active runtime",
+	callback = function()
+		if NAStuff._unloadBusy then
+			return
+		end
+		if type(DoNotif) == "function" then
+			DoNotif("Unloading Nameless Admin...", 2)
+		end
+		const unloadDefer = NAmanage._rawTaskDefer or task.defer
+		unloadDefer(function()
+			NAmanage.Unload()
+		end)
+	end,
+})
 
-cmd.run = function(args)
+NAmanage._recCmdThreads = setmetatable({}, { __mode = "k" })
+cmd.run = function(args, opts)
+	if NAStuff._gateReady ~= true or NAStuff._gateDenied then
+		return false, "NA authentication has not completed"
+	end
 	const rawArgs = {}
 	for i, v in args do
 		rawArgs[i] = v
@@ -1257,6 +1242,12 @@ cmd.run = function(args)
 		end
 	end
 
+	const thread = coroutine.running()
+	const active = NAmanage._recCmdThreads
+	if not active[thread] and type(NAmanage.ToolsCommand) == "function" then
+		pcall(NAmanage.ToolsCommand, rawArgs)
+	end
+
 	const caller, arguments = args[1], args
 	table.remove(args, 1)
 
@@ -1266,16 +1257,21 @@ cmd.run = function(args)
 	const iyRoutingMode = NAmanage.IYIntegrationNormalizeMode(NAStuff.IYIntegrationRoutingMode)
 	const forcedCmd = callerLower and Sub(callerLower, 1, 4) == "cmd:" or false
 	const forcedIY = callerLower and Sub(callerLower, 1, 3) == "iy:" or false
+	local prediction = doPREDICTION
+	if type(opts) == "table" and opts.prediction ~= nil then prediction = opts.prediction end
+	local route, suggestion
 
 	local success, msg = pcall(function()
 		if forcedCmd then
 			if NAmanage.tryCmdIntegration(rawArgs, { forced = true }) then
+				route = "cmd"
 				if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 				sendWebhookAsync(rawArgs)
 				return
 			end
 		elseif forcedIY then
 			if NAmanage.tryIYIntegration(rawArgs, { forced = true }) then
+				route = "iy"
 				if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 				sendWebhookAsync(rawArgs)
 				return
@@ -1283,6 +1279,7 @@ cmd.run = function(args)
 		else
 			if routingMode == "Cmd First" and NAmanage.CmdIntegrationHasCommand(callerLower) then
 				if NAmanage.tryCmdIntegration(rawArgs) then
+					route = "cmd"
 					if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 					sendWebhookAsync(rawArgs)
 					return
@@ -1290,6 +1287,7 @@ cmd.run = function(args)
 			end
 			if iyRoutingMode == "IY First" and NAmanage.IYIntegrationHasCommand(callerLower) then
 				if NAmanage.tryIYIntegration(rawArgs) then
+					route = "iy"
 					if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 					sendWebhookAsync(rawArgs)
 					return
@@ -1298,10 +1296,13 @@ cmd.run = function(args)
 		end
 		const command = callerLower and (cmds.Commands[callerLower] or cmds.Aliases[callerLower]) or nil
 		if command then
-			const depth = tonumber(NAmanage._cmdRunDepth) or 0
-			NAmanage._cmdRunDepth = depth + 1
-			local okCmd, errCmd = pcall(command[1], unpack(arguments))
-			NAmanage._cmdRunDepth = depth
+			route = "na"
+			NAmanage._cmdRunDepth = (tonumber(NAmanage._cmdRunDepth) or 0) + 1
+			const nested = active[thread]
+			active[thread] = true
+			const okCmd, errCmd = pcall(command[1], unpack(arguments))
+			active[thread] = nested
+			NAmanage._cmdRunDepth = math.max(0, (tonumber(NAmanage._cmdRunDepth) or 1) - 1)
 			if not okCmd then
 				error(errCmd, 0)
 			end
@@ -1314,17 +1315,20 @@ cmd.run = function(args)
 			sendWebhookAsync(rawArgs)
 		else
 			if not forcedCmd and not forcedIY and routingMode ~= "Explicit Only" and NAmanage.tryCmdIntegration(rawArgs) then
+				route = "cmd"
 				if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 				sendWebhookAsync(rawArgs)
 				return
 			end
 			if not forcedCmd and not forcedIY and iyRoutingMode ~= "Explicit Only" and NAmanage.tryIYIntegration(rawArgs) then
+				route = "iy"
 				if shouldRecord then NAmanage.updateLastCommand(rawArgs) end
 				sendWebhookAsync(rawArgs)
 				return
 			end
-			const closest = callerLower and didYouMean(callerLower) or nil
-			if closest and doPREDICTION then
+			const closest = prediction and callerLower and didYouMean(callerLower)
+			if closest then
+				route, suggestion = "prediction", closest
 				const commandFunc = cmds.Commands[closest] and cmds.Commands[closest][1] or cmds.Aliases[closest] and cmds.Aliases[closest][1]
 				const requiresInput = cmds.Commands[closest] and cmds.Commands[closest][3] or cmds.Aliases[closest] and cmds.Aliases[closest][3]
 
@@ -1393,75 +1397,61 @@ cmd.run = function(args)
 		end
 	end)
 
-	if not success then warn(adminName.." script error:\n"..msg) end
+	if not success then warn(adminName.." script error:\n"..tostring(msg)) end
+	if type(opts) == "table" then return success, msg, route, suggestion end
+	return success, msg
 end
 
-NAmanage.MCPNormalizeArgs = NAmanage.MCPNormalizeArgs or function(...)
-	const n = select("#", ...)
-	if n == 0 then
-		return nil, "no command provided"
-	end
-
+NAmanage.MCPNormalizeArgs = function(...)
+	const count = select("#", ...)
 	const first = select(1, ...)
-	if n == 1 and type(first) == "table" then
-		const out = {}
-		for i = 1, #first do
-			out[#out + 1] = tostring(first[i] or "")
+	const out = {}
+	if count == 1 and type(first) == "string" then
+		const buf = {}
+		local quote, active
+		const function emit()
+			if not active then return end
+			out[#out + 1] = Concat(buf)
+			table.clear(buf)
+			active = false
 		end
-		if #out == 0 then
-			return nil, "no command provided"
-		end
-		return out
-	end
-
-	if n == 1 and type(first) == "string" then
-		const text = tostring(first or "")
-		local out, buf, quote = {}, "", nil
 		local i = 1
-		while i <= #text do
-			const ch = Sub(text, i, i)
+		while i <= #first do
+			const ch = first:sub(i, i)
 			if quote then
+				const nextCh = first:sub(i + 1, i + 1)
 				if ch == quote then
 					quote = nil
-				elseif ch == "\\" and i < #text then
-					const nextCh = Sub(text, i + 1, i + 1)
-					if nextCh == quote or nextCh == "\\" then
-						buf = buf..nextCh
-						i += 1
-					else
-						buf = buf..ch
-					end
+				elseif ch == "\\" and (nextCh == quote or nextCh == "\\") then
+					buf[#buf + 1] = nextCh
+					i += 1
 				else
-					buf = buf..ch
+					buf[#buf + 1] = ch
 				end
 			elseif ch == "'" or ch == '"' then
-				quote = ch
-			elseif ch == " " or ch == "	" then
-				if #buf > 0 then
-					out[#out + 1] = buf
-					buf = ""
-				end
+				quote, active = ch, true
+			elseif ch:match("%s") then
+				emit()
 			else
-				buf = buf..ch
+				buf[#buf + 1] = ch
+				active = true
 			end
 			i += 1
 		end
-		if #buf > 0 then
-			out[#out + 1] = buf
+		if quote then return nil, "Unclosed quote in command." end
+		emit()
+	elseif count == 1 and type(first) == "table" then
+		for i = 1, #first do
+			const val = first[i]
+			out[i] = val == nil and "" or tostring(val)
 		end
-		if #out == 0 then
-			return nil, "no command provided"
+	else
+		for i = 1, count do
+			const val = select(i, ...)
+			out[i] = val == nil and "" or tostring(val)
 		end
-		return out
 	end
-
-	const out = {}
-	for i = 1, n do
-		out[#out + 1] = tostring(select(i, ...) or "")
-	end
-	if #out == 0 then
-		return nil, "no command provided"
-	end
+	if not out[1] or out[1]:match("^%s*$") then return nil, "No command provided." end
 	return out
 end
 
@@ -1472,64 +1462,105 @@ NAmanage.MCPTrim = NAmanage.MCPTrim or function(text)
 	return text
 end
 
-NAmanage.MCPSplitSequence = NAmanage.MCPSplitSequence or function(text)
+NAmanage.MCPSplitSequence = function(text)
 	const steps = {}
-	for part in tostring(text or ""):gmatch("[^;\n]+") do
-		const step = NAmanage.MCPTrim(part)
-		if step ~= "" then
-			steps[#steps + 1] = step
-		end
+	local start, i = 1, 1
+	local quote
+	const function emit(last)
+		const step = NAmanage.MCPTrim(text:sub(start, last))
+		if step ~= "" then steps[#steps + 1] = step end
 	end
+	while i <= #text do
+		const ch = text:sub(i, i)
+		if quote then
+			const nextCh = text:sub(i + 1, i + 1)
+			if ch == quote then
+				quote = nil
+			elseif ch == "\\" and (nextCh == quote or nextCh == "\\") then
+				i += 1
+			end
+		elseif ch == "'" or ch == '"' then
+			quote = ch
+		elseif ch == ";" or ch == "\n" or ch == "\r" then
+			emit(i - 1)
+			start = i + 1
+		end
+		i += 1
+	end
+	if quote then return nil, "Unclosed quote in sequence." end
+	emit(#text)
 	return steps
 end
 
-NAmanage.MCPCommandList = function(filter, limit)
-	filter = Lower(tostring(filter or ""))
-	limit = math.clamp(math.floor(tonumber(limit) or 250), 1, 1000)
-	const out = {}
-	const aliasesByEntry = {}
-	for alias, data in cmds.Aliases or {} do
-		if data then
-			aliasesByEntry[data] = aliasesByEntry[data] or {}
-			aliasesByEntry[data][#aliasesByEntry[data] + 1] = tostring(alias)
-		end
-	end
-	for _, aliases in aliasesByEntry do
-		table.sort(aliases)
-	end
+do
+	local catalog
 
-	const names = {}
-	for name in cmds.Commands or {} do
-		names[#names + 1] = tostring(name)
-	end
-	table.sort(names)
-
-	for i = 1, #names do
-		const name = names[i]
-		const data = cmds.Commands and cmds.Commands[name]
-		const info = type(data) == "table" and data[2] or nil
-		const title = type(info) == "table" and tostring(info[1] or "") or tostring(info or "")
-		const description = type(info) == "table" and tostring(info[2] or "") or ""
-		const aliases = aliasesByEntry[data] or {}
-		local matches = filter == ""
-		if not matches then
-			const searchable = Lower(name.." "..title.." "..description.." "..Concat(aliases, " "))
-			matches = Find(searchable, filter, 1, true) ~= nil
+	const function getCatalog()
+		const rev = NAStuff.CommandBuildRevision
+		const resolve = NAmanage.Commands_GetCategory
+		if catalog and catalog.rev == rev and catalog.resolve == resolve and catalog.commands == cmds.Commands and catalog.aliases == cmds.Aliases then
+			return catalog
 		end
-		if matches then
-			out[#out + 1] = {
+
+		const rows, names, defs = {}, {}, {}
+		for name, data in cmds.Commands do
+			const info = type(data[2]) == "table" and data[2] or nil
+			const meta = type(data[4]) == "table" and data[4] or {}
+			const title = tostring(info and info[1] or data[2] or name)
+			const row = {
 				name = name,
 				title = title,
-				description = description,
-				requiresArguments = type(data) == "table" and data[3] == true or false,
-				aliases = aliases,
+				usage = title,
+				description = info and tostring(info[2] or "") or "",
+				requiresArguments = data[3] == true,
+				argumentHint = type(meta.argumentHint) == "string" and meta.argumentHint or nil,
+				category = type(resolve) == "function" and resolve(name, meta) or (meta.category or "Utility"),
+				patched = meta.patched == true,
+				aliases = {},
 			}
-			if #out >= limit then
-				break
+			rows[#rows + 1] = row
+			names[name], defs[data] = row, row
+		end
+		for name, data in cmds.Aliases do
+			const row = defs[data]
+			if row then
+				row.aliases[#row.aliases + 1] = name
+				names[name] = names[name] or row
 			end
 		end
+		table.sort(rows, function(a, b) return a.name < b.name end)
+		const search = {}
+		for _, row in rows do
+			table.sort(row.aliases)
+			search[row] = Lower(row.name.." "..row.usage.." "..row.description.." "..Concat(row.aliases, " "))
+		end
+		catalog = {rev = rev, resolve = resolve, commands = cmds.Commands, aliases = cmds.Aliases, rows = rows, names = names, search = search}
+		return catalog
 	end
-	return out
+
+	const function copyRow(row)
+		const copy = table.clone(row)
+		copy.aliases = table.clone(row.aliases)
+		return copy
+	end
+
+	NAmanage.MCPFindCommand = function(name)
+		const row = getCatalog().names[name]
+		return row and copyRow(row)
+	end
+
+	NAmanage.MCPCommandList = function(filter, limit, offset, category)
+		const data = getCatalog()
+		const out = {}
+		local total = 0
+		for _, row in data.rows do
+			if (filter == "" or Find(data.search[row], filter, 1, true)) and (category == "" or Lower(row.category) == category) then
+				total += 1
+				if total > offset and #out < limit then out[#out + 1] = copyRow(row) end
+			end
+		end
+		return out, total
+	end
 end
 
 NAmanage.MCPFormatCommand = NAmanage.MCPFormatCommand or function(argv)
@@ -1539,8 +1570,8 @@ NAmanage.MCPFormatCommand = NAmanage.MCPFormatCommand or function(argv)
 	const parts = {}
 	for i = 1, #argv do
 		local value = tostring(argv[i] or "")
-		if value:find("%s") then
-			value = '"'..value:gsub('"', '\\"')..'"'
+		if value == "" or value:find("[%s;\"'\\\\]") then
+			value = '"'..value:gsub("\\", "\\\\"):gsub('"', '\\"')..'"'
 		end
 		parts[#parts + 1] = value
 	end
@@ -1634,43 +1665,42 @@ end
 NAmanage.MCPNotifyActivity = function(action, detail, opts)
 	opts = type(opts) == "table" and opts or {}
 	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
+	const state = NAStuff.MCP
 	const isRead = opts.read == true
-	if NAStuff.MCP.notifyCommands ~= true and opts.force ~= true then
-		return false
-	end
-	if isRead and NAStuff.MCP.notifyReads ~= true and opts.force ~= true then
-		return false
-	end
 	const identity = type(opts.identity) == "table" and opts.identity or NAmanage.MCPIdentitySnapshot()
-	const actor = identity and NAmanage.MCPIdentityLabel(identity) or NAmanage.MCPCleanText(opts.actor or NAStuff.MCP.actor, 96)
-	const now = os.clock()
-	const key = tostring(action or "activity").."|"..tostring(detail or "").."|"..actor
-	const lastKey = tostring(NAStuff.MCP._lastNotifyKey or "")
-	const lastAt = tonumber(NAStuff.MCP._lastNotifyAt) or 0
-	if key == lastKey and now - lastAt < (isRead and 3 or 0.75) and opts.force ~= true then
-		NAStuff.MCP._suppressedNotifyCount = (tonumber(NAStuff.MCP._suppressedNotifyCount) or 0) + 1
+	const actor = identity and NAmanage.MCPIdentityLabel(identity) or NAmanage.MCPCleanText(opts.actor or state.actor, 96)
+	const title, text = tostring(action or "activity"), tostring(detail or "")
+	if opts.journal ~= false then
+		const history = state.history or {}
+		state.history = history
+		state.activityId = (tonumber(state.activityId) or 0) + 1
+		history[#history + 1] = {
+			id = state.activityId,
+			t = tick(),
+			action = title,
+			detail = text,
+			read = isRead,
+			actor = actor,
+			identity = identity and table.clone(identity) or nil,
+			provider = identity and identity.provider or nil,
+			model = identity and identity.model or nil,
+			tool = identity and identity.tool or nil,
+			client = identity and identity.client or nil,
+			sessionId = identity and identity.sessionId or nil,
+		}
+		if #history > 100 then table.remove(history, 1) end
+	end
+	if opts.force ~= true and ((isRead and state.notifyReads ~= true) or (not isRead and state.notifyCommands ~= true)) then
 		return false
 	end
-	NAStuff.MCP._lastNotifyKey = key
-	NAStuff.MCP._lastNotifyAt = now
-	const history = type(NAStuff.MCP.history) == "table" and NAStuff.MCP.history or {}
-	NAStuff.MCP.history = history
-	history[#history + 1] = {
-		t = tick(),
-		action = tostring(action or "activity"),
-		detail = tostring(detail or ""),
-		read = isRead,
-		actor = actor,
-		identity = identity,
-		provider = identity and identity.provider or nil,
-		model = identity and identity.model or nil,
-		tool = identity and identity.tool or nil,
-		client = identity and identity.client or nil,
-		sessionId = identity and identity.sessionId or nil,
-	}
-	while #history > 100 do
-		table.remove(history, 1)
+	const now = os.clock()
+	const key = title.."|"..text.."|"..actor
+	if key == state._lastNotifyKey and now - (state._lastNotifyAt or 0) < (isRead and 3 or 0.75) and opts.force ~= true then
+		state._suppressedNotifyCount = (state._suppressedNotifyCount or 0) + 1
+		return false
 	end
+	state._lastNotifyKey = key
+	state._lastNotifyAt = now
 	if type(DoNotif) ~= "function" then
 		return false
 	end
@@ -1720,6 +1750,13 @@ NAmanage.MCPAttachMeta = function(payload, operation, detail, identity)
 end
 
 NAmanage.MCPRequireIdentity = function(operation)
+	if not NAmanage.IsActiveRun() or NAmanage._runtimeState.unloading then
+		return false, nil, NAmanage.MCPAttachMeta({
+			ok = false,
+			code = "MCP_RUNTIME_UNAVAILABLE",
+			error = "Nameless Admin is unloaded.",
+		}, operation)
+	end
 	const identity = NAmanage.MCPIdentitySnapshot()
 	if identity then
 		return true, identity
@@ -1742,19 +1779,47 @@ NAmanage.MCPRequireIdentity = function(operation)
 	return false, nil, NAmanage.MCPAttachMeta(payload, operation)
 end
 
+NAmanage.MCPUpdateOptions = function(patch)
+	if patch.reset ~= nil and type(patch.reset) ~= "boolean" then
+		return nil, "reset must be a boolean."
+	end
+	const values = {}
+	for _, spec in NAmanage.MCPOptionFields do
+		const key = spec[1]
+		local value = patch[key]
+		if key == "notifyCommands" and value == nil then value = patch.notifyActivity end
+		if value ~= nil and type(value) ~= "boolean" then
+			return nil, key.." must be a boolean."
+		end
+		if value == nil and patch.reset == true then value = true end
+		values[key] = value
+	end
+
+	const state = NAStuff.MCP
+	const changes = {}
+	if next(values) then
+		const data = NAmanage.NASettingsEnsure()
+		for _, spec in NAmanage.MCPOptionFields do
+			const key, setting = spec[1], spec[2]
+			const value = values[key]
+			if value ~= nil and (state[key] ~= value or data[setting] ~= value) then
+				state[key], data[setting] = value, value
+				changes[#changes + 1] = key.."="..tostring(value)
+			end
+		end
+		if #changes > 0 then NAmanage.NASettingsSave() end
+	end
+	if patch.actor ~= nil then state.actor = NAmanage.MCPCleanText(patch.actor, 96) end
+	const bridge = NAmanage.MCP
+	if bridge and bridge.capabilities then bridge.capabilities.uiInstanceAccess = state.allowUIAccess == true end
+	return changes
+end
+
 NAmanage.InstallMCPBridge = function()
 	NAStuff.MCP = type(NAStuff.MCP) == "table" and NAStuff.MCP or {}
-	if NAStuff.MCP.allowUIAccess == nil then
-		NAStuff.MCP.allowUIAccess = false
-	end
-	if NAStuff.MCP.commandPrediction == nil then
-		NAStuff.MCP.commandPrediction = false
-	end
-	if NAStuff.MCP.notifyCommands == nil then
-		NAStuff.MCP.notifyCommands = true
-	end
-	if NAStuff.MCP.notifyReads == nil then
-		NAStuff.MCP.notifyReads = true
+	for _, spec in NAmanage.MCPOptionFields do
+		const key = spec[1]
+		if type(NAStuff.MCP[key]) ~= "boolean" then NAStuff.MCP[key] = true end
 	end
 	NAStuff.MCP.requireIdentity = true
 
@@ -1763,7 +1828,7 @@ NAmanage.InstallMCPBridge = function()
 
 	bridge.name = "Nameless Admin MCP Bridge"
 	bridge.version = 2
-	bridge.protocolVersion = "2.0"
+	bridge.protocolVersion = "2.1"
 	bridge.kind = "nameless-admin"
 	bridge.ready = true
 	bridge.identityRequired = true
@@ -1780,6 +1845,9 @@ NAmanage.InstallMCPBridge = function()
 		"run",
 		"runSequence",
 		"commands",
+		"command",
+		"windows",
+		"window",
 		"snapshot",
 		"basicInfo",
 		"logs",
@@ -1793,6 +1861,10 @@ NAmanage.InstallMCPBridge = function()
 		commandExecution = true,
 		commandSequences = true,
 		commandDiscovery = true,
+		commandLookup = true,
+		structuredSequences = true,
+		windowControls = true,
+		activityCursor = true,
 		runtimeSnapshot = true,
 		basicInfo = true,
 		clientLogs = true,
@@ -1816,9 +1888,9 @@ NAmanage.InstallMCPBridge = function()
 			ready = bridge.ready == true,
 			identityRequired = true,
 			identified = identity ~= nil,
-			requiredIdentityFields = bridge.requiredIdentityFields,
-			helpers = bridge.helpers,
-			capabilities = bridge.capabilities,
+			requiredIdentityFields = table.clone(bridge.requiredIdentityFields),
+			helpers = table.clone(bridge.helpers),
+			capabilities = table.clone(bridge.capabilities),
 			instructions = bridge.instructions,
 			time = os.time and os.time() or nil,
 		}, "ping", nil, identity)
@@ -1833,9 +1905,9 @@ NAmanage.InstallMCPBridge = function()
 			protocolVersion = bridge.protocolVersion,
 			kind = bridge.kind,
 			identityRequired = true,
-			requiredIdentityFields = bridge.requiredIdentityFields,
+			requiredIdentityFields = table.clone(bridge.requiredIdentityFields),
 			instructions = bridge.instructions,
-			capabilities = bridge.capabilities,
+			capabilities = table.clone(bridge.capabilities),
 			tools = {
 				{ name = "identify", aliases = { "handshake", "hello" }, access = "public", description = "Register AI provider/model/tool/client. Model and tool are mandatory." },
 				{ name = "whoami", access = "public", description = "Read the currently registered AI identity." },
@@ -1843,14 +1915,17 @@ NAmanage.InstallMCPBridge = function()
 				{ name = "ping", access = "public", description = "Read protocol/version, helpers, capabilities and handshake requirements." },
 				{ name = "manifest", aliases = { "help" }, access = "public", description = "Describe the bridge contract and available helpers." },
 				{ name = "run", access = "identified", description = "Run one exposed Nameless Admin command." },
-				{ name = "runSequence", access = "identified", description = "Run semicolon/newline-separated commands, with wait/delay steps." },
-				{ name = "commands", access = "identified", description = "Search deterministic command metadata by name, alias, title or description." },
+				{ name = "runSequence", access = "identified", description = "Run command text or a list of commands and waits. Use stopOnError to stop after a failed step." },
+				{ name = "commands", access = "identified", description = "Search commands with commands(filter, limit) or commands({query, category, offset, limit})." },
+				{ name = "command", access = "identified", description = "Look up an exact command or alias with its usage and argument hints." },
+				{ name = "windows", access = "identified", description = "List NA window IDs and read their visible, minimized and maximized state." },
+				{ name = "window", access = "identified", description = "Inspect or control an NA window with state, show, hide, toggle, minimize or restore." },
 				{ name = "snapshot", access = "identified", description = "Read runtime management and basic-info snapshots." },
 				{ name = "basicInfo", access = "identified", description = "Read the compact NA/client information snapshot." },
 				{ name = "logs", access = "identified", description = "Read recent client logs using NA log filtering." },
-				{ name = "ui", access = "identified", description = "Read UI metadata; Instance access also requires allowUIAccess." },
-				{ name = "activity", access = "identified", description = "Read recent MCP actions including AI model/tool attribution." },
-				{ name = "options", access = "public-read/identified-write", description = "Read bridge options or mutate supported options after identification." },
+				{ name = "ui", access = "identified", description = "Read UI metadata. Instance access requires allowUIAccess." },
+				{ name = "activity", access = "identified", description = "Read recent MCP activity or poll after a cursor with activity({after, limit})." },
+				{ name = "options", access = "public-read/identified-write", description = "Read or set MCP options. Use options({reset = true}) to restore defaults." },
 				{ name = "disconnectAI", access = "identified", description = "Clear the active AI identity and require a new handshake." },
 			},
 		}, "manifest", nil, identity)
@@ -1858,6 +1933,9 @@ NAmanage.InstallMCPBridge = function()
 	bridge.help = bridge.manifest
 
 	bridge.identify = function(info)
+		if not bridge.ready then
+			return NAmanage.MCPAttachMeta({ok = false, code = "MCP_RUNTIME_UNAVAILABLE", error = "Nameless Admin is unloaded."}, "identify")
+		end
 		local identity, err = NAmanage.MCPNormalizeIdentity(info)
 		if not identity then
 			return NAmanage.MCPAttachMeta({
@@ -1892,7 +1970,7 @@ NAmanage.InstallMCPBridge = function()
 			ok = identity ~= nil,
 			identified = identity ~= nil,
 			identity = identity,
-			requiredFields = identity and nil or { "model", "tool" },
+			requiredFields = not identity and { "model", "tool" } or nil,
 			instructions = bridge.instructions,
 		}, "whoami", nil, identity)
 	end
@@ -1910,37 +1988,25 @@ NAmanage.InstallMCPBridge = function()
 			commandPrediction = NAStuff.MCP.commandPrediction == true,
 			notifyCommands = NAStuff.MCP.notifyCommands == true,
 			notifyReads = NAStuff.MCP.notifyReads == true,
-			helpers = bridge.helpers,
-			capabilities = bridge.capabilities,
+			helpers = table.clone(bridge.helpers),
+			capabilities = table.clone(bridge.capabilities),
 			instructions = bridge.instructions,
 		}, "status", nil, identity)
 	end
 
 	bridge.options = function(nextOptions)
+		local changed
 		if type(nextOptions) == "table" then
-			local allowed, _, denial = NAmanage.MCPRequireIdentity("options")
-			if not allowed then
-				return denial
-			end
-			const changed = {}
-			for key, value in nextOptions do
-				if key == "allowUIAccess" or key == "commandPrediction" or key == "notifyCommands" or key == "notifyReads" then
-					NAStuff.MCP[key] = value == true
-					changed[#changed + 1] = key.."="..tostring(NAStuff.MCP[key])
-				elseif key == "notifyActivity" then
-					NAStuff.MCP.notifyCommands = value == true
-					changed[#changed + 1] = "notifyCommands="..tostring(NAStuff.MCP.notifyCommands)
-				elseif key == "actor" then
-					NAStuff.MCP.actor = NAmanage.MCPCleanText(value, 96)
-				end
+			const allowed, identity, denial = NAmanage.MCPRequireIdentity("options")
+			if not allowed then return denial end
+			local err
+			changed, err = NAmanage.MCPUpdateOptions(nextOptions)
+			if not changed then
+				return NAmanage.MCPAttachMeta({ok = false, code = "MCP_INVALID_OPTIONS", error = err}, "options", nil, identity)
 			end
 			if #changed > 0 then
-				pcall(NAmanage.NASettingsSet, "mcpNotifyActivity", NAStuff.MCP.notifyCommands == true)
-				pcall(NAmanage.NASettingsSet, "mcpNotifyReads", NAStuff.MCP.notifyReads == true)
-				pcall(NAmanage.NASettingsSet, "mcpAllowUIAccess", NAStuff.MCP.allowUIAccess == true)
-				pcall(NAmanage.NASettingsSet, "mcpCommandPrediction", NAStuff.MCP.commandPrediction == true)
-				bridge.capabilities.uiInstanceAccess = NAStuff.MCP.allowUIAccess == true
-				NAmanage.MCPNotifyActivity("options", Concat(changed, ", "), { duration = 2.5, force = true })
+				NAmanage.MCPNotifyActivity("options", Concat(changed, ", "))
+				if NAmanage.RunUIAutoSync then Defer(NAmanage.RunUIAutoSync) end
 			end
 		end
 		const identity = NAmanage.MCPIdentitySnapshot()
@@ -1951,94 +2017,170 @@ NAmanage.InstallMCPBridge = function()
 			notifyCommands = NAStuff.MCP.notifyCommands == true,
 			notifyActivity = NAStuff.MCP.notifyCommands == true,
 			notifyReads = NAStuff.MCP.notifyReads == true,
+			changed = changed,
 			requireIdentity = true,
 			identity = identity,
 		}, "options", nil, identity)
 	end
 
 	bridge.run = function(...)
-		local allowed, identity, denial = NAmanage.MCPRequireIdentity("run")
-		if not allowed then
-			return denial
-		end
-		local argv, argErr = NAmanage.MCPNormalizeArgs(...)
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("run")
+		if not allowed then return denial end
+		const argv, argErr = NAmanage.MCPNormalizeArgs(...)
 		if not argv then
-			NAmanage.MCPNotifyActivity("rejected command", argErr or "invalid command")
-			return NAmanage.MCPAttachMeta({ ok = false, error = argErr or "invalid command" }, "run", nil, identity)
-		end
-		const commandName = Lower(tostring(argv[1] or ""))
-		const commandExists = (cmds.Commands and cmds.Commands[commandName]) or (cmds.Aliases and cmds.Aliases[commandName])
-		const formatted = NAmanage.MCPFormatCommand(argv)
-		if not commandExists and NAStuff.MCP.commandPrediction ~= true then
-			NAmanage.MCPNotifyActivity("rejected command", tostring(argv[1]).." does not exist")
-			return NAmanage.MCPAttachMeta({ ok = false, command = argv, error = "Command '"..tostring(argv[1]).."' does not exist." }, "run", formatted, identity)
+			NAmanage.MCPNotifyActivity("rejected command", argErr)
+			return NAmanage.MCPAttachMeta({ok = false, status = "invalid", code = "MCP_INVALID_COMMAND", error = argErr}, "run", nil, identity)
 		end
 
-		const oldPrediction = doPREDICTION
-		if NAStuff.MCP.commandPrediction ~= true then
-			doPREDICTION = false
+		const name = Lower(argv[1])
+		const label = NAmanage.MCPFormatCommand(argv)
+		const called, ok, err, route, suggestion = pcall(cmd.run, NAmanage.cloneArgsArray(argv), {
+			prediction = NAStuff.MCP.commandPrediction == true,
+		})
+		const result = {command = argv, route = route}
+		const entry = route == "na" and NAmanage.MCPFindCommand(name)
+		if entry then result.name = entry.name end
+		local action = "ran"
+		if not called or not ok then
+			result.ok = false
+			result.status = "failed"
+			result.code = "MCP_COMMAND_FAILED"
+			result.error = tostring(called and err or ok)
+			action = "command error"
+		elseif suggestion then
+			result.ok = false
+			result.status = "suggested"
+			result.code = "MCP_COMMAND_SUGGESTED"
+			result.error = "Command '"..argv[1].."' was not found. NA suggested '"..suggestion.."'."
+			result.suggestion = suggestion
+			action = "suggested command"
+		elseif not route then
+			result.ok = false
+			result.status = "not_found"
+			result.code = "MCP_COMMAND_NOT_FOUND"
+			result.error = "Command '"..argv[1].."' does not exist."
+			action = "rejected command"
+		else
+			result.ok = true
+			result.status = "executed"
+			result.result = true
+			NAStuff._lastMCPCommand = NAmanage.cloneArgsArray(argv)
 		end
-		local ok, result = pcall(function()
-			return cmd.run(NAmanage.cloneArgsArray(argv))
-		end)
-		doPREDICTION = oldPrediction
-
-		if not ok then
-			NAmanage.MCPNotifyActivity("command error", formatted.." | "..tostring(result))
-			return NAmanage.MCPAttachMeta({ ok = false, command = argv, error = tostring(result) }, "run", formatted, identity)
-		end
-		NAStuff._lastMCPCommand = NAmanage.cloneArgsArray(argv)
-		NAmanage.MCPNotifyActivity("ran", formatted, { duration = 2.75 })
-		return NAmanage.MCPAttachMeta({ ok = true, command = argv, result = result }, "run", formatted, identity)
+		NAmanage.MCPNotifyActivity(action, result.error or label, {identity = identity})
+		return NAmanage.MCPAttachMeta(result, "run", label, identity)
 	end
 
-	bridge.runSequence = function(text)
-		local allowed, identity, denial = NAmanage.MCPRequireIdentity("runSequence")
-		if not allowed then
-			return denial
+	bridge.runSequence = function(input, opts)
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("runSequence")
+		if not allowed then return denial end
+		local steps, problem
+		if type(input) == "string" then
+			steps, problem = NAmanage.MCPSplitSequence(input)
+		elseif type(input) == "table" then
+			steps = input
 		end
-		const steps = NAmanage.MCPSplitSequence(text)
-		if #steps == 0 then
-			NAmanage.MCPNotifyActivity("rejected sequence", "no commands provided")
-			return NAmanage.MCPAttachMeta({ ok = false, error = "no commands provided" }, "runSequence", nil, identity)
+		if not steps or #steps == 0 then
+			return NAmanage.MCPAttachMeta({ok = false, code = "MCP_INVALID_SEQUENCE", error = problem or "No commands provided."}, "runSequence", nil, identity)
 		end
-		NAmanage.MCPNotifyActivity("sequence", tostring(#steps).." step"..(#steps == 1 and "" or "s"), { duration = 2.75 })
-		const results = {}
-		local allOk = true
-		for _, step in steps do
-			const waitSeconds = step:lower():match("^wait%s+([%d%.]+)$")
-				or step:lower():match("^delay%s+([%d%.]+)$")
-			if waitSeconds then
-				const seconds = math.max(0, tonumber(waitSeconds) or 0)
-				Wait(seconds)
-				results[#results + 1] = { ok = true, wait = seconds }
+		const plan = {}
+		for i = 1, #steps do
+			const step = steps[i]
+			local seconds
+			if type(step) == "string" then
+				const text = Lower(NAmanage.MCPTrim(step))
+				seconds = text:match("^wait%s+([%d%.]+)$") or text:match("^delay%s+([%d%.]+)$")
+			elseif type(step) == "table" then
+				seconds = step.wait
+			end
+			if seconds ~= nil then
+				const value = tonumber(seconds)
+				if not value or not (value >= 0 and value < math.huge) then problem = "Invalid wait duration." end
+				plan[i] = {wait = value}
+			elseif type(step) == "string" or type(step) == "table" then
+				plan[i], problem = NAmanage.MCPNormalizeArgs(step)
 			else
-				const result = bridge.run(step)
-				results[#results + 1] = result
-				if type(result) ~= "table" or result.ok ~= true then
-					allOk = false
+				problem = "Expected command text, an argument list, or a wait."
+			end
+			if problem then
+				return NAmanage.MCPAttachMeta({ok = false, code = "MCP_INVALID_SEQUENCE", step = i, error = problem}, "runSequence", nil, identity)
+			end
+		end
+
+		const session = NAStuff.MCP.identity
+		const stopOnError = type(opts) == "table" and opts.stopOnError == true
+		const results = {}
+		local failed, stoppedAt, interrupted
+		NAmanage.MCPNotifyActivity("sequence", tostring(#plan).." steps", {identity = identity})
+		for i, step in plan do
+			if session ~= NAStuff.MCP.identity or not NAmanage.IsActiveRun() or NAmanage._runtimeState.unloading then
+				stoppedAt, interrupted = i, true
+				break
+			end
+			local result
+			if step.wait ~= nil then
+				Wait(step.wait)
+				result = {ok = true, status = "waited", wait = step.wait}
+			else
+				result = bridge.run(step)
+			end
+			results[i] = result
+			if result.ok ~= true then
+				failed = failed or i
+				if stopOnError then
+					stoppedAt = i
+					break
 				end
 			end
 		end
-		return NAmanage.MCPAttachMeta({ ok = allOk, count = #results, results = results }, "runSequence", tostring(#steps).." steps", identity)
+		return NAmanage.MCPAttachMeta({
+			ok = failed == nil and not interrupted,
+			count = #results,
+			total = #plan,
+			results = results,
+			failedStep = failed,
+			stoppedAt = stoppedAt,
+			interrupted = interrupted == true,
+		}, "runSequence", tostring(#results).."/"..tostring(#plan).." steps", identity)
 	end
 
 	bridge.commands = function(filter, limit)
-		local allowed, identity, denial = NAmanage.MCPRequireIdentity("commands")
-		if not allowed then
-			return denial
-		end
-		const normalizedFilter = tostring(filter or "")
-		const normalizedLimit = math.clamp(math.floor(tonumber(limit) or 250), 1, 1000)
-		NAmanage.MCPNotifyActivity("listed commands", (normalizedFilter ~= "" and normalizedFilter or "all").." / "..tostring(normalizedLimit), { read = true })
-		const list = NAmanage.MCPCommandList(normalizedFilter, normalizedLimit)
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("commands")
+		if not allowed then return denial end
+		const opts = type(filter) == "table" and filter or nil
+		const query = Lower(NAmanage.MCPTrim(opts and (opts.query or opts.filter) or (not opts and filter or "")))
+		const category = Lower(NAmanage.MCPTrim(opts and opts.category))
+		const cap = tonumber(opts and opts.limit or limit) or 250
+		const maxItems = math.clamp(math.floor(cap == cap and cap or 250), 1, 1000)
+		const start = tonumber(opts and opts.offset) or 0
+		const offset = start >= 0 and start < math.huge and math.floor(start) or 0
+		const list, total = NAmanage.MCPCommandList(query, maxItems, offset, category == "all" and "" or category)
+		NAmanage.MCPNotifyActivity("listed commands", query ~= "" and query or "all", {read = true})
 		return NAmanage.MCPAttachMeta({
 			ok = true,
-			filter = normalizedFilter,
-			limit = normalizedLimit,
+			filter = query,
+			category = category,
+			limit = maxItems,
+			offset = offset,
 			count = #list,
+			total = total,
+			nextOffset = offset + #list < total and offset + #list or nil,
 			commands = list,
-		}, "commands", normalizedFilter ~= "" and normalizedFilter or "all", identity)
+		}, "commands", query ~= "" and query or "all", identity)
+	end
+
+	bridge.command = function(name)
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("command")
+		if not allowed then return denial end
+		const query = Lower(NAmanage.MCPTrim(name))
+		const entry = NAmanage.MCPFindCommand(query)
+		NAmanage.MCPNotifyActivity("looked up command", query, {read = true})
+		return NAmanage.MCPAttachMeta({
+			ok = entry ~= nil,
+			query = query,
+			command = entry,
+			code = not entry and "MCP_COMMAND_NOT_FOUND" or nil,
+			error = not entry and ("Command '"..query.."' does not exist.") or nil,
+		}, "command", query, identity)
 	end
 
 	bridge.snapshot = function()
@@ -2087,8 +2229,105 @@ NAmanage.InstallMCPBridge = function()
 			ok = ok == true,
 			logs = payload,
 			count = count,
-			error = ok == true and nil or payload,
+			error = ok ~= true and payload or nil,
 		}, "logs", normalizedFilter.." / "..tostring(normalizedLimit), identity)
+	end
+
+	const winList = {
+		{"chat", "NAchatFrame", "NA Chat", "nachat"},
+		{"chatlogs", "chatLogsFrame", "Chat Logs", "chatlogs"},
+		{"commands", "commandsFrame", "Commands", "commands"},
+		{"console", "NAconsoleFrame", "Console", "consoleeee"},
+		{"executor", "ExecutorFrame", "Executor", nil, "Executor_Toggle"},
+		{"keybinds", "CommandKeybindsFrame", "Command Keybinds", "commandkeybinds"},
+		{"music", "MusicFrame", "Music Player", "musicplayer"},
+		{"notepad", "NotepadFrame", "Notepad", nil, "Notepad_Toggle"},
+		{"plugins", "PluginsFrame", "Plugins", nil, "PluginsWindow_SetVisible"},
+		{"settings", "SettingsFrame", "Settings", "settingss"},
+		{"waypoints", "WaypointFrame", "Waypoints", "waypointers"},
+	}
+	const winById = {}
+	for _, spec in winList do winById[spec[1]] = spec end
+
+	const function windowInfo(spec)
+		const frame = NAUIMANAGER and NAUIMANAGER[spec[2]]
+		const found = typeof(frame) == "Instance" and frame:IsA("GuiObject") and frame.Parent ~= nil
+		const info = {id = spec[1], title = spec[3], available = found}
+		if not found then return info end
+		const motion = NAgui.UIMotion and NAgui.UIMotion.windows[frame]
+		const size, pos = frame.AbsoluteSize, frame.AbsolutePosition
+		info.visible = NAmanage.IsGuiActuallyVisible(frame)
+		info.open = frame.Visible
+		if NAgui.isWindowOpen then info.open = NAgui.isWindowOpen(frame) end
+		info.minimized = NAmanage.GetAttr(frame, "NAMenuMinimized") == true
+		info.maximized = NAmanage.GetAttr(frame, "NAMenuMaximized") == true
+		info.transitioning = NAmanage.GetAttr(frame, "NAMenuTransition") == true
+			or (motion and (motion.opening or motion.closing or motion.closePending) == true) or false
+		info.canMinimize = motion ~= nil and type(motion.setMinimized) == "function"
+		info.bounds = {x = pos.X, y = pos.Y, width = size.X, height = size.Y}
+		return info, frame, motion
+	end
+
+	bridge.windows = function()
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("windows")
+		if not allowed then return denial end
+		const out = {}
+		for i, spec in winList do out[i] = windowInfo(spec) end
+		NAmanage.MCPNotifyActivity("listed windows", "", {read = true})
+		return NAmanage.MCPAttachMeta({ok = true, windows = out}, "windows", nil, identity)
+	end
+
+	bridge.window = function(id, action)
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("window")
+		if not allowed then return denial end
+		const key = Lower(NAmanage.MCPTrim(id))
+		const verb = Lower(NAmanage.MCPTrim(action or "state"))
+		const spec = winById[key]
+		const label = key.." "..verb
+		if not spec then
+			return NAmanage.MCPAttachMeta({ok = false, code = "MCP_WINDOW_NOT_FOUND", error = "Unknown NA window '"..key.."'."}, "window", label, identity)
+		end
+		const info, frame, motion = windowInfo(spec)
+		if verb == "state" then
+			NAmanage.MCPNotifyActivity("read window", key, {read = true})
+			return NAmanage.MCPAttachMeta({ok = true, window = info}, "window", label, identity)
+		end
+		if not info.available then
+			return NAmanage.MCPAttachMeta({ok = false, code = "MCP_WINDOW_UNAVAILABLE", error = "Window is unavailable.", window = info}, "window", label, identity)
+		end
+		const called, done, reason = pcall(function()
+			if verb == "minimize" or verb == "restore" then
+				if not info.open and not (verb == "restore" and info.minimized) then return false, "Open the window first." end
+				if not info.canMinimize then return false, "This window has no minimize control." end
+				if not motion.setMinimized(verb == "minimize") then return false, "Window is busy." end
+				return true
+			end
+			if verb ~= "show" and verb ~= "hide" and verb ~= "toggle" then return false, "Unknown window action." end
+			const visible = verb == "show" or (verb == "toggle" and not info.open)
+			if visible == info.open and not (not visible and info.minimized) then return true end
+			if not NAgui.setWindowVisible then return false, "Window controls are not ready." end
+			if visible then NAgui.cancelWindowClose(frame) end
+			const toggle = spec[5] and NAmanage[spec[5]]
+			const open = spec[4] and NAgui[spec[4]]
+			if toggle then
+				toggle(visible)
+			elseif visible and open then
+				open()
+			else
+				NAgui.setWindowVisible(frame, visible)
+			end
+			if NAgui.isWindowOpen(frame) ~= visible then return false, "Window did not change state." end
+			return true
+		end)
+		const ok = called and done == true
+		const err = not ok and tostring(called and reason or done) or nil
+		NAmanage.MCPNotifyActivity(ok and "window" or "window error", ok and label or err, {identity = identity})
+		return NAmanage.MCPAttachMeta({
+			ok = ok,
+			code = not ok and "MCP_WINDOW_ACTION_FAILED" or nil,
+			error = err,
+			window = windowInfo(spec),
+		}, "window", label, identity)
 	end
 
 	bridge.ui = function()
@@ -2116,34 +2355,48 @@ NAmanage.InstallMCPBridge = function()
 	end
 
 	bridge.activity = function(limit)
-		local allowed, identity, denial = NAmanage.MCPRequireIdentity("activity")
-		if not allowed then
-			return denial
+		const allowed, identity, denial = NAmanage.MCPRequireIdentity("activity")
+		if not allowed then return denial end
+		local rawAfter
+		if type(limit) == "table" then
+			rawAfter, limit = limit.after, limit.limit
 		end
-		const history = type(NAStuff.MCP) == "table" and type(NAStuff.MCP.history) == "table" and NAStuff.MCP.history or {}
-		const maxItems = math.clamp(math.floor(tonumber(limit) or 25), 1, 100)
+		local after = tonumber(rawAfter)
+		if rawAfter ~= nil and (not after or not (after >= 0 and after < math.huge) or after % 1 ~= 0) then
+			return NAmanage.MCPAttachMeta({ok = false, error = "Activity cursor must be a nonnegative integer."}, "activity", nil, identity)
+		end
+		const count = tonumber(limit) or 25
+		const maxItems = math.clamp(math.floor(count == count and count or 25), 1, 100)
+		const history = NAStuff.MCP.history or {}
+		const newest = NAStuff.MCP.activityId or 0
+		const reset = after ~= nil and after > newest
+		if reset then after = 0 end
+		const first = history[1]
+		const dropped = after ~= nil and first ~= nil and first.id > after + 1
+		local cursor = after or newest
 		const out = {}
-		const startIndex = math.max(1, #history - maxItems + 1)
-		for i = startIndex, #history do
+		const start = after and 1 or math.max(1, #history - maxItems + 1)
+		for i = start, #history do
 			const item = history[i]
-			if type(item) == "table" then
-				out[#out + 1] = {
-					t = item.t,
-					action = item.action,
-					detail = item.detail,
-					read = item.read == true,
-					actor = item.actor,
-					identity = type(item.identity) == "table" and item.identity or nil,
-					provider = item.provider,
-					model = item.model,
-					tool = item.tool,
-					client = item.client,
-					sessionId = item.sessionId,
-				}
+			if not after or item.id > after then
+				const copy = table.clone(item)
+				if copy.identity then copy.identity = table.clone(copy.identity) end
+				out[#out + 1] = copy
+				cursor = item.id
+				if #out >= maxItems then break end
 			end
 		end
-		NAmanage.MCPNotifyActivity("read activity", tostring(#out).." item"..(#out == 1 and "" or "s"), { read = true })
-		return NAmanage.MCPAttachMeta({ ok = true, activity = out, returned = #out, count = #history }, "activity", tostring(#out).." items", identity)
+		NAmanage.MCPNotifyActivity("read activity", "MCP history", {read = true, journal = false})
+		return NAmanage.MCPAttachMeta({
+			ok = true,
+			activity = out,
+			returned = #out,
+			count = #history,
+			nextCursor = cursor,
+			hasMore = cursor < newest,
+			dropped = dropped,
+			reset = reset,
+		}, "activity", tostring(#out).." items", identity)
 	end
 
 	bridge.disconnectAI = function()
@@ -2233,7 +2486,7 @@ NAmanage._safeLoadStart = function()
 			elseif type(body) ~= "string" or body == "" then
 				warn("empty source")
 			else
-				const loader = loadstring or load
+				const loader = NAmanage.RawCompile
 				if type(loader) ~= "function" then
 					warn("loadstring unavailable")
 				else
@@ -2245,7 +2498,11 @@ NAmanage._safeLoadStart = function()
 						warn(tostring(lerr or "compile error"))
 					else
 						if type(job.env) == "table" then
-							pcall(setfenv, fn, job.env)
+							local bound, bindErr = pcall(setfenv, fn, job.env)
+							if not bound then
+								warn(tostring(bindErr))
+								continue
+							end
 						end
 						Wait()
 						const args = job.args or {}
@@ -2306,7 +2563,7 @@ NAmanage.RunSourceInEnv = function(src, chunkName, env, onReturn, ...)
 	return true
 end
 
-NAmanage.RunURL = function(url, noCache, chunkName)
+NAmanage.RunURL = function(url, noCache, chunkName, ...)
 	if type(url) ~= "string" or url == "" then
 		return false, "empty url"
 	end
@@ -2319,6 +2576,8 @@ NAmanage.RunURL = function(url, noCache, chunkName)
 		url = url,
 		noCache = noCache,
 		chunkName = chunkName,
+		args = {...},
+		n = select("#", ...),
 		delay = delayTime,
 	})
 	NAmanage._safeLoadStart()
@@ -2362,7 +2621,7 @@ NAmanage.RunLoopSource = function(src, chunkName, ...)
 
 	local fn = loopData._loadstringFunction
 	if loopData._loadstringSource ~= src or type(fn) ~= "function" then
-		const loader = type(loadstring) == "function" and loadstring or load
+		const loader = NAmanage.RawCompile
 		if type(loader) ~= "function" then
 			return false, "loadstring unavailable"
 		end
@@ -2388,7 +2647,7 @@ NAmanage.RunLoopSource = function(src, chunkName, ...)
 	return true
 end
 
-NAStuff.ScriptCatalogUrl = "https://ltseverydayyou.github.io/scripts/catalog.json"
+NAStuff.ScriptCatalogUrl = "https://ltseverydayyou.gitlab.io/scripts/catalog.json"
 NAStuff.ScriptCatalogState = type(NAStuff.ScriptCatalogState) == "table" and NAStuff.ScriptCatalogState or {
 	entries = nil;
 	notified = {};
@@ -3040,7 +3299,7 @@ function rngMsg()
 	return msg[math.random(1,#msg)]
 end
 
-function MouseButtonFix(button, clickCallback)
+function MouseButtonFix(button, clickCallback, opts)
 	if not button or type(clickCallback) ~= "function" then
 		return { Connected = false, Disconnect = function() end }
 	end
@@ -3048,6 +3307,8 @@ function MouseButtonFix(button, clickCallback)
 	const clickTimeThreshold = 0.45
 	const moveThreshold = 10
 
+	opts = type(opts) == "table" and opts or nil
+	local pressToken, pressInput
 	local mouseDownTime = 0
 	local isPointerDown = false
 	local startPosition = nil
@@ -3071,12 +3332,17 @@ function MouseButtonFix(button, clickCallback)
 		end
 		disconnected = true
 		state.Connected = false
+		const token = pressToken
+		pressToken, pressInput = nil, nil
 		for i = 1, #connections do
 			NAmanage.tryDisconnect(connections[i])
 			connections[i] = nil
 		end
 		if hooks[button] == state then
 			hooks[button] = nil
+		end
+		if opts and token and opts.onFinish then
+			opts.onFinish(token, false)
 		end
 	end
 
@@ -3123,8 +3389,13 @@ function MouseButtonFix(button, clickCallback)
 	end
 
 	const function beginPointer(input)
-		if disconnected then
+		if disconnected or (opts and isPointerDown) then
 			return
+		end
+		if opts then
+			pressToken = opts.onPress and opts.onPress(input)
+			if not pressToken then return end
+			pressInput = input
 		end
 		isPointerDown = true
 		mouseDownTime = tick()
@@ -3133,7 +3404,7 @@ function MouseButtonFix(button, clickCallback)
 		startPosition = pos and Vector2.new(pos.X, pos.Y) or nil
 	end
 
-	const function endPointer()
+	const function endPointer(input, cancelled)
 		if disconnected then
 			return
 		end
@@ -3142,19 +3413,41 @@ function MouseButtonFix(button, clickCallback)
 			return
 		end
 
+		if opts and not cancelled then
+			if not input or not pressInput or input.UserInputType ~= pressInput.UserInputType then return end
+			if input.UserInputType == Enum.UserInputType.Touch and input ~= pressInput then return end
+			if startPosition then
+				const pos = input.Position
+				maxMoveDistance = math.max(maxMoveDistance, (Vector2.new(pos.X, pos.Y) - startPosition).Magnitude)
+			end
+		end
 		const holdDuration = tick() - mouseDownTime
-		const isClick = (holdDuration < clickTimeThreshold) and (maxMoveDistance <= moveThreshold)
-
+		const isClick = not cancelled and (holdDuration < clickTimeThreshold) and (maxMoveDistance <= moveThreshold)
+		const token = pressToken
+		pressToken, pressInput = nil, nil
 		resetState()
 
 		if isClick then
-			clickCallback()
+			if opts then clickCallback(token) else clickCallback() end
+		end
+		if opts and token and opts.onFinish then
+			opts.onFinish(token, isClick)
 		end
 	end
 
 	local boundPress = false
 	const isGuiButton = type(button.IsA) == "function" and button:IsA("GuiButton")
-	if isGuiButton then
+	if opts then
+		const uis = Services.UserInputService
+		const beganBound = connectSignal(getSignal(button, "InputBegan"), function(input)
+			if input and isPressInput(input.UserInputType) then beginPointer(input) end
+		end)
+		const endedBound = connectSignal(uis.InputEnded, function(input)
+			if input and isPressInput(input.UserInputType) then endPointer(input) end
+		end)
+		connectSignal(uis.WindowFocusReleased, function() endPointer(nil, true) end)
+		boundPress = beganBound and endedBound
+	elseif isGuiButton then
 		const downSignal = getSignal(button, "MouseButton1Down")
 		const upSignal = getSignal(button, "MouseButton1Up")
 		const downBound = connectSignal(downSignal, function()
@@ -3166,7 +3459,7 @@ function MouseButtonFix(button, clickCallback)
 		boundPress = downBound and upBound
 	end
 
-	if not boundPress then
+	if not boundPress and not opts then
 		const beganSignal = getSignal(button, "InputBegan")
 		const endedSignal = getSignal(button, "InputEnded")
 		const beganBound = connectSignal(beganSignal, function(input)
@@ -3182,7 +3475,7 @@ function MouseButtonFix(button, clickCallback)
 		boundPress = beganBound and endedBound
 	end
 
-	const changedSignal = getSignal(button, "InputChanged")
+	const changedSignal = opts and Services.UserInputService.InputChanged or getSignal(button, "InputChanged")
 	connectSignal(changedSignal, function(input)
 		if not isPointerDown then
 			return
@@ -3191,6 +3484,10 @@ function MouseButtonFix(button, clickCallback)
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement
 			and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
+		end
+		if opts and pressInput then
+			if pressInput.UserInputType == Enum.UserInputType.Touch and input ~= pressInput then return end
+			if pressInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 		end
 
 		const pos = input.Position
@@ -3215,18 +3512,14 @@ function MouseButtonFix(button, clickCallback)
 		return state
 	end
 
-	if button.AncestryChanged then
-		connectSignal(button.AncestryChanged, function()
-			Defer(function()
-				if not disconnected and button.Parent == nil then
-					disconnectAll()
-				end
-			end)
-		end)
-	end
-	if button.Destroying then
-		connectSignal(button.Destroying, disconnectAll)
-	end
+	connectSignal(getSignal(button, "Destroying"), disconnectAll)
+	connectSignal(getSignal(button, "AncestryChanged"), function(child, parent)
+		if disconnected or child ~= button or parent ~= nil then return end
+		local ok, current = pcall(function() return button.Parent end)
+		if not ok or current == nil then
+			disconnectAll()
+		end
+	end)
 
 	return state
 end
@@ -3350,33 +3643,16 @@ end
 --[[ FUNCTION TO GET A PLAYER ]]--
 NAmanage.NPCArgAll = NAmanage.NPCArgAll or function()
 	const out = {}
-	const seen = {}
-	const function add(m)
-		if typeof(m) ~= "Instance" or not m:IsA("Model") then
-			return
-		end
-		if seen[m] then
-			return
-		end
-		if CheckIfNPC(m) then
-			seen[m] = true
-			Insert(out, m)
-		end
-	end
-	if Services.Workspace then
-		for _, m in Services.Workspace:QueryDescendants("Model") do
-			add(m)
+	for _, model in NAmanage.QueryDescendants(Services.Workspace, "Model") do
+		if CheckIfNPC(model) then
+			Insert(out, model)
 		end
 	end
 	return out
 end
 
 NAmanage.NPCArgRoot = NAmanage.NPCArgRoot or function(speaker)
-	local char = getPlrChar(speaker or LocalPlayer)
-	if not char and typeof(speaker) == "Instance" and speaker:IsA("Model") then
-		char = speaker
-	end
-	char = char or getPlrChar(LocalPlayer) or (LocalPlayer and LocalPlayer.Character)
+	const char = getPlrChar(speaker or LocalPlayer) or getChar()
 	return char and getRoot(char) or nil
 end
 
@@ -3411,7 +3687,7 @@ NAmanage.NPCArgName = NAmanage.NPCArgName or function(pool, raw)
 	end
 	const function matches(m, loose)
 		const n = Lower(m.Name or "")
-		const hum = getPlrHum(m)
+		const hum = m:FindFirstChildOfClass("Humanoid")
 		const d = hum and Lower(tostring(hum.DisplayName or "")) or ""
 		if Sub(n, 1, #raw) == raw or Sub(d, 1, #raw) == raw then
 			return true
@@ -3489,7 +3765,7 @@ NAmanage.NPCArgFilter = NAmanage.NPCArgFilter or function(pool, speaker, tok)
 	if tok == "alive" or tok == "dead" then
 		const out = {}
 		for _, m in pool do
-			const hum = getPlrHum(m)
+			const hum = m:FindFirstChildOfClass("Humanoid")
 			if hum and ((tok == "alive" and hum.Health > 0) or (tok == "dead" and hum.Health <= 0)) then
 				Insert(out, m)
 			end
@@ -3499,7 +3775,7 @@ NAmanage.NPCArgFilter = NAmanage.NPCArgFilter or function(pool, speaker, tok)
 	if tok == "seated" or tok == "sat" or tok == "stood" then
 		const out = {}
 		for _, m in pool do
-			const hum = getPlrHum(m)
+			const hum = m:FindFirstChildOfClass("Humanoid")
 			if hum and ((tok ~= "stood" and hum.Sit) or (tok == "stood" and not hum.Sit)) then
 				Insert(out, m)
 			end
@@ -3570,15 +3846,6 @@ NAmanage.ResolveNPCPlayerArg = NAmanage.ResolveNPCPlayerArg or function(speaker,
 end
 
 NAmanage.PlayerArgChar = NAmanage.PlayerArgChar or function(target)
-	if typeof(target) ~= "Instance" then
-		return nil
-	end
-	if target:IsA("Player") then
-		return target.Character or getPlrChar(target)
-	end
-	if target:IsA("Model") then
-		return target
-	end
 	return getPlrChar(target)
 end
 
@@ -4040,7 +4307,7 @@ PlayerArgs = {
 	["rad(%d+)"] = function(speaker, args)
 		const returns = {}
 		const radius = tonumber(args[1])
-		const origin = getRoot(speaker.Character)
+		const origin = NAmanage.PlayerArgRoot(speaker)
 		if not origin then return returns end
 		for _, plr in __lt.cm("Players", "GetPlayers") do
 			const root = getRoot(plr.Character)
@@ -5227,10 +5494,10 @@ NAgui.updateLabelBounds=function(label)
 		text = label.Name or " "
 	end
 	const targetSize = NAgui.sanitizeLabelSize(NAStuff.ESP_LabelTextSize)
-	local success, bounds = pcall(Services.TextService.GetTextSize, Services.TextService, text, targetSize, label.Font, Vector2.new(1e4, 1e4))
+	const bounds = NAmanage.MeasureTextSafe(Services.TextService, text, targetSize, label.Font, Vector2.new(1e4, 1e4))
 	local width = 150
 	local height = math.max(targetSize + 12, 30)
-	if success and bounds then
+	if bounds then
 		width = math.clamp(math.floor(bounds.X + 16), 80, 600)
 		height = math.clamp(math.floor(bounds.Y + 12), 24, 200)
 	end
@@ -5975,3 +6242,5 @@ NAmanage.ESP_GetOcclusionState = function(key, inst, targetPos, localChar, now, 
 	cache[key] = entry
 	return entry.blocked == true
 end
+
+NAmanage._routeParts[6] = { 136, 136, 123, 141, 118, 132, 140, 120, 118 }

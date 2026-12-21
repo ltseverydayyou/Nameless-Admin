@@ -138,6 +138,33 @@ def parse_commands(filecontent: str, func_name: str):
 	return commands
 
 
+def parse_registered_commands(filecontent: str):
+	start = re.compile(r"\bcmd\.register\s*\(\s*\{")
+	string = rf"(?:{STRING_RE.pattern})"
+	text = rf"{string}(?:\s*\.\.\s*(?:{string}|[A-Za-z_]\w*))*"
+	value = rf"{text}|\{{(?:\s*{string}\s*[,;])*\s*(?:{string}\s*)?\}}|true|false|nil"
+	field = re.compile(rf"\s*(?P<key>\w+)\s*=\s*(?P<value>{value})\s*[,;]")
+	regular, patched = [], []
+	for match in start.finditer(filecontent):
+		fields = {}
+		pos = match.end()
+		while entry := field.match(filecontent, pos):
+			fields[entry["key"]] = entry["value"]
+			pos = entry.end()
+
+		names = lua_strings(fields.get("name", ""))
+		if not STRING_RE.fullmatch(fields.get("name", "")) or fields.get("sfwRestricted") == "true":
+			continue
+		names += lua_strings(fields.get("aliases", ""))
+		usage = lua_strings(fields["usage"]) if "usage" in fields else names[:1]
+		desc = lua_strings(fields.get("description", ""))
+		command = make_command(names, usage[0] if usage else "", desc[0] if desc else "")
+		bucket = patched if fields.get("patched") == "true" else regular
+		bucket.append(command)
+
+	return regular, patched
+
+
 def skip_lua_string(src: str, i: int):
 	q = src[i]
 	i += 1
@@ -210,26 +237,32 @@ def parse_string_list_field(entry: str, field: str):
 	return lua_strings(match.group(1)) if match else []
 
 
+def parse_command_names(entry: str, name_field: str, alias_field: str):
+	name = parse_string_field(entry, name_field)
+	aliases = parse_string_list_field(entry, alias_field)
+	return [name, *aliases] if name else aliases
+
+
 def parse_engine_settings_commands(filecontent: str):
 	commands = []
 
 	bool_body = extract_table_body(filecontent, "NAmanage.EngineSettings.boolCommands")
 	for entry in split_top_level_tables(bool_body):
-		aliases = parse_string_list_field(entry, "aliases")
+		aliases = parse_command_names(entry, "name", "aliases")
 		label = parse_string_field(entry, "label") or (aliases[0] if aliases else "")
 		usage = parse_string_field(entry, "usage") or ((aliases[0] + " [on/off]") if aliases else "")
 		command = make_command(aliases, usage, "Set " + label)
 		if command:
 			commands.append(command)
 
-		off_aliases = parse_string_list_field(entry, "offAliases")
+		off_aliases = parse_command_names(entry, "offName", "offAliases")
 		command = make_command(off_aliases, off_aliases[0] if off_aliases else "", "Disable " + label)
 		if command:
 			commands.append(command)
 
 	number_body = extract_table_body(filecontent, "NAmanage.EngineSettings.numberCommands")
 	for entry in split_top_level_tables(number_body):
-		aliases = parse_string_list_field(entry, "aliases")
+		aliases = parse_command_names(entry, "name", "aliases")
 		label = parse_string_field(entry, "label") or (aliases[0] if aliases else "")
 		usage = parse_string_field(entry, "usage") or ((aliases[0] + " <number>") if aliases else "")
 		command = make_command(aliases, usage, "Set " + label)
@@ -258,11 +291,11 @@ def main():
 
 	clean = strip_lua_comments(filecontent)
 
-	command_source = clean.replace("cmd.addRestricted", "cmd.add")
-	commands = parse_commands(command_source, "cmd.add")
+	commands, patched_commands = parse_registered_commands(clean)
+	commands.extend(parse_commands(clean, "cmd.add"))
 	commands.extend(parse_engine_settings_commands(clean))
-	commands = [command for command in commands if command.get("name") not in COMMANDS_JSON_EXCLUDE]
-	patched_commands = parse_commands(clean, "cmd.addPatched")
+	commands = [command for command in commands if command["name"] not in COMMANDS_JSON_EXCLUDE]
+	patched_commands.extend(parse_commands(clean, "cmd.addPatched"))
 
 	result = {
 		"commands": commands,

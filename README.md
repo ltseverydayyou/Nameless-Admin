@@ -7,7 +7,7 @@
 A Roblox admin script with commands, plugins, UI tools, settings, and fixes kept in one place.
 
 <p>
-  <a href="https://github.com/ltseverydayyou/Nameless-Admin/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License"></a>
+  <a href="https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE"><img src="https://img.shields.io/badge/License-Proprietary-blue?style=flat-square" alt="License"></a>
   <a href="https://discord.gg/zzjYhtMGFD"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://ko-fi.com/ltseverydayyou"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Ko-fi"></a>
   <img src="https://img.shields.io/badge/Luau-Nameless%20Admin-00A2FF?style=flat-square&logo=lua&logoColor=white" alt="Luau">
@@ -28,10 +28,10 @@ compile the former 5 MB monolith as one unit.
 The bootstrap checks the remote chunk manifest and refreshes stale local
 chunks automatically when a new version is published. Runtime chunks and the
 loader itself are cached under `NA-split/`, so the last complete copy can run
-when GitHub is unavailable.
+when GitLab Pages is unavailable.
 
 ```lua
-local url = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua"
+local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
 local cache = "NA-split/Source.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
@@ -61,7 +61,7 @@ chunk()
 Use the same resilient launcher with the testing entrypoint/cache:
 
 ```lua
-local url = "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NA%20testing.lua"
+local url = "https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
 local cache = "NA-split/NA testing.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
@@ -86,6 +86,35 @@ chunk()
 ```
 
 </details>
+
+---
+
+## Window Tools
+
+Both loaders automatically create custom scrollbars for NA scrolling areas, including UI opened or created later. The shared runtime handles mouse and touch input, UI scale, visibility, and overflow. It reserves content space for both axes, including Executor and Notepad, so the rails stay outside the text viewport.
+
+Open these from the topbar, Settings > General > Window Tools, or the command bar:
+
+| Window | Command | Usage |
+|---|---|---|
+| Action Recorder | `actionrecorder` | Record actions or inputs, edit steps, save per-place recordings, and replay with pause, repeats, and a floating stop button. |
+| Interaction Browser | `interactionbrowser` | Find loaded prompts, click detectors, touch parts, and game buttons. Activate, highlight, repeat, copy paths, or add them to a recording. |
+| Game Profiles | `gameprofiles` | Save settings, command keybinds, mobile buttons, installed plugin states, and optional startup commands. Assign profiles to a game, place, or all games. |
+| Asset Browser | `assetbrowser` | Browse and preview loaded sounds, animations, images, meshes, and videos. Look up Roblox asset IDs or URLs, save favorites, and export results. |
+
+`recordactions` starts capture, `playrecord <name|id> [repeats]` plays a saved recording, and `stopactions` stops capture, playback, and interaction repeats. Use quotes around names containing spaces. `applyprofile <name|id>` applies a saved profile. `morse <text>` sends Morse code through Roblox chat.
+
+Recordings and profiles support JSON import/export. Recordings can also be exported as .na plugins. Profile automatic use and startup commands are opt-in. Preview changes before applying a profile; settings without a mounted control use their saved values on the next load. Credentials and webhook values are excluded from profiles.
+
+Data is saved in `Nameless-Admin/WindowTools.json` with a backup. Without file support, data stays in the current session. Input playback depends on the executor; unsupported steps stop with an explanation. Browsers show client-loaded objects, and asset previews require the asset to be available to the client.
+
+The client regression checks use isolated settings and local fixtures. Build them with:
+
+```text
+python tools/build_window_tools_test.py --compiler path/to/luau-compile --output path/to/window-tools-test.luau
+```
+
+Run the generated file in a Roblox client to check recording, replay, cancellation, profile restoration, streaming updates, narrow layouts, and cleanup.
 
 ---
 
@@ -132,7 +161,7 @@ ctx:run("to", "random")
 ctx:run({"noclip"})
 ```
 
-Full docs: **https://ltseverydayyou.github.io/NA-docs/**
+Full docs: **https://ltseverydayyou.gitlab.io/NA-docs/**
 
 ---
 
@@ -151,8 +180,8 @@ Full docs: **https://ltseverydayyou.github.io/NA-docs/**
 <table>
 <tr>
 <td align="center" width="50%">
-<a href="https://github.com/ltseverydayyou">
-<img src="https://avatars.githubusercontent.com/u/117316014?v=4" width="96"><br>
+<a href="https://gitlab.com/ltseverydayyou">
+<img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
 <b>Vyperia</b><br>
 <sub>@ltseverydayyou · active maintainer</sub>
 </a>
@@ -194,4 +223,6 @@ Full docs: **https://ltseverydayyou.github.io/NA-docs/**
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+Nameless Admin's current distribution is proprietary as of December 2, 2026 ([transition commit](https://gitlab.com/ltseverydayyou/Nameless-Admin/-/commit/7e74de42e0ac3345c7e8e13eaf4e4f57bc975519)). New original material is governed by the [proprietary license](LICENSE).
+
+The [original MIT license](LICENSE-MIT) continues to cover material previously released under MIT. The [last pre-transition revision](https://gitlab.com/ltseverydayyou/Nameless-Admin/-/tree/b29a3943b61cef8f81bad2e0b3bf2a83c17fd522) provides a reference for that history. MIT-covered material may still be used, modified and redistributed subject to the MIT notice requirements. That does not grant permission to redistribute later proprietary additions. Third-party rights and applicable law remain unchanged. The revision is a reference point, not a component-by-component licensing inventory.

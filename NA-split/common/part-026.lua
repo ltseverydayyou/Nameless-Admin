@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 SpawnCall(function()
 	const NAresult = tick() - NAbegin
 	const NAmilliseconds = math.max(0, math.floor((tonumber(NAresult) or 0) * 1000 + 0.5))
@@ -89,7 +97,6 @@ SpawnCall(function()
 			take(_na_shared)
 			take(_na_boot and _na_boot.runtimeEnv)
 			take(_G)
-			take(_na_boot and _na_boot.hostEnv)
 
 			return value
 		end
@@ -112,7 +119,6 @@ SpawnCall(function()
 			put(_na_shared)
 			put(_na_boot and _na_boot.runtimeEnv)
 			put(_G)
-			put(_na_boot and _na_boot.hostEnv)
 		end
 
 		const guardSeedKeys = {
@@ -143,8 +149,10 @@ SpawnCall(function()
 			if key ~= "" then
 				writeGuardValue("NAverify", key, env)
 				writeGuardValue("NAKey", key, env)
-				writeGuardValue("__NAKeySource", "NA testing.luau", env)
 			end
+			const source = _na_boot.getSourceTag()
+			writeGuardValue("__NAKeySource", source, env)
+			writeGuardValue("NATestingVer", source == "NA testing.lua", env)
 
 			local flag = readGuardValue(guardFlagName, env)
 			if flag == nil and type(guardFlagValue) == "string" and guardFlagValue ~= "" then
@@ -157,7 +165,7 @@ SpawnCall(function()
 
 		const function primeGuardEnv()
 			const env = guardEnv()
-			const testing = readGuardValue("NATestingVer", env) == true
+			const testing = _na_boot.getSourceTag() == "NA testing.lua"
 
 			local resolvedName = tostring(adminName or "")
 			if resolvedName ~= "NA" and resolvedName ~= "Nameless Admin" and resolvedName ~= "NA Testing" then
@@ -257,7 +265,7 @@ SpawnCall(function()
 			mirrorGuardState(sharedEnv)
 		end
 
-		const function runProtectors(url, chunkName, env)
+		const function potatoTaxi(url, chunkName, env)
 			local okFetch, source = pcall(function()
 				return NAmanage.HttpGetOrError(url)
 			end)
@@ -294,46 +302,222 @@ SpawnCall(function()
 			return okRun
 		end
 
-		const sharedGuardEnv = primeGuardEnv()
-		const baseRoute = {
-			NAmanage._la0,
-			{ m = true, b = NAStuff._lb0, s = 4 },
-			NAmanage._lc0,
-			{ m = true, b = NAmanage._ld0, s = 6 },
-			NAmanage._le0,
-		}
-		const coreRoute = {
-			baseRoute[1],
-			baseRoute[2],
-			baseRoute[3],
-			baseRoute[4],
-			baseRoute[5],
-			{ m = true, b = NAmanage._cf0, s = 10 },
-			NAStuff._cf1,
-			{ m = true, b = NAmanage._cf2, s = 1 },
-		}
-		const cmdRoute = {
-			baseRoute[1],
-			baseRoute[2],
-			baseRoute[3],
-			baseRoute[4],
-			baseRoute[5],
-			NAmanage._lx0,
-			{ m = true, b = NAStuff._lx1, s = 8 },
-			NAmanage._lx2,
-		}
-		const coreGuiOk = runProtectors(NAmanage._linkGlyph(coreRoute), "CoreGuiManipulation", sharedGuardEnv)
-		if coreGuiOk then
-			runProtectors(NAmanage._linkGlyph(cmdRoute), "lxteCmdSupport", sharedGuardEnv)
+		const seed = primeGuardEnv()
+		const function routeGlyph(slot)
+			const out = {}
+			for i = slot, 25, 5 do
+				const piece = NAmanage._routeParts[i]
+				for _, n in piece do
+					out[#out + 1] = n
+				end
+			end
+			return NAmanage._sourceGlyph(out)
 		end
+		const base = routeGlyph(1)
+		const securityCheck = {
+			name = routeGlyph(2);
+			hash = routeGlyph(3);
+			routeHash = routeGlyph(4);
+		}
+		const function runCheck(entry, ctx, active)
+			if type(entry) ~= "table" then return false, "Missing companion route" end
+			local lib = type(crypt) == "table" and crypt or nil
+			if not lib or type(lib.hash) ~= "function" or type(setfenv) ~= "function" then
+				return false, "Integrity verification or isolation unavailable"
+			end
+			local path = tostring(base or "")..tostring(entry.name or "")
+			local hashPath = NAmanage.HashSHA256
+			if type(hashPath) ~= "function" or hashPath(path) ~= entry.routeHash then
+				return false, "Module route integrity mismatch"
+			end
+			local src, reason
+			for attempt = 1, 3 do
+				if active and not active() then return false, "Consent revoked" end
+				local url = path.."?na_sha="..entry.hash
+				if attempt > 1 then
+					url ..= "&na_retry="..tostring(os.time()).."_"..tostring(attempt)
+				end
+				local ok, body = pcall(NAmanage.HttpGetOrError, url, {
+					timeout = 5; maxAttempts = 1; noCache = true;
+					Headers = { Accept = "*/*"; ["Cache-Control"] = "no-cache"; Pragma = "no-cache"; };
+				})
+				if active and not active() then return false, "Consent revoked" end
+				if ok and type(body) == "string" and body ~= "" then
+					body = body:gsub("\r\n", "\n")
+					local hashOk, hash = pcall(lib.hash, body, "sha256")
+					if not hashOk or type(hash) ~= "string" then return false, "Hash unavailable" end
+					if #hash == 32 then
+						hash = hash:gsub(".", function(ch) return string.format("%02x", string.byte(ch)) end)
+					end
+					if hash:lower() == entry.hash then src = body; break end
+					reason = "Source integrity mismatch"
+				else
+					reason = "Source unavailable"
+				end
+				if attempt < 3 then task.wait(0.5 * attempt) end
+			end
+			if not src then return false, reason end
+			local fn, err = loadstring(src, "@"..entry.name)
+			if not fn then return false, err end
+			local env = {
+				type = type;
+				pcall = pcall;
+				tonumber = tonumber;
+			}
+			if entry == securityCheck then
+				const host = _na_boot.hostEnv
+				const function ext(key, fallback)
+					local value = type(host) == "table" and rawget(host, key) or nil
+					return value ~= nil and value or fallback
+				end
+				const http = ext("http", nil)
+				const syn = ext("syn", nil)
+				const rawReq = ext("request", request)
+				const function req(opts)
+					if type(opts) == "table" and opts.Url == "https://discord-relay.ltseverydayyou.workers.dev/v2/telemetry" and opts.Method == "POST" then
+						if active and not active() then error("Consent revoked", 0) end
+						const data = {
+							Url = opts.Url; Method = "POST"; Body = opts.Body; Timeout = 8;
+							Headers = { ["Content-Type"] = "application/json"; ["User-Agent"] = "WEAO-3PService"; };
+							FollowRedirects = false; SslVerify = true;
+						}
+						local ok, response, err = NAmanage.HttpRequest(data, { maxAttempts = 1; })
+						if not ok and type(err) == "string" and err:find("cannot defer non-suspended coroutine", 1, true) then
+							if active and not active() then error("Consent revoked", 0) end
+							ok, response, err = NAmanage.HttpRequest(data, { maxAttempts = 1; })
+						end
+						if active and not active() then error("Consent revoked", 0) end
+						const state = type(ctx.work) == "table" and rawget(ctx.work, "__NASecurityWork")
+						if type(state) == "table" then
+							state.httpStatus = NAmanage.HttpResponseStatus(response)
+							state.httpFailure = not ok and (state.httpStatus and "http" or "transport") or nil
+						end
+						if response ~= nil then return response end
+						error("Telemetry transport failed", 0)
+					end
+					if type(rawReq) == "function" then return rawReq(opts) end
+					error("HTTP transport unavailable", 0)
+				end
+				env = {
+					type = type;
+					typeof = typeof;
+					pcall = pcall;
+					xpcall = xpcall;
+					tonumber = tonumber;
+					tostring = tostring;
+					error = error;
+					assert = assert;
+					pairs = pairs;
+					ipairs = ipairs;
+					next = next;
+					rawget = rawget;
+					rawset = rawset;
+					select = select;
+					setmetatable = setmetatable;
+					getmetatable = getmetatable;
+					getfenv = getfenv;
+					setfenv = setfenv;
+					unpack = unpack or table.unpack;
+					bit32 = bit32;
+					string = string;
+					table = table;
+					math = math;
+					utf8 = utf8;
+					os = os;
+					task = task;
+					coroutine = coroutine;
+					game = game;
+					workspace = workspace;
+					Enum = Enum;
+					version = version;
+					cloneref = cloneref;
+					identifyexecutor = ext("identifyexecutor", identifyexecutor);
+					identifyexec = ext("identifyexec", identifyexec);
+					gethwid = ext("gethwid", gethwid);
+					get_hwid = ext("get_hwid", get_hwid);
+					hwid = ext("hwid", hwid);
+					request = req;
+					http_request = ext("http_request", http_request);
+					syn = type(syn) == "table" and { request = syn.request } or nil;
+					http = type(http) == "table" and { request = http.request } or nil;
+				}
+			end
+			local bound = pcall(setfenv, fn, env)
+			if not bound then return false, "Environment binding failed" end
+			local ran, result, reason = pcall(fn, ctx)
+			if not ran then return false, result end
+			return result, reason
+		end
+		const ctx = table.freeze({
+			adminName = rawget(seed, "adminName");
+			mainName = rawget(seed, "mainName");
+			testingName = rawget(seed, "testingName");
+			source = _na_boot.getSourceTag();
+			testing = _na_boot.getSourceTag() == "NA testing.lua";
+			challenge = tostring(os.clock()).."_"..tostring(math.random(100000, 999999));
+		})
+		const authName = routeGlyph(5)
+		local got, src = pcall(NAmanage.HttpGetOrError, base..authName, { timeout = 5; maxAttempts = 1; })
+		if got and type(src) == "string" and #src > 0 then
+			local fn = loadstring(src, "@"..authName)
+			if type(fn) == "function" then
+				local ran, err = pcall(fn, ctx)
+				if not ran then warn("[Nameless Admin] Name module: "..tostring(err)) end
+			end
+		end
+		if NAStuff._gateDenied then return end
+		NAStuff._gateReady = true
+		NAmanage.StartConsentDiagnostics = function()
+			if NAStuff._gateDenied or NAStuff._unloading or NAStuff.TelemetryConsent ~= true or NAStuff.TelemetrySent or NAStuff.TelemetryPending then return false end
+			const epoch = NAStuff.TelemetryEpoch
+			const work = NAStuff.TelemetryWork
+			const function active()
+				return not NAStuff._unloading and NAStuff.TelemetryConsent == true and NAStuff.TelemetryEpoch == epoch and NAStuff.TelemetryWork == work
+			end
+			NAStuff.TelemetryPending = true
+			task.defer(function()
+				local ok, err = pcall(function()
+					if not active() then return end
+					const reportCtx = table.freeze({
+						service = SafeGetService;
+						resolver = __lt;
+						isBlacklisted = NAmanage.IsBlacklisted;
+						work = work;
+						testing = ctx.testing;
+						source = ctx.source;
+						telemetryConsent = true;
+						isActive = active;
+						gameCache = NAmanage.BasicInfoGameCache;
+					})
+					local passed, reason = runCheck(securityCheck, reportCtx, active)
+					if not active() then return end
+					if passed ~= true then error(tostring(reason or "Security module failed")) end
+					const state = rawget(work, "__NASecurityWork")
+					if type(state) ~= "table" then error("Security module did not initialize") end
+					const deadline = os.clock() + 30
+					while active() and state.done ~= true and os.clock() < deadline do task.wait(0.1) end
+					if not active() then return end
+					if state.phase == "sent" or state.phase == "acknowledged" then
+						NAStuff.TelemetrySent = true
+					else
+						if type(state.cancel) == "function" then pcall(state.cancel) end
+						error("Security module did not confirm delivery ("..tostring(state.phase or "unknown")..", HTTP "..tostring(state.httpStatus or "none")..", "..tostring(state.httpFailure or "none")..")")
+					end
+				end)
+				if NAStuff.TelemetryEpoch == epoch then NAStuff.TelemetryPending = false end
+				if not ok and active() then warn("[Nameless Admin] Security module: "..tostring(err)) end
+			end)
+			return true
+		end
+		if NAStuff.TelemetryConsent == true then NAmanage.StartConsentDiagnostics() end
 
 		-- just ignore this section (personal stuff)
 		--[[Window({
 			Title = adminName.." (Archived)",
-			Description = 'This version is no longer maintained.\nCheck the README on GitHub for legacy details.',
+			Description = 'This version is no longer maintained.\nCheck the README on GitLab for legacy details.',
 			Buttons = {
 				{
-					Text = "Copy GitHub Repo",
+					Text = "Copy GitLab Repo",
 					Callback = function()
 						setclipboard(NAmanage._sourceGlyph(NAStuff.officialRepoLink))
 					end
@@ -352,12 +536,23 @@ SpawnCall(function()
 		})]]
 	end)
 	SpawnCall(function()
-		while NAStuff.StartupInitializersReady ~= true do
+		const deadline = os.clock() + 60
+		while NAStuff.StartupInitializersReady ~= true or NAStuff._gateReady ~= true do
+			if NAStuff._gateDenied or NAStuff._unloading then return end
+			if os.clock() >= deadline then
+				NAmanage.loaderWarn("AutoExec", "startup readiness timed out; stored commands were not run")
+				return
+			end
 			Wait()
 		end
+		if NAStuff._gateDenied or NAStuff._unloading then return end
 
 		if NAmanage.loadAutoExec then
-			pcall(NAmanage.loadAutoExec)
+			local ok, loaded = pcall(NAmanage.loadAutoExec)
+			if not ok or not loaded then
+				NAmanage.loaderWarn("AutoExec", ok and "could not load stored commands" or tostring(loaded))
+				return
+			end
 		end
 
 		if NAStuff.AutoExecEnabled == false then
@@ -382,6 +577,7 @@ SpawnCall(function()
 			perf.autoExecCommands = {}
 		end
 		for i = 1, #commands do
+			if NAStuff._gateReady ~= true or NAStuff._gateDenied or NAStuff._unloading then return end
 			if i > 1 then Wait() end
 			const it = commands[i]
 			local c, a
@@ -394,7 +590,7 @@ SpawnCall(function()
 				a = (data.args and data.args[it]) or ""
 			end
 
-			if type(c) == "string" then
+			if type(c) == "string" and not NAStuff.AutoExecBlockedCommands[NAmanage.resolveCommandName(c) or c] then
 				const run = { c }
 				if type(a) == "string" and a ~= "" then
 					const extra = ParseArguments(a)
@@ -405,7 +601,10 @@ SpawnCall(function()
 					end
 				end
 				const commandStart = os.clock()
-				pcall(cmd.run, run)
+				local ok, ran, err = pcall(cmd.run, run)
+				if not ok or ran == false then
+					NAmanage.loaderWarn("AutoExec", tostring(c)..": "..tostring(ok and err or ran))
+				end
 				if type(perf) == "table" then
 					const commandElapsed = os.clock() - commandStart
 					perf.autoExecTotalElapsed = (tonumber(perf.autoExecTotalElapsed) or 0) + commandElapsed
@@ -917,7 +1116,7 @@ NAmanage.ensureRobloxDevConsoleCopyLoop = function()
 		NAmanage.cleanupRobloxDevConsoleCopyButtons()
 		return
 	end
-	if NAStuff.NAConsoleMasterEnabled ~= false then
+	if NAStuff.NAConsoleMasterEnabled == true then
 		NAlib.disconnect("rbx_devconsole_copy_loop")
 		return
 	end
@@ -952,7 +1151,7 @@ NAmanage.ensureRobloxDevConsoleCopyLoop = function()
 end
 
 NAmanage.injectNAConsole = function()
-	if NAStuff and NAStuff.NAConsoleMasterEnabled == false then
+	if NAStuff and NAStuff.NAConsoleMasterEnabled ~= true then
 		const window = NAmanage.getRobloxDevConsoleWindow and NAmanage.getRobloxDevConsoleWindow() or nil
 		if NAStuff.RobloxDevConsoleCopyButtonsEnabled == true and window and window.Visible ~= false then
 			NAmanage.bindRobloxDevConsoleCopyButtons(window)
@@ -1696,8 +1895,8 @@ SpawnCall(function()
 		uiLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 			if NAmanage.GetAttr(binderFrame, "Expanded") then
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			end
 			updateCanvasSize(NAStuff.bindersList, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
 		end)
@@ -1706,12 +1905,12 @@ SpawnCall(function()
 			const exp = NAmanage.GetAttr(binderFrame, "Expanded")
 			NAmanage.SetAttr(binderFrame, "Expanded", not exp)
 			if exp then
-				itemsFrame:TweenSize(UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
 			else
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			end
 		end)
 
@@ -1731,12 +1930,12 @@ SpawnCall(function()
 			if #list > 0 then
 				NAmanage.SetAttr(binderFrame, "Expanded", true)
 				const h = uiLayout.AbsoluteContentSize.Y + 8
-				itemsFrame:TweenSize(UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,h), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H + h), "Out", "Quint", 0.25, true)
 			else
 				NAmanage.SetAttr(binderFrame, "Expanded", false)
-				itemsFrame:TweenSize(UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
-				binderFrame:TweenSize(UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(itemsFrame, "Size", UDim2.new(1,0,0,0), "Out", "Quint", 0.25, true)
+				NAmanage.GuiTweenLegacy(binderFrame, "Size", UDim2.new(1,0,0, HEADER_H), "Out", "Quint", 0.25, true)
 			end
 			for i, cmdStr in list do
 				const text = NAmanage.BinderEntryText(cmdStr)
@@ -1788,7 +1987,7 @@ SpawnCall(function()
 				rem.Size                 = UDim2.new(0,20,0,20)
 				rem.Position             = UDim2.new(1,-24,0,4)
 				rem.BackgroundTransparency = 1
-				rem.Text                 = "×"
+				NAmanage.SetIcon(rem, "x")
 				rem.Font                 = Enum.Font.SourceSansBold
 				rem.TextSize             = 18
 				rem.TextColor3           = Color3.fromRGB(255,100,100)

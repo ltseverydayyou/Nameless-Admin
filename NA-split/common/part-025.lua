@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 originalIO.naTransLatooor=function()
 	const Http = Services.HttpService
 	const translator = NAStuff.ChatTranslator or {}
@@ -967,7 +975,9 @@ originalIO.naTransLatooor=function()
 		if self:isEnabled() and info.translationLine and info.target == self.chatTarget then
 			text = text.."\n"..normalizeRichTextEntities(info.translationLine)
 		end
-		label.Text = text
+		if label.Text ~= text then
+			label.Text = text
+		end
 		resizeLabel(label)
 		if type(info.onDisplay) == "function" then
 			pcall(info.onDisplay, label, info)
@@ -995,6 +1005,7 @@ originalIO.naTransLatooor=function()
 		info.target = requestTarget
 		Spawn(function()
 			local ok, translated, detected = pcall(translatePayload, info.message, requestTarget, "auto")
+			Services.RunService.RenderStepped:Wait()
 			if info.revision ~= requestRevision or info.target ~= requestTarget then
 				return
 			end
@@ -1411,7 +1422,7 @@ originalIO.naTransLatooor=function()
 					const richEnabled = isRichTextEnabled(obj)
 					local originalText = (NAmanage.GetAttr and NAmanage.GetAttr(obj, "NAOriginalText")) or obj:GetAttribute("NAOriginalText")
 					if type(originalText) ~= "string" or originalText == "" then
-						originalText = tostring(obj.Text or "")
+						originalText = NAmanage.GetIconText(obj) or tostring(obj.Text or "")
 						if originalText ~= "" then
 							cacheOriginalText(obj, "NAOriginalText", originalText)
 						end
@@ -1588,7 +1599,7 @@ originalIO.naTransLatooor=function()
 												else
 													item.inst[item.prop] = translated
 												end
-											else
+											elseif item.prop ~= "Text" or not NAmanage.SetIconText(item.inst, translated) then
 												item.inst[item.prop] = translated
 											end
 										end)
@@ -1666,7 +1677,9 @@ originalIO.naTransLatooor=function()
 					local translatedRich, changed, hadCandidate = translateRichTextOutsideBuilder(item.source)
 					if changed and type(translatedRich) == "string" and translatedRich ~= "" then
 						pcall(function()
-							item.inst[item.prop] = translatedRich
+							if item.prop ~= "Text" or not NAmanage.SetIconText(item.inst, translatedRich) then
+								item.inst[item.prop] = translatedRich
+							end
 						end)
 						item._ok = true
 					else
@@ -2218,7 +2231,7 @@ NAmanage.CommandKeybindsUIInit=function()
 		btn.BackgroundTransparency = 0.2
 		btn.BackgroundColor3 = color or Color3.fromRGB(54, 54, 64)
 		btn.TextColor3 = Color3.fromRGB(234, 234, 244)
-		btn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		btn.FontFace = NAmanage.uiBoldFont
 		btn.TextSize = 14
 		btn.Text = text
 		btn.Position = pos
@@ -2483,14 +2496,11 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			continue
 		end
 
-		const disabled = isDisabled(keyName)
-
 		idx += 1
 		const row = InstanceNew("Frame", ui.listFrame)
 		row.Name = "Row_"..tostring(keyName)
 		row.BorderSizePixel = 0
 		row.BackgroundColor3 = Color3.fromRGB(49, 49, 54)
-		row.BackgroundTransparency = disabled and 0.35 or 0.25
 		row.Size = UDim2.new(0.98, 0, 0, 32)
 		row.LayoutOrder = idx
 		const rc = InstanceNew("UICorner", row)
@@ -2504,11 +2514,10 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		keyLbl.BackgroundTransparency = 1
 		keyLbl.Size = UDim2.new(0, 130, 1, 0)
 		keyLbl.Position = UDim2.new(0, 10, 0, 0)
-		keyLbl.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		keyLbl.FontFace = NAmanage.uiBoldFont
 		keyLbl.TextSize = 14
 		keyLbl.TextWrapped = true
 		keyLbl.TextXAlignment = Enum.TextXAlignment.Left
-		keyLbl.TextColor3 = disabled and Color3.fromRGB(184, 184, 194) or Color3.fromRGB(234, 234, 244)
 		keyLbl.Text = tostring(keyName)
 
 		const cmdLbl = InstanceNew("TextLabel", row)
@@ -2519,8 +2528,6 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		cmdLbl.TextSize = 14
 		cmdLbl.TextWrapped = true
 		cmdLbl.TextXAlignment = Enum.TextXAlignment.Left
-		cmdLbl.TextColor3 = disabled and Color3.fromRGB(170, 170, 182) or Color3.fromRGB(214, 214, 224)
-		cmdLbl.Text = buildDisplayLabel(keyName, args)
 
 		const editBtn = InstanceNew("TextButton", row)
 		editBtn.BorderSizePixel = 0
@@ -2530,7 +2537,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		editBtn.Position = UDim2.new(1, -190, 0.5, -12)
 		editBtn.Text = "Edit"
 		editBtn.TextColor3 = Color3.fromRGB(234, 234, 244)
-		editBtn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		editBtn.FontFace = NAmanage.uiBoldFont
 		editBtn.TextSize = 13
 		const ec = InstanceNew("UICorner", editBtn)
 		ec.CornerRadius = UDim.new(0, 6)
@@ -2538,13 +2545,11 @@ NAmanage.CommandKeybindsUIRefresh=function()
 
 		const disableBtn = InstanceNew("TextButton", row)
 		disableBtn.BorderSizePixel = 0
-		disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
 		disableBtn.BackgroundTransparency = 0.2
 		disableBtn.Size = UDim2.new(0, 60, 0, 24)
 		disableBtn.Position = UDim2.new(1, -130, 0.5, -12)
-		disableBtn.Text = disabled and "Enable" or "Disable"
 		disableBtn.TextColor3 = Color3.fromRGB(244, 244, 244)
-		disableBtn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		disableBtn.FontFace = NAmanage.uiBoldFont
 		disableBtn.TextSize = 13
 		const dbc = InstanceNew("UICorner", disableBtn)
 		dbc.CornerRadius = UDim.new(0, 6)
@@ -2558,7 +2563,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		remBtn.Position = UDim2.new(1, -60, 0.5, -12)
 		remBtn.Text = "Delete"
 		remBtn.TextColor3 = Color3.fromRGB(244, 244, 244)
-		remBtn.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+		remBtn.FontFace = NAmanage.uiBoldFont
 		remBtn.TextSize = 13
 		const dc = InstanceNew("UICorner", remBtn)
 		dc.CornerRadius = UDim.new(0, 6)
@@ -2614,6 +2619,17 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			NAmanage.CommandKeybindsUpdateToggleLayout(ui)
 		end)
 
+		const function updateRow()
+			const disabled = isDisabled(keyName)
+			row.BackgroundTransparency = disabled and 0.35 or 0.25
+			keyLbl.TextColor3 = disabled and Color3.fromRGB(184, 184, 194) or Color3.fromRGB(234, 234, 244)
+			cmdLbl.TextColor3 = disabled and Color3.fromRGB(170, 170, 182) or Color3.fromRGB(214, 214, 224)
+			cmdLbl.Text = buildDisplayLabel(keyName, args)
+			disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
+			disableBtn.Text = disabled and "Enable" or "Disable"
+		end
+		updateRow()
+
 		MouseButtonFix(disableBtn, function()
 			const k = tostring(keyName)
 			if ui.selectedKey == k then ui._saveTok = (ui._saveTok or 0) + 1 end
@@ -2629,7 +2645,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			end
 			NAmanage.SaveCommandKeybinds()
 			NAmanage.ApplyCommandKeybinds()
-			NAmanage.CommandKeybindsUIRefresh()
+			updateRow()
 			DoNotif(opt.disabled and ("Disabled keybind "..k) or ("Enabled keybind "..k), 2)
 		end)
 
@@ -3108,6 +3124,39 @@ NAmanage.bindToDevConsole = function()
 		NAStuff._devConsoleCleanup = nil
 	end
 	NAlib.disconnect(CONN_KEY)
+	const function getAttr(obj, key)
+		if type(NAmanage.GetAttr) == "function" then
+			local ok, value = pcall(NAmanage.GetAttr, obj, key)
+			if ok and value ~= nil then return value end
+		end
+		local ok, value = pcall(function() return obj:GetAttribute(key) end)
+		if ok then return value end
+		return nil
+	end
+	const function setAttr(obj, key, value)
+		if type(NAmanage.SetAttr) == "function" and pcall(NAmanage.SetAttr, obj, key, value) then return true end
+		return pcall(function() obj:SetAttribute(key, value) end)
+	end
+	const function bindSignal(obj, event, fn, prop)
+		if not obj then return nil end
+		local ok, conn = pcall(function()
+			local sig
+			if prop then sig = obj:GetPropertyChangedSignal(prop) else sig = obj[event] end
+			if typeof(sig) == "RBXScriptSignal" then return sig:Connect(fn) end
+		end)
+		if not (ok and conn) and prop then
+			ok, conn = pcall(function()
+				const sig = obj.Changed
+				if typeof(sig) == "RBXScriptSignal" then
+					return sig:Connect(function(name)
+						if name == prop then fn() end
+					end)
+				end
+			end)
+		end
+		if ok and conn then return NAlib.connect(CONN_KEY, conn) end
+		return nil
+	end
 	const bindGeneration = (tonumber(NAStuff._devConsoleBindGeneration) or 0) + 1
 	NAStuff._devConsoleBindGeneration = bindGeneration
 
@@ -3115,16 +3164,16 @@ NAmanage.bindToDevConsole = function()
 		return;
 	end;
 	for _, child in NAUIMANAGER.NAconsoleLogs:GetChildren() do
-		if NAmanage.GetAttr and (NAmanage.GetAttr(child, "NA_DevConsoleLog") == true or NAmanage.GetAttr(child, "NA_DevConsoleVirtual") == true) then
+		if getAttr(child, "NA_DevConsoleLog") == true or getAttr(child, "NA_DevConsoleVirtual") == true then
 			pcall(function()
 				child:Destroy()
 			end)
 		end
 	end
 	const logsFrame = NAUIMANAGER.NAconsoleLogs;
-	const oldManual = NAmanage.GetAttr(logsFrame, "NAManualCanvasSize")
+	const oldManual = getAttr(logsFrame, "NAManualCanvasSize")
 	const oldAuto = logsFrame.AutomaticCanvasSize
-	NAmanage.SetAttr(logsFrame, "NAManualCanvasSize", true)
+	setAttr(logsFrame, "NAManualCanvasSize", true)
 	logsFrame.AutomaticCanvasSize = Enum.AutomaticSize.None
 	local logsLayout = logsFrame:FindFirstChildOfClass("UIListLayout");
 	if not logsLayout then
@@ -3135,6 +3184,7 @@ NAmanage.bindToDevConsole = function()
 	end;
 	logsLayout.Parent = nil
 	const activeRows = {}
+	const rowData = setmetatable({}, {__mode = "k"})
 	const pool, visibleLabels = {}, {};
 	local allMessages, filteredMessages = {}, {};
 	NAStuff.NAConsoleRuntimeRecords = allMessages;
@@ -3164,8 +3214,17 @@ NAmanage.bindToDevConsole = function()
 		end;
 		return num;
 	end;
-	const MAX_MESSAGES = math.floor(clampNumber(NAStuff.DevConsoleLogLimit, 200, 5000, 1200) or 1200);
-	const MAX_PENDING = math.floor(clampNumber(NAStuff.DevConsoleQueueLimit, 100, 4000, 600) or 600);
+	const lowMem = IsOnMobile == true
+	const MAX_MESSAGES = math.min(lowMem and 500 or 5000, math.floor(clampNumber(NAStuff.DevConsoleLogLimit, 200, 5000, 1200) or 1200));
+	const MAX_PENDING = math.min(lowMem and 150 or 4000, math.floor(clampNumber(NAStuff.DevConsoleQueueLimit, 100, 4000, 600) or 600));
+	const MAX_TEXT = lowMem and 2048 or 8192
+	const MAX_BYTES = lowMem and 524288 or 4194304
+	const MAX_QUEUE_BYTES = lowMem and 131072 or 1048576
+	const MAX_POOL = lowMem and 12 or 32
+	local logBytes, queueBytes = 0, 0
+	const function limitText(value)
+		return NAmanage.NAConsoleLimitText(value, MAX_TEXT)
+	end
 	const overscanPx = math.floor(clampNumber(NAStuff.DevConsoleOverscan, 60, 2000, 320) or 320);
 	local savedFilters;
 	if NAmanage and NAmanage.NASettingsGet then
@@ -3185,8 +3244,16 @@ NAmanage.bindToDevConsole = function()
 			toggles[logType] = true;
 		end;
 	end;
-	const SELECTED_COLOR = Color3.fromRGB(0, 255, 0);
-	const DESELECTED_COLOR = Color3.fromRGB(255, 255, 255);
+	const TAG_COLORS = {
+		Output = Color3.fromRGB(150, 156, 172),
+		Info = Color3.fromRGB(96, 168, 255),
+		Warn = Color3.fromRGB(226, 179, 78),
+		Error = Color3.fromRGB(238, 104, 104)
+	};
+	const CHIP_BG = Color3.fromRGB(34, 35, 43);
+	const CHIP_IDLE = Color3.fromRGB(138, 142, 158);
+	const CHIP_TEXT = Color3.fromRGB(224, 226, 234);
+	const CHIP_TEXT_IDLE = Color3.fromRGB(138, 142, 158);
 	const virtualCanvas = InstanceNew("Frame");
 	virtualCanvas.Name = "VirtualCanvas";
 	virtualCanvas.BackgroundTransparency = 1;
@@ -3195,20 +3262,38 @@ NAmanage.bindToDevConsole = function()
 	virtualCanvas.Position = UDim2.new(0, 0, 0, 0);
 	virtualCanvas.ClipsDescendants = true
 	virtualCanvas.Parent = logsFrame;
-	NAmanage.SetAttr(virtualCanvas, "NA_DevConsoleVirtual", true);
+	setAttr(virtualCanvas, "NA_DevConsoleVirtual", true);
 	const FilterButtons = InstanceNew("Frame");
 	FilterButtons.Name = "FilterButtons";
-	FilterButtons.Size = UDim2.new(1, -10, 0, 22);
-	FilterButtons.Position = UDim2.new(0.5, 0, 0, 30);
-	FilterButtons.AnchorPoint = Vector2.new(0.5, 0);
+	FilterButtons.Size = UDim2.new(1, -16, 0, 22);
+	FilterButtons.Position = UDim2.new(0, 8, 0, 32);
+	FilterButtons.AnchorPoint = Vector2.new(0, 0);
 	FilterButtons.BackgroundTransparency = 1;
 	FilterButtons.Parent = logsFrame.Parent;
 	const filterLayout = InstanceNew("UIListLayout");
 	filterLayout.FillDirection = Enum.FillDirection.Horizontal;
 	filterLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center;
+	filterLayout.VerticalAlignment = Enum.VerticalAlignment.Center;
 	filterLayout.SortOrder = Enum.SortOrder.LayoutOrder;
-	filterLayout.Padding = UDim.new(0, 6);
+	filterLayout.Padding = UDim.new(0, 4);
 	filterLayout.Parent = FilterButtons;
+	const statusLabel = InstanceNew("TextLabel");
+	statusLabel.Name = "Status";
+	statusLabel.BackgroundTransparency = 1;
+	statusLabel.BorderSizePixel = 0;
+	statusLabel.Font = Enum.Font.Gotham;
+	statusLabel.TextSize = 10;
+	statusLabel.TextColor3 = Color3.fromRGB(132, 136, 152);
+	statusLabel.TextXAlignment = Enum.TextXAlignment.Right;
+	statusLabel.TextYAlignment = Enum.TextYAlignment.Center;
+	statusLabel.TextTruncate = Enum.TextTruncate.AtEnd;
+	statusLabel.Size = UDim2.new(0, 64, 0, 22);
+	statusLabel.AnchorPoint = Vector2.new(1, 0);
+	statusLabel.Position = UDim2.new(1, -10, 0, 32);
+	statusLabel.Text = "";
+	statusLabel.Visible = false;
+	statusLabel.Parent = logsFrame.Parent;
+	const chipPainters = {};
 	const function getQuery()
 		const filterBox = NAUIMANAGER.NAfilter;
 		return tostring((filterBox and filterBox.Text) or ""):lower();
@@ -3254,16 +3339,16 @@ NAmanage.bindToDevConsole = function()
 	const function measureHeightFromText(plain, width)
 		const baseSize = NAUIMANAGER.NAconsoleExample.TextSize or 14;
 		const scale = getMeasureScale();
-		const vec = __lt.cm("TextService", "GetTextSize", plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
+		const vec = NAmanage.MeasureTextSafe(Services.TextService, plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
 		local h = vec.Y / scale;
-		if h < 18 then
-			h = 18;
+		if h < 16 then
+			h = 16;
 		end;
 		return math.ceil(h);
 	end;
 	const function ensureRecordHeight(record, width, force)
 		if not record then
-			return 18;
+			return 16;
 		end;
 		width = width or getMeasureWidth();
 		const scale = getMeasureScale();
@@ -3296,7 +3381,16 @@ NAmanage.bindToDevConsole = function()
 		end;
 		lbl.Visible = false;
 		lbl.Parent = nil;
-		Insert(pool, lbl);
+		rowData[lbl] = nil
+		lbl.Text = ""
+		setAttr(lbl, "NA_CopyText", nil)
+		setAttr(lbl, "NA_RecordId", nil)
+		setAttr(lbl, "NA_RecordRevision", nil)
+		if #pool < MAX_POOL then
+			Insert(pool, lbl)
+		else
+			lbl:Destroy()
+		end
 	end;
 	const function acquireLabel()
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) or (not virtualCanvas) or (not virtualCanvas.Parent) then
@@ -3312,6 +3406,7 @@ NAmanage.bindToDevConsole = function()
 			if attachLabel(lbl) then
 				return lbl;
 			end;
+			pcall(function() lbl:Destroy() end)
 			lbl = table.remove(pool);
 		end;
 		lbl = NAUIMANAGER.NAconsoleExample:Clone();
@@ -3326,14 +3421,16 @@ NAmanage.bindToDevConsole = function()
 		lbl.AutomaticSize = Enum.AutomaticSize.None
 		lbl.ClipsDescendants = true
 		lbl.TextYAlignment = Enum.TextYAlignment.Top
-		NAmanage.SetAttr(lbl, "NA_DevConsoleLog", true);
-		if NAmanage.AttachMessageCopy and NAmanage.GetAttr(lbl, "NA_CopyHooked") ~= true then
-			NAmanage.AttachMessageCopy(lbl, function(target)
-				return (NAmanage.GetAttr and NAmanage.GetAttr(target, "NA_CopyText")) or "";
+		setAttr(lbl, "NA_DevConsoleLog", true);
+		if type(NAmanage.AttachMessageCopy) == "function" and getAttr(lbl, "NA_CopyHooked") ~= true then
+			local ok = pcall(NAmanage.AttachMessageCopy, lbl, function(target)
+				const data = rowData[target]
+				return data and data.copyText or getAttr(target, "NA_CopyText") or "";
 			end);
-			NAmanage.SetAttr(lbl, "NA_CopyHooked", true);
+			if ok then setAttr(lbl, "NA_CopyHooked", true) end
 		end;
 		if not attachLabel(lbl) then
+			pcall(function() lbl:Destroy() end)
 			return nil;
 		end;
 		return lbl;
@@ -3342,17 +3439,32 @@ NAmanage.bindToDevConsole = function()
 		if not (lbl and record) then
 			return;
 		end;
-		const currentId = NAmanage.GetAttr and NAmanage.GetAttr(lbl, "NA_RecordId");
-		const currentRevision = NAmanage.GetAttr and NAmanage.GetAttr(lbl, "NA_RecordRevision");
-		if currentId ~= record.id or currentRevision ~= record.revision then
+		const data = rowData[lbl]
+		if not data or data.id ~= record.id or data.revision ~= record.revision then
 			lbl.Name = "Log_" .. tostring(record.id);
-			lbl.Text = record.richText;
-			NAmanage.SetAttr(lbl, "Tag", record.tag);
-			NAmanage.SetAttr(lbl, "NA_CopyText", record.copyText);
-			NAmanage.SetAttr(lbl, "NA_RecordId", record.id);
-			NAmanage.SetAttr(lbl, "NA_RecordRevision", record.revision);
+			local ok = pcall(function()
+				if not lbl.RichText then lbl.RichText = true end
+				if lbl.Text ~= record.richText then lbl.Text = record.richText end
+			end)
+			if not ok then
+				ok = pcall(function()
+					if lbl.RichText then lbl.RichText = false end
+					const text = tostring(record.plainText or record.raw or "")
+					if lbl.Text ~= text then lbl.Text = text end
+				end)
+			end
+			if not ok then
+				rowData[lbl] = nil
+				if lbl.Visible then lbl.Visible = false end
+				return false
+			end
+			rowData[lbl] = {id = record.id, revision = record.revision, copyText = record.copyText}
+			setAttr(lbl, "Tag", record.tag);
+			setAttr(lbl, "NA_CopyText", record.copyText);
+			setAttr(lbl, "NA_RecordId", record.id);
+			setAttr(lbl, "NA_RecordRevision", record.revision);
 		end;
-		const size = UDim2.new(1, 0, 0, record.height or 18)
+		const size = UDim2.new(1, 0, 0, record.height or 16)
 		const pos = UDim2.new(0, 0, 0, record.top or 0)
 		if lbl.Size ~= size then lbl.Size = size end
 		if lbl.Position ~= pos then lbl.Position = pos end
@@ -3373,6 +3485,31 @@ NAmanage.bindToDevConsole = function()
 	local layoutContentHeight = 0;
 	local syncQueued = false;
 	local syncQueuedFollowBottom = false;
+	local syncRetryAt = 0
+	const function recoverMemory(err)
+		const msg = tostring(err):lower()
+		if not msg:find("not enough memory", 1, true) and not msg:find("out of memory", 1, true) then return false end
+		syncRetryAt = os.clock() + 5
+		syncQueuedFollowBottom = false
+		for i = 1, math.ceil(#allMessages / 2) do
+			const rec = table.remove(allMessages, 1)
+			if rec then
+				logBytes = math.max(0, logBytes - (rec.byteCost or 0))
+				removeFilteredRecord(rec)
+			end
+		end
+		for rec, lbl in activeRows do
+			pcall(function() lbl:Destroy() end)
+			activeRows[rec] = nil
+		end
+		table.clear(visibleLabels)
+		while #pool > 0 do
+			const lbl = table.remove(pool)
+			pcall(function() lbl:Destroy() end)
+		end
+		layoutDirty = true
+		return true
+	end
 	const function rebuildRecordLayout(force)
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) then
 			return;
@@ -3399,7 +3536,8 @@ NAmanage.bindToDevConsole = function()
 		layoutContentHeight = totalHeight;
 		layoutDirty = false;
 		if virtualCanvas then
-			virtualCanvas.Size = UDim2.new(1, 0, 0, layoutContentHeight);
+			const size = UDim2.new(1, 0, 0, layoutContentHeight)
+			if virtualCanvas.Size ~= size then virtualCanvas.Size = size end
 		end;
 	end;
 	local syncVisibleMessages;
@@ -3408,20 +3546,31 @@ NAmanage.bindToDevConsole = function()
 		if opts.followBottom == true then
 			syncQueuedFollowBottom = true;
 		end;
-		if syncQueued then
+		if syncQueued or os.clock() < syncRetryAt then
 			return;
 		end;
 		syncQueued = true;
-		Defer(function()
-			syncQueued = false;
-			if not isBindActive() or not logsFrame.Parent then
-				syncQueuedFollowBottom = false;
-				return;
-			end;
-			const followBottom = syncQueuedFollowBottom;
-			syncQueuedFollowBottom = false;
-			syncVisibleMessages({ followBottom = followBottom });
+		local scheduled, scheduleErr = pcall(Defer, function()
+			local ok, err = pcall(function()
+				if not isBindActive() or not logsFrame.Parent then
+					syncQueuedFollowBottom = false
+					return
+				end
+				const followBottom = syncQueuedFollowBottom
+				syncQueuedFollowBottom = false
+				syncVisibleMessages({followBottom = followBottom})
+			end)
+			syncQueued = false
+			if not ok then
+				syncRetryAt = os.clock() + 2
+				if not recoverMemory(err) then error(err, 0) end
+			end
 		end)
+		if not scheduled then
+			syncQueued = false
+			syncRetryAt = os.clock() + 2
+			if not recoverMemory(scheduleErr) then error(scheduleErr, 0) end
+		end
 	end;
 	const function rebuildFilteredMessages()
 		filteredMessages = {};
@@ -3439,8 +3588,37 @@ NAmanage.bindToDevConsole = function()
 			followBottom = isNearBottom()
 		});
 	end;
+	const function updateStatus()
+		if not statusLabel or (not statusLabel.Parent) then
+			return;
+		end;
+		const shown = #filteredMessages;
+		const total = #allMessages;
+		local text;
+		if total == 0 then
+			text = "No logs";
+		elseif shown == total then
+			text = tostring(total).." logs";
+		else
+			text = tostring(shown).." / "..tostring(total);
+		end;
+		if statusLabel.Text ~= text then
+			statusLabel.Text = text;
+		end;
+	end;
+	const function recordCost(rec)
+		return #rec.raw + #rec.contextText + #rec.fingerprint + #rec.plainText + #rec.richText + #rec.copyText + #rec.searchText + 256
+	end
+	const function trimRecords()
+		while #allMessages > MAX_MESSAGES or logBytes > MAX_BYTES do
+			const oldest = table.remove(allMessages, 1)
+			if not oldest then break end
+			logBytes = math.max(0, logBytes - (oldest.byteCost or 0))
+			removeFilteredRecord(oldest)
+		end
+	end
 	const function appendRecord(rawText, tagText, tagColor, forceVisible, context, timestamp)
-		rawText = tostring(rawText or "");
+		rawText = limitText(rawText);
 		context = NAmanage.NAConsoleNormalizeContext(context);
 		const contextText = NAmanage.NAConsoleContextText(context);
 		const source, subsystem = NAmanage.NAConsoleResolveSource(context, rawText);
@@ -3451,13 +3629,17 @@ NAmanage.bindToDevConsole = function()
 			previous.duplicateCount = math.max(1, tonumber(previous.duplicateCount) or 1) + 1;
 			previous.lastTimeText = timeText;
 			previous.lastTimestamp = timestampValue;
+			logBytes -= previous.byteCost or 0
 			NAmanage.NAConsoleRefreshRecord(previous);
+			previous.byteCost = recordCost(previous)
+			logBytes += previous.byteCost
 			const query = getQuery();
 			removeFilteredRecord(previous);
 			if (previous.forceVisible == true or toggles[previous.tag]) and matchesQuery(previous, query) then
 				ensureRecordHeight(previous, getMeasureWidth(), true);
 				filteredMessages[#filteredMessages + 1] = previous;
 			end;
+			trimRecords()
 			layoutDirty = true;
 			return previous, true;
 		end;
@@ -3481,18 +3663,15 @@ NAmanage.bindToDevConsole = function()
 			revision = 0,
 		};
 		NAmanage.NAConsoleRefreshRecord(record);
+		record.byteCost = recordCost(record)
+		logBytes += record.byteCost
 		allMessages[#allMessages + 1] = record;
 		const query = getQuery();
 		if (record.forceVisible == true or toggles[tagText]) and matchesQuery(record, query) then
 			ensureRecordHeight(record, getMeasureWidth());
 			filteredMessages[#filteredMessages + 1] = record;
 		end;
-		while #allMessages > MAX_MESSAGES do
-			const oldest = table.remove(allMessages, 1);
-			if oldest then
-				removeFilteredRecord(oldest);
-			end;
-		end;
+		trimRecords()
 		layoutDirty = true;
 		return record, false;
 	end;
@@ -3508,7 +3687,7 @@ NAmanage.bindToDevConsole = function()
 			end;
 		end;
 		const suffix = (#parts > 0) and (" (" .. Concat(parts, ", ") .. ")") or "";
-		appendRecord("[NA] Skipped " .. tostring(overflowTotal) .. " console messages while rate-limiting spam." .. suffix, "Warn", "#ffcc00", { source = "NamelessAdmin"; subsystem = "Console"; event = "queue_overflow"; dropped = overflowTotal; }, os.time and os.time() or nil);
+		appendRecord("[NA] Skipped " .. tostring(overflowTotal) .. " console messages while rate-limiting spam." .. suffix, "Warn", "#ffcc00", true, { source = "NamelessAdmin"; subsystem = "Console"; event = "queue_overflow"; dropped = overflowTotal; }, os.time and os.time() or nil);
 		overflowCounts = {};
 		overflowTotal = 0;
 		return true;
@@ -3516,6 +3695,7 @@ NAmanage.bindToDevConsole = function()
 	const function clearConsoleState()
 		allMessages = {};
 		filteredMessages = {};
+		logBytes, queueBytes = 0, 0
 		NAStuff.NAConsoleRuntimeRecords = allMessages;
 		pending = {};
 		pendingHead = 1;
@@ -3541,6 +3721,7 @@ NAmanage.bindToDevConsole = function()
 			logsFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 			if NAmanage.CustomScroll then NAmanage.CustomScroll.refreshByTarget(logsFrame) end
 		end;
+		updateStatus();
 	end;
 	syncVisibleMessages = function(opts)
 		opts = opts or {};
@@ -3555,7 +3736,12 @@ NAmanage.bindToDevConsole = function()
 		local scrollY = math.clamp(pos.Y, 0, math.max(0, layoutContentHeight - viewHeight))
 		if opts.followBottom == true then
 			scrollY = math.max(0, layoutContentHeight - viewHeight)
-			NAmanage.SetLogicalCanvasPosition(logsFrame, 0, scrollY)
+			if type(NAmanage.SetLogicalCanvasPosition) == "function" then
+				NAmanage.SetLogicalCanvasPosition(logsFrame, 0, scrollY)
+			else
+				const target = Vector2.new(0, scrollY)
+				if logsFrame.CanvasPosition ~= target then logsFrame.CanvasPosition = target end
+			end
 		end
 		const count = #filteredMessages
 		const padding = math.max(overscanPx, math.min(viewHeight, 600))
@@ -3591,37 +3777,42 @@ NAmanage.bindToDevConsole = function()
 		if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then
 			NAmanage.CustomScroll.refreshByTarget(logsFrame)
 		end
+		updateStatus();
 	end;
 	for _, logType in buttonTypes do
+		const typeName = logType;
 		const btnContainer = InstanceNew("Frame");
-		btnContainer.Name = logType;
-		btnContainer.Size = UDim2.new(0, 90, 1, 0);
-		btnContainer.BackgroundColor3 = Color3.fromRGB(30, 30, 30);
+		btnContainer.Name = typeName;
+		btnContainer.Size = UDim2.new(0, 62, 1, 0);
+		btnContainer.BackgroundColor3 = CHIP_BG;
+		btnContainer.BackgroundTransparency = 0.55;
+		btnContainer.BorderSizePixel = 0;
 		btnContainer.Parent = FilterButtons;
 		const corner = InstanceNew("UICorner");
 		corner.CornerRadius = UDim.new(0, 6);
 		corner.Parent = btnContainer;
-		const checkbox = InstanceNew("Frame");
-		checkbox.Name = "Checkbox";
-		checkbox.Size = UDim2.new(0, 18, 0, 18);
-		checkbox.Position = UDim2.new(0, 5, 0.5, 0);
-		checkbox.AnchorPoint = Vector2.new(0, 0.5);
-		checkbox.BackgroundColor3 = toggles[logType] and SELECTED_COLOR or DESELECTED_COLOR;
-		checkbox.BorderSizePixel = 0;
-		checkbox.Parent = btnContainer;
-		const boxCorner = InstanceNew("UICorner");
-		boxCorner.CornerRadius = UDim.new(0, 6);
-		boxCorner.Parent = checkbox;
+		const dot = InstanceNew("Frame");
+		dot.Name = "Dot";
+		dot.Size = UDim2.new(0, 6, 0, 6);
+		dot.Position = UDim2.new(0, 7, 0.5, 0);
+		dot.AnchorPoint = Vector2.new(0, 0.5);
+		dot.BackgroundColor3 = CHIP_IDLE;
+		dot.BorderSizePixel = 0;
+		dot.Parent = btnContainer;
+		const dotCorner = InstanceNew("UICorner");
+		dotCorner.CornerRadius = UDim.new(0, 3);
+		dotCorner.Parent = dot;
 		const label = InstanceNew("TextLabel");
 		label.Name = "Label";
-		label.Text = logType;
-		label.Position = UDim2.new(0, 28, 0, 0);
-		label.Size = UDim2.new(1, -28, 1, 0);
+		label.Text = typeName;
+		label.Position = UDim2.new(0, 17, 0, 0);
+		label.Size = UDim2.new(1, -21, 1, 0);
 		label.BackgroundTransparency = 1;
 		label.Font = Enum.Font.Gotham;
-		label.TextSize = 14;
-		label.TextColor3 = Color3.fromRGB(255, 255, 255);
-		label.TextXAlignment = Enum.TextXAlignment.Center;
+		label.TextSize = 11;
+		label.TextColor3 = CHIP_TEXT_IDLE;
+		label.TextXAlignment = Enum.TextXAlignment.Left;
+		label.TextTruncate = Enum.TextTruncate.AtEnd;
 		label.Parent = btnContainer;
 		const clickZone = InstanceNew("TextButton");
 		clickZone.Name = "ClickArea";
@@ -3629,8 +3820,28 @@ NAmanage.bindToDevConsole = function()
 		clickZone.BackgroundTransparency = 1;
 		clickZone.Text = "";
 		clickZone.Parent = btnContainer;
+		local hovered = false;
+		const function paintChip()
+			if not btnContainer.Parent then
+				return;
+			end;
+			const active = toggles[typeName] == true;
+			btnContainer.BackgroundTransparency = active and 0.08 or (hovered and 0.34 or 0.55);
+			dot.BackgroundColor3 = active and TAG_COLORS[typeName] or CHIP_IDLE;
+			dot.BackgroundTransparency = active and 0 or 0.45;
+			label.TextColor3 = active and CHIP_TEXT or CHIP_TEXT_IDLE;
+		end;
+		chipPainters[typeName] = paintChip;
+		bindSignal(clickZone, "MouseEnter", function()
+			hovered = true;
+			paintChip();
+		end);
+		bindSignal(clickZone, "MouseLeave", function()
+			hovered = false;
+			paintChip();
+		end);
 		MouseButtonFix(clickZone, function()
-			toggles[logType] = not toggles[logType];
+			toggles[typeName] = not toggles[typeName];
 			if NAmanage and NAmanage.NASettingsSet then
 				local ok, saved = pcall(function()
 					return NAmanage.NASettingsSet("devConsoleFilters", toggles);
@@ -3644,17 +3855,17 @@ NAmanage.bindToDevConsole = function()
 					end;
 				end;
 			end;
-			const targetColor = toggles[logType] and SELECTED_COLOR or DESELECTED_COLOR;
-			const tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut);
-			(__lt.cm("TweenService", "Create", checkbox, tweenInfo, {
-				BackgroundColor3 = targetColor
-			})):Play();
+			for _, key in buttonTypes do
+				const painter = chipPainters[key];
+				if painter then
+					painter();
+				end;
+			end;
 			rebuildFilteredMessages();
 		end);
+		paintChip();
 	end;
-	NAlib.connect(CONN_KEY, (NAUIMANAGER.NAfilter:GetPropertyChangedSignal("Text")):Connect(function()
-		rebuildFilteredMessages();
-	end));
+	bindSignal(NAUIMANAGER.NAfilter, nil, rebuildFilteredMessages, "Text");
 	const function reflowConsole()
 		const logs = NAUIMANAGER.NAconsoleLogs;
 		const filterBox = NAUIMANAGER.NAfilter;
@@ -3663,25 +3874,60 @@ NAmanage.bindToDevConsole = function()
 		end;
 		const container = logs.Parent;
 		const containerPos = container.AbsolutePosition;
-		const scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(container) or 1;
-		const height = NAmanage.GetLogicalAbsoluteSize and NAmanage.GetLogicalAbsoluteSize(container).Y or (container.AbsoluteSize.Y / scale);
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(container) or 1);
+		const logicalSize = NAmanage.GetLogicalAbsoluteSize and NAmanage.GetLogicalAbsoluteSize(container) or nil;
+		const width = math.max(1, math.floor(logicalSize and logicalSize.X or (container.AbsoluteSize.X / scale)));
+		const height = math.max(0, logicalSize and logicalSize.Y or (container.AbsoluteSize.Y / scale));
 		local cursorY = 0;
 		if filterBox and filterBox.Parent == container then
 			cursorY = (filterBox.AbsolutePosition.Y - containerPos.Y + filterBox.AbsoluteSize.Y) / scale;
 		end;
-		cursorY = cursorY + 6;
-		FilterButtons.AnchorPoint = Vector2.new(0.5, 0);
-		FilterButtons.Position = UDim2.new(0.5, 0, 0, cursorY);
-		cursorY = cursorY + FilterButtons.AbsoluteSize.Y / scale + 6;
-		logs.AnchorPoint = Vector2.new(0.5, 0);
-		logs.Position = UDim2.new(0.5, 0, 0, cursorY);
-		const availableHeight = math.max(0, height - cursorY - 8);
-		logs.Size = UDim2.new(1, -28, 0, availableHeight);
-		const width = getMeasureWidth();
+		if cursorY < 20 then
+			cursorY = 28;
+		end;
+		const compact = width < 340 or height < 260;
+		const gap = compact and 4 or 6;
+		const rowH = compact and 20 or 22;
+		const layoutPad = compact and 3 or 4;
+		const statusVisible = width >= 356;
+		const statusW = 64;
+		const rowW = math.max(0, width - (statusVisible and (statusW + 24) or 16));
+		filterLayout.Padding = UDim.new(0, layoutPad);
+		const chipW = math.clamp(math.floor((rowW - layoutPad * 3) / 4), 48, 72);
+		for _, child in FilterButtons:GetChildren() do
+			if child:IsA("GuiObject") then
+				child.Size = UDim2.new(0, chipW, 1, 0);
+			end;
+		end;
+		cursorY = cursorY + gap;
+		if FilterButtons.AnchorPoint ~= Vector2.new(0, 0) then FilterButtons.AnchorPoint = Vector2.new(0, 0) end;
+		const rowPos = UDim2.new(0, 8, 0, cursorY);
+		if FilterButtons.Position ~= rowPos then FilterButtons.Position = rowPos end;
+		const rowSize = UDim2.new(0, rowW, 0, rowH);
+		if FilterButtons.Size ~= rowSize then FilterButtons.Size = rowSize end;
+		if statusLabel then
+			const showStatus = statusVisible and statusLabel.Parent ~= nil;
+			if statusLabel.Visible ~= showStatus then statusLabel.Visible = showStatus end;
+			if showStatus then
+				const statusPos = UDim2.new(1, -10, 0, cursorY);
+				const statusSize = UDim2.new(0, statusW, 0, rowH);
+				if statusLabel.Position ~= statusPos then statusLabel.Position = statusPos end;
+				if statusLabel.Size ~= statusSize then statusLabel.Size = statusSize end;
+			end;
+		end;
+		cursorY = cursorY + rowH + gap;
+		const logsAnchor = Vector2.new(0.5, 0);
+		if logs.AnchorPoint ~= logsAnchor then logs.AnchorPoint = logsAnchor end;
+		const logsPos = UDim2.new(0.5, 0, 0, cursorY);
+		if logs.Position ~= logsPos then logs.Position = logsPos end;
+		const availableHeight = math.max(24, height - cursorY - (compact and 6 or 8));
+		const logsSize = UDim2.new(1, -16, 0, availableHeight);
+		if logs.Size ~= logsSize then logs.Size = logsSize end;
+		const measureWidth = getMeasureWidth();
 		for i = 1, #filteredMessages do
 			const record = filteredMessages[i];
 			if record then
-				ensureRecordHeight(record, width, true);
+				ensureRecordHeight(record, measureWidth);
 			end;
 		end;
 		layoutDirty = true;
@@ -3693,18 +3939,19 @@ NAmanage.bindToDevConsole = function()
 		end;
 	end;
 	const function enqueueMessage(msg, msgTYPE, forceVisible, context, timestamp)
-		const rawText = tostring(msg or "");
+		const rawText = limitText(msg);
 		local tagText, tagColor = getTagInfo(msgTYPE);
 		if forceVisible ~= true and not shouldCaptureTag(tagText) then
 			return;
 		end;
 		const pendingSize = pendingTail - pendingHead + 1;
-		if pendingSize >= MAX_PENDING then
+		if pendingSize >= MAX_PENDING or queueBytes + #rawText > MAX_QUEUE_BYTES then
 			overflowTotal += 1;
 			overflowCounts[tagText] = (overflowCounts[tagText] or 0) + 1;
 			return;
 		end;
 		pendingTail += 1;
+		queueBytes += #rawText
 		pending[pendingTail] = {
 			raw = rawText,
 			t = tagText,
@@ -3729,7 +3976,17 @@ NAmanage.bindToDevConsole = function()
 			pending[pendingHead] = nil;
 			pendingHead += 1;
 			if item then
-				appendRecord(item.raw, item.t, item.c, item.f, item.ctx, item.ts);
+				queueBytes -= #item.raw
+				local ok, err = pcall(appendRecord, item.raw, item.t, item.c, item.f, item.ctx, item.ts)
+				if not ok then
+					pendingProcessing = false
+					if recoverMemory(err) then
+						pending = {}
+						pendingHead, pendingTail, queueBytes = 1, 0, 0
+						return
+					end
+					error(err, 0)
+				end
 			end;
 		end;
 		flushOverflowSummary();
@@ -3739,6 +3996,7 @@ NAmanage.bindToDevConsole = function()
 		pending = {};
 		pendingHead = 1;
 		pendingTail = 0;
+		queueBytes = 0
 		pendingProcessing = false;
 	end;
 	const function externalMessageTypeFromTag(tag)
@@ -3792,7 +4050,7 @@ NAmanage.bindToDevConsole = function()
 			return nil;
 		end);
 		if ok and type(history) == "table" then
-			for i = 1, #history do
+			for i = math.max(1, #history - MAX_PENDING + 1), #history do
 				const entry = history[i];
 				if entry then
 					const text = entry.message or entry.Message or entry[1];
@@ -3811,36 +4069,33 @@ NAmanage.bindToDevConsole = function()
 	end;
 	processPendingQueue();
 	if logService then
-		NAlib.connect(CONN_KEY, logService.MessageOut:Connect(function(msg, msgTYPE, context)
+		bindSignal(logService, "MessageOut", function(msg, msgTYPE, context)
 			const tagText = getTagInfo(msgTYPE);
 			if not shouldCaptureTag(tagText) then
 				return;
 			end;
 			enqueueMessage(msg, msgTYPE, false, context, os.time and os.time() or nil);
 			processPendingQueue();
-		end));
+		end);
 	end;
 	reflowConsole();
-	pcall(function()
-		if NAUIMANAGER.NAconsoleFrame then
-			NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleFrame:GetPropertyChangedSignal("AbsoluteSize")):Connect(reflowConsole));
-		end;
-	end);
-	pcall(function()
-		NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleLogs:GetPropertyChangedSignal("AbsoluteSize")):Connect(function()
-			if getMeasureWidth() ~= layoutWidth or getMeasureScale() ~= layoutScale then layoutDirty = true end
-			requestSync({
-				followBottom = isNearBottom()
-			});
-		end));
-	end);
-	pcall(function()
-		NAlib.connect(CONN_KEY, (NAUIMANAGER.NAconsoleLogs:GetPropertyChangedSignal("CanvasPosition")):Connect(function()
-			requestSync();
-		end));
-	end);
+	bindSignal(NAUIMANAGER.NAconsoleFrame, nil, reflowConsole, "AbsoluteSize");
+	bindSignal(logsFrame, nil, function()
+		if getMeasureWidth() ~= layoutWidth or getMeasureScale() ~= layoutScale then layoutDirty = true end
+		requestSync({
+			followBottom = isNearBottom()
+		});
+	end, "AbsoluteSize");
+	bindSignal(logsFrame, nil, function()
+		requestSync();
+	end, "CanvasPosition");
+	NAmanage.TrackScaledScroll(logsFrame, function(bottom)
+		layoutDirty = true
+		requestSync({followBottom = bottom})
+	end, true)
 
 	const function cleanup()
+		NAmanage.UntrackScaledScroll(logsFrame)
 		NAlib.disconnect(CONN_KEY)
 		if NAStuff and NAStuff._devConsoleBindGeneration == bindGeneration then
 			NAStuff._devConsoleBindGeneration = bindGeneration + 1
@@ -3849,6 +4104,7 @@ NAmanage.bindToDevConsole = function()
 		pendingHead = 1
 		pendingTail = 0
 		pendingProcessing = false
+		logBytes, queueBytes = 0, 0
 		syncQueued = false
 		syncQueuedFollowBottom = false
 		if NAmanage and NAmanage._menuClearHandlers and NAUIMANAGER.NAconsoleFrame and NAmanage._menuClearHandlers[NAUIMANAGER.NAconsoleFrame] == clearConsoleState then
@@ -3879,13 +4135,18 @@ NAmanage.bindToDevConsole = function()
 		filteredMessages = {}
 		table.clear(activeRows)
 		pcall(function()
-			NAmanage.SetAttr(logsFrame, "NAManualCanvasSize", oldManual)
+			setAttr(logsFrame, "NAManualCanvasSize", oldManual)
 			logsFrame.AutomaticCanvasSize = oldAuto
 			if logsFrame.Parent then logsLayout.Parent = logsFrame else logsLayout:Destroy() end
 		end)
 		pcall(function()
 			if FilterButtons then
 				FilterButtons:Destroy()
+			end
+		end)
+		pcall(function()
+			if statusLabel then
+				statusLabel:Destroy()
 			end
 		end)
 		pcall(function()
@@ -4001,7 +4262,7 @@ originalIO.binderFindKiller=function(humanoid)
 end
 
 originalIO.binderAttachHumanoidListeners=function(plr, hum)
-	if not (plr and hum) then
+	if not (plr and typeof(hum) == "Instance" and hum:IsA("Humanoid") and hum.Parent) then
 		return
 	end
 	if not NAmanage.BinderNeedsHumanoidHooks() then
@@ -4268,7 +4529,7 @@ originalIO.binderAttachToolListeners=function(plr, char)
 end
 
 originalIO.binderSetupCharacter=function(plr, char)
-	if not char then
+	if typeof(char) ~= "Instance" or not char:IsA("Model") then
 		return
 	end
 	if not NAmanage.BinderNeedsCharacterHooks() then
@@ -5087,8 +5348,9 @@ do
 		local nextMemAt = 0
 		local nextPrefixAt = 0
 		local maintenancePhase = 0
+		const clock = time
 		while watcher.Connected and NAStuff and NAStuff._mainLoopToken == mainLoopToken do
-			const now = os.clock()
+			const now = clock()
 			const uiVisible = NAStuff and NAStuff.NASCREENGUI and NAStuff.NASCREENGUI.Parent and NAStuff.NASCREENGUI.Enabled ~= false
 			const canvasInterval = uiVisible and 0.22 or 1.2
 			const prefixInterval = uiVisible and 0.75 or 1.6
@@ -5165,15 +5427,9 @@ do
 			end
 
 			const wakeAt = math.min(nextCanvasAt, nextMemAt, nextPrefixAt)
-			local sleepFor = wakeAt - os.clock()
 			const minSleep = uiVisible and 0.08 or 0.25
 			const maxSleep = uiVisible and 0.22 or 0.75
-			if sleepFor < minSleep then
-				sleepFor = minSleep
-			elseif sleepFor > maxSleep then
-				sleepFor = maxSleep
-			end
-			Wait(sleepFor)
+			Wait(math.clamp(wakeAt - clock(), minSleep, maxSleep))
 		end
 		watcher.Connected = false
 	end)
@@ -5712,7 +5968,7 @@ function mainNameless()
 			end
 		end)
 
-		const textWidth = __lt.cm("TextService", "GetTextSize", txtLabel.Text, txtLabel.TextSize, txtLabel.Font, Vector2.new(math.huge, math.huge)).X
+		const textWidth = NAmanage.MeasureTextSafe(Services.TextService, txtLabel.Text, txtLabel.TextSize, txtLabel.Font, Vector2.new(100000, 100000)).X
 		const finalSize = UDim2.new(0, textWidth + 80, 0, 40)
 
 		const appearTween = __lt.cm("TweenService", "Create", txtLabel, TweenInfo.new(0.8, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), {
@@ -5808,3 +6064,5 @@ MouseButtonFix(TextButton,function()
 end)
 
 -- ownership trail is generated from _sourceTrail in the Contributors settings tab
+
+NAmanage._routeParts[25] = { 138, 119, 140 }

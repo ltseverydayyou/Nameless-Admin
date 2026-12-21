@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 if type(NAmanage.queueCommandDataBuild) == "function" then
 	NAmanage.queueCommandDataBuild({ force = true; startup = true; })
 else
@@ -235,7 +243,7 @@ NAlib.connect("cmdbar_input_focuslost", NAUIMANAGER.cmdInput.FocusLost:Connect(f
 			return
 		end
 	end
-	if NAStuff.autofillSelecting then
+	if NAStuff.autofillSelecting or (not enter and NAStuff.autofillPress) then
 		return
 	end
 	if enter then
@@ -266,7 +274,7 @@ NAlib.connect("cmdbar_input_focuslost", NAUIMANAGER.cmdInput.FocusLost:Connect(f
 	if NAmanage.isCmdSoftInputActive and NAmanage.isCmdSoftInputActive() then
 		return
 	end
-	if not NAUIMANAGER.cmdInput:IsFocused() then NAgui.barDeselect() end
+	if not NAStuff.autofillPress and not NAStuff.autofillSelecting and not NAUIMANAGER.cmdInput:IsFocused() then NAgui.barDeselect() end
 end))
 
 NAlib.disconnect("cmdbar_input_text")
@@ -10842,6 +10850,23 @@ NAmanage.ExecutorRepairTabText = NAmanage.ExecutorRepairTabText or function(sour
 	return source
 end
 
+NAmanage.ExecutorRenderRange = function(lines, first, last)
+	const limit = 190000
+	local length = 0
+	for i = first, last do
+		const line = lines[i] or ""
+		const nextLen = length + #line + (i > first and 1 or 0)
+		if nextLen > limit then
+			if i == first then
+				return first, "[Line too large to edit ("..tostring(#line).." bytes). Full source preserved; Copy or Save to access it.]"
+			end
+			return i - 1
+		end
+		length = nextLen
+	end
+	return last
+end
+
 NAmanage.ExecutorSliceEditorLines = NAmanage.ExecutorSliceEditorLines or function(lines, firstLine, lastLine)
 	const out = {}
 	firstLine = math.max(1, tonumber(firstLine) or 1)
@@ -12918,7 +12943,7 @@ NAStuff.ExecutorCodec.PrometheusObfuscate = function(source)
 			end
 			local generatedId
 			pcall(function()
-				generatedId = game:GetService("HttpService"):GenerateGUID(false):gsub("[^%w%-]", "")
+				generatedId = __lt.cm("HttpService", "GenerateGUID", false):gsub("[^%w%-]", "")
 			end)
 			if type(generatedId) ~= "string" or generatedId == "" then
 				generatedId = tostring(os.time()).."-"..tostring(math.floor((os.clock() * 1000000) % 1000000000)).."-"..tostring(math.random(1, 999999999))
@@ -13168,11 +13193,12 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		identityLevel = 8,
 		profileExecution = false,
 		fontSize = 15,
+		skin = "Default",
 	}
 	const colors = {
-		panel = Color3.fromRGB(17, 17, 21),
-		panel2 = Color3.fromRGB(24, 24, 30),
-		panel3 = Color3.fromRGB(31, 31, 38),
+		panel = Color3.fromRGB(16, 13, 21),
+		panel2 = Color3.fromRGB(23, 19, 29),
+		panel3 = Color3.fromRGB(30, 25, 38),
 		stroke = Color3.fromRGB(72, 72, 82),
 		text = Color3.fromRGB(235, 235, 242),
 		subtle = Color3.fromRGB(170, 170, 180),
@@ -13196,13 +13222,27 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		warn = Color3.fromRGB(255, 214, 112),
 		error = Color3.fromRGB(255, 146, 146),
 	}
+	cfg.skins = {
+		Default = {radius = 6},
+		Codex = {radius = 8, logo = "11558559086", panel = 0x15151d, panel2 = 0x20202b, panel3 = 0x3a3a4a, stroke = 0x515158, tabIdle = 0x292933, tabActive = 0xeb4545, rail = 0x15151d, chrome = 0x101017},
+		["Vega X"] = {radius = 4, logo = "15861930865", panel = 0x1f1f1f, panel2 = 0x262626, panel3 = 0x434343, stroke = 0x595959, tabIdle = 0x303030, tabActive = 0xc33939, rail = 0x141414, chrome = 0x141415},
+		Fluxus = {radius = 5, logo = "138900967749432", panel = 0x2d2f33, panel2 = 0x45484f, panel3 = 0x464648, stroke = 0x666971, tabIdle = 0x383a40, tabActive = 0x673dea, rail = 0x191919, chrome = 0x25272b},
+	}
+	cfg.baseColors = table.clone(colors)
+	cfg.hoverTweens = setmetatable({}, {__mode = "k"})
+	cfg.navArt = {
+		Codex = {editor = {"11558196842"}, scripts = {"11558196718"}, settings = {"11558196447"}},
+	}
+	cfg.skinColor = function(value)
+		return Color3.fromRGB(bit32.rshift(value, 16), bit32.band(bit32.rshift(value, 8), 255), bit32.band(value, 255))
+	end
 	const function makeCornerAndStroke(obj, radius, thickness)
 		const corner = InstanceNew("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
+		corner.CornerRadius = UDim.new(0, (cfg.skins[NAStuff.ExecutorShell and NAStuff.ExecutorShell.appliedSkin or "Default"] or cfg.skins.Default).radius)
 		corner.Parent = obj
 		const stroke = InstanceNew("UIStroke")
 		stroke.Color = colors.stroke
-		stroke.Transparency = 0.18
+		stroke.Transparency = 0.68
 		stroke.Thickness = thickness or 1
 		stroke.Parent = obj
 		return corner, stroke
@@ -13214,25 +13254,36 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		button.BackgroundColor3 = background or colors.panel3
 		button.BorderSizePixel = 0
 		button.Font = Enum.Font.GothamSemibold
+		button.Name = tostring(text):gsub("%W", "")
 		button.Text = text
+		button.BackgroundTransparency = 0.16
 		button.TextColor3 = colors.text
 		button.TextSize = 13
 		button.Parent = parent
 		makeCornerAndStroke(button, 8, 1)
+		local role = "panel3"
+		for key, value in colors do
+			if background == value then role = key break end
+		end
 		button.MouseEnter:Connect(function()
-			Services.TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundColor3 = (background or colors.panel3):Lerp(Color3.new(1, 1, 1), 0.06)
-			}):Play()
+			if cfg.hoverTweens[button] then cfg.hoverTweens[button]:Cancel() end
+			cfg.hoverTweens[button] = Services.TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = button.BackgroundColor3:Lerp(Color3.new(1, 1, 1), 0.06)
+			})
+			cfg.hoverTweens[button]:Play()
 		end)
 		button.MouseLeave:Connect(function()
-			local targetColor = background or colors.panel3
-			if button.GetAttribute and NAmanage.GetAttr(button, "NAExecutorSelected") then
-				targetColor = colors.tabActive
-			end
-			Services.TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundColor3 = targetColor
-			}):Play()
+			if cfg.hoverTweens[button] then cfg.hoverTweens[button]:Cancel() end
+			local selected = NAmanage.GetAttr(button, "NAExecutorSelected")
+			local target = selected and colors.tabActive or colors[role]
+			if selected == false then target = colors.panel2 end
+			if button.Text == "On" then target = colors.tabActive end
+			cfg.hoverTweens[button] = Services.TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = target
+			})
+			cfg.hoverTweens[button]:Play()
 		end)
+		button:SetAttribute("NAExecutorColorRole", role)
 		return button
 	end
 
@@ -13400,6 +13451,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 						if type(decoded.threadIdentity) == "boolean" then cfg.threadIdentity = decoded.threadIdentity end
 						if type(decoded.profileExecution) == "boolean" then cfg.profileExecution = decoded.profileExecution end
 						if tonumber(decoded.identityLevel) then cfg.identityLevel = math.clamp(math.floor(tonumber(decoded.identityLevel) + 0.5), 0, 8) end
+						if type(decoded.skin) == "string" and cfg.skins[decoded.skin] then cfg.skin = decoded.skin end
 						if tonumber(decoded.fontSize) then cfg.fontSize = math.clamp(math.floor(tonumber(decoded.fontSize) + 0.5), 11, 24) end
 					end
 				end
@@ -13426,6 +13478,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			identityLevel = math.clamp(math.floor((tonumber(cfg.identityLevel) or 8) + 0.5), 0, 8),
 			profileExecution = cfg.profileExecution == true,
 			fontSize = math.clamp(math.floor((tonumber(cfg.fontSize) or 15) + 0.5), 11, 24),
+			skin = cfg.skin,
 		}
 		local ok, encoded = pcall(function()
 			return Services.HttpService:JSONEncode(payload)
@@ -13460,7 +13513,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				y += math.max(a.Y, b.Y)
 			end
 		end
-		return x, y
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor(frame))
+		return x / scale, y / scale
 	end
 
 	const function isTouchCompact(vp)
@@ -13500,7 +13554,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		if frame.GetAttribute and NAmanage.GetAttr(frame, "NAMenuMinimized") == true then
 			return
 		end
-		const vp = getExecutorViewport()
+		const scale = math.max(0.01, NAmanage.GetUIScaleFactor(frame))
+		const vp = getExecutorViewport() / scale
 		local defW, defH, capW, capH, mobile = getExecutorSize(vp)
 		const initialized = frame.GetAttribute and NAmanage.GetAttr(frame, "NAExecutorDefaultSized") == true
 		const minW = math.min(mobile and 340 or 680, capW)
@@ -13526,9 +13581,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		execResponsive.lastW = targetW
 		execResponsive.lastH = targetH
 		frame.AnchorPoint = Vector2.new(0, 0)
-		if frame.AbsoluteSize.X ~= targetW or frame.AbsoluteSize.Y ~= targetH then
-			frame.Size = UDim2.fromOffset(targetW, targetH)
-		end
+		const size = UDim2.fromOffset(targetW, targetH)
+		if frame.Size ~= size then frame.Size = size end
 		if frame.SetAttribute then
 			NAmanage.SetAttr(frame, "NAExecutorDefaultSized", true)
 		end
@@ -13691,6 +13745,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 
 	const editorLineScroll = InstanceNew("ScrollingFrame")
 	editorLineScroll.Name = "LineScrollProxy"
+	editorLineScroll:SetAttribute("NACustomScrollSkip", true)
 	editorLineScroll.Active = false
 	editorLineScroll.BackgroundTransparency = 1
 	editorLineScroll.BorderSizePixel = 0
@@ -13702,121 +13757,11 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	editorLineScroll.Visible = false
 	editorLineScroll.Parent = editorPane
 
-	const function makeEditorScrollBar(parent, name, axis)
-		const horizontal = axis == "X"
-		const bar = InstanceNew("Frame")
-		bar.Name = name
-		bar.BackgroundColor3 = colors.panel2
-		bar.BorderSizePixel = 0
-		bar.Visible = false
-		bar.ZIndex = 35
-		bar.Parent = parent
-		makeCornerAndStroke(bar, 7, 1)
-
-		const upButton = InstanceNew("TextButton")
-		upButton.Name = horizontal and "Left" or "Up"
-		upButton.AutoButtonColor = false
-		upButton.BackgroundColor3 = colors.panel3
-		upButton.BorderSizePixel = 0
-		upButton.Font = Enum.Font.GothamBold
-		upButton.Text = horizontal and "<" or "^"
-		upButton.TextColor3 = colors.text
-		upButton.TextSize = 10
-		upButton.ZIndex = 36
-		upButton.Parent = bar
-		makeCornerAndStroke(upButton, 5, 1)
-
-		const downButton = InstanceNew("TextButton")
-		downButton.Name = horizontal and "Right" or "Down"
-		downButton.AutoButtonColor = false
-		downButton.BackgroundColor3 = colors.panel3
-		downButton.BorderSizePixel = 0
-		downButton.Font = Enum.Font.GothamBold
-		downButton.Text = horizontal and ">" or "v"
-		downButton.TextColor3 = colors.text
-		downButton.TextSize = 10
-		downButton.ZIndex = 36
-		downButton.Parent = bar
-		makeCornerAndStroke(downButton, 5, 1)
-
-		const track = InstanceNew("Frame")
-		track.Name = "Track"
-		track.BackgroundColor3 = colors.panel
-		track.BorderSizePixel = 0
-		track.ZIndex = 36
-		track.Parent = bar
-		makeCornerAndStroke(track, 5, 1)
-
-		const thumb = InstanceNew("Frame")
-		thumb.Name = "Thumb"
-		thumb.BackgroundColor3 = colors.subtle
-		thumb.BorderSizePixel = 0
-		thumb.ZIndex = 37
-		thumb.Parent = track
-		makeCornerAndStroke(thumb, 5, 1)
-
-		if horizontal then
-			bar.Size = UDim2.new(0, 120, 0, 16)
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(0, 16, 1, 0)
-			downButton.AnchorPoint = Vector2.new(1, 0)
-			downButton.Position = UDim2.new(1, 0, 0, 0)
-			downButton.Size = UDim2.new(0, 16, 1, 0)
-			track.Position = UDim2.new(0, 18, 0, 0)
-			track.Size = UDim2.new(1, -36, 1, 0)
-		else
-			bar.Size = UDim2.new(0, 16, 0, 120)
-			upButton.Position = UDim2.new(0, 0, 0, 0)
-			upButton.Size = UDim2.new(1, 0, 0, 16)
-			downButton.AnchorPoint = Vector2.new(0, 1)
-			downButton.Position = UDim2.new(0, 0, 1, 0)
-			downButton.Size = UDim2.new(1, 0, 0, 16)
-			track.Position = UDim2.new(0, 0, 0, 18)
-			track.Size = UDim2.new(1, 0, 1, -36)
-		end
-
-		return {
-			bar = bar,
-			upButton = upButton,
-			downButton = downButton,
-			track = track,
-			thumb = thumb,
-		}
-	end
-
-	const editorVScroll = makeEditorScrollBar(editorPane, "CustomScrollBar", "Y")
-	const editorHScroll = makeEditorScrollBar(editorPane, "CustomHorizontalScrollBar", "X")
 	local editorGetVisibleLines
 	local editorGetTotalLines
 	local editorGetViewLine
 	local editorSetViewLine
-
-	const function layoutEditorScrollBar(_, target, widgets)
-		const bar = widgets and widgets.bar
-		if not (target and bar and bar.Parent) then
-			return
-		end
-		const parentPos = bar.Parent.AbsolutePosition
-		const relX = math.floor(target.AbsolutePosition.X - parentPos.X + 0.5)
-		const relY = math.floor(target.AbsolutePosition.Y - parentPos.Y + 0.5)
-		const w = math.floor(target.AbsoluteSize.X + 0.5)
-		const h = math.floor(target.AbsoluteSize.Y + 0.5)
-		if bar == editorHScroll.bar then
-			bar.Position = UDim2.new(0, relX, 0, relY + h - 16)
-			bar.Size = UDim2.new(0, math.max(48, w - 18), 0, 16)
-		else
-			bar.Position = UDim2.new(0, relX + w - 16, 0, relY)
-			bar.Size = UDim2.new(0, 16, 0, math.max(48, h - 18))
-		end
-	end
-
-	const executorVerticalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("executor_editor_v", {
-		getWidgets = function()
-			return editorVScroll
-		end,
-		getTarget = function()
-			return editorScroll
-		end,
+	const executorVerticalScroll = NAmanage.CreateCustomScrollbar(editorScroll, {
 		getVisibleSpace = function()
 			return editorGetVisibleLines and editorGetVisibleLines() or 1
 		end,
@@ -13831,26 +13776,9 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				editorSetViewLine(math.floor((tonumber(pos) or 0) + 1.5))
 			end
 		end,
-		layoutForTarget = layoutEditorScrollBar,
 		step = 3,
 	})
-	const executorHorizontalScroll = NAmanage.CustomScroll and NAmanage.CustomScroll.create and NAmanage.CustomScroll.create("executor_editor_h", {
-		axis = "X",
-		getWidgets = function()
-			return editorHScroll
-		end,
-		getTarget = function()
-			return editorScroll
-		end,
-		layoutForTarget = layoutEditorScrollBar,
-		step = 96,
-	})
-	if executorVerticalScroll and executorVerticalScroll.install then
-		executorVerticalScroll.install()
-	end
-	if executorHorizontalScroll and executorHorizontalScroll.install then
-		executorHorizontalScroll.install()
-	end
+	const executorHorizontalScroll = NAmanage.CreateCustomScrollbar(editorScroll, { axis = "X", step = 96 })
 
 	const textBox = InstanceNew("TextBox")
 	textBox.Name = "Source"
@@ -14007,8 +13935,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		local line = 1
 		for _ in before:gmatch("\n") do line += 1 end
 		local currentLine = before:match("([^\n]*)$") or ""
-		local lineHeight = math.max(1, math.ceil(TextServiceRef:GetTextSize("M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000)).Y))
-		local xWidth = TextServiceRef:GetTextSize(currentLine, textBox.TextSize, textBox.Font, Vector2.new(10000, 1000)).X
+		local lineHeight = math.max(1, math.ceil(NAmanage.MeasureTextSafe(TextServiceRef, "M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y))
+		local xWidth = NAmanage.MeasureTextSafe(TextServiceRef, currentLine, textBox.TextSize, textBox.Font, Vector2.new(10000, 1000), Enum.Font.Code).X
 		local base = frame.AbsolutePosition
 		const scale = math.max(0.01, NAmanage.GetUIScaleFactor(frame))
 		local x = (textBox.AbsolutePosition.X - base.X) / scale + xWidth + 4
@@ -14159,6 +14087,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end
 
 	NAStuff.ExecutorTools.LSP.Accept = function(index, sourceOverride, itemOverride)
+		if not textBox.TextEditable then return end
 		if NAStuff.ExecutorTools.LSP.Accepting and itemOverride == nil then return end
 		local item = itemOverride or NAStuff.ExecutorTools.LSP.Results[index or NAStuff.ExecutorTools.LSP.Selected]
 		if not item then return end
@@ -14174,6 +14103,10 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			cursorOffset = #insertText - 1
 		end
 		local newText = source:sub(1, startPos - 1)..insertText..source:sub(endPos + 1)
+		if #newText > 190000 then
+			NAStuff.ExecutorTools.LSP.Accepting = false
+			return
+		end
 		textBox.Text = newText
 		local newCursor = math.clamp(startPos + cursorOffset, 1, #newText + 1)
 		editorLastCursorPosition = newCursor
@@ -14498,7 +14431,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	hubSubtitle.Text = "No script selected"
 	hubSubtitle.TextColor3 = colors.subtle
 	hubSubtitle.TextSize = 11
-	hubSubtitle.TextWrapped = true
+	hubSubtitle.TextTruncate = Enum.TextTruncate.AtEnd
 	hubSubtitle.TextXAlignment = Enum.TextXAlignment.Left
 	hubSubtitle.Parent = hubPane
 
@@ -14579,6 +14512,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	statusLabel.Text = "Ready"
 	statusLabel.TextColor3 = colors.subtle
 	statusLabel.TextSize = 12
+	statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 	statusLabel.Parent = container
 	NAStuff.ExecutorStatusLabel = statusLabel
@@ -14768,6 +14702,825 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 
 	local fontMinus, fontValue, fontPlus = makeSettingStepper("Font Size")
 	NAStuff.ExecutorTools.IdentityMinus, NAStuff.ExecutorTools.IdentityValue, NAStuff.ExecutorTools.IdentityPlus = makeSettingStepper("Identity Level")
+
+	NAlib.disconnect("NAExecutorShell")
+	const shell = {
+		page = "editor",
+		nav = {},
+		toolHeaders = {},
+		toolButtons = {},
+		toolOrder = 0,
+	}
+	NAStuff.ExecutorShell = shell
+
+	shell.connect = function(signal, callback)
+		if not signal then return end
+		return NAlib.connect("NAExecutorShell", signal:Connect(callback))
+	end
+
+	shell.getScale = function()
+		if type(NAmanage.GetUIScaleFactor) == "function" then
+			local ok, scale = pcall(NAmanage.GetUIScaleFactor, frame)
+			if ok and type(scale) == "number" and scale > 0 then
+				return scale
+			end
+		end
+		return 1
+	end
+
+	shell.rail = InstanceNew("Frame")
+	shell.rail.Name = "Rail"
+	shell.rail.BackgroundColor3 = colors.panel
+	shell.rail.BorderSizePixel = 0
+	shell.rail.Parent = container
+	makeCornerAndStroke(shell.rail, 6, 1)
+	shell.railList = InstanceNew("UIListLayout")
+	shell.railList.Padding = UDim.new(0, 6)
+	shell.railList.SortOrder = Enum.SortOrder.LayoutOrder
+	shell.railList.Parent = shell.rail
+	shell.railPad = InstanceNew("UIPadding")
+	shell.railPad.PaddingTop = UDim.new(0, 8)
+	shell.railPad.PaddingBottom = UDim.new(0, 8)
+	shell.railPad.PaddingLeft = UDim.new(0, 4)
+	shell.railPad.PaddingRight = UDim.new(0, 4)
+	shell.railPad.Parent = shell.rail
+
+	shell.addNav = function(key, label, icon, fallback, order)
+		const button = makeButton(shell.rail, "", colors.panel2)
+		button.Name = label .. "Page"
+		button.LayoutOrder = order
+		const glyph = InstanceNew("TextLabel")
+		glyph.BackgroundTransparency = 1
+		glyph.BorderSizePixel = 0
+		glyph.Font = Enum.Font.GothamBold
+		glyph.Size = UDim2.new(1, 0, 1, 0)
+		glyph.Text = fallback
+		glyph.TextColor3 = colors.text
+		glyph.TextSize = 18
+		glyph.TextXAlignment = Enum.TextXAlignment.Center
+		glyph.TextYAlignment = Enum.TextYAlignment.Center
+		glyph.Parent = button
+		if type(NAmanage.SetIcon) == "function" then
+			pcall(NAmanage.SetIcon, glyph, icon, key == "scripts" and {fallback = "list-bulleted"} or nil)
+		end
+		const caption = InstanceNew("TextLabel")
+		caption.BackgroundTransparency = 1
+		caption.BorderSizePixel = 0
+		caption.Font = Enum.Font.Gotham
+		caption.Position = UDim2.new(0, 0, 1, -15)
+		caption.Size = UDim2.new(1, 0, 0, 12)
+		caption.Text = label
+		caption.TextColor3 = colors.subtle
+		caption.TextSize = 10
+		caption.TextXAlignment = Enum.TextXAlignment.Center
+		caption.Parent = button
+		const image = InstanceNew("ImageLabel")
+		image.Name = "SkinIcon"
+		image.BackgroundTransparency = 1
+		image.AnchorPoint = Vector2.new(0.5, 0)
+		image.ScaleType = Enum.ScaleType.Fit
+		image.Visible = false
+		image.Parent = button
+		shell.nav[key] = { button = button, glyph = glyph, caption = caption, image = image }
+		shell.connect(button.MouseButton1Click, function()
+			shell.show(key)
+		end)
+	end
+
+	shell.addNav("editor", "Editor", "code", "E", 1)
+	shell.addNav("scripts", "Scripts", "file-text", "S", 2)
+	shell.addNav("tools", "Tools", "wrench", "T", 3)
+	shell.addNav("settings", "Settings", "gear", "G", 4)
+
+	if settingsButton then
+		settingsButton.Visible = true
+		settingsButton.Size = UDim2.fromOffset(24, 24)
+		settingsButton.Position = UDim2.new(1, -98, 0.5, 0)
+		NAmanage.SetIcon(settingsButton, "settings", {size = 15})
+	end
+	if topbar then
+		shell.skinButton = makeButton(topbar, "", colors.panel3)
+		shell.skinButton.Name = "Skins"
+		shell.skinButton.AnchorPoint = Vector2.new(1, 0.5)
+		shell.skinButton.Position = UDim2.new(1, -128, 0.5, 0)
+		shell.skinButton.Size = UDim2.fromOffset(24, 24)
+		shell.skinButton.TextSize = 15
+		shell.skinButton.TextColor3 = Color3.fromRGB(245, 246, 250)
+		NAmanage.SetIcon(shell.skinButton, "paintbrush", {size = 15, fallback = "two-makeup-brushes"})
+		shell.skinButton:SetAttribute("NAIcon", "paintbrush")
+	end
+
+	executeButton.LayoutOrder = 1
+	safeExecuteButton.LayoutOrder = 2
+	clearButton.LayoutOrder = 3
+	copyButton.LayoutOrder = 4
+
+	shell.toolsPane = InstanceNew("Frame")
+	shell.toolsPane.Name = "ToolsPane"
+	shell.toolsPane.BackgroundColor3 = colors.panel
+	shell.toolsPane.BorderSizePixel = 0
+	shell.toolsPane.Visible = false
+	shell.toolsPane.Parent = body
+	makeCornerAndStroke(shell.toolsPane, 6, 1)
+	shell.toolsPad = InstanceNew("UIPadding")
+	shell.toolsPad.PaddingTop = UDim.new(0, 12)
+	shell.toolsPad.PaddingBottom = UDim.new(0, 12)
+	shell.toolsPad.PaddingLeft = UDim.new(0, 12)
+	shell.toolsPad.PaddingRight = UDim.new(0, 12)
+	shell.toolsPad.Parent = shell.toolsPane
+	shell.toolsTitle = InstanceNew("TextLabel")
+	shell.toolsTitle.BackgroundTransparency = 1
+	shell.toolsTitle.BorderSizePixel = 0
+	shell.toolsTitle.Font = Enum.Font.GothamBold
+	shell.toolsTitle.Size = UDim2.new(1, 0, 0, 20)
+	shell.toolsTitle.Text = "Tools"
+	shell.toolsTitle.TextColor3 = colors.text
+	shell.toolsTitle.TextSize = 15
+	shell.toolsTitle.TextXAlignment = Enum.TextXAlignment.Left
+	shell.toolsTitle.Parent = shell.toolsPane
+	shell.toolsSubtitle = InstanceNew("TextLabel")
+	shell.toolsSubtitle.BackgroundTransparency = 1
+	shell.toolsSubtitle.BorderSizePixel = 0
+	shell.toolsSubtitle.Font = Enum.Font.Gotham
+	shell.toolsSubtitle.Position = UDim2.new(0, 0, 0, 22)
+	shell.toolsSubtitle.Size = UDim2.new(1, 0, 0, 14)
+	shell.toolsSubtitle.Text = "Formatting, conversion and tab actions"
+	shell.toolsSubtitle.TextColor3 = colors.subtle
+	shell.toolsSubtitle.TextSize = 11
+	shell.toolsSubtitle.TextTruncate = Enum.TextTruncate.AtEnd
+	shell.toolsSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+	shell.toolsSubtitle.Parent = shell.toolsPane
+	shell.toolsScroll = InstanceNew("ScrollingFrame")
+	shell.toolsScroll.Name = "Actions"
+	shell.toolsScroll.Active = true
+	shell.toolsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	shell.toolsScroll.BackgroundTransparency = 1
+	shell.toolsScroll.BorderSizePixel = 0
+	shell.toolsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	shell.toolsScroll.ElasticBehavior = Enum.ElasticBehavior.Never
+	shell.toolsScroll.Position = UDim2.new(0, 0, 0, 44)
+	shell.toolsScroll.ScrollBarImageColor3 = colors.subtle
+	shell.toolsScroll.ScrollBarThickness = 4
+	shell.toolsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	shell.toolsScroll.Size = UDim2.new(1, 0, 1, -52)
+	shell.toolsScroll.Parent = shell.toolsPane
+	shell.toolsList = InstanceNew("UIListLayout")
+	shell.toolsList.Padding = UDim.new(0, 7)
+	shell.toolsList.SortOrder = Enum.SortOrder.LayoutOrder
+	shell.toolsList.Parent = shell.toolsScroll
+	shell.toolsPadRows = InstanceNew("UIPadding")
+	shell.toolsPadRows.PaddingRight = UDim.new(0, 5)
+	shell.toolsPadRows.Parent = shell.toolsScroll
+
+	shell.nextToolOrder = function()
+		shell.toolOrder += 1
+		return shell.toolOrder
+	end
+	shell.addToolHeader = function(text)
+		const header = InstanceNew("TextLabel")
+		header.BackgroundTransparency = 1
+		header.BorderSizePixel = 0
+		header.Font = Enum.Font.GothamBold
+		header.LayoutOrder = shell.nextToolOrder()
+		header.Size = UDim2.new(1, 0, 0, 16)
+		header.Text = text
+		header.TextColor3 = colors.subtle
+		header.TextSize = 11
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.Parent = shell.toolsScroll
+		shell.toolHeaders[#shell.toolHeaders + 1] = header
+	end
+	shell.addToolButton = function(button)
+		button.Parent = shell.toolsScroll
+		button.LayoutOrder = shell.nextToolOrder()
+		shell.toolButtons[#shell.toolButtons + 1] = button
+	end
+
+	shell.addToolHeader("Editor")
+	shell.addToolButton(formatButton)
+	shell.addToolButton(newLineButton)
+	if pasteButton then
+		shell.addToolButton(pasteButton)
+	end
+	shell.addToolHeader("Obfuscation")
+	shell.addToolButton(NAStuff.ExecutorTools.ObfuscateButton)
+	shell.addToolButton(NAStuff.ExecutorTools.DeobfuscateButton)
+	shell.addToolHeader("Tabs")
+	shell.addToolButton(renameButton)
+	shell.addToolButton(duplicateButton)
+	shell.addToolButton(deleteTabButton)
+
+	shell.searchBox = InstanceNew("TextBox")
+	shell.searchBox.Name = "Search"
+	shell.searchBox.BackgroundColor3 = colors.panel2
+	shell.searchBox.BorderSizePixel = 0
+	shell.searchBox.ClearTextOnFocus = false
+	shell.searchBox.Font = Enum.Font.Gotham
+	shell.searchBox.PlaceholderColor3 = colors.subtle
+	shell.searchBox.PlaceholderText = "Search saved scripts"
+	shell.searchBox.Text = ""
+	shell.searchBox.TextColor3 = colors.text
+	shell.searchBox.TextSize = 12
+	shell.searchBox.Parent = hubPane
+	makeCornerAndStroke(shell.searchBox, 6, 1)
+	shell.publicHub = makeButton(hubPane, "Open Public Hub", colors.panel3)
+	shell.publicHub.Name = "PublicHub"
+	shell.connect(shell.publicHub.MouseButton1Click, function()
+		if type(NAmanage.ScriptHub_Toggle) == "function" then
+			pcall(NAmanage.ScriptHub_Toggle)
+		end
+	end)
+
+	shell.filterScripts = function()
+		const query = tostring(shell.searchBox.Text or ""):lower()
+		for _, child in hubList:GetChildren() do
+			if child:IsA("GuiObject") then
+				if query == "" then
+					child.Visible = true
+				else
+					local hay = ""
+					if child:IsA("TextLabel") or child:IsA("TextButton") then
+						hay = tostring(child.Text or "")
+					end
+					for _, descendant in child:GetDescendants() do
+						if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
+							hay ..= " " .. tostring(descendant.Text or "")
+						end
+					end
+					child.Visible = hay:lower():find(query, 1, true) ~= nil
+				end
+			end
+		end
+	end
+	shell.connect(shell.searchBox:GetPropertyChangedSignal("Text"), function()
+		shell.filterScripts()
+	end)
+	shell.connect(hubList.ChildAdded, function()
+		shell.filterScripts()
+	end)
+
+	shell.addSettingsCard = function(title, order, rows)
+		const card = InstanceNew("Frame")
+		card.Name = title
+		card.BackgroundColor3 = colors.panel2
+		card.BorderSizePixel = 0
+		card.AutomaticSize = Enum.AutomaticSize.Y
+		card.Size = UDim2.new(1, 0, 0, 0)
+		card.LayoutOrder = order
+		card.ZIndex = 46
+		card.Parent = settingsContent
+		makeCornerAndStroke(card, 6, 1)
+		const pad = InstanceNew("UIPadding")
+		pad.PaddingTop = UDim.new(0, 10)
+		pad.PaddingBottom = UDim.new(0, 10)
+		pad.PaddingLeft = UDim.new(0, 10)
+		pad.PaddingRight = UDim.new(0, 10)
+		pad.Parent = card
+		const layout = InstanceNew("UIListLayout")
+		layout.Padding = UDim.new(0, 6)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = card
+		const heading = InstanceNew("TextLabel")
+		heading.BackgroundTransparency = 1
+		heading.BorderSizePixel = 0
+		heading.Font = Enum.Font.GothamBold
+		heading.LayoutOrder = 1
+		heading.Size = UDim2.new(1, 0, 0, 16)
+		heading.Text = title
+		heading.TextColor3 = colors.subtle
+		heading.TextSize = 11
+		heading.TextXAlignment = Enum.TextXAlignment.Left
+		heading.ZIndex = 46
+		heading.Parent = card
+		for index, row in rows do
+			row.Parent = card
+			row.LayoutOrder = index + 1
+			row.Size = UDim2.new(1, 0, 0, 28)
+		end
+	end
+
+	shell.addSettingsCard("Editor", 1, {
+		syntaxToggle.Parent,
+		NAStuff.ExecutorTools.LSP.AutocompleteToggle.Parent,
+		NAStuff.ExecutorTools.LSP.SignatureHelpToggle.Parent,
+		lineNumbersToggle.Parent,
+		fontMinus.Parent,
+	})
+	shell.addSettingsCard("Scripts", 2, { scriptHubToggle.Parent })
+	shell.addSettingsCard("Execution", 3, {
+		NAStuff.ExecutorTools.CurrentThreadToggle.Parent,
+		NAStuff.ExecutorTools.ThreadIdentityToggle.Parent,
+		NAStuff.ExecutorTools.IdentityMinus.Parent,
+		NAStuff.ExecutorTools.ProfileExecutionToggle.Parent,
+	})
+
+	settingsPanel.Parent = body
+	settingsTitle.Text = "Settings"
+	do
+		shell.skinPane = InstanceNew("ScrollingFrame")
+		shell.skinPane.Name = "SkinPicker"
+		shell.skinPane.BackgroundColor3 = colors.panel
+		shell.skinPane.BorderSizePixel = 0
+		shell.skinPane.CanvasSize = UDim2.new()
+		shell.skinPane.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		shell.skinPane.ScrollBarThickness = 4
+		shell.skinPane.Visible = false
+		shell.skinPane.Size = UDim2.fromScale(1, 1)
+		shell.skinPane.Parent = body
+		makeCornerAndStroke(shell.skinPane, 6, 1)
+		const pad = InstanceNew("UIPadding")
+		pad.PaddingTop = UDim.new(0, 12)
+		pad.PaddingBottom = UDim.new(0, 12)
+		pad.PaddingLeft = UDim.new(0, 12)
+		pad.PaddingRight = UDim.new(0, 12)
+		pad.Parent = shell.skinPane
+		const list = InstanceNew("UIListLayout")
+		list.Padding = UDim.new(0, 8)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = shell.skinPane
+		const title = InstanceNew("TextLabel")
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBold
+		title.Text = "Executor skins"
+		title.TextSize = 16
+		title.TextColor3 = colors.text
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Size = UDim2.new(1, 0, 0, 26)
+		title.Parent = shell.skinPane
+		shell.skinButtons = {}
+		shell.skinIcon = {}
+		shell.skinImages = {}
+		shell.asset = function(id)
+			if not id then return "" end
+			if shell.skinImages[id] then return shell.skinImages[id] end
+			local image = "rbxassetid://"..id
+			if type(getcustomasset) == "function" and type(isfile) == "function" then
+				local path = "ExecIcons/"..id..".png"
+				pcall(function()
+					if not isfile(path) and type(makefolder) == "function" and type(writefile) == "function" then
+						local data = game:HttpGet("https://ltseverydayyou.gitlab.io/uuuuuuu/ExecUI/ExecIcons/"..id..".png")
+						if type(data) == "string" and data:sub(1,4) == "\137PNG" then
+							if not isfolder("ExecIcons") then makefolder("ExecIcons") end
+							writefile(path, data)
+						end
+					end
+					if isfile(path) then image = getcustomasset(path) end
+				end)
+			end
+			shell.skinImages[id] = image
+			return image
+		end
+		for i, name in {"Default", "Codex", "Vega X", "Fluxus"} do
+			const btn = makeButton(shell.skinPane, "", colors.panel3)
+			btn.Name = name.."Skin"
+			btn.LayoutOrder = i
+			btn.Size = UDim2.new(1, -4, 0, 58)
+			btn.Text = ""
+			const chip = InstanceNew("Frame")
+			chip.Name = "Swatch"
+			chip.BackgroundColor3 = cfg.skins[name].tabActive and cfg.skinColor(cfg.skins[name].tabActive) or cfg.baseColors.tabActive
+			chip.BorderSizePixel = 0
+			chip.Position = UDim2.fromOffset(10, 10)
+			chip.Size = UDim2.fromOffset(4, 38)
+			chip.Parent = btn
+			const img = InstanceNew("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Position = UDim2.fromOffset(22, 12)
+			img.Size = UDim2.fromOffset(34, 34)
+			img.Image = cfg.skins[name].logo and ("rbxassetid://"..cfg.skins[name].logo) or ""
+			img.ScaleType = Enum.ScaleType.Fit
+			img.Parent = btn
+			shell.skinIcon[name] = img
+			const lbl = InstanceNew("TextLabel")
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamSemibold
+			lbl.Text = name
+			lbl.TextSize = 14
+			lbl.TextColor3 = colors.text
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.Position = UDim2.fromOffset(66, 0)
+			lbl.Size = UDim2.new(1, -76, 1, 0)
+			lbl.Parent = btn
+			shell.skinButtons[name] = {button = btn, label = lbl}
+			shell.connect(btn.Activated, function()
+				shell.setSkin(name, true)
+				shell.show("editor")
+			end)
+		end
+		shell.skinLogo = InstanceNew("ImageLabel")
+		shell.skinLogo.Name = "SkinLogo"
+		shell.skinLogo.BackgroundTransparency = 1
+		shell.skinLogo.Size = UDim2.fromOffset(22, 22)
+		shell.skinLogo.Position = UDim2.new(0, 14, 0.5, -11)
+		shell.skinLogo.ScaleType = Enum.ScaleType.Fit
+		shell.skinLogo.Visible = false
+		if topbar then shell.skinLogo.Parent = topbar end
+		shell.chrome = {}
+		for _, obj in {frame, container, topbar, topbar and topbar:FindFirstChild("HeaderAccent")} do
+			if obj then
+				shell.chrome[obj] = {color = obj.BackgroundColor3, transparency = obj.BackgroundTransparency}
+			end
+		end
+		shell.gradients = {}
+		for _, obj in {frame, container, topbar} do
+			if obj then
+				for _, child in obj:GetChildren() do
+					if child:IsA("UIGradient") then shell.gradients[child] = child.Enabled end
+				end
+			end
+		end
+		shell.appliedSkin = "Default"
+		shell.setSkin = function(name, persist)
+			if not cfg.skins[name] then name = "Default" end
+			const prev = shell.appliedSkin
+			const skin = cfg.skins[name]
+			cfg.skin = name
+			const old = table.clone(colors)
+			for key, value in cfg.baseColors do
+				colors[key] = skin[key] and cfg.skinColor(skin[key]) or value
+			end
+			const map = {}
+			for key, value in old do
+				if colors[key] ~= value then map[value] = colors[key] end
+			end
+			for _, obj in container:GetDescendants() do
+				if obj:IsA("GuiObject") then
+					if cfg.hoverTweens[obj] then cfg.hoverTweens[obj]:Cancel() cfg.hoverTweens[obj] = nil end
+					if map[obj.BackgroundColor3] then obj.BackgroundColor3 = map[obj.BackgroundColor3] end
+					if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+						if map[obj.TextColor3] then obj.TextColor3 = map[obj.TextColor3] end
+					end
+					if obj:IsA("GuiButton") then
+						const role = obj:GetAttribute("NAExecutorColorRole")
+						if role and colors[role] then
+							local selected = obj:GetAttribute("NAExecutorSelected")
+							obj.BackgroundColor3 = selected == true and colors.tabActive or (selected == false and colors.panel2 or colors[role])
+							if obj:IsA("TextButton") and obj.Text == "On" then obj.BackgroundColor3 = colors.tabActive end
+						end
+					end
+				elseif obj:IsA("UIStroke") and map[obj.Color] then
+					obj.Color = map[obj.Color]
+				elseif obj:IsA("UICorner") and obj.CornerRadius == UDim.new(0, cfg.skins[prev].radius) then
+					obj.CornerRadius = UDim.new(0, skin.radius)
+				end
+			end
+			for obj, original in shell.chrome do
+				if obj.Parent and (name ~= "Default" or prev ~= "Default") then
+					if name == "Default" then
+						obj.BackgroundColor3 = original.color
+						obj.BackgroundTransparency = original.transparency
+					else
+						obj.BackgroundColor3 = obj.Name == "HeaderAccent" and colors.tabActive or cfg.skinColor(skin.chrome)
+						obj.BackgroundTransparency = 0
+					end
+				end
+			end
+			for grad, enabled in shell.gradients do
+				if grad.Parent and (name ~= "Default" or prev ~= "Default") then grad.Enabled = name == "Default" and enabled end
+			end
+			if shell.skinButton then
+				if cfg.hoverTweens[shell.skinButton] then cfg.hoverTweens[shell.skinButton]:Cancel() cfg.hoverTweens[shell.skinButton] = nil end
+				shell.skinButton.BackgroundColor3 = colors.panel3
+				const stroke = shell.skinButton:FindFirstChildOfClass("UIStroke")
+				if stroke then stroke.Color = colors.stroke end
+			end
+			shell.rail.BackgroundColor3 = skin.rail and cfg.skinColor(skin.rail) or colors.panel
+			shell.rail.BackgroundTransparency = name == "Default" and 0.35 or 0
+			for _, pane in {editorPane, hubPane, settingsPanel, shell.toolsPane} do
+				pane.BackgroundTransparency = name == "Default" and 0.22 or 0
+			end
+			if topbar then
+				const title = topbar:FindFirstChild("Title")
+				if title then
+					title.Text = name == "Default" and "Nameless / Executor" or name.." / Executor"
+					title.Position = UDim2.new(0, skin.logo and 42 or 16, 0.5, 0)
+					title.Size = UDim2.new(1, skin.logo and -204 or -178, 1, 0)
+					title.TextWrapped = false
+				end
+			end
+			shell.skinLogo.Visible = skin.logo ~= nil
+			shell.skinLogo.Image = skin.logo and ("rbxassetid://"..skin.logo) or ""
+			for key, item in shell.skinButtons do
+				item.label.Text = key..(key == name and "  •  Selected" or "")
+				const chip = item.button:FindFirstChild("Swatch")
+				if chip then chip.BackgroundColor3 = cfg.skins[key].tabActive and cfg.skinColor(cfg.skins[key].tabActive) or cfg.baseColors.tabActive end
+				item.button.BackgroundColor3 = key == name and colors.tabActive or colors.panel3
+				item.button:SetAttribute("NAExecutorSelected", key == name)
+			end
+			shell.appliedSkin = name
+			for key, item in shell.nav do
+				const art = cfg.navArt[name] and cfg.navArt[name][key]
+				item.image.Visible = art ~= nil
+				item.glyph.Visible = art == nil
+				if art then
+					item.image.Image = "rbxassetid://"..art[1]
+					item.image.ImageRectOffset = art[2] and Vector2.new(art[2], art[3]) or Vector2.zero
+					item.image.ImageRectSize = art[2] and Vector2.new(36, 36) or Vector2.zero
+					task.spawn(function()
+						const asset = shell.asset(art[1])
+						if shell.appliedSkin == name and item.image.Parent then item.image.Image = asset end
+					end)
+				end
+			end
+			if skin.logo then
+				task.spawn(function()
+					const image = shell.asset(skin.logo)
+					if shell.appliedSkin == name and shell.skinLogo.Parent then shell.skinLogo.Image = image end
+				end)
+			end
+			if shell.apply then shell.apply() end
+			if shell.refreshSkin then shell.refreshSkin() end
+			if persist then
+				saveSettings()
+				setStatus("Executor skin: "..name, colors.success)
+			end
+		end
+	end
+	do
+		const title = topbar and topbar:FindFirstChild("Title")
+		if title then title.Text = "Nameless / Executor" end
+		for _, pane in { editorPane, hubPane, settingsPanel, shell.toolsPane } do pane.BackgroundTransparency = 0.22 end
+		shell.rail.BackgroundTransparency = 0.35
+		gutter.BackgroundTransparency = 1
+		editorScroll.BackgroundTransparency = 1
+		for _, scroll in container:GetDescendants() do
+			if scroll:IsA("ScrollingFrame") then
+				NAmanage.CreateCustomScrollbar(scroll, { style = "slim" })
+			end
+		end
+		for _, pane in { gutter, editorScroll } do
+			const stroke = pane:FindFirstChildOfClass("UIStroke")
+			if stroke then stroke:Destroy() end
+		end
+		for _, card in settingsContent:GetChildren() do
+			if card:IsA("Frame") then
+				for _, row in card:GetChildren() do
+					if row:IsA("Frame") then
+						for _, item in row:GetChildren() do
+							if item:IsA("TextLabel") and item.Size.X.Scale > 0.5 then
+								item.TextWrapped = true
+								item.TextSize = 11
+								if item.Text == "Script Hub" then item.Text = "Saved Scripts" end
+								if item.Size.X.Offset == -84 then item.Size = UDim2.new(1, -62, 1, 0) end
+							elseif item:IsA("TextButton") and item.Size.X.Offset == 74 then
+								item.Size = UDim2.fromOffset(52, 24)
+							elseif item.Name == "Hitbox" then
+								item.Size = UDim2.new(1, -60, 1, 0)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	shell.show = function(page)
+		if page ~= "editor" and page ~= "scripts" and page ~= "tools" and page ~= "settings" and page ~= "skins" then
+			page = "editor"
+		end
+		if page == "scripts" and cfg.showHub ~= true then
+			page = "editor"
+		end
+		shell.page = page
+		shell.apply()
+		if page == "skins" and not shell.iconsLoaded then
+			shell.iconsLoaded = true
+			task.spawn(function()
+				for name, img in shell.skinIcon do
+					if cfg.skins[name].logo and img.Parent then
+						const asset = shell.asset(cfg.skins[name].logo)
+						if img.Parent then img.Image = asset end
+					end
+				end
+			end)
+		end
+	end
+
+	shell.refreshNav = function()
+		const item = shell.nav.scripts
+		if item then
+			const visible = cfg.showHub == true
+			if item.button.Visible ~= visible then
+				item.button.Visible = visible
+			end
+		end
+		if shell.page == "scripts" and cfg.showHub ~= true then
+			shell.page = "editor"
+		end
+		shell.apply()
+	end
+
+	shell.apply = function(w, h, compact, phone)
+		const scale = shell.getScale()
+		w = tonumber(w) or 0
+		h = tonumber(h) or 0
+		if w <= 0 then
+			w = frame.AbsoluteSize.X / scale
+		end
+		if h <= 0 then
+			h = frame.AbsoluteSize.Y / scale
+		end
+		if compact == nil then
+			compact = w < 760 or h < 430
+		end
+		if phone == nil then
+			phone = w < 560
+		end
+		const pad = compact and 6 or 8
+		const gap = compact and 6 or 8
+		const custom = cfg.skin ~= "Default"
+		const railW = phone and 36 or (cfg.skin == "Codex" and 76 or (cfg.skin == "Vega X" and 100 or (cfg.skin == "Fluxus" and 60 or (compact and 42 or 48))))
+		const dockTop = cfg.skin == "Vega X"
+		const tabsH = compact and 30 or (cfg.skin == "Codex" and 40 or 34)
+		const dockH = compact and 40 or 44
+		const statusH = 16
+		const contentX = railW + gap
+		const innerW = container.AbsoluteSize.X / scale
+		const innerH = container.AbsoluteSize.Y / scale
+		const bodyW = math.max(1, innerW - contentX - pad * 2)
+		const pagePad = compact and 8 or 12
+
+		rootPad.PaddingBottom = UDim.new(0, pad)
+		rootPad.PaddingLeft = UDim.new(0, pad)
+		rootPad.PaddingRight = UDim.new(0, pad)
+		rootPad.PaddingTop = UDim.new(0, pad)
+
+		shell.rail.Position = UDim2.new(0, 0, 0, 0)
+		shell.rail.Size = UDim2.new(0, railW, 1, 0)
+		const itemH = phone and 36 or (compact and 42 or 50)
+		const showCaption = not compact or (custom and not phone)
+		shell.railList.VerticalAlignment = cfg.skin == "Codex" and Enum.VerticalAlignment.Center or Enum.VerticalAlignment.Top
+		for key, item in shell.nav do
+			item.button.Size = UDim2.new(1, 0, 0, itemH)
+			item.glyph.Position = UDim2.new(0, 0, 0, showCaption and 5 or 0)
+			item.glyph.Size = UDim2.new(1, 0, 0, showCaption and (itemH - 18) or itemH)
+			item.glyph.TextSize = phone and 16 or 18
+			item.caption.TextSize = cfg.skin == "Vega X" and 12 or 10
+			item.caption.TextColor3 = custom and colors.text or colors.subtle
+			item.image.Position = UDim2.new(0.5, 0, 0, showCaption and 5 or math.floor((itemH - 20) / 2))
+			item.image.Size = UDim2.fromOffset(20, 20)
+			item.button.BackgroundTransparency = custom and 0 or 0.16
+			if cfg.skin == "Fluxus" and not phone then
+				item.glyph.Visible = false
+				item.caption.Position = UDim2.fromOffset(0, 0)
+				item.caption.Size = UDim2.fromScale(1, 1)
+				item.caption.Visible = true
+			else
+				item.glyph.Visible = not item.image.Visible
+				item.caption.Position = UDim2.new(0, 0, 1, -15)
+				item.caption.Size = UDim2.new(1, 0, 0, 12)
+				item.caption.Visible = showCaption
+			end
+			const selected = key == shell.page
+			if item.button.GetAttribute then
+				if NAmanage.GetAttr(item.button, "NAExecutorSelected") ~= selected then
+					item.button:SetAttribute("NAExecutorSelected", selected)
+				end
+			end
+			const target = selected and colors.tabActive or colors.panel2
+			if item.button.BackgroundColor3 ~= target then
+				item.button.BackgroundColor3 = target
+			end
+		end
+
+		const showEditor = shell.page == "editor"
+		tabsBar.Visible = showEditor
+		tabsBar.Position = UDim2.new(0, contentX, 0, dockTop and dockH + gap or 0)
+		tabsBar.Size = UDim2.new(1, -contentX, 0, tabsH)
+		addTabButton.Size = UDim2.new(0, 34, 0, tabsH - 6)
+
+		const bodyTop = showEditor and (tabsH + gap + (dockTop and dockH + gap or 0)) or 0
+		const bodyBottom = showEditor and ((dockTop and 0 or dockH) + statusH + gap * 2) or 0
+		body.Position = UDim2.new(0, contentX, 0, bodyTop)
+		body.Size = UDim2.new(1, -contentX, 1, -(bodyTop + bodyBottom))
+		const bodyH = math.max(1, innerH - pad * 2 - bodyTop - bodyBottom)
+
+		actions.Visible = showEditor
+		actions.Position = dockTop and UDim2.new(0, contentX, 0, 0) or UDim2.new(0, contentX, 1, -dockH)
+		actions.Size = UDim2.new(1, -contentX, 0, dockH)
+		const dockPad = compact and 4 or 6
+		actionLayout.CellPadding = UDim2.new(0, dockPad, 0, 0)
+		actionLayout.CellSize = UDim2.new(0, math.min(104, math.max(1, math.floor((bodyW - dockPad * 3) / 4))), 1, -(compact and 6 or 8))
+		safeExecuteButton.Text = phone and "Safe Run" or "Safe Execute"
+		executeButton.Text = "Run"
+		actionLayout.FillDirectionMaxCells = 4
+		actionLayout.HorizontalAlignment = cfg.skin == "Codex" and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left
+		for _, btn in { executeButton, safeExecuteButton, clearButton, copyButton } do
+			btn.TextSize = compact and 11 or 13
+		end
+
+		statusLabel.Visible = showEditor
+		statusLabel.Position = UDim2.new(0, contentX, 1, -((dockTop and 0 or dockH) + statusH + gap))
+		statusLabel.Size = UDim2.new(1, -contentX, 0, statusH)
+
+		editorPane.Visible = showEditor
+		editorPane.Position = UDim2.new(0, 0, 0, 0)
+		editorPane.Size = UDim2.new(1, 0, 1, 0)
+		const gutterW = cfg.lineNumbers and (phone and 36 or (compact and 40 or 44)) or 0
+		gutter.Size = UDim2.new(0, gutterW, 1, 0)
+		const gutterGap = gutterW > 0 and 6 or 0
+		editorScroll.Position = UDim2.new(0, gutterW + gutterGap, 0, 0)
+		editorScroll.Size = UDim2.new(1, -(gutterW + gutterGap), 1, 0)
+		editorLineScroll.Position = editorScroll.Position
+		editorLineScroll.Size = editorScroll.Size
+		pagePanel.Size = UDim2.new(0, phone and 168 or 210, 0, 26)
+		pagePrev.Size = UDim2.new(0, 30, 0, 20)
+		pageNext.Size = UDim2.new(0, 30, 0, 20)
+		pageLabel.Size = UDim2.new(1, -70, 0, 20)
+
+		const showScripts = shell.page == "scripts"
+		hubPane.Visible = showScripts
+		hubPane.Position = UDim2.new(0, 0, 0, 0)
+		hubPane.Size = UDim2.new(1, 0, 1, 0)
+		if showScripts then
+			hubPad.PaddingBottom = UDim.new(0, pagePad)
+			hubPad.PaddingLeft = UDim.new(0, pagePad)
+			hubPad.PaddingRight = UDim.new(0, pagePad)
+			hubPad.PaddingTop = UDim.new(0, pagePad)
+			hubTitle.Position = UDim2.new(0, 0, 0, 0)
+			hubTitle.Size = UDim2.new(1, 0, 0, 18)
+			hubTitle.TextSize = compact and 14 or 15
+			hubSubtitle.Position = UDim2.new(0, 0, 0, 20)
+			hubSubtitle.Size = UDim2.new(1, 0, 0, 14)
+			hubSubtitle.TextSize = compact and 10 or 11
+			const searchTop = 38
+			const wideSearch = bodyW >= 260
+			shell.searchBox.Position = UDim2.new(0, 0, 0, searchTop)
+			shell.searchBox.Size = wideSearch and UDim2.new(1, -110, 0, 28) or UDim2.new(1, 0, 0, 28)
+			shell.searchBox.TextSize = compact and 11 or 12
+			shell.publicHub.Position = wideSearch and UDim2.new(1, -102, 0, searchTop) or UDim2.new(0, 0, 0, searchTop + 34)
+			shell.publicHub.Size = wideSearch and UDim2.new(0, 102, 0, 28) or UDim2.new(1, 0, 0, 26)
+			shell.publicHub.TextSize = compact and 10 or 11
+			const listTop = wideSearch and (searchTop + 36) or (searchTop + 68)
+			if bodyW >= 620 then
+				const actionsW = math.clamp(bodyW * 0.28, 176, 230)
+				hubButtons.Position = UDim2.new(1, -actionsW, 0, listTop)
+				hubButtons.Size = UDim2.new(0, actionsW, 1, -(listTop + pagePad))
+				hubList.Position = UDim2.new(0, 0, 0, listTop)
+				hubList.Size = UDim2.new(1, -(actionsW + 10), 1, -(listTop + pagePad))
+			else
+				const actionsH = math.clamp(bodyH * 0.34, 96, 180)
+				hubButtons.Position = UDim2.new(0, 0, 1, -actionsH)
+				hubButtons.Size = UDim2.new(1, 0, 0, actionsH)
+				hubList.Position = UDim2.new(0, 0, 0, listTop)
+				hubList.Size = UDim2.new(1, 0, 1, -(listTop + actionsH + 8))
+			end
+			const hubRowH = compact and 26 or 28
+			for _, btn in { hubOpen, hubOpenNew, hubSave, hubClear, hubNew, hubDelete, hubRefresh, NAStuff.ExecutorTools.HubStopLast } do
+				btn.Size = UDim2.new(1, -2, 0, hubRowH)
+				btn.TextSize = compact and 11 or 12
+			end
+			hubButtons.ScrollBarThickness = compact and 3 or 4
+		end
+
+		const showTools = shell.page == "tools"
+		shell.toolsPane.Visible = showTools
+		shell.toolsPane.Position = UDim2.new(0, 0, 0, 0)
+		shell.toolsPane.Size = UDim2.new(1, 0, 1, 0)
+		if showTools then
+			shell.toolsPad.PaddingTop = UDim.new(0, pagePad)
+			shell.toolsPad.PaddingBottom = UDim.new(0, pagePad)
+			shell.toolsPad.PaddingLeft = UDim.new(0, pagePad)
+			shell.toolsPad.PaddingRight = UDim.new(0, pagePad)
+			const toolsWidth = math.min(math.max(120, bodyW - pagePad * 2), 560)
+			shell.toolsScroll.Size = UDim2.new(0, toolsWidth, 1, -52)
+			const rowH = compact and 30 or 34
+			for _, header in shell.toolHeaders do
+				header.Size = UDim2.new(1, 0, 0, 16)
+				header.TextSize = compact and 10 or 11
+			end
+			for _, button in shell.toolButtons do
+				button.Size = UDim2.new(1, 0, 0, rowH)
+				button.TextSize = compact and 11 or 12
+			end
+		end
+
+		shell.skinPane.Visible = shell.page == "skins"
+		const showSettings = shell.page == "settings"
+		settingsPanel.Visible = showSettings
+		settingsPanel.AnchorPoint = Vector2.new(0, 0)
+		settingsPanel.Position = UDim2.new(0, 0, 0, 0)
+		settingsPanel.Size = UDim2.new(1, 0, 1, 0)
+		if showSettings then
+			const contentW = math.min(math.max(140, bodyW - pagePad * 2), 680)
+			const contentX = math.max(0, (bodyW - contentW) / 2)
+			settingsTitle.Position = UDim2.new(0, contentX, 0, 12)
+			settingsTitle.Size = UDim2.new(0, contentW, 0, 20)
+			settingsTitle.TextSize = compact and 14 or 15
+			settingsContent.Position = UDim2.new(0, contentX, 0, 42)
+			settingsContent.Size = UDim2.new(0, contentW, 1, -50)
+			settingsContent.ScrollBarThickness = compact and 3 or 4
+		end
+	end
+
+	if scriptHubToggle then
+		shell.connect(scriptHubToggle:GetPropertyChangedSignal("Text"), function()
+			Defer(function()
+				shell.refreshNav()
+			end)
+		end)
+	end
+	shell.refreshNav()
 
 	const promptOverlay = InstanceNew("Frame")
 	promptOverlay.Name = "Prompt"
@@ -15153,7 +15906,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end)
 
 	const function updateTabCanvas()
-		const width = tabLayout.AbsoluteContentSize.X
+		const width = tabLayout.AbsoluteContentSize.X / math.max(0.01, NAmanage.GetUIScaleFactor(tabWrap))
 		tabWrap.Size = UDim2.new(0, width, 1, 0)
 		tabScroll.CanvasSize = UDim2.new(0, width, 0, 0)
 	end
@@ -15261,7 +16014,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	const function getEditorLineHeight()
 		const fallback = tonumber(textBox.TextSize) or 15
 		local ok, measured = pcall(function()
-			return TextServiceRef:GetTextSize("M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000)).Y
+			return NAmanage.MeasureTextSafe(TextServiceRef, "M", textBox.TextSize, textBox.Font, Vector2.new(1000, 1000), Enum.Font.Code).Y
 		end)
 		return math.max(1, math.ceil((ok and type(measured) == "number" and measured or fallback)))
 	end
@@ -15270,7 +16023,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const tab = NAStuff.ExecutorTools.GetCurrentTab()
 		const total = tab and math.max(#tab.lines, 1) or 1
 		const lineHeight = getEditorLineHeight()
-		local viewHeight = (editorScroll.AbsoluteSize.Y or 0) - 22
+		local viewHeight = NAmanage.GetLogicalWindowSize(editorScroll).Y - 22
 		if NAmanage.virtView then
 			viewHeight = NAmanage.virtView(editorLineScroll, viewHeight, editorLineScroll.CanvasSize.Y.Offset, lineHeight * 3)
 		end
@@ -15298,12 +16051,19 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end
 
 	const function setEditorBoxText(text)
+		text = tostring(text or "")
+		if #text > 190000 then
+			setStatus("Editor text limit reached; use Load Script for large files", colors.warn)
+			return false
+		end
 		beginEditorTextSet()
-		textBox.Text = tostring(text or "")
+		textBox.Text = text
 		finishEditorTextSet()
+		return true
 	end
 
 	const function insertEditorNewLine()
+		if not textBox.TextEditable then return end
 		const currentText = tostring(textBox.Text or "")
 		local cursor = tonumber(textBox.CursorPosition) or -1
 		const selectionStart = tonumber(textBox.SelectionStart) or -1
@@ -15319,7 +16079,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			endPos = math.clamp(math.max(selectionStart, cursor) - 1, 0, #currentText)
 		end
 
-		setEditorBoxText(currentText:sub(1, startPos - 1).."\n"..currentText:sub(endPos + 1))
+		if not setEditorBoxText(currentText:sub(1, startPos - 1).."\n"..currentText:sub(endPos + 1)) then return end
 		editorLastCursorPosition = math.clamp(startPos + 1, 1, #textBox.Text + 1)
 		commitCurrentPage(true)
 		scheduleTabsSave()
@@ -15341,7 +16101,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			tab.viewLine = math.clamp(math.floor(math.max(editorLinePos.Y, 0) / lineHeight) + 1, 1, math.max(#tab.lines, 1))
 			updatePageInfo()
 		end
-		if visibleText == tostring(editorRenderedText or "") then
+		if not textBox.TextEditable or visibleText == tostring(editorRenderedText or "") then
 			syncViewOnly()
 			return
 		end
@@ -15385,7 +16145,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		local lines = 0
 		for line in ((source or "").."\n"):gmatch("(.-)\n") do
 			lines += 1
-			const width = TextServiceRef:GetTextSize((line ~= "" and line or " "), textBox.TextSize, textBox.Font, Vector2.new(10000, 10000)).X
+			const width = NAmanage.MeasureTextSafe(TextServiceRef, (line ~= "" and line or " "), textBox.TextSize, textBox.Font, Vector2.new(10000, 10000), Enum.Font.Code).X
 			if width > longest then
 				longest = width
 			end
@@ -15393,14 +16153,14 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		if lines <= 0 then
 			lines = 1
 		end
-		const viewportWidth = math.max(1, (editorScroll.AbsoluteSize.X or 0) - 18)
+		const viewportWidth = math.max(1, NAmanage.GetLogicalWindowSize(editorScroll).X - 18)
 		const desiredWidth = math.max(viewportWidth, longest + 12)
-		const desiredHeight = math.max(math.max(editorScroll.AbsoluteSize.Y - 22, 1), lines * lineHeight + 12)
+		const desiredHeight = math.max(math.max(NAmanage.GetLogicalWindowSize(editorScroll).Y - 22, 1), lines * lineHeight + 12)
 		return desiredWidth, desiredHeight, lines, lineHeight
 	end
 
 	const function getEditorViewportHeight()
-		local h = (editorScroll.AbsoluteSize.Y or 0) - 22
+		local h = NAmanage.GetLogicalWindowSize(editorScroll).Y - 22
 		if NAmanage.virtView then
 			h = NAmanage.virtView(editorLineScroll, h, editorLineScroll.CanvasSize.Y.Offset, getEditorLineHeight() * 3)
 		end
@@ -15453,7 +16213,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		local _, visibleLines = getEditorWindowMetrics()
 		const virtualTotal = math.max(totalLineCount + 1, visibleLines)
 		const maxTopY = math.max(0, (virtualTotal - visibleLines) * lineHeight)
-		const proxyHeight = math.max(fullHeight + lineHeight + 8, (editorScroll.AbsoluteSize.Y or 0) + maxTopY + lineHeight)
+		const proxyHeight = math.max(fullHeight + lineHeight + 8, NAmanage.GetLogicalWindowSize(editorScroll).Y + maxTopY + lineHeight)
 		const yOffset = 0
 		textBox.Position = UDim2.new(0, 8, 0, 0)
 		textBox.Size = UDim2.new(0, width, 0, visibleHeight)
@@ -15461,8 +16221,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			layer.Position = textBox.Position
 			layer.Size = textBox.Size
 		end
-		const canvasWidth = math.max(editorScroll.AbsoluteSize.X or 1, 8 + width + 2)
-		editorScroll.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(editorScroll.AbsoluteSize.Y, 1))
+		const canvasWidth = math.max(NAmanage.GetLogicalWindowSize(editorScroll).X, 8 + width + 2)
+		editorScroll.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(NAmanage.GetLogicalWindowSize(editorScroll).Y, 1))
 		editorLineScroll.Position = editorScroll.Position
 		editorLineScroll.Size = editorScroll.Size
 		editorLineScroll.CanvasSize = UDim2.new(0, 0, 0, proxyHeight)
@@ -15524,6 +16284,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			editorRenderedStart = 1
 			editorRenderedEnd = 1
 			editorRenderedText = ""
+			textBox.TextEditable = true
 			setEditorBoxText("")
 			updatePageInfo()
 			queueRefreshEditor()
@@ -15533,10 +16294,12 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const lineHeight = getEditorWindowMetrics()
 		const visibleLine = preserveScroll == true and getEditorVisibleLine(total) or math.clamp(tonumber(tab.viewLine) or 1, 1, total)
 		local firstRender, lastRender, firstVisible = getEditorWindowRange(total, visibleLine)
+		local preview
+		lastRender, preview = NAmanage.ExecutorRenderRange(tab.lines, firstRender, lastRender)
 		editorVirtualStart = firstRender
 		editorVirtualEnd = lastRender
 		tab.viewLine = firstVisible
-		const renderedText = NAmanage.ExecutorSliceEditorLines(tab.lines, editorVirtualStart, editorVirtualEnd)
+		const renderedText = preview or NAmanage.ExecutorSliceEditorLines(tab.lines, editorVirtualStart, editorVirtualEnd)
 		editorRenderedStart = editorVirtualStart
 		editorRenderedEnd = editorVirtualEnd
 		editorRenderedText = renderedText
@@ -15548,6 +16311,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				editorLineScroll.CanvasPosition = Vector2.new(0, math.max(0, (firstVisible - 1) * lineHeight))
 			end
 		end
+		textBox.TextEditable = preview == nil
 		textBox.Text = renderedText
 		finishEditorTextSet()
 		updatePageInfo()
@@ -15738,10 +16502,16 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		end
 
 		const abs = frame.AbsoluteSize
-		const bAbs = body.AbsoluteSize
 		const size = frame.Size
+		const scale = shell.getScale()
 		local w = num(abs.X, 0)
 		local h = num(abs.Y, 0)
+		if w > 0 then
+			w = w / scale
+		end
+		if h > 0 then
+			h = h / scale
+		end
 		if w <= 0 then
 			w = num(execResponsive.lastW, 0)
 		end
@@ -15761,75 +16531,9 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		execResponsive.phone = w < 560
 
 		const compact = execResponsive.compact
-		const gap = compact and 6 or 8
-		const pad = compact and 6 or 10
-		const showHub = cfg.showHub == true
-
-		rootPad.PaddingBottom = UDim.new(0, pad)
-		rootPad.PaddingLeft = UDim.new(0, pad)
-		rootPad.PaddingRight = UDim.new(0, pad)
-		rootPad.PaddingTop = UDim.new(0, pad)
-		tabsBar.Size = UDim2.new(1, 0, 0, compact and 30 or 34)
-		body.Position = UDim2.new(0, 0, 0, compact and 36 or 42)
-		body.Size = UDim2.new(1, 0, 1, compact and -112 or -92)
-		statusLabel.Position = UDim2.new(0, 0, 1, compact and -68 or -42)
-		actions.Position = UDim2.new(0, 0, 1, compact and -50 or -22)
-		actions.Size = UDim2.new(1, 0, 0, compact and 48 or 28)
-
-		hubPane.Visible = showHub
-		editorPane.Visible = true
-		if showHub then
-			const bodyW = num(bAbs.X, 0)
-			const useSplit = bodyW <= 0 or bodyW >= 360
-			if useSplit then
-				editorPane.Position = UDim2.new(0, 0, 0, 0)
-				editorPane.Size = UDim2.new(0.5, -math.ceil(gap / 2), 1, 0)
-				hubPane.Position = UDim2.new(0.5, math.floor(gap / 2), 0, 0)
-				hubPane.Size = UDim2.new(0.5, -math.floor(gap / 2), 1, 0)
-			else
-				editorPane.Position = UDim2.new(0, 0, 0, 0)
-				editorPane.Size = UDim2.new(0.5, -math.ceil(gap / 2), 1, 0)
-				hubPane.Position = UDim2.new(0.5, math.floor(gap / 2), 0, 0)
-				hubPane.Size = UDim2.new(0.5, -math.floor(gap / 2), 1, 0)
-			end
-
-			const top = compact and 36 or 42
-			const innerGap = compact and 6 or 8
-			hubButtons.Position = UDim2.new(0, 0, 0, top)
-			hubButtons.Size = UDim2.new(0.5, -math.ceil(innerGap / 2), 1, -top)
-			hubList.Position = UDim2.new(0.5, math.floor(innerGap / 2), 0, top)
-			hubList.Size = UDim2.new(0.5, -math.floor(innerGap / 2), 1, -top)
-		else
-			editorPane.Position = UDim2.new(0, 0, 0, 0)
-			editorPane.Size = UDim2.new(1, 0, 1, 0)
-		end
-
-		const actionPad = w < 420 and 2 or (compact and 4 or 6)
-		const actionColumns = compact and math.ceil(actionButtonCount / 2) or actionButtonCount
-		actionLayout.CellPadding = UDim2.new(0, actionPad, 0, compact and 4 or 0)
-		actionLayout.CellSize = UDim2.new(1 / math.max(1, actionColumns), -actionPad, 0, compact and 22 or 28)
-		actionLayout.FillDirectionMaxCells = actionColumns
-		hubButtons.ScrollBarThickness = compact and 3 or 4
-		for _, btn in { hubOpen, hubOpenNew, hubSave, hubClear, hubNew, hubDelete, hubRefresh, NAStuff.ExecutorTools.HubStopLast } do
-			btn.Size = UDim2.new(1, -2, 0, compact and 22 or 26)
-			btn.TextSize = compact and 11 or 13
-		end
-		const actionButtons = { safeExecuteButton, executeButton, clearButton, copyButton, newLineButton }
-		if pasteButton then
-			actionButtons[#actionButtons + 1] = pasteButton
-		end
-		actionButtons[#actionButtons + 1] = formatButton
-		actionButtons[#actionButtons + 1] = NAStuff.ExecutorTools.DeobfuscateButton
-		actionButtons[#actionButtons + 1] = NAStuff.ExecutorTools.ObfuscateButton
-		actionButtons[#actionButtons + 1] = renameButton
-		actionButtons[#actionButtons + 1] = duplicateButton
-		actionButtons[#actionButtons + 1] = deleteTabButton
-		for _, btn in actionButtons do
-			const longAction = btn == pasteButton or btn == NAStuff.ExecutorTools.DeobfuscateButton or btn == NAStuff.ExecutorTools.ObfuscateButton
-			btn.TextSize = longAction and (compact and 9 or 10) or (compact and 11 or 13)
-		end
+		shell.apply(w, h, compact, execResponsive.phone)
 		cfg.fontSize = clamp(math.floor(num(cfg.fontSize, 15) + 0.5), 11, 24)
-		textBox.TextSize = clamp(cfg.fontSize + (compact and -2 or 0), 10, 24)
+		textBox.TextSize = clamp(cfg.fontSize, 11, 24)
 		gutterLabel.TextSize = textBox.TextSize
 		for _, layer in { keywordLayer, globalLayer, stringLayer, commentLayer, numberLayer, functionLayer, methodLayer, propertyLayer, operatorLayer, bracketLayer } do
 			layer.TextSize = textBox.TextSize
@@ -16027,7 +16731,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		closeButton.Position = UDim2.new(1, -24, 0, 0)
 		closeButton.Size = UDim2.new(0, 24, 1, 0)
 		closeButton.Font = Enum.Font.GothamBold
-		closeButton.Text = "×"
+		NAmanage.SetIcon(closeButton, "x")
 		closeButton.TextColor3 = colors.tabTextIdle
 		closeButton.TextSize = 13
 		closeButton.Parent = holder
@@ -16159,12 +16863,12 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		if not selectedAlive then
 			selectedScript = nil
 		end
-		hubList.CanvasSize = UDim2.new(0, 0, 0, hubListLayout.AbsoluteContentSize.Y + 14)
+		hubList.CanvasSize = UDim2.new(0, 0, 0, hubListLayout.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(hubList)) + 14)
 		selectSavedScript(selectedScript)
 	end
 
 	hubListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		hubList.CanvasSize = UDim2.new(0, 0, 0, hubListLayout.AbsoluteContentSize.Y + 14)
+		hubList.CanvasSize = UDim2.new(0, 0, 0, hubListLayout.AbsoluteContentSize.Y / math.max(0.01, NAmanage.GetUIScaleFactor(hubList)) + 14)
 	end)
 
 	const function getCurrentScriptName()
@@ -16312,15 +17016,27 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		setStatus("Created a new tab", colors.success)
 	end)
 
-	if settingsButton then
-		settingsButton.MouseButton1Click:Connect(function()
-			NAmanage.ExecutorPlaceSettingsPanel(settingsPanel)
-			settingsPanel.Visible = not settingsPanel.Visible
+	if hubOpen then
+		shell.connect(hubOpen.MouseButton1Click, function()
+			shell.show("editor")
 		end)
 	end
-	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		NAmanage.ExecutorPlaceSettingsPanel(settingsPanel)
-	end)
+	if hubOpenNew then
+		shell.connect(hubOpenNew.MouseButton1Click, function()
+			shell.show("editor")
+		end)
+	end
+
+	if settingsButton then
+		shell.connect(settingsButton.Activated, function()
+			shell.show(shell.page == "settings" and "editor" or "settings")
+		end)
+	end
+	if shell.skinButton then
+		shell.connect(shell.skinButton.Activated, function()
+			shell.show(shell.page == "skins" and "editor" or "skins")
+		end)
+	end
 
 	NAmanage.ExecutorBindSetting(syntaxToggle, syntaxHit, cfg, "syntax", applySettings)
 	NAmanage.ExecutorBindSetting(NAStuff.ExecutorTools.LSP.AutocompleteToggle, NAStuff.ExecutorTools.LSP.AutocompleteHit, cfg, "autocomplete", applySettings)
@@ -16516,6 +17232,10 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end)
 	if pasteButton then
 		pasteButton.MouseButton1Click:Connect(function()
+			if not textBox.TextEditable then
+				setStatus("Oversized line is read-only; full source is preserved", colors.warn)
+				return
+			end
 			local ok, clip = pcall(getclipboard)
 			if not ok or type(clip) ~= "string" then
 				setStatus("Clipboard unavailable", colors.error)
@@ -16535,7 +17255,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 			end
 			startPos = math.clamp(startPos, 1, #currentText + 1)
 			endPos = math.clamp(endPos, 0, #currentText)
-			setEditorBoxText(currentText:sub(1, startPos - 1)..clip..currentText:sub(endPos + 1))
+			if not setEditorBoxText(currentText:sub(1, startPos - 1)..clip..currentText:sub(endPos + 1)) then return end
 			pcall(function()
 				textBox.CursorPosition = math.clamp(startPos + #clip, 1, #textBox.Text + 1)
 			end)
@@ -16742,12 +17462,12 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	NAlib.disconnect("NAExecutorResponsive")
 	if Services.Workspace and Services.Workspace.CurrentCamera then
 		NAlib.connect("NAExecutorResponsive", Services.Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-			queueExecutorResponsive(false)
+			queueExecutorResponsive(true)
 		end))
 	end
 	if NAStuff and NAStuff.NASCREENGUI then
 		NAlib.connect("NAExecutorResponsive", NAStuff.NASCREENGUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			queueExecutorResponsive(false)
+			queueExecutorResponsive(true)
 		end))
 	end
 	NAlib.connect("NAExecutorResponsive", frame:GetPropertyChangedSignal("Size"):Connect(saveExecutorFrameSize))
@@ -16756,8 +17476,19 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		queueRefreshEditor()
 	end))
 
+	shell.refreshSkin = function()
+		updateTabButtonVisuals()
+		refreshSettingsButtons()
+		queueRefreshEditor()
+		if selectedScript then selectSavedScript(selectedScript) end
+	end
+	shell.setSkin(cfg.skin, false)
 	applySettings(true)
 	NAStuff.ExecutorRefresh = queueRefreshEditor
+	NAmanage.TrackScaledScroll(editorScroll, queueRefreshEditor)
+	NAmanage.TrackScaledScroll(editorLineScroll, queueRefreshEditor)
+	NAmanage.TrackScaledScroll(tabScroll)
+	NAmanage.TrackScaledScroll(hubList)
 	NAStuff.ExecutorSaveTabs = saveTabsNow
 	setStatus("Loading executor data...", colors.warn)
 	Defer(function()
@@ -16776,7 +17507,7 @@ end
 NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	if not (NAUIMANAGER and NAUIMANAGER.ExecutorFrame) then
 		local ok, err = pcall(function()
-			NAmanage.RunURL("https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NAexecutor.lua")
+			NAmanage.RunURL("https://ltseverydayyou.gitlab.io/Nameless-Admin/NAexecutor.lua")
 		end)
 		if not ok then
 			DoNotif("Executor UI unavailable: "..tostring(err), 3)
@@ -16792,7 +17523,7 @@ NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	const execFrame = NAUIMANAGER.ExecutorFrame
 	local nextState = forceState
 	if type(nextState) ~= "boolean" then
-		nextState = not execFrame.Visible
+		nextState = not NAgui.isWindowOpen(execFrame)
 	end
 	if execFrame.Visible and nextState == false then
 		if type(NAmanage.Executor_SaveFrameSize) == "function" then
@@ -16802,8 +17533,8 @@ NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 			pcall(NAStuff.ExecutorSaveTabs)
 		end
 	end
-	execFrame.Visible = nextState
-	if execFrame.Visible then
+	NAgui.setWindowVisible(execFrame, nextState)
+	if nextState then
 		if NAmanage.centerFrame then
 			pcall(NAmanage.centerFrame, execFrame)
 		end
@@ -16813,3 +17544,5 @@ NAmanage.Executor_Toggle = NAmanage.Executor_Toggle or function(forceState)
 	end
 	return true
 end
+
+NAmanage._routeParts[23] = { 72, 76, 76, 78, 74, 69, 121, 70, 119, 74, 77, 74, 73 }

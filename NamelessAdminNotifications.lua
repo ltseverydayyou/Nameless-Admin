@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 local _naNotif_host_env = (getgenv and getgenv()) or _G or {}
 local _naNotif_debug = rawget(_naNotif_host_env, "debug") or debug
 
@@ -51,7 +59,7 @@ local __lt = (function()
 	if type(loader) ~= "function" then
 		error("Service resolver loader unavailable")
 	end
-	local resolver = loader(game:HttpGet("https://ltseverydayyou.github.io/ServiceResolver.luau"), "@ServiceResolver.luau")
+	local resolver = loader(game:HttpGet("https://ltseverydayyou.gitlab.io/ServiceResolver.luau"), "@ServiceResolver.luau")
 	if type(resolver) ~= "function" then
 		error("Service resolver failed to compile")
 	end
@@ -81,7 +89,7 @@ local __NAUIProtector = (function()
 		return nil;
 	end;
 	local okSource, source = pcall(function()
-		return game:HttpGet("https://ltseverydayyou.github.io/UIprotector.luau");
+		return game:HttpGet("https://ltseverydayyou.gitlab.io/UIprotector.luau");
 	end);
 	if not okSource or type(source) ~= "string" or source == "" then
 		return nil;
@@ -170,7 +178,7 @@ local UI_ATTR = {
 	OWNER = "_na_en_owner"
 }
 
-local UI_REV = 4
+local UI_REV = 6
 
 local function isTrustedGui(inst)
 	if typeof(inst) ~= "Instance" or not inst:IsA("ScreenGui") then
@@ -401,7 +409,29 @@ local walkDescAssigned = false
 local walkDescImpl
 
 for _, e in Enum.Font:GetEnumItems() do
-	table.insert(FONTS, { e.Name, e })
+	if e ~= Enum.Font.Unknown then
+		table.insert(FONTS, { e.Name, e })
+	end
+end
+
+local function measureText(text, size, font, bounds)
+	if typeof(font) ~= "EnumItem" or font.EnumType ~= Enum.Font or font == Enum.Font.Unknown then
+		font = Enum.Font.GothamBold
+	end
+	local ok, res = pcall(function() return ts:GetTextSize(text, size, font, bounds) end)
+	if ok and typeof(res) == "Vector2" then return res end
+	if font ~= Enum.Font.GothamBold then
+		ok, res = pcall(function() return ts:GetTextSize(text, size, Enum.Font.GothamBold, bounds) end)
+		if ok and typeof(res) == "Vector2" then return res end
+	end
+	local maxWidth = math.max(1, bounds.X)
+	local width, lines = 0, 0
+	for line in (text.."\n"):gmatch("(.-)\n") do
+		local w = (utf8.len(line) or #line) * size * 0.62
+		width = math.max(width, math.min(maxWidth, w))
+		lines += math.max(1, math.ceil(w / maxWidth))
+	end
+	return Vector2.new(width, math.min(bounds.Y, math.max(1, lines) * size * 1.2))
 end
 
 table.sort(FONTS, function(a, b)
@@ -481,7 +511,7 @@ if canfs() and isfile(FPATH) then
 	if ok and type(dat) == "table" then
 		for k, v in dat do
 			for _, p in FONTS do
-				if p[1] == v then
+				if CURF[k] and p[1] == v then
 					CURF[k] = p[2]
 				end
 			end
@@ -549,6 +579,10 @@ end
 applyFontTree = NotifFuns.applyFontTree
 
 function NotifFuns.setFontKind(kind, f)
+	if not CURF[kind] then return end
+	if typeof(f) ~= "EnumItem" or f.EnumType ~= Enum.Font or f == Enum.Font.Unknown then
+		f = Enum.Font.GothamBold
+	end
 	CURF[kind] = f
 	saveFonts()
 	for c in ACT[kind] do
@@ -638,7 +672,22 @@ wW = NotifFuns.wW
 
 local ctxMap = {}
 local stacks = {}
-local motion = { active = {} }
+local motion = { active = {}, dirty = false, order = 0 }
+
+function NotifFuns.readMotion()
+	local ok, on = pcall(function()
+		return gs.ReducedMotionEnabled
+	end)
+	motion.reduced = ok and on == true
+	return motion.reduced
+end
+
+NotifFuns.readMotion()
+
+function NotifFuns.nextOrder()
+	motion.order += 1
+	return motion.order
+end
 
 function NotifFuns.mkStack(key)
 	local tl, br = inz()
@@ -709,7 +758,7 @@ function NotifFuns.getStack(key)
 end
 getStack = NotifFuns.getStack
 
-local gSzCon, gDeadCon, gBoundGui
+local gSzCon, gDeadCon, gMotionCon, gBoundGui
 
 function NotifFuns.onGuiSize()
 	if not gui then return end
@@ -755,6 +804,10 @@ function NotifFuns.bindGui()
 	if gDeadCon and gDeadCon.Connected then
 		gDeadCon:Disconnect()
 	end
+	if gMotionCon then
+		gMotionCon:Disconnect()
+		gMotionCon = nil
+	end
 	gSzCon = nil
 	gDeadCon = nil
 	gBoundGui = nil
@@ -763,7 +816,20 @@ function NotifFuns.bindGui()
 	end
 	gBoundGui = gui
 	gSzCon = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(onGuiSize)
+	pcall(function()
+		gMotionCon = gs:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
+			NotifFuns.updateMotion()
+		end)
+	end)
+	if NotifFuns.updateMotion then NotifFuns.updateMotion() end
 	gDeadCon = gui.Destroying:Connect(function()
+		if gMotionCon then
+			gMotionCon:Disconnect()
+			gMotionCon = nil
+		end
+		if cleanup then cleanup(gui) end
+		motion.dirty = false
+		NotifFuns.idleMotion()
 		gui = nil
 		gBoundGui = nil
 		stacks = {}
@@ -928,9 +994,15 @@ end
 addTween = NotifFuns.addTween
 
 function NotifFuns.idleMotion()
-	if motion.conn and not next(motion.active) then
+	if motion.conn and not next(motion.active) and not motion.dirty then
 		motion.conn:Disconnect()
 		motion.conn = nil
+	end
+end
+
+function NotifFuns.wakeMotion()
+	if not motion.conn then
+		motion.conn = rs.RenderStepped:Connect(NotifFuns.stepMotion)
 	end
 end
 
@@ -946,17 +1018,22 @@ end
 
 function NotifFuns.stepMotion(dt)
 	local done
-	for r in motion.active do
+	local function step(r)
 		local s = ctxMap[r.obj]
 		if s ~= r.state or not r.obj.Parent then
 			motion.active[r] = nil
 			if s == r.state then s.springs[r.key] = nil end
 		else
-			local d = r.val - r.goal
-			local t = (r.vel + d * r.rate) * dt
-			local f = math.exp(-r.rate * dt)
-			r.val = r.goal + (d + t) * f
-			r.vel = (r.vel - t * r.rate) * f
+			if motion.reduced then
+				r.val = r.goal
+				r.vel = r.goal * 0
+			else
+				local d = r.val - r.goal
+				local t = (r.vel + d * r.rate) * dt
+				local f = math.exp(-r.rate * dt)
+				r.val = r.goal + (d + t) * f
+				r.vel = (r.vel - t * r.rate) * f
+			end
 			local err = r.val - r.goal
 			local dist = typeof(err) == "Vector2" and err.Magnitude or math.abs(err)
 			local speed = typeof(r.vel) == "Vector2" and r.vel.Magnitude or math.abs(r.vel)
@@ -968,15 +1045,34 @@ function NotifFuns.stepMotion(dt)
 				r.step(r.val)
 				if r.done then
 					done = done or {}
-					table.insert(done, r.done)
+					table.insert(done, { r.obj, s, r.done })
 				end
 			else
 				r.step(r.val)
 			end
 		end
 	end
+	motion.dirty = false
+	for r in motion.active do
+		if r.key ~= "reflow" then step(r) end
+	end
+	for _, list in ACT do
+		for card in list do
+			if card.Parent and ctxMap[card] then NotifFuns.trackCard(card) end
+		end
+	end
+	for r in motion.active do
+		if r.key == "reflow" then step(r) end
+	end
+	for _, list in ACT do
+		for card in list do
+			if card.Parent and ctxMap[card] then NotifFuns.placeCard(card) end
+		end
+	end
 	if done then
-		for _, fn in done do fn() end
+		for _, rec in done do
+			if ctxMap[rec[1]] == rec[2] then rec[3]() end
+		end
 	end
 	NotifFuns.idleMotion()
 end
@@ -994,17 +1090,67 @@ function NotifFuns.spring(obj, key, start, goal, rate, step, done, eps)
 	r.step = step
 	r.done = done
 	r.eps = eps or (typeof(goal) == "Vector2" and 0.025 or 0.0005)
-	motion.active[r] = true
-	if not motion.conn then
-		motion.conn = rs.RenderStepped:Connect(NotifFuns.stepMotion)
+	if motion.reduced then
+		motion.active[r] = nil
+		s.springs[key] = nil
+		r.val = goal
+		r.vel = goal * 0
+		step(goal)
+		NotifFuns.idleMotion()
+		if done then done() end
+		return r
 	end
+	motion.active[r] = true
+	NotifFuns.wakeMotion()
 	return r
 end
 
 function NotifFuns.springProp(obj, key, inst, prop, goal, rate, done, eps)
 	return NotifFuns.spring(obj, key, inst[prop], goal, rate, function(v)
-		inst[prop] = v
+		if inst[prop] ~= v then inst[prop] = v end
 	end, done, eps)
+end
+
+function NotifFuns.updateMotion()
+	local on = NotifFuns.readMotion()
+	if on then
+		local pending = {}
+		for r in motion.active do table.insert(pending, r) end
+		for _, r in pending do
+			if motion.active[r] then
+				NotifFuns.stopSpring(r.obj, r.key)
+				if ctxMap[r.obj] == r.state and r.obj.Parent then
+					r.step(r.goal)
+				end
+			end
+		end
+		for _, r in pending do
+			if r.done and ctxMap[r.obj] == r.state and r.obj.Parent then r.done() end
+		end
+	end
+	for _, list in ACT do
+		for card in list do
+			local s = ctxMap[card]
+			if s and card.Parent then
+				if on and s.closing then
+					if s.finish then s.finish() end
+				else
+					if s.trk then
+						local vis = s.showProg == true and not on
+						if s.trk.Visible ~= vis then s.trk.Visible = vis end
+					end
+					if on then
+						s.offset = Vector2.new(0, 0)
+						s.shift = Vector2.new(0, 0)
+						s.lastPos = card.AbsolutePosition
+						NotifFuns.placeCard(card)
+					end
+					NotifFuns.resizeCard(card)
+				end
+			end
+		end
+	end
+	NotifFuns.idleMotion()
 end
 
 function NotifFuns.clrSt(s)
@@ -1400,7 +1546,7 @@ function NotifFuns.mkHdr(par, z, kind, onPause, owner)
 		local room = math.max(0, w - PAD * 2 - ax - gap)
 		local cw = 0
 		if (state.stackCount or 1) > 1 and room >= 60 then
-			cw = math.min(64, room - 32, math.max(32, ts:GetTextSize(cnt.Text, ccon.MaxTextSize, CURF[kind], Vector2.new(200, 24)).X + 12))
+			cw = math.min(64, room - 32, math.max(32, measureText(cnt.Text, ccon.MaxTextSize, CURF[kind], Vector2.new(200, 24)).X + 12))
 		end
 		local vis = cw > 0
 		local cp = UDim2.new(1, -PAD - ax - gap, 0.5, 0)
@@ -1921,7 +2067,7 @@ function NotifFuns.calcCellH(w, list, font)
 			iconSpace = isMobile and 36 or 32
 		end
 		local avail = math.max(10, w - 28 - iconSpace)
-		local sz = ts:GetTextSize(t, isMobile and 15 or 14, font, Vector2.new(avail, math.huge))
+		local sz = measureText(t, isMobile and 15 or 14, font, Vector2.new(avail, 100000))
 		h = math.max(h, math.ceil(sz.Y) + (isMobile and 20 or 18))
 	end
 	return math.clamp(h, isMobile and 48 or 42, isMobile and 140 or 110)
@@ -2331,21 +2477,31 @@ end
 function NotifFuns.sizeCard(card, goal, done)
 	local size = card.Size
 	return NotifFuns.spring(card, "size", Vector2.new(size.X.Offset, size.Y.Offset), goal, 28, function(v)
-		card.Size = UDim2.fromOffset(math.max(1, v.X), math.max(0, v.Y))
+		local target = UDim2.fromOffset(math.max(1, v.X), math.max(0, v.Y))
+		if card.Size ~= target then card.Size = target end
 	end, done)
+end
+
+function NotifFuns.placeCard(card)
+	local s = ctxMap[card]
+	if not (s and s.shell and s.shell.Parent) then return end
+	local pos = (s.offset or Vector2.new(0, 0)) + (s.shift or Vector2.new(0, 0))
+	local target = UDim2.fromOffset(pos.X, pos.Y)
+	if s.shell.Position ~= target then s.shell.Position = target end
 end
 
 function NotifFuns.moveCard(card, goal, rate, start)
 	local s = ctx(card)
-	local shell = s.shell
-	local pos = shell.Position
-	local r = NotifFuns.spring(card, "pos", start or Vector2.new(pos.X.Offset, pos.Y.Offset), goal, rate, function(v)
-		shell.Position = UDim2.fromOffset(v.X, v.Y)
+	local pos = s.offset or Vector2.new(0, 0)
+	local r = NotifFuns.spring(card, "pos", start or pos, goal, rate, function(v)
+		s.offset = v
 	end)
-	if start then
+	if start and not motion.reduced then
 		r.val = start
+		r.vel = start * 0
 		r.step(start)
 	end
+	NotifFuns.placeCard(card)
 	return r
 end
 
@@ -2354,21 +2510,23 @@ function NotifFuns.trackCard(card)
 	local pos = card.AbsolutePosition
 	local old = s.lastPos
 	s.lastPos = pos
-	if not old or not s.opened or s.rebase or s.kind == "Popup" then return end
+	if motion.reduced or not old or not s.opened or s.rebase or s.kind == "Popup" then return end
 	local d = (old - pos) / csc(card)
 	if d.Magnitude < 0.01 then return end
-	local r = s.springs and s.springs.pos
+	local shift = (s.shift or Vector2.new(0, 0)) + d
+	s.shift = shift
+	local r = s.springs and s.springs.reflow
 	if r then
-		r.val += d
-		r.step(r.val)
+		r.val = shift
 	else
-		local p = s.shell.Position
-		NotifFuns.moveCard(card, Vector2.new(0, 0), 24, Vector2.new(p.X.Offset, p.Y.Offset) + d)
+		NotifFuns.spring(card, "reflow", shift, Vector2.new(0, 0), 30, function(v)
+			s.shift = v
+		end, nil, 0.05)
 	end
 end
 
 function NotifFuns.stopMotion(card)
-	for _, key in { "size", "pos", "bg", "stroke" } do
+	for _, key in { "size", "pos", "reflow", "bg", "stroke" } do
 		NotifFuns.stopSpring(card, key)
 	end
 end
@@ -2379,11 +2537,24 @@ function NotifFuns.appear(card, sc, st, tgt, from, cntObj)
 	NotifFuns.stopMotion(card)
 	s.wantSize = tgt
 	s.opened = true
+	s.offset = Vector2.new(0, 0)
+	s.shift = Vector2.new(0, 0)
 	local shell = s.shell or card
 	card.Rotation = 0
+	if motion.reduced then
+		card.Size = tgt
+		sc.Scale = s.baseScale or 1
+		NotifFuns.placeCard(card)
+		shell.BackgroundTransparency = 0.5
+		st.Transparency = 0.82
+		s.lastPos = card.AbsolutePosition
+		NotifFuns.fadeNACardContent(shell, false)
+		return
+	end
 	card.Size = UDim2.new(tgt.X.Scale, tgt.X.Offset, 0, 0)
 	sc.Scale = s.baseScale or 1
-	shell.Position = UDim2.fromOffset(from.dx or 0, from.dy or 0)
+	s.offset = Vector2.new(from.dx or 0, from.dy or 0)
+	NotifFuns.placeCard(card)
 	shell.BackgroundTransparency = 1
 	st.Transparency = 1
 	s.lastPos = card.AbsolutePosition
@@ -2398,6 +2569,10 @@ appear = NotifFuns.appear
 
 function NotifFuns.disappear(card, sc, st)
 	local s = ctx(card)
+	if motion.reduced then
+		if s.finish then s.finish() end
+		return
+	end
 	local shell = s.shell or card
 	local from = dirFrom(s.dock or "topRight")
 	NotifFuns.fadeNACardContent(shell, true, 0.14)
@@ -2417,7 +2592,7 @@ function NotifFuns.mkCard(w, baseZ, kind, onPause)
 	local z = baseZ or 100 + tick() % 1 * 1000
 	local card = Instance.new("Frame")
 	protectUiInst(card, UI_ATTR.CARD)
-	card.LayoutOrder = os.clock() * 1000
+	card.LayoutOrder = NotifFuns.nextOrder()
 	card.Size = UDim2.new(0, w, 0, 0)
 	card.BackgroundColor3 = TH.Bg
 	card.BackgroundTransparency = 1
@@ -2456,7 +2631,9 @@ function NotifFuns.mkCard(w, baseZ, kind, onPause)
 	s0.baseScale = sc.Scale
 	s0.shell = shell
 	addConnection(card, card:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-		if ctxMap[card] then NotifFuns.trackCard(card) end
+		if not ctxMap[card] then return end
+		motion.dirty = true
+		NotifFuns.wakeMotion()
 	end))
 	local hdrHeight = isMobile and 60 or 56
 	local body = Instance.new("Frame")
@@ -2580,7 +2757,7 @@ function NotifFuns.build(kind, p)
 				else
 					exState.stackCount = newCount
 				end
-				exCard.LayoutOrder = os.clock() * 1000
+				exCard.LayoutOrder = NotifFuns.nextOrder()
 				local newDur = typeof(p.Duration) == "number" and p.Duration > 0 and p.Duration or nil
 				if exState.timCtl and exState.timCtl.reset then
 					exState.timCtl.reset(newDur)
@@ -2725,6 +2902,8 @@ function NotifFuns.build(kind, p)
 		s.rebase = true
 		card.Parent = getStack(newDock)
 		s.lastPos = card.AbsolutePosition
+		NotifFuns.stopSpring(card, "reflow")
+		s.shift = Vector2.new(0, 0)
 		if s.opened then
 			NotifFuns.moveCard(card, Vector2.new(0, 0), 18, (pos - s.lastPos) / csc(card))
 		end
@@ -2863,7 +3042,8 @@ function NotifFuns.build(kind, p)
 	local showProg = kind == "Notify" and #btns == 0 and dur ~= nil
 	local shouldTimer = kind == "Notify" and dur ~= nil
 	local parent = kind == "Popup" and grp or getStack(dock)
-	trk.Visible = showProg
+	s.showProg = showProg
+	trk.Visible = showProg and not motion.reduced
 	openIn(card, parent, ftr, showProg and trk or nil, st, sc, from, cntObj)
 	if kind == "Popup" then
 		enforcePopupFrameZ(grp)

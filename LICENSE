@@ -1,21 +1,16 @@
-MIT License
+NAMELESS-ADMIN PROPRIETARY LICENSE
+Copyright (c) 2026 ltseverydayyou. All rights reserved.
 
-Copyright (c) 2026 ltseverydayyou
+Scope. The current Nameless Admin distribution as a whole is proprietary from December 2, 2026, beginning with commit 7e74de42e0ac3345c7e8e13eaf4e4f57bc975519. These terms govern new original material first released under this license, including copyrightable additions and modifications, only to the extent ltseverydayyou holds the necessary rights (the Proprietary Material). The current distribution as a whole is not offered under MIT.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Prior grants. Material previously released under MIT remains available under the rights already granted by MIT, including use, modification and redistribution subject to its notice requirements. The last repository revision immediately before the license transition is b29a3943b61cef8f81bad2e0b3bf2a83c17fd522. That revision is a reference point, not an exhaustive inventory of earlier MIT-covered material or proof of the licensing of any individual component. See LICENSE-MIT for the original terms. Earlier grants, third-party licenses and mandatory law take precedence wherever they grant rights that these proprietary terms would otherwise restrict. Merely carrying older material into a newer release does not extinguish its earlier license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Distribution boundary. Public access to a current release does not itself authorize redistribution of its proprietary additions. A fork based solely on material lawfully available under MIT may be distributed under the applicable MIT terms; incorporating protected new proprietary material requires separate authorization unless otherwise permitted by law. Copyright ownership and permission to redistribute are distinct questions.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Permission. You may obtain and execute authorized releases of the Proprietary Material for your own personal use, subject to these terms. No other license is granted except as expressly stated or required by law.
+
+Restrictions. Without prior written permission from ltseverydayyou, you may not copy the Proprietary Material except as necessary for authorized personal execution or as permitted by applicable law; fork, mirror, republish, redistribute, sell, sublicense, or otherwise make it available to others; incorporate it into another project or distribute derivative works based on it; remove or alter its copyright or attribution notices; misrepresent its authorship; or bypass access restrictions to obtain an unauthorized copy. Nothing in these terms prohibits independent development or activities protected by mandatory law.
+
+Reservation of rights. All rights not expressly granted are reserved. No trademark or endorsement rights are granted. A breach terminates the permission granted under this license to the extent permitted by applicable law.
+
+Disclaimer. THE PROPRIETARY MATERIAL IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER IS NOT LIABLE FOR CLAIMS, DAMAGES OR OTHER LIABILITY ARISING FROM THE MATERIAL OR ITS USE.

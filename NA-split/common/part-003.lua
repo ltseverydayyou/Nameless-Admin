@@ -1,3 +1,11 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
 NAmanage.safeReadJsonFileWithRecovery=NAmanage.safeReadJsonFileWithRecovery or function(path, opts)
 	opts = type(opts) == "table" and opts or {}
 	if not (FileSupport and type(path) == "string" and path ~= "") then
@@ -12,7 +20,10 @@ NAmanage.safeReadJsonFileWithRecovery=NAmanage.safeReadJsonFileWithRecovery or f
 		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.tempPath) == "string" and opts.tempPath or (path..".tmp")
 	end
 	if opts.backupPath ~= false then
-		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.backupPath) == "string" and opts.backupPath or (path..".bak")
+		NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = type(opts.backupPath) == "string" and opts.backupPath or NAmanage.BackupPath(path)
+		if NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates] ~= path..".bak" then
+			NAmanage._jsonSafeState.candidates[#NAmanage._jsonSafeState.candidates + 1] = path..".bak"
+		end
 	end
 
 	NAmanage._jsonSafeState.firstErr = "file missing"
@@ -49,7 +60,7 @@ NAmanage.safeWriteJsonFileWithRecovery=NAmanage.safeWriteJsonFileWithRecovery or
 	end
 
 	NAmanage._jsonSafeState.tempPath = type(opts.tempPath) == "string" and opts.tempPath or (path..".tmp")
-	NAmanage._jsonSafeState.backupPath = type(opts.backupPath) == "string" and opts.backupPath or (path..".bak")
+	NAmanage._jsonSafeState.backupPath = type(opts.backupPath) == "string" and opts.backupPath or NAmanage.BackupPath(path)
 
 	if NAmanage.safeIsFile(path) then
 		NAmanage._jsonSafeState.okOldRead, NAmanage._jsonSafeState.oldRaw = NAmanage.safeReadFile(path)
@@ -105,7 +116,7 @@ NAmanage.getNAImageAssetSourceUrl = NAmanage.getNAImageAssetSourceUrl or functio
 	if type(fileName) ~= "string" or fileName == "" then
 		return nil
 	end
-	return "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NAimages/"..fileName
+	return "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAimages/"..fileName
 end
 
 NAmanage.getNAImageAssetCandidatePaths = NAmanage.getNAImageAssetCandidatePaths or function(keyOrFile)
@@ -137,18 +148,376 @@ NAmanage.getNAImageAssetPath = NAmanage.getNAImageAssetPath or function(keyOrFil
 	return candidates[1]
 end
 
-NAmanage.getNAImageAsset = NAmanage.getNAImageAsset or function(keyOrFile, fallback)
-	if type(getcustomasset) ~= "function" then
-		return fallback
+NAmanage.isNAImageData = function(data)
+	return type(data) == "string" and #data > 32
+		and data:sub(1, 8) == "\137PNG\r\n\26\n"
+		and data:sub(-12) == "\0\0\0\0IEND\174B\96\130"
+end
+
+NAmanage.getNALocalAsset = function(path)
+	if type(getcustomasset) ~= "function" then return nil end
+	const ok, asset = pcall(getcustomasset, path)
+	if ok and type(asset) == "string" and #asset > 11 and asset:sub(1, 11) == "rbxasset://" then
+		return asset
 	end
-	const candidates = NAmanage.getNAImageAssetCandidatePaths(keyOrFile)
-	for _, path in candidates do
-		local okAsset, asset = pcall(getcustomasset, path)
-		if okAsset and type(asset) == "string" and asset ~= "" then
-			return asset
+	return nil
+end
+
+NAmanage.getNAImageAsset = NAmanage.getNAImageAsset or function(keyOrFile, fallback)
+	if type(getcustomasset) ~= "function" then return fallback end
+	for _, path in NAmanage.getNAImageAssetCandidatePaths(keyOrFile) do
+		const ok, data = NAmanage.safeReadFile(path)
+		if ok and NAmanage.isNAImageData(data) then
+			const asset = NAmanage.getNALocalAsset(path)
+			if asset then return asset end
 		end
 	end
 	return fallback
+end
+
+NAmanage.uiMedFont = Font.new("rbxasset://fonts/families/Roboto.json")
+NAmanage.uiBoldFont = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold)
+NAmanage.loadUIMedFont = function()
+	if not FileSupport or isDelta or type(getcustomasset) ~= "function" or NAStuff._unloading then return end
+
+	const function valid(data)
+		if type(data) ~= "string" or #data ~= 168644 or data:sub(1, 4) ~= "\0\1\0\0" then return false end
+		const lib = type(crypt) == "table" and crypt or nil
+		const hashFn = lib and lib.hash
+		if type(hashFn) ~= "function" then return true end
+		local ok, hash = pcall(hashFn, data, "sha256")
+		if not ok or type(hash) ~= "string" then return true end
+		if #hash == 32 then
+			hash = hash:gsub(".", function(c) return string.format("%02x", string.byte(c)) end)
+		end
+		if #hash ~= 64 or not hash:match("^%x+$") then return true end
+		return hash:lower() == "4ac8e03606ffa4c37f61a6510a2080f1f37a7054f4726c214887d3b23f72e369"
+	end
+
+	const dir = NAfiles.NAASSETSFILEPATH
+	const base = dir.."/Roboto-Medium-2.137"
+	const path = base..".ttf"
+	local ok, data = false, nil
+	if NAmanage.safeIsFile(path) then ok, data = NAmanage.safeReadFile(path) end
+	if not ok or not valid(data) then
+		if _na_boot.splitConfig and _na_boot.splitConfig.offline == true then return end
+		ok, data = NAmanage.HttpGet(NAmanage.getNAImageAssetSourceUrl("Fonts/Roboto-Medium.ttf"), {
+			timeout = 5, maxAttempts = 1, Headers = { ["Accept-Encoding"] = "identity" },
+		})
+		if not ok or not valid(data) or NAStuff._unloading then return end
+		if not NAmanage.safeMakeFolder(dir) or not NAmanage.safeWriteFile(path, data) then return end
+	end
+
+	const face = NAmanage.getNALocalAsset(path)
+	if not face then return end
+	const manifest = Services.HttpService:JSONEncode({
+		name = "Roboto",
+		faces = { { name = "Medium", weight = 500, style = "normal", assetId = face } },
+	})
+	const json = base..".json"
+	local saved
+	if NAmanage.safeIsFile(json) then
+		local _, body = NAmanage.safeReadFile(json)
+		saved = body
+	end
+	if saved ~= manifest and not NAmanage.safeWriteFile(json, manifest) then return end
+	const family = NAmanage.getNALocalAsset(json)
+	if not family or NAStuff._unloading then return end
+	const okFont, font = pcall(Font.new, family, Enum.FontWeight.Medium)
+	if okFont and typeof(font) == "Font" then NAmanage.uiMedFont = font end
+end
+
+do
+	const core = {
+		"activity", "arrow-down", "arrow-down-to-line", "arrow-left", "arrow-right",
+		"arrow-up", "bell", "book-open", "bookmark", "box",
+		"check", "chevron-down", "chevron-left", "chevron-right", "chevron-up",
+		"circle-help", "cloud", "code", "compass", "copy",
+		"crosshair", "database", "external-link", "file-text", "flag",
+		"footprints", "gamepad-2", "globe", "grid-2x2", "hand",
+		"history", "images", "info", "keyboard", "layers",
+		"link", "list", "log-in", "map-pin", "maximize-2",
+		"menu", "message-circle", "messages-square", "minus", "minimize-2",
+		"mouse-pointer-2", "music", "notebook-pen", "paintbrush", "pause",
+		"play", "plus", "puzzle", "save", "scan-line",
+		"search", "server", "settings", "shield-check", "shopping-cart",
+		"sliders-horizontal", "square", "square-pen", "star", "terminal",
+		"trash-2", "user-round", "volume-2", "wrench", "x",
+		"zap", "ellipsis", "move-horizontal", "move-vertical",
+	}
+	const aliases = {
+		["arrow-medium-down"] = "arrow-down", ["arrow-medium-left"] = "arrow-left",
+		["arrow-medium-right"] = "arrow-right", ["arrow-medium-up"] = "arrow-up",
+		["bullet-flying"] = "play", ["chain-link"] = "link", ["circle-i"] = "info",
+		["circle-person"] = "user-round", crosshairs = "crosshair", ["cube-vertexes"] = "box",
+		["floppy-disk"] = "save", ["frame-record"] = "scan-line",
+		gear = "settings", ["globe-detailed"] = "globe", grid = "grid-2x2",
+		["hammer-code"] = "wrench", ["image-stacked"] = "images", ["list-bulleted"] = "list",
+		["location-pin"] = "map-pin", ["music-note"] = "music", nebula = "puzzle",
+		["pencil-square"] = "square-pen", ["person-teleport"] = "log-in", ["person-walking"] = "footprints",
+		["speech-bubble-align-center"] = "message-circle", ["square-corner-line"] = "square",
+		["square-face-waving-hand"] = "hand", ["three-bars-horizontal"] = "menu",
+		["three-ring-note"] = "notebook-pen", ["three-sliders-horizontal"] = "sliders-horizontal",
+		tilt = "history", ["two-makeup-brushes"] = "paintbrush", ["we-chat"] = "messages-square",
+		["xbox-a"] = "keyboard",
+	}
+	const legacy = {
+		menu = "three-bars-horizontal", settings = "gear", square = "square-corner-line",
+		["minimize-2"] = "square-corner-line", ["map-pin"] = "location-pin",
+		["arrow-down"] = "arrow-medium-down", ["arrow-left"] = "arrow-medium-left",
+		["arrow-right"] = "arrow-medium-right", ["arrow-up"] = "arrow-medium-up",
+		["move-horizontal"] = "arrow-medium-right", ["move-vertical"] = "arrow-medium-down",
+		["chevron-left"] = "arrow-medium-left", ["chevron-right"] = "arrow-medium-right",
+		["chevron-down"] = "arrow-medium-down", ["chevron-up"] = "arrow-medium-up",
+		layers = "grid", search = "magnifying-glass", play = "triangle-right", pause = "pause-large",
+	}
+	const family = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
+	const regular = Font.new(family, Enum.FontWeight.Regular)
+	const bold = Font.new(family, Enum.FontWeight.Bold)
+	const tile = 48
+	const size = Vector2.new(tile, tile)
+	const version = "1.70.0"
+	const binds = setmetatable({}, { __mode = "k" })
+	const pages, loading, icons = {}, {}, {}
+	const spacer = "\u{2002}\u{2002}\u{2009}"
+	const supported = FileSupport and type(getcustomasset) == "function"
+	local catalogReady = false
+
+	const function put(name, i, cols, page)
+		icons[name] = { page = page, offset = Vector2.new((i - 1) % cols * tile, math.floor((i - 1) / cols) * tile) }
+	end
+	for i, name in core do put(name, i, 8, 0) end
+
+	const function escape(text)
+		return ((text:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;")
+	end
+	const function sync(obj, rec)
+		const img = rec.img
+		if not img or not img.Visible then return end
+		const len = rec.size or obj.TextSize
+		local dim = UDim2.fromOffset(len, len)
+		const bounds = obj.AbsoluteSize
+		if not rec.size and rec.text ~= nil and obj.TextScaled and bounds.X > 0 and bounds.Y > 0 then
+			const px = math.min(obj.TextBounds.Y * 0.8, bounds.Y * 0.7)
+			if px > 0 then dim = UDim2.fromScale(px / bounds.X, px / bounds.Y) end
+		end
+		if img.Size ~= dim then img.Size = dim end
+		if img.ZIndex ~= obj.ZIndex then img.ZIndex = obj.ZIndex end
+		const tint = rec.color or obj.TextColor3
+		if img.ImageColor3 ~= tint then img.ImageColor3 = tint end
+		const alpha = math.max(obj.TextTransparency, rec.alpha or 0)
+		if img.ImageTransparency ~= alpha then img.ImageTransparency = alpha end
+		local x = 0.5
+		if rec.text ~= nil then
+			const span = math.clamp(obj.TextBounds.X / math.max(1, bounds.X), 0, 1)
+			const align = obj.TextXAlignment
+			x = align == Enum.TextXAlignment.Left and 0 or align == Enum.TextXAlignment.Right and 1 - span or (1 - span) * 0.5
+		end
+		const pos = UDim2.fromScale(x, 0.5)
+		const anchor = Vector2.new(rec.text ~= nil and 0 or 0.5, 0.5)
+		if img.Position ~= pos then img.Position = pos end
+		if img.AnchorPoint ~= anchor then img.AnchorPoint = anchor end
+	end
+
+	const function draw(obj, rec)
+		const icon = icons[rec.name]
+		const asset = icon and pages[icon.page]
+		if rec.native then
+			if asset then
+				obj.ImageRectSize = size
+				obj.ImageRectOffset = icon.offset
+				obj.Image = asset
+			end
+			return
+		end
+		local text = rec.text or rec.label or ""
+		local font, rich = rec.font, rec.rich
+		if asset then
+			local pad, label = spacer, rec.text
+			if rec.size and label ~= nil then
+				pad = '<font size="'..rec.size..'">'..spacer..'</font>'
+				label = rich and label or escape(label)
+				rich = true
+			end
+			text = label ~= nil and (pad..label) or ""
+			if not rec.img then
+				local img = obj:FindFirstChild("NAIconImage")
+				if not (img and img:IsA("ImageLabel")) then img = InstanceNew("ImageLabel", obj) end
+				img.Name = "NAIconImage"
+				img.BackgroundTransparency = 1
+				img.BorderSizePixel = 0
+				img.Active = false
+				img.Selectable = false
+				img.ImageRectSize = size
+				rec.img = img
+				for _, prop in {"TextSize", "TextColor3", "TextTransparency", "TextBounds", "TextXAlignment", "AbsoluteSize", "ZIndex"} do
+					obj:GetPropertyChangedSignal(prop):Connect(function() sync(obj, rec) end)
+				end
+			end
+			if rec.img.Image ~= asset then rec.img.Image = asset end
+			if rec.img.ImageRectOffset ~= icon.offset then rec.img.ImageRectOffset = icon.offset end
+		elseif rec.fallback then
+			if rec.text ~= nil then
+				const glyph = escape(rec.fallback)
+				const dim = rec.size and (' size="'..rec.size..'"') or ""
+				local tag = '<font family="'..family..'"'..dim..'>'..(rec.bold and ("<b>"..glyph.."</b>") or glyph).."</font>"
+				if rec.color then tag = '<font color="#'..rec.color:ToHex()..'">'..tag.."</font>" end
+				text = tag.."  "..(rec.rich and rec.text or escape(rec.text))
+				rich = true
+			else
+				text = rec.size and ('<font size="'..rec.size..'">'..escape(rec.fallback)..'</font>') or rec.fallback
+				if rec.size then rich = true end
+				font = rec.bold and bold or regular
+			end
+		end
+		if rec.img and rec.img.Visible ~= (asset ~= nil and asset ~= false) then rec.img.Visible = asset and true or false end
+		if obj.FontFace ~= font then obj.FontFace = font end
+		if obj.RichText ~= rich then obj.RichText = rich end
+		if obj.Text ~= text then obj.Text = text end
+		sync(obj, rec)
+	end
+
+	const function fetch(file, valid)
+		const dir = NAfiles.NAASSETSFILEPATH.."/Lucide-"..version
+		const path = dir.."/"..file
+		local ok, data = NAmanage.safeReadFile(path)
+		if not ok or not valid(data) then
+			ok, data = NAmanage.HttpGet(NAmanage.getNAImageAssetSourceUrl("Lucide/"..version.."/"..file), {timeout = 6, maxAttempts = 1})
+			if not ok or not valid(data) or NAStuff._unloading then return nil end
+			NAmanage.safeMakeFolder(NAfiles.NAASSETSFILEPATH)
+			NAmanage.safeMakeFolder(dir)
+			if not NAmanage.safeWriteFile(path, data) then return nil end
+		end
+		return path, data
+	end
+
+	const function queuePage(page)
+		if not supported or pages[page] ~= nil or loading[page] then return end
+		loading[page] = true
+		Spawn(function()
+			const file = page == 0 and "core.png" or ("page-%02d.png"):format(page)
+			const path = fetch(file, function(data)
+				return type(data) == "string" and #data > 24 and data:sub(1, 8) == "\137PNG\r\n\26\n"
+			end)
+			local asset
+			if path then
+				const ok, value = pcall(getcustomasset, path)
+				if ok and type(value) == "string" and value ~= "" then asset = value end
+			end
+			pages[page], loading[page] = asset or false, nil
+			if not asset or NAStuff._unloading then return end
+			for obj, rec in binds do
+				const icon = icons[rec.name]
+				if icon and icon.page == page then pcall(draw, obj, rec) end
+			end
+		end)
+	end
+
+	const function bind(obj, name, native)
+		const key = type(name) == "string" and name:lower():match("^%s*(.-)%s*$") or ""
+		local rec = binds[obj]
+		if not rec then
+			rec = {native = native, font = not native and obj.FontFace or nil, rich = not native and obj.RichText or false}
+			binds[obj] = rec
+			obj.Destroying:Connect(function() binds[obj] = nil end)
+		end
+		rec.name = aliases[key] or key
+		return rec, key
+	end
+
+	const function show(obj, rec)
+		const icon = icons[rec.name]
+		if icon then queuePage(icon.page) end
+		draw(obj, rec)
+	end
+
+	NAmanage.SetIcon = function(obj, name, opts)
+		opts = opts or {}
+		if (name == nil or name == "") and not binds[obj] then
+			obj.Text = opts.text or opts.label or ""
+			return
+		end
+		const rec, key = bind(obj, name, false)
+		rec.text, rec.label = opts.text, opts.label
+		const dim = tonumber(opts.size)
+		rec.size = dim and dim > 0 and math.clamp(math.floor(dim + 0.5), 1, 96) or nil
+		rec.color = typeof(opts.color) == "Color3" and opts.color or nil
+		rec.alpha = math.clamp(tonumber(opts.alpha) or 0, 0, 1)
+		rec.bold = opts.bold == true
+		rec.fallback = opts.fallback or (key ~= "" and (legacy[key] or key) or nil)
+		show(obj, rec)
+	end
+	NAmanage.SetIconBold = function(obj, active)
+		const rec = binds[obj]
+		if not rec or rec.bold == active then return end
+		rec.bold = active
+		const icon = icons[rec.name]
+		if not icon or not pages[icon.page] then draw(obj, rec) end
+	end
+	NAmanage.GetIconText = function(obj)
+		const rec = binds[obj]
+		return rec and rec.text
+	end
+	NAmanage.SetIconText = function(obj, text)
+		const rec = binds[obj]
+		if not rec or rec.text == nil then return false end
+		rec.text = text
+		draw(obj, rec)
+		return true
+	end
+	NAmanage.SetImageIcon = function(img, name)
+		const rec = bind(img, name, true)
+		show(img, rec)
+	end
+
+	NAmanage.BindUIIcons = function(gui)
+		for _, obj in gui:GetDescendants() do
+			if obj:IsA("TextButton") or obj:IsA("TextLabel") then
+				local name = obj:GetAttribute("NAIcon")
+				if not name and obj.FontFace.Family:find("BuilderIcons/BuilderIcons.json", 1, true) then name = obj.Text end
+				if type(name) == "string" and name ~= "" then NAmanage.SetIcon(obj, name) end
+			elseif obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
+				const name = obj:GetAttribute("NAIcon")
+				if type(name) == "string" and name ~= "" then NAmanage.SetImageIcon(obj, name) end
+			end
+		end
+	end
+
+	NAmanage.LoadIconAtlas = function()
+		if not supported then return false end
+		if pages[0] == false then pages[0] = nil end
+		queuePage(0)
+		if catalogReady then return true end
+		local data
+		fetch("catalog.json", function(raw)
+			if type(raw) ~= "string" or #raw > 100000 then return false end
+			const ok, js = NAmanage.safeJsonDecode(raw)
+			if not ok or type(js) ~= "table" or js.version ~= version or type(js.extra) ~= "table" or #js.extra > 3000 or type(js.core) ~= "table" or #js.core ~= #core then return false end
+			for i, name in core do
+				if js.core[i] ~= name then return false end
+			end
+			data = js
+			return true
+		end)
+		if not data or NAStuff._unloading then return false end
+		for i, name in data.extra do
+			if type(i) == "number" and i >= 1 and i <= #data.extra and type(name) == "string" and not icons[name] then
+				put(name, (i - 1) % 256 + 1, 16, math.floor((i - 1) / 256) + 1)
+			end
+		end
+		for name, target in type(data.aliases) == "table" and data.aliases or {} do
+			if type(name) == "string" and type(target) == "string" and not icons[name] then icons[name] = icons[target] end
+		end
+		catalogReady = true
+		for obj, rec in binds do
+			const icon = icons[rec.name]
+			if icon then
+				queuePage(icon.page)
+				if pages[icon.page] then pcall(draw, obj, rec) end
+			end
+		end
+		return true
+	end
 end
 
 NAmanage.initUIEditors=function(coreGui, HUI)
@@ -963,8 +1332,8 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		[".eot"] = true,
 	}
 	const NAFontSrc = {
-		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAfonts?ref=main",
-		raw = "https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/main/NAfonts/",
+		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAfonts&ref=main&per_page=100",
+		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAfonts/",
 	}
 
 	const function clearFontChoices()
@@ -3070,8 +3439,8 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 	}
 
 	NAStuff.IconSrc = NAStuff.IconSrc or {
-		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAicons?ref=main";
-		raw = "https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/main/NAicons/";
+		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAicons&ref=main&per_page=100";
+		raw = "https://ltseverydayyou.gitlab.io/uuuuuuu/NAicons/";
 	}
 
 	NAStuff.CustomIcon = NAStuff.CustomIcon or {}
@@ -3137,7 +3506,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		end
 		const icons = {}
 		for _, e in items do
-			if type(e) == "table" and type(e.name) == "string" and e.type == "file" then
+			if type(e) == "table" and type(e.name) == "string" and (e.type == "file" or e.type == "blob") then
 				const url = e.download_url or (src.raw and (src.raw..e.name))
 				if type(url) == "string" and url ~= "" then
 					icons[#icons + 1] = {
@@ -3904,8 +4273,10 @@ NAmanage.ApplyUIScale = function(value, opts)
 	NAUIScale = clamped
 
 	const scaler = (opt and opt.NAAUTOSCALER) or (NAUIMANAGER and NAUIMANAGER.AUTOSCALER)
-	if scaler then
+	if scaler and scaler.Scale ~= clamped then
+		NAmanage.CaptureScaleScrolls()
 		scaler.Scale = clamped
+		NAmanage.RestoreScaleScrolls()
 	end
 
 	if opts.save ~= false and NAmanage.NASettingsSet then
@@ -4426,7 +4797,7 @@ NAmanage.GetBasicInfoSnapshot = function()
 
 	local qualitySetting = "Auto"
 	local okUGS, userGameSettings = pcall(function()
-		return UserSettings():GetService("UserGameSettings")
+		return __lt.cv(UserSettings():GetService("UserGameSettings"))
 	end)
 	if okUGS and userGameSettings then
 		const savedQuality = userGameSettings.SavedQualityLevel
@@ -4804,14 +5175,14 @@ do
 end
 
 if _na_env.NATestingVer then
-	opt.loaderUrl="https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/NA%20testing.lua"
-	opt.githubUrl="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?per_page=10"
+	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/NA%20testing.lua"
+	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
 	local __NAUIHost = _na_boot.hostEnv
-	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/refs/heads/main/NAUITEST.lua"
+	opt.NAUILOADER = (type(__NAUIHost) == "table" and rawget(__NAUIHost, "NAChatUIUrl")) or "https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUITEST.lua"
 else
-	opt.loaderUrl="https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/main/Source.lua"
-	opt.githubUrl="https://api.github.com/repos/ltseverydayyou/Nameless-Admin/commits?per_page=10"
-	opt.NAUILOADER="https://raw.githubusercontent.com/ltseverydayyou/Nameless-Admin/refs/heads/main/NAUI.lua"
+	opt.loaderUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/Source.lua"
+	opt.githubUrl="https://ltseverydayyou.gitlab.io/Nameless-Admin/commits.json"
+	opt.NAUILOADER="https://ltseverydayyou.gitlab.io/Nameless-Admin/NAUI.lua"
 end
 
 NAmanage.centerFrame = function(f)
@@ -4819,6 +5190,7 @@ NAmanage.centerFrame = function(f)
 		return false
 	end
 
+	if NAgui and NAgui.cancelWindowClose then NAgui.cancelWindowClose(f) end
 	local parentSize
 	pcall(function()
 		parentSize = f.Parent.AbsoluteSize
@@ -4832,6 +5204,8 @@ NAmanage.centerFrame = function(f)
 	end
 
 	local renderedSize = f.AbsoluteSize
+	const motion = f:FindFirstChild("NAWindowMotion")
+	if motion and motion:IsA("UIScale") and motion.Scale > 0 then renderedSize /= motion.Scale end
 	if typeof(renderedSize) ~= "Vector2" or renderedSize.X <= 0 or renderedSize.Y <= 0 then
 		local scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(f) or 1
 		if not scale or scale <= 0 then
@@ -4849,10 +5223,13 @@ NAmanage.centerFrame = function(f)
 		(anchor.Y - 0.5) * renderedSize.Y
 	)
 
-	f.Position = UDim2.fromScale(
+	const position = UDim2.fromScale(
 		targetAnchor.X / parentSize.X,
 		targetAnchor.Y / parentSize.Y
 	)
+	if not (NAgui and NAgui.retargetWindowMotion and NAgui.retargetWindowMotion(f, position)) then
+		f.Position = position
+	end
 	return true
 end
 
@@ -4945,48 +5322,52 @@ NAlib.connect("NA_startup_performance", Services.RunService.Heartbeat:Connect(fu
 	end
 end))
 
-NAmanage.StartupInstanceBudgetStep = NAmanage.StartupInstanceBudgetStep or function()
-	const buildState = NAgui and NAgui.SettingsBuildState
-	const settingsBuilding = NAStuff.SettingsBuildRunning == true or (type(buildState) == "table" and buildState.building == true)
-	const perf = NAStuff.StartupPerformance
-	const backgroundBuilding = type(perf) == "table" and perf.finished ~= true
-	if not settingsBuilding and not backgroundBuilding and (NAStuff._loadingFinalizedOnce == true or (NAAssetsLoading and NAAssetsLoading._finalized == true)) then
-		return
+NAmanage.StartupWorkStep = function()
+	const perf = NAStuff and NAStuff.StartupPerformance
+	const build = NAgui and NAgui.SettingsBuildState
+	const active = type(perf) == "table" and perf.finished ~= true
+	if not active and NAStuff.SettingsBuildRunning ~= true and not (type(build) == "table" and build.building == true)
+		and (NAStuff._loadingFinalizedOnce == true or (NAAssetsLoading and NAAssetsLoading._finalized == true)) then
+		return false
 	end
-	local state = NAStuff._startupInstanceBudget
+	local state = NAStuff._startupWorkBudget
+	const now = os.clock()
 	if type(state) ~= "table" then
-		state = { count = 0; lastYield = os.clock(); }
-		NAStuff._startupInstanceBudget = state
+		state = { count = 0; last = now; }
+		NAStuff._startupWorkBudget = state
 	end
 	state.count += 1
-	const now = os.clock()
 	const mobile = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
-	const lastFrameDt = type(perf) == "table" and tonumber(perf.lastFrameDt) or nil
-	const highFps = lastFrameDt and lastFrameDt > 0 and lastFrameDt < (1 / 240)
-	local batch
-	local budget
-	if settingsBuilding or backgroundBuilding then
-		batch = mobile and 12 or 20
-		budget = mobile and 0.0015 or 0.0025
-	else
-		batch = highFps and (mobile and 3 or 5) or (mobile and 12 or 22)
-		budget = highFps and 0.0009 or (mobile and 0.004 or 0.006)
+	const dt = active and tonumber(perf.lastFrameDt) or nil
+	local budget = mobile and 0.004 or 0.006
+	local batch = mobile and 96 or 160
+	if dt and dt > (1 / 30) then
+		budget = 0.002
+		batch = mobile and 48 or 80
+	elseif dt and dt > 0 and dt < (1 / 180) then
+		budget = 0.002
 	end
-	if state.count % batch ~= 0 and now - (tonumber(state.lastYield) or now) < budget then
-		return
+	if type(build) == "table" and build.userInteracted == true then budget = math.min(budget, 0.003) end
+	if state.count < batch and now - state.last < budget then return false end
+	if coroutine and type(coroutine.isyieldable) == "function" and not coroutine.isyieldable() then return false end
+	const start = os.clock()
+	Wait()
+	state.last = os.clock()
+	state.count = 0
+	if active then
+		perf.workYields = (tonumber(perf.workYields) or 0) + 1
+		perf.workWaitElapsed = (tonumber(perf.workWaitElapsed) or 0) + state.last - start
 	end
-	local canYield = true
-	if coroutine and type(coroutine.isyieldable) == "function" then
-		canYield = coroutine.isyieldable()
-	end
-	if canYield then
-		Wait()
-		const perf = NAStuff.StartupPerformance
-		if type(perf) == "table" then
+	return true
+end
+
+NAmanage.StartupInstanceBudgetStep = function()
+	if NAmanage.StartupWorkStep() then
+		const perf = NAStuff and NAStuff.StartupPerformance
+		if type(perf) == "table" and perf.finished ~= true then
 			perf.instanceYields = (tonumber(perf.instanceYields) or 0) + 1
 		end
 	end
-	state.lastYield = os.clock()
 end
 
 NAmanage.IsStartupBuilding = NAmanage.IsStartupBuilding or function()
@@ -5011,6 +5392,9 @@ function InstanceNew(c,p)
 		NAmanage.StartupInstanceBudgetStep()
 	end
 	const inst = Instance.new(c)
+	if c == "ScreenGui" or c == "BillboardGui" or c == "SurfaceGui" then
+		NAmanage.TrackOwnedInstance(inst)
+	end
 	const nameStart = os.clock()
 	inst.Name = NAmanage.GetDefaultInstanceName()
 	const perf = NAStuff and NAStuff.StartupPerformance
@@ -5150,8 +5534,8 @@ NAmanage.NACallerBuildReport = function(rawError, tracebackText, fn, options)
 	const debugInfo = NAmanage.NACallerGetDebugInfo(fn, 3)
 	const envInfo = NAmanage.NACallerGetEnvironmentInfo()
 	const context = tostring(options.context or options.label or options.name or (debugInfo.callerName ~= "anonymous" and debugInfo.callerName) or "NACaller callback")
-	const mode = (_na_env and _na_env.NATestingVer == true) and tostring(testingName or "NA Testing") or tostring(mainName or adminName or "Nameless Admin")
-	const sourceTag = tostring((_na_env and rawget(_na_env, "__NAKeySource")) or "Unknown")
+	const sourceTag = _na_boot.getSourceTag()
+	const mode = sourceTag == "NA testing.lua" and tostring(testingName or "NA Testing") or tostring(mainName or adminName or "Nameless Admin")
 	const lines = {
 		"[Nameless Admin Error Report]";
 		"Error ID: "..errorId;
@@ -5264,6 +5648,73 @@ NAmanage.NACallerStoreReport = function(errorId, context, report, options)
 	return saved and logPath or nil
 end
 
+NAmanage.CleanConsentError = function(value)
+	local msg = tostring(value or "Unknown error"):match("^[^\r\n]*") or "Unknown error"
+	msg = msg:sub(1, 2048)
+	msg = msg:gsub("[%z\1-\31\127]", " "):gsub("[^ -~]", "?")
+	msg = msg:gsub("[Hh][Tt][Tt][Pp][Ss]?://%S+", "[URL]")
+	msg = msg:gsub("[%w._%%+%-]+@[%w.%-]+%.[%a]+", "[email]")
+	msg = msg:gsub("%a:[/\\]%S+", "[path]"):gsub("/storage/emulated/%S+", "[path]"):gsub("/home/%S+", "[path]"):gsub("/Users/%S+", "[path]")
+	msg = msg:gsub("[%w_%-%.+/=]+", function(word)
+		return #word >= 24 and "[redacted]" or word
+	end)
+	const low = msg:lower()
+	for _, key in {"password", "passwd", "authorization", "bearer ", "cookie", "api_key", "apikey", "api key", "secret", "token", "clipboard", "private key", "hwid"} do
+		if low:find(key, 1, true) then return "[Sensitive error text omitted]" end
+	end
+	msg = msg:gsub("%d%d%d%d%d%d%d%d+", "[number]"):gsub("%s+", " "):sub(1, 420)
+	return msg ~= "" and msg or "Unknown error"
+end
+
+NAmanage.SendConsentError = function(rawError, fn, errorId)
+	if NAStuff.TelemetryConsent ~= true or NAStuff.TelemetryErrors ~= true or NAStuff._unloading or NAStuff._gateDenied then return end
+	if NAStuff.TelemetryErrorTask or (NAStuff.TelemetryErrorNext or 0) > os.clock() or (NAStuff.TelemetryErrorCount or 0) >= 10 then return end
+	const info = NAmanage.NACallerGetDebugInfo(fn, 3)
+	const msg = tostring(rawError or "")
+	local src, line = msg:match("NA%-split/common/(part%-%d%d%d%.lua):(%d+)")
+	if not src then src, line = tostring(info.functionSource):match("NA%-split/common/(part%-%d%d%d%.lua):?(%d*)") end
+	if not src then return end
+	line = math.clamp(math.floor(tonumber(line) or tonumber(info.functionLine) or 0), 0, 1000000)
+	local kind = "other"
+	const low = msg:lower()
+	for _, entry in {{"attempt to index", "index"}, {"attempt to call", "call"}, {"attempt to perform arithmetic", "arithmetic"}, {"invalid argument", "argument"}, {"is not a valid member", "member"}, {"timeout", "timeout"}, {"stack overflow", "stack"}, {"attempt to concatenate", "concat"}} do
+		if low:find(entry[1], 1, true) then kind = entry[2]; break end
+	end
+	const detail = NAmanage.CleanConsentError(rawError)
+	const eid = type(errorId) == "string" and errorId:match("^NAE%-%d%d%d%d%d%d%d*$") and #errorId <= 16 and errorId or "NAE-000000"
+	const epoch = NAStuff.TelemetryEpoch
+	NAStuff.TelemetryErrorNext = os.clock() + 60
+	NAStuff.TelemetryErrorCount = (NAStuff.TelemetryErrorCount or 0) + 1
+	NAStuff.TelemetryErrorTask = task.defer(function()
+		pcall(function()
+			local function active()
+				return NAStuff.TelemetryConsent == true and NAStuff.TelemetryErrors == true and NAStuff.TelemetryEpoch == epoch and not NAStuff._unloading and not NAStuff._gateDenied
+			end
+			if not active() then return end
+			const function label(v, n)
+				v = tostring(v or "Unknown"):gsub("[^%w ._+()%-]", " "):gsub("^%s+", ""):sub(1, n)
+				return v:match("^%w") and v or "Unknown"
+			end
+			const exec, ver = NAmanage.NACallerGetExecutorInfo()
+			const env = NAmanage.NACallerGetEnvironmentInfo()
+			local plat = tostring(env.platform):lower()
+			if plat == "macos" then plat = "osx" end
+			if not ({windows=true,android=true,ios=true,osx=true,linux=true,mobile=true,desktop=true})[plat] then plat = "other" end
+			local w, h = 0, 0
+			pcall(function()
+				const cam = workspace.CurrentCamera
+				if cam then w = math.clamp(math.floor(cam.ViewportSize.X),0,16384); h = math.clamp(math.floor(cam.ViewportSize.Y),0,16384) end
+			end)
+			local rb = tostring(env.clientVersion)
+			if #rb > 32 or not rb:match("^%d[%d%.]*$") then rb = "unknown" end
+			const body = Services.HttpService:JSONEncode({event="na_error",consent=true,executor=label(exec,48),executorVersion=label(ver,32),platform=plat,variant=_na_boot.getSourceTag()=="NA testing.lua" and "testing" or "normal",robloxVersion=rb,viewportWidth=w,viewportHeight=h,source=src,line=line,category=kind,errorId=eid,errorText=detail})
+			if not active() then return end
+			NAmanage.HttpPost("https://discord-relay.ltseverydayyou.workers.dev/v2/telemetry", body, {maxAttempts=1,timeout=8,FollowRedirects=false,SslVerify=true,Headers={["Content-Type"]="application/json",["User-Agent"]="WEAO-3PService"}})
+		end)
+		if NAStuff.TelemetryEpoch == epoch then NAStuff.TelemetryErrorTask = nil end
+	end)
+end
+
 NAmanage.NACallerReportExternalError = function(rawError, tracebackText, fn, nextOptions)
 	const options = {}
 	for key, value in NAStuff.NACallerOptions do options[key] = value end
@@ -5272,6 +5723,7 @@ NAmanage.NACallerReportExternalError = function(rawError, tracebackText, fn, nex
 	end
 	const errorId, context, report = NAmanage.NACallerBuildReport(rawError, tracebackText, fn, options)
 	const logPath = NAmanage.NACallerStoreReport(errorId, context, report, options)
+	if type(NAmanage.SendConsentError) == "function" then pcall(NAmanage.SendConsentError, rawError, fn, errorId) end
 	pcall(NAmanage.NACallerShowError, errorId, context, rawError, report, logPath, options)
 	return errorId, context, report, logPath
 end
@@ -5888,7 +6340,7 @@ end
 function yayApril(isTesting)
 	const baseNames = {
 		"Clueless", "Gay", "Infinite", "Sussy", "Broken", "Shadow", "Quirky",
-		"Zoomy", "Wacky", "Booba", "Spicy", "Meme", "Doofy", "Silly",
+		"Zoomy", "Wacky", "\x42\x6f\x6f\x62\x61", "Spicy", "Meme", "Doofy", "Silly",
 		"Goblin", "Bingus", "Chonky", "Floofy", "Yeety", "Bonky", "Derpy",
 		"Cheesy", "Nugget", "Funky", "Floppy", "Chunky", "Snazzy", "Wonky",
 		"Goober", "Dorky", "Zany", "Glitchy", "Bubbly", "Wizzy", "Turbo",
@@ -5997,3 +6449,5 @@ NAmanage.nudgeAprilIcon = function()
 		end)
 	end)
 end
+
+NAmanage._routeParts[3] = { 115, 119, 74, 75, 77, 75, 118, 75, 121, 69, 74, 120 }
