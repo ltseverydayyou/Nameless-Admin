@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nameless Admin</title>
+<meta name="description" content="The official continuation of Nameless Admin. Explore the Roblox admin script, commands, plugins, loaders and documentation.">
+<link rel="canonical" href="https://ltseverydayyou.github.io/Nameless-Admin/">
+<meta name="theme-color" content="#8b5cf6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nameless Admin">
+<meta property="og:title" content="Nameless Admin">
+<meta property="og:description" content="The official continuation of Nameless Admin. Explore the Roblox admin script, commands, plugins, loaders and documentation.">
+<meta property="og:url" content="https://ltseverydayyou.github.io/Nameless-Admin/">
+<meta property="og:image" content="https://ltseverydayyou.github.io/Nameless-Admin/_readme/banner.jpg">
+<meta property="og:image:secure_url" content="https://ltseverydayyou.github.io/Nameless-Admin/_readme/banner.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="2687">
+<meta property="og:image:height" content="583">
+<meta property="og:image:alt" content="Nameless Admin banner">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nameless Admin">
+<meta name="twitter:description" content="The official continuation of Nameless Admin. Explore the Roblox admin script, commands, plugins, loaders and documentation.">
+<meta name="twitter:image" content="https://ltseverydayyou.github.io/Nameless-Admin/_readme/banner.jpg">
+<meta name="twitter:image:alt" content="Nameless Admin banner">
+<link rel="icon" href="NAimages/NAnew.png">
+<link rel="stylesheet" href="_readme/style.css">
+<script src="_readme/site.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="./"><img src="NAimages/NAnew.png" alt="">Nameless Admin</a>
+<nav aria-label="Site navigation"><a href="./">README</a><a href="https://ltseverydayyou.github.io/NA-docs/">Docs</a><a href="commits.json">Commits</a><a href="LICENSE.html">License</a></nav>
+<button type="button" id="theme">Theme</button></div></header>
+<main><div align="center">
+<h1>Nameless Admin</h1>
+<p><strong>Official continuation of Nameless Admin.</strong></p>
+<p>A Roblox admin script with commands, plugins, UI tools, settings, and fixes kept in one place.</p>
+<p>
+  <a href="LICENSE.html"><img src="https://img.shields.io/badge/License-Proprietary-blue?style=flat-square" alt="License"></a>
+  <a href="https://discord.gg/zzjYhtMGFD"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://ko-fi.com/ltseverydayyou"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=kofi&logoColor=white" alt="Ko-fi"></a>
+  <img src="https://img.shields.io/badge/Luau-Nameless%20Admin-00A2FF?style=flat-square&logo=lua&logoColor=white" alt="Luau">
+</p>
+<img src="Github_Images/banner.png" alt="Nameless Admin Banner" width="820">
+</div>
+<hr />
+<h2>Load</h2>
+<p>The entrypoints below are intentionally small bootstraps. They load the
+ordered runtime chunks from <code>NA-split/common/</code>, so executors do not have to
+compile the former 5 MB monolith as one unit.</p>
+<p>The bootstrap checks the remote chunk manifest and refreshes stale local
+chunks automatically when a new version is published. Runtime chunks and the
+loader itself are cached under <code>NA-split/</code>, so the last complete copy can run
+when GitLab Pages is unavailable.</p>
+<div class="codebox"><div class="codebar"><span>lua</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code><span class="kd">local</span><span class="w"> </span><span class="nv">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://ltseverydayyou.github.io/Nameless-Admin/Source.lua&quot;</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;NA-split/Source.lua&quot;</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">ok</span><span class="p">,</span><span class="w"> </span><span class="nv">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">game</span><span class="p">.</span><span class="py">HttpGet</span><span class="p">,</span><span class="w"> </span><span class="nv">game</span><span class="p">,</span><span class="w"> </span><span class="nv">url</span><span class="p">)</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span>
+
+<span class="kr">if</span><span class="w"> </span><span class="nv">ok</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">source</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">source</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">loadstring</span><span class="p">(</span><span class="nv">source</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">chunk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">writefile</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">        </span><span class="kr">if</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">makefolder</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">makefolder</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;NA-split&quot;</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span>
+<span class="w">        </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">writefile</span><span class="p">,</span><span class="w"> </span><span class="nv">cache</span><span class="p">,</span><span class="w"> </span><span class="nv">source</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="kr">end</span>
+
+<span class="kr">if</span><span class="w"> </span><span class="ow">not</span><span class="w"> </span><span class="nv">chunk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">readfile</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">readOk</span><span class="p">,</span><span class="w"> </span><span class="nv">cached</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">readfile</span><span class="p">,</span><span class="w"> </span><span class="nv">cache</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">readOk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">cached</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">cached</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">        </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">loadstring</span><span class="p">(</span><span class="nv">cached</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="kr">end</span>
+
+<span class="nb">assert</span><span class="p">(</span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">&quot;Nameless Admin loader unavailable and no local cache exists&quot;</span><span class="p">)</span>
+<span class="nf">chunk</span><span class="p">()</span>
+</code></pre></div>
+<details>
+<summary><b>Testing build</b></summary>
+<p>Use the same resilient launcher with the testing entrypoint/cache:</p>
+<div class="codebox"><div class="codebar"><span>lua</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code><span class="kd">local</span><span class="w"> </span><span class="nv">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://ltseverydayyou.github.io/Nameless-Admin/NA%20testing.lua&quot;</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;NA-split/NA testing.lua&quot;</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">ok</span><span class="p">,</span><span class="w"> </span><span class="nv">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">game</span><span class="p">.</span><span class="py">HttpGet</span><span class="p">,</span><span class="w"> </span><span class="nv">game</span><span class="p">,</span><span class="w"> </span><span class="nv">url</span><span class="p">)</span>
+<span class="kd">local</span><span class="w"> </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span>
+
+<span class="kr">if</span><span class="w"> </span><span class="nv">ok</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">source</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">source</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">loadstring</span><span class="p">(</span><span class="nv">source</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">chunk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">writefile</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">        </span><span class="kr">if</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">makefolder</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">makefolder</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;NA-split&quot;</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span>
+<span class="w">        </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">writefile</span><span class="p">,</span><span class="w"> </span><span class="nv">cache</span><span class="p">,</span><span class="w"> </span><span class="nv">source</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="kr">end</span>
+
+<span class="kr">if</span><span class="w"> </span><span class="ow">not</span><span class="w"> </span><span class="nv">chunk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">readfile</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;function&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">readOk</span><span class="p">,</span><span class="w"> </span><span class="nv">cached</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">pcall</span><span class="p">(</span><span class="nv">readfile</span><span class="p">,</span><span class="w"> </span><span class="nv">cache</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">readOk</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="nv">cached</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">cached</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="s2">&quot;&quot;</span><span class="w"> </span><span class="kr">then</span>
+<span class="w">        </span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">loadstring</span><span class="p">(</span><span class="nv">cached</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span>
+<span class="kr">end</span>
+
+<span class="nb">assert</span><span class="p">(</span><span class="nv">chunk</span><span class="p">,</span><span class="w"> </span><span class="nv">compileError</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">&quot;Nameless Admin testing loader unavailable and no local cache exists&quot;</span><span class="p">)</span>
+<span class="nf">chunk</span><span class="p">()</span>
+</code></pre></div>
+</details>
+<hr />
+<h2>Window Tools</h2>
+<p>Both loaders automatically create custom scrollbars for NA scrolling areas, including UI opened or created later. The shared runtime handles mouse and touch input, UI scale, visibility, and overflow. It reserves content space for both axes, including Executor and Notepad, so the rails stay outside the text viewport.</p>
+<p>Open these from the topbar, Settings &gt; General &gt; Window Tools, or the command bar:</p>
+<table>
+<thead>
+<tr>
+<th>Window</th>
+<th>Command</th>
+<th>Usage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Action Recorder</td>
+<td><code>actionrecorder</code></td>
+<td>Record actions or inputs, edit steps, save per-place recordings, and replay with pause, repeats, and a floating stop button.</td>
+</tr>
+<tr>
+<td>Interaction Browser</td>
+<td><code>interactionbrowser</code></td>
+<td>Find loaded prompts, click detectors, touch parts, and game buttons. Activate, highlight, repeat, copy paths, or add them to a recording.</td>
+</tr>
+<tr>
+<td>Game Profiles</td>
+<td><code>gameprofiles</code></td>
+<td>Save settings, command keybinds, mobile buttons, installed plugin states, and optional startup commands. Assign profiles to a game, place, or all games.</td>
+</tr>
+<tr>
+<td>Asset Browser</td>
+<td><code>assetbrowser</code></td>
+<td>Browse and preview loaded sounds, animations, images, meshes, and videos. Look up Roblox asset IDs or URLs, save favorites, and export results.</td>
+</tr>
+</tbody>
+</table>
+<p><code>recordactions</code> starts capture, <code>playrecord &lt;name|id&gt; [repeats]</code> plays a saved recording, and <code>stopactions</code> stops capture, playback, and interaction repeats. Use quotes around names containing spaces. <code>applyprofile &lt;name|id&gt;</code> applies a saved profile. <code>morse &lt;text&gt;</code> sends Morse code through Roblox chat.</p>
+<p>Recordings and profiles support JSON import/export. Recordings can also be exported as .na plugins. Profile automatic use and startup commands are opt-in. Preview changes before applying a profile; settings without a mounted control use their saved values on the next load. Credentials and webhook values are excluded from profiles.</p>
+<p>Data is saved in <code>Nameless-Admin/WindowTools.json</code> with a backup. Without file support, data stays in the current session. Input playback depends on the executor; unsupported steps stop with an explanation. Browsers show client-loaded objects, and asset previews require the asset to be available to the client.</p>
+<p>The client regression checks use isolated settings and local fixtures. Build them with:</p>
+<div class="codebox"><div class="codebar"><span>text</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code>python tools/build_window_tools_test.py --compiler path/to/luau-compile --output path/to/window-tools-test.luau
+</code></pre></div>
+<p>Run the generated file in a Roblox client to check recording, replay, cancellation, profile restoration, streaming updates, narrow layouts, and cleanup.</p>
+<hr />
+<h2>Plugins</h2>
+<p>Put plugins here:</p>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Nameless-Admin/Plugins</code></td>
+<td><code>.na</code> plugins</td>
+</tr>
+<tr>
+<td><code>Nameless-Admin/PluginsIY</code></td>
+<td><code>.iy</code> plugins</td>
+</tr>
+</tbody>
+</table>
+<p><code>.na</code> plugins use the newer <code>Plugin.new(...)</code> API.</p>
+<details open>
+<summary><b>Small .na example</b></summary>
+<div class="codebox"><div class="codebar"><span>lua</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code><span class="kd">local</span><span class="w"> </span><span class="nv">plugin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">Plugin</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="s2">&quot;Hello&quot;</span><span class="p">)</span>
+
+<span class="nv">plugin</span><span class="p">:</span><span class="nf">cmd</span><span class="p">(</span><span class="s2">&quot;hello&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;hi&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">args</span><span class="p">(</span><span class="s2">&quot;&lt;name&gt;&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">info</span><span class="p">(</span><span class="s2">&quot;Say hi&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">requiresArgs</span><span class="p">()</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">run</span><span class="p">(</span><span class="kr">function</span><span class="p">(</span><span class="nv">ctx</span><span class="p">,</span><span class="w"> </span><span class="nv">name</span><span class="p">)</span>
+<span class="w">        </span><span class="nv">ctx</span><span class="p">:</span><span class="nf">notify</span><span class="p">(</span><span class="s2">&quot;Hello &quot;</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nb">tostring</span><span class="p">(</span><span class="nv">name</span><span class="p">),</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span><span class="p">)</span>
+
+<span class="nv">plugin</span><span class="p">:</span><span class="nf">cmd</span><span class="p">(</span><span class="s2">&quot;fastfly&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">info</span><span class="p">(</span><span class="s2">&quot;Starts fly at speed 50&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="p">:</span><span class="nf">run</span><span class="p">(</span><span class="kr">function</span><span class="p">(</span><span class="nv">ctx</span><span class="p">)</span>
+<span class="w">        </span><span class="nv">ctx</span><span class="p">:</span><span class="nf">run</span><span class="p">(</span><span class="s2">&quot;fly 50&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="kr">end</span><span class="p">)</span>
+</code></pre></div>
+</details>
+<p>Useful plugin calls:</p>
+<div class="codebox"><div class="codebar"><span>lua</span><button type="button" class="copy">Copy</button></div><pre class="highlight"><code><span class="nv">ctx</span><span class="p">:</span><span class="nf">notify</span><span class="p">(</span><span class="s2">&quot;message&quot;</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span>
+<span class="nv">ctx</span><span class="p">:</span><span class="nf">run</span><span class="p">(</span><span class="s2">&quot;fly 50&quot;</span><span class="p">)</span>
+<span class="nv">ctx</span><span class="p">:</span><span class="nf">run</span><span class="p">(</span><span class="s2">&quot;to&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;random&quot;</span><span class="p">)</span>
+<span class="nv">ctx</span><span class="p">:</span><span class="nf">run</span><span class="p">({</span><span class="s2">&quot;noclip&quot;</span><span class="p">})</span>
+</code></pre></div>
+<p>Full docs: <strong><a href="https://ltseverydayyou.github.io/NA-docs/">https://ltseverydayyou.github.io/NA-docs/</a></strong></p>
+<hr />
+<h2>Links</h2>
+<ul>
+<li>Main file: <a href="Source.lua"><code>Source.lua</code></a></li>
+<li>Testing file: <a href="NA%20testing.lua"><code>NA testing.lua</code></a></li>
+<li>Commands data: <a href="commands.json"><code>commands.json</code></a></li>
+<li>Discord: <a href="https://discord.gg/zzjYhtMGFD">https://discord.gg/zzjYhtMGFD</a></li>
+<li>Support Ko-fi: <a href="https://ko-fi.com/ltseverydayyou">https://ko-fi.com/ltseverydayyou</a></li>
+</ul>
+<hr />
+<h2>Maintainers</h2>
+<table>
+<tr>
+<td align="center" width="50%">
+<a href="https://gitlab.com/ltseverydayyou">
+<img src="https://gitlab.com/uploads/-/system/user/avatar/22199783/avatar.png?v=1796230015" width="96"><br>
+<b>Vyperia</b><br>
+<sub>@ltseverydayyou · active maintainer</sub>
+</a>
+</td>
+<td align="center" width="50%">
+<a href="https://github.com/Cosmella-v">
+<img src="https://avatars.githubusercontent.com/Cosmella-v" width="96"><br>
+<b>Viper</b><br>
+<sub>@Cosmella-v · retired maintainer</sub>
+</a>
+</td>
+</tr>
+</table>
+<hr />
+<h2>Original Owner</h2>
+<table>
+<tr>
+<td align="center" width="50%">
+<a href="https://github.com/FilteringEnabled">
+<img src="https://github.com/FilteringEnabled.png?size=96" width="96"><br>
+<b>FilteringEnabled</b><br>
+<sub>original account</sub>
+</a>
+</td>
+<td align="center" width="50%">
+<a href="https://github.com/yeku">
+<img src="https://github.com/yeku.png?size=96" width="96"><br>
+<b>yeku</b><br>
+<sub>same owner / later account</sub>
+</a>
+</td>
+</tr>
+</table>
+<hr />
+<h2>License</h2>
+<p>Nameless Admin's current distribution is proprietary as of December 2, 2026 (<a href="https://github.com/ltseverydayyou/Nameless-Admin/commit/7e74de42e0ac3345c7e8e13eaf4e4f57bc975519">transition commit</a>). New original material is governed by the <a href="LICENSE.html">proprietary license</a>.</p>
+<p>The <a href="LICENSE-MIT.html">original MIT license</a> continues to cover material previously released under MIT. The <a href="https://github.com/ltseverydayyou/Nameless-Admin/tree/b29a3943b61cef8f81bad2e0b3bf2a83c17fd522">last pre-transition revision</a> provides a reference for that history. MIT-covered material may still be used, modified and redistributed subject to the MIT notice requirements. That does not grant permission to redistribute later proprietary additions. Third-party rights and applicable law remain unchanged. The revision is a reference point, not a component-by-component licensing inventory.</p>
+</main>
+<footer><span>Nameless Admin · Public release documentation</span><a href="README.md">View raw file</a></footer>
+</body></html>

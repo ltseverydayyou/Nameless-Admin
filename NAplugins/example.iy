@@ -1,0 +1,25 @@
+--[[
+Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Current distribution as a whole is proprietary; new original material is reserved.
+Do not redistribute proprietary additions without permission or another legal basis.
+Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
+Current license: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE.html
+Earlier MIT terms: https://ltseverydayyou.gitlab.io/Nameless-Admin/LICENSE-MIT.html
+]]
+local Plugin = {
+    PluginName = "ExamplePlugin",
+    PluginDescription = "Shows how .iy maps to NA commands",
+    Commands = {
+        hello = {
+            ListName = "hello/greet",
+            Description = "Say hello",
+            Aliases = {"hi"},
+            Function = function(args, speaker)
+                local name = args[1] or "world"
+                DoNotif("Hello " .. tostring(name))
+            end,
+        },
+    },
+}
+
+return Plugin
