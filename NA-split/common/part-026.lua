@@ -514,10 +514,10 @@ SpawnCall(function()
 		-- just ignore this section (personal stuff)
 		--[[Window({
 			Title = adminName.." (Archived)",
-			Description = 'This version is no longer maintained.\nCheck the README on GitLab for legacy details.',
+			Description = 'This version is no longer maintained.\nCheck the README on GitHub for legacy details.',
 			Buttons = {
 				{
-					Text = "Copy GitLab Repo",
+					Text = "Copy GitHub Repo",
 					Callback = function()
 						setclipboard(NAmanage._sourceGlyph(NAStuff.officialRepoLink))
 					end

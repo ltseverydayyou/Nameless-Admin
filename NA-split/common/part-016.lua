@@ -3899,7 +3899,7 @@ cmd.register({
 			const repoPath = "Hydroxide"
 
 			const function webImport(file)
-				const url = ("https://%s.gitlab.io/%s/%s/%s.lua"):format(user, repo, repoPath, file)
+				const url = ("https://%s.github.io/%s/%s/%s.lua"):format(user, repo, repoPath, file)
 				return loadstring(NAmanage.HttpGetOrError(url, { timeout = 10 }), file..".luau")()
 			end
 
