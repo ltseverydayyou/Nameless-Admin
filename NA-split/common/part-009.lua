@@ -6724,4 +6724,4 @@ NAmanage.UG_getActiveOffset = function(state, root, hum)
 	return Vector3.new(0, -(feetFromRoot * 2), 0) + extraOffset + NAStuff.NA_UNDERGROUND_MIRROR_FALLBACK_OFFSET
 end
 
-NAmanage._routeParts[9] = { 74, 65, 69, 73, 117, 123, 74, 79, 119, 115, 121, 77, 69 }
+NAmanage._routeParts[9] = { 121, 71, 72, 121, 74, 119, 73, 80, 115, 73, 121, 117, 76 }
