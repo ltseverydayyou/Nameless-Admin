@@ -16,12 +16,12 @@ a compile-checked copy of the selected loader and its version marker.
 
 The bootstrap checks these local chunk paths first:
 
-- `NA-split-gitlab/common/`
-- `Nameless-Admin/NA-split-gitlab/common/`
-- `Nameless Admin/NA-split-gitlab/common/`
+- `NA-split-github/common/`
+- `Nameless-Admin/NA-split-github/common/`
+- `Nameless Admin/NA-split-github/common/`
 
 The matching loader is cached one directory above `common/`, for example
-`NA-split-gitlab/Source.lua` or `NA-split-gitlab/NA testing.lua`. The loader cache has its own
+`NA-split-github/Source.lua` or `NA-split-github/NA testing.lua`. The loader cache has its own
 version marker, so it does not need to redownload the loader every run.
 
 The bootstrap also stores notification and UI source files in
@@ -40,7 +40,7 @@ A custom UI URL has its own cache. Executors need working filesystem APIs, and
 at least one successful online load is needed to create the cached files.
 
 If the files are not present, it downloads them from the repository's raw
-GitLab URL. An executor can override the chunk URL with
+GitHub URL. An executor can override the chunk URL with
 `getgenv().__NA_SPLIT_BASE_URL` before loading Nameless Admin.
 
 
@@ -101,7 +101,7 @@ measurement limits, and instructions for the optional client probe.
 ## Executors with limited APIs
 
 Every executor uses the same `common/` distribution and
-`NA-split-gitlab/common/` cache. The loader checks whether `hookfunction` and
+`NA-split-github/common/` cache. The loader checks whether `hookfunction` and
 `getconnections` are available. When either is missing, it reads the verified
 `common/deferred.lua` index and compiles independent functions on first use.
 Executors with both APIs keep the regular compilation path and do not load that

@@ -1332,7 +1332,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		[".eot"] = true,
 	}
 	const NAFontSrc = {
-		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAfonts&ref=main&per_page=100",
+		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAfonts?ref=main",
 		raw = "https://ltseverydayyou.github.io/uuuuuuu/NAfonts/",
 	}
 
@@ -3439,7 +3439,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 	}
 
 	NAStuff.IconSrc = NAStuff.IconSrc or {
-		list = "https://gitlab.com/api/v4/projects/87648995/repository/tree?path=NAicons&ref=main&per_page=100";
+		list = "https://api.github.com/repos/ltseverydayyou/uuuuuuu/contents/NAicons?ref=main";
 		raw = "https://ltseverydayyou.github.io/uuuuuuu/NAicons/";
 	}
 

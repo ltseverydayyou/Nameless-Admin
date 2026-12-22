@@ -42,8 +42,8 @@ extract-commands:
       if git diff --cached --quiet; then
         echo "Command catalog, split manifest and commit archive are current"
       else
-        git config user.name "GitLab CI"
-        git config user.email "gitlab-ci@users.noreply.gitlab.com"
+        git config user.name "CI"
+        git config user.email "ci@users.noreply.github.com"
         git commit -m "chore: refresh NA release metadata [skip ci]"
         git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git push -o ci.skip origin "HEAD:${CI_DEFAULT_BRANCH}"

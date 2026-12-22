@@ -316,7 +316,7 @@ local function __NA_SPLIT_RESOLVER()
 		return nil
 	end
 	if type(readfile) == "function" then
-		for _, root in { "NA-split-gitlab/common/", "Nameless-Admin/NA-split-gitlab/common/", "Nameless Admin/NA-split-gitlab/common/" } do
+		for _, root in { "NA-split-github/common/", "Nameless-Admin/NA-split-github/common/", "Nameless Admin/NA-split-github/common/" } do
 			for _, suffix in { "", ".backup" } do
 				local ok, data = pcall(readfile, root..".modules/serviceResolver.cache"..suffix)
 				local prefix = url.."\n"
@@ -521,9 +521,9 @@ pcall(function()
 end)
 
 local __NA_SPLIT_LOCAL_ROOTS = {
-	"NA-split-gitlab/common/";
-	"Nameless-Admin/NA-split-gitlab/common/";
-	"Nameless Admin/NA-split-gitlab/common/";
+	"NA-split-github/common/";
+	"Nameless-Admin/NA-split-github/common/";
+	"Nameless Admin/NA-split-github/common/";
 }
 
 local __NA_SPLIT_REMOTE_QUERY = ""
@@ -892,9 +892,9 @@ local function __NA_SPLIT_CACHE_LOADER(meta)
 	end
 
 	local roots = {
-		"NA-split-gitlab/";
-		"Nameless-Admin/NA-split-gitlab/";
-		"Nameless Admin/NA-split-gitlab/";
+		"NA-split-github/";
+		"Nameless-Admin/NA-split-github/";
+		"Nameless Admin/NA-split-github/";
 	}
 	local root = roots[1]
 	if type(isfile) == "function" then
