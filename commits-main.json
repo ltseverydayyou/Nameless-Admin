@@ -1,5 +1,25 @@
 [
   {
+    "id": "1bcdb2af15f686b22fa258098e8c327851123fd0",
+    "short_id": "1bcdb2af",
+    "authored_date": "2026-12-23T17:05:52+02:00",
+    "committed_date": "2026-12-23T17:05:52+02:00",
+    "created_at": "2026-12-23T17:05:52+02:00",
+    "author_name": "Vyperia",
+    "title": "Optimize NA startup, UI responsiveness and executor compatibility",
+    "message": "Optimize NA startup, UI responsiveness and executor compatibility"
+  },
+  {
+    "id": "7b0b9979973a38a9d4aef80ae29dcf8d4cb8734b",
+    "short_id": "7b0b9979",
+    "authored_date": "2026-12-22T19:11:18+02:00",
+    "committed_date": "2026-12-22T19:11:18+02:00",
+    "created_at": "2026-12-22T19:11:18+02:00",
+    "author_name": "ltseverydayyou",
+    "title": "fix: use GitHub for project metadata and asset catalogs [skip ci]",
+    "message": "fix: use GitHub for project metadata and asset catalogs [skip ci]"
+  },
+  {
     "id": "9cbd5a55948718802266ea1a83472830b7242c0a",
     "short_id": "9cbd5a55",
     "authored_date": "2026-12-21T19:18:56+02:00",

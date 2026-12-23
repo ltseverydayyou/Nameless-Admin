@@ -3336,9 +3336,8 @@ NAmanage.bindToDevConsole = function()
 	const function escape(s)
 		return ((s:gsub("&", "&amp;")):gsub("<", "&lt;")):gsub(">", "&gt;");
 	end;
-	const function measureHeightFromText(plain, width)
+	const function measureHeightFromText(plain, width, scale)
 		const baseSize = NAUIMANAGER.NAconsoleExample.TextSize or 14;
-		const scale = getMeasureScale();
 		const vec = NAmanage.MeasureTextSafe(Services.TextService, plain, math.max(1, baseSize * scale), NAUIMANAGER.NAconsoleExample.Font, Vector2.new(math.max(1, width * scale), 1000000));
 		local h = vec.Y / scale;
 		if h < 16 then
@@ -3346,18 +3345,13 @@ NAmanage.bindToDevConsole = function()
 		end;
 		return math.ceil(h);
 	end;
-	const function ensureRecordHeight(record, width, force)
+	const function ensureRecordHeight(record, width, scale)
 		if not record then
 			return 16;
 		end;
-		width = width or getMeasureWidth();
-		const scale = getMeasureScale();
-		if (not force) and record.height and record.measureWidth == width and record.measureScale == scale then
-			return record.height;
-		end;
 		record.measureWidth = width;
 		record.measureScale = scale;
-		record.height = measureHeightFromText(record.plainText, width);
+		record.height = measureHeightFromText(record.plainText, width, scale);
 		return record.height;
 	end;
 	const function getVisibleHeight()
@@ -3510,25 +3504,27 @@ NAmanage.bindToDevConsole = function()
 		layoutDirty = true
 		return true
 	end
-	const function rebuildRecordLayout(force)
-		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) then
-			return;
-		end;
-		const width = getMeasureWidth();
-		const scale = getMeasureScale();
-		if (not force) and (not layoutDirty) and layoutWidth == width and layoutScale == scale then
-			return;
-		end;
+	const function rebuildRecordLayout()
+		const width = getMeasureWidth()
+		const scale = getMeasureScale()
+		if not layoutDirty and layoutWidth == width and layoutScale == scale then return true end
+		const deadline = os.clock() + 0.0025
+		layoutDirty = true
 		layoutWidth = width;
 		layoutScale = scale;
 		const count = #filteredMessages;
 		const padding = getPadding();
 		local totalHeight = 0;
+		local measured = false
 		for i = 1, count do
-			const record = filteredMessages[i];
-			const height = ensureRecordHeight(record, width, force);
+			const record = filteredMessages[i]
+			if not record.height or record.measureWidth ~= width or record.measureScale ~= scale then
+				if measured and os.clock() >= deadline then return false end
+				ensureRecordHeight(record, width, scale)
+				measured = true
+			end
 			record.top = totalHeight;
-			totalHeight += height;
+			totalHeight += record.height;
 			if i < count then
 				totalHeight += padding;
 			end;
@@ -3539,22 +3535,29 @@ NAmanage.bindToDevConsole = function()
 			const size = UDim2.new(1, 0, 0, layoutContentHeight)
 			if virtualCanvas.Size ~= size then virtualCanvas.Size = size end
 		end;
+		return true
 	end;
 	local syncVisibleMessages;
+	const consoleFrame = NAUIMANAGER.NAconsoleFrame
 	const function requestSync(opts)
 		opts = opts or {};
 		if opts.followBottom == true then
 			syncQueuedFollowBottom = true;
 		end;
-		if syncQueued or os.clock() < syncRetryAt then
+		if syncQueued or (consoleFrame and not consoleFrame.Visible) or os.clock() < syncRetryAt then
 			return;
 		end;
 		syncQueued = true;
 		local scheduled, scheduleErr = pcall(Defer, function()
 			local ok, err = pcall(function()
-				if not isBindActive() or not logsFrame.Parent then
-					syncQueuedFollowBottom = false
-					return
+				while true do
+					if not isBindActive() or not logsFrame.Parent then
+						syncQueuedFollowBottom = false
+						return
+					end
+					if consoleFrame and not consoleFrame.Visible then return end
+					if rebuildRecordLayout() then break end
+					Wait()
 				end
 				const followBottom = syncQueuedFollowBottom
 				syncQueuedFollowBottom = false
@@ -3574,12 +3577,10 @@ NAmanage.bindToDevConsole = function()
 	end;
 	const function rebuildFilteredMessages()
 		filteredMessages = {};
-		const width = getMeasureWidth();
 		const query = getQuery();
 		for i = 1, #allMessages do
 			const record = allMessages[i];
 			if record and (record.forceVisible == true or toggles[record.tag]) and matchesQuery(record, query) then
-				ensureRecordHeight(record, width);
 				filteredMessages[#filteredMessages + 1] = record;
 			end;
 		end;
@@ -3631,12 +3632,12 @@ NAmanage.bindToDevConsole = function()
 			previous.lastTimestamp = timestampValue;
 			logBytes -= previous.byteCost or 0
 			NAmanage.NAConsoleRefreshRecord(previous);
+			previous.height = nil
 			previous.byteCost = recordCost(previous)
 			logBytes += previous.byteCost
 			const query = getQuery();
 			removeFilteredRecord(previous);
 			if (previous.forceVisible == true or toggles[previous.tag]) and matchesQuery(previous, query) then
-				ensureRecordHeight(previous, getMeasureWidth(), true);
 				filteredMessages[#filteredMessages + 1] = previous;
 			end;
 			trimRecords()
@@ -3668,7 +3669,6 @@ NAmanage.bindToDevConsole = function()
 		allMessages[#allMessages + 1] = record;
 		const query = getQuery();
 		if (record.forceVisible == true or toggles[tagText]) and matchesQuery(record, query) then
-			ensureRecordHeight(record, getMeasureWidth());
 			filteredMessages[#filteredMessages + 1] = record;
 		end;
 		trimRecords()
@@ -3728,7 +3728,6 @@ NAmanage.bindToDevConsole = function()
 		if (not isBindActive()) or not logsFrame or (not logsFrame.Parent) then
 			return;
 		end;
-		rebuildRecordLayout(false);
 		const canvas = UDim2.new(0, 0, 0, layoutContentHeight)
 		if logsFrame.CanvasSize ~= canvas then logsFrame.CanvasSize = canvas end
 		local viewHeight = getVisibleHeight();
@@ -3923,13 +3922,6 @@ NAmanage.bindToDevConsole = function()
 		const availableHeight = math.max(24, height - cursorY - (compact and 6 or 8));
 		const logsSize = UDim2.new(1, -16, 0, availableHeight);
 		if logs.Size ~= logsSize then logs.Size = logsSize end;
-		const measureWidth = getMeasureWidth();
-		for i = 1, #filteredMessages do
-			const record = filteredMessages[i];
-			if record then
-				ensureRecordHeight(record, measureWidth);
-			end;
-		end;
 		layoutDirty = true;
 		requestSync({
 			followBottom = isNearBottom()
@@ -4079,7 +4071,10 @@ NAmanage.bindToDevConsole = function()
 		end);
 	end;
 	reflowConsole();
-	bindSignal(NAUIMANAGER.NAconsoleFrame, nil, reflowConsole, "AbsoluteSize");
+	bindSignal(consoleFrame, nil, reflowConsole, "AbsoluteSize");
+	bindSignal(consoleFrame, nil, function()
+		if consoleFrame.Visible then requestSync() end
+	end, "Visible")
 	bindSignal(logsFrame, nil, function()
 		if getMeasureWidth() ~= layoutWidth or getMeasureScale() ~= layoutScale then layoutDirty = true end
 		requestSync({
@@ -5348,7 +5343,7 @@ do
 		local nextMemAt = 0
 		local nextPrefixAt = 0
 		local maintenancePhase = 0
-		const clock = time
+		const clock = os.clock
 		while watcher.Connected and NAStuff and NAStuff._mainLoopToken == mainLoopToken do
 			const now = clock()
 			const uiVisible = NAStuff and NAStuff.NASCREENGUI and NAStuff.NASCREENGUI.Parent and NAStuff.NASCREENGUI.Enabled ~= false
@@ -5877,7 +5872,7 @@ NAgui.setIconHidden(NAStuff.IconInvisible, { force = true, skipToggle = true })
 NAStuff.IconLocked = NAStuff.IconLocked or false
 
 NAgui._NAIconConnName=function()
-	return TextButton and "DraggerV2_"..TextButton:GetDebugId() or "DraggerV2_ICON"
+	return TextButton and "DraggerV2_"..NAgui.uiKey(TextButton) or "DraggerV2_ICON"
 end
 
 NAgui.applyIconLock=function(locked)

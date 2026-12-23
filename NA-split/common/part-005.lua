@@ -4235,16 +4235,6 @@ NAmanage.mobileCamSensIsMobile=function()
 	if not UIS then
 		return IsOnMobile == true
 	end
-	const platform = __lt.cm("UserInputService", "GetPlatform")
-	if platform == Enum.Platform.IOS or platform == Enum.Platform.Android or platform == Enum.Platform.AndroidTV
-		or platform == Enum.Platform.Chromecast or platform == Enum.Platform.MetaOS then
-		return true
-	end
-	if platform == Enum.Platform.None then
-		if UIS.TouchEnabled and not (UIS.KeyboardEnabled or UIS.MouseEnabled or UIS.GamepadEnabled) then
-			return true
-		end
-	end
 	if UIS.TouchEnabled and not (UIS.KeyboardEnabled or UIS.MouseEnabled or UIS.GamepadEnabled) then
 		return true
 	end
@@ -5280,10 +5270,8 @@ NAmanage.applyCommandDataPackage = NAmanage.applyCommandDataPackage or function(
 	NAStuff.AutofillMetaByName = package.metaByName or {}
 	NAStuff.DefaultBarAutofillEntries = package.defaultEntryMap or {}
 	table.clear(searchIndex)
-	for i = 1, #(package.searchEntries or {}) do
-		searchIndex[i] = package.searchEntries[i]
-		NAmanage.cmdYield(i, 48)
-	end
+	const searchEntries = package.searchEntries
+	if searchEntries then table.move(searchEntries, 1, #searchEntries, 1, searchIndex) end
 	table.clear(aliasOwnerByAlias)
 	local aliasStep = 0
 	for alias, owner in package.aliasOwnerMap or {} do

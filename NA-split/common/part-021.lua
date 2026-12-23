@@ -336,16 +336,18 @@ function acquireCommandListLabel(state)
 end
 
 function pruneCommandListRows(state, wanted)
-	const active, keep = {}, {}
-	for entry, label in state.activeRows or {} do
+	const active = state.activeRows
+	const keep = state.keepLabels or {}
+	state.keepLabels = keep
+	table.clear(keep)
+	for entry, label in active do
 		if wanted[entry] and label.Parent == state.virtualCanvas and not keep[label] then
-			active[entry] = label
 			keep[label] = true
 		else
+			active[entry] = nil
 			releaseCommandListLabel(state, label)
 		end
 	end
-	state.activeRows = active
 	table.clear(state.visibleLabels)
 	for _, label in state.virtualCanvas:GetChildren() do
 		if label:IsA("GuiObject") and not keep[label] then
@@ -353,6 +355,7 @@ function pruneCommandListRows(state, wanted)
 			label:Destroy()
 		end
 	end
+	table.clear(keep)
 end
 
 function applyCommandListEntry(state, label, entry, index, animation)
@@ -364,8 +367,6 @@ function applyCommandListEntry(state, label, entry, index, animation)
 	const isIYIntegration = meta.origin == "iy"
 	const isPluginCmd = meta.pluginType ~= nil
 	const isExpanded = state.expandedName ~= nil and tostring(state.expandedName) == tostring(cmdName or "")
-	const previousCmdName = tostring(NAmanage.GetAttr(label, "CmdName") or "")
-	const sameEntryBefore = previousCmdName ~= "" and previousCmdName == tostring(cmdName or "")
 	const animationRunning = type(animation) == "table"
 	const animationFirstPass = animationRunning and animation.started ~= true
 	const animationOngoing = animationRunning and animation.started == true
@@ -393,6 +394,9 @@ function applyCommandListEntry(state, label, entry, index, animation)
 		and not saved.animated and not animationRunning then
 		return
 	end
+
+	const previousCmdName = animationRunning and tostring(NAmanage.GetAttr(label, "CmdName") or "") or ""
+	const sameEntryBefore = previousCmdName ~= "" and previousCmdName == tostring(cmdName or "")
 
 	local desc = meta.desc
 	if desc ~= nil then
@@ -873,11 +877,14 @@ function syncCommandListRows(state)
 		firstIndex = math.max(1, math.min(firstIndex, lastIndex - minNeeded + 1))
 	end
 
-	const wanted = {}
+	const wanted = state.wantedRows or {}
+	state.wantedRows = wanted
+	table.clear(wanted)
 	for i = firstIndex, lastIndex do
 		wanted[filteredEntries[i]] = true
 	end
 	pruneCommandListRows(state, wanted)
+	table.clear(wanted)
 	for i = firstIndex, lastIndex do
 		const entry = filteredEntries[i]
 		local label = state.activeRows[entry]
@@ -5139,6 +5146,11 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 
 	const function setPickerOpen(state, animate)
 		opened = state == true
+		if opened then
+			if startRgbLoop then startRgbLoop() end
+		else
+			stopRgbLoop()
+		end
 		const fast = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		const mid = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		const bgInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -5361,10 +5373,10 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 	const RS = SafeGetService("RunService")
 
 	startRgbLoop = function()
-		if pickerDestroyed or rgbLoopConn or not RS then
+		if pickerDestroyed or rgbLoopConn or not opened or not rgbOn or not RS then
 			return
 		end
-		rgbLoopConn = trackPickerConn(RS.RenderStepped:Connect(function(dt)
+		rgbLoopConn = RS.RenderStepped:Connect(function(dt)
 			if pickerDestroyed then
 				return
 			end
@@ -5376,11 +5388,9 @@ NAgui.addColorPicker = function(label, defaultColor, callback, opts)
 				h = (h + step * rgbSpd) % 1
 				updUI(true)
 			end
-		end))
+		end)
 	end
-	if rgbOn then
-		startRgbLoop()
-	end
+	startRgbLoop()
 
 	const function v2(p)
 		if typeof(p) == "Vector2" then return p end

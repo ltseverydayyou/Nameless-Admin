@@ -962,8 +962,12 @@ NAmanage.Unload = function(opts)
 			summary.errors += 1
 		end
 	end
-	if type(protector) == "table" and type(protector.restore) == "function" then
-		pcall(protector.restore)
+	if type(protector) == "table" then
+		if type(protector.destroy) == "function" then
+			pcall(protector.destroy)
+		elseif type(protector.restore) == "function" then
+			pcall(protector.restore)
+		end
 	end
 	invoke("RemovePlexityGradients")
 	const rawDelay = NAmanage._rawTaskDelay or task.delay
@@ -2472,17 +2476,17 @@ NAmanage._safeLoadStart = function()
 
 			if type(job.url) == "string" then
 				name = type(name) == "string" and name or ("@"..job.url)
-				if type(job.noCache) == "boolean" then
-					okBody, body = NAmanage.HttpGet(job.url, { noCache = job.noCache, timeout = 10 })
-				else
-					okBody, body = NAmanage.HttpGet(job.url, { timeout = 10 })
-				end
+				const options = { timeout = 10 }
+				if type(job.noCache) == "boolean" then options.noCache = job.noCache end
+				const requested, success, result = pcall(NAmanage.HttpGet, job.url, options)
+				okBody = requested and success
+				body = if requested then result else success
 			else
 				name = type(name) == "string" and name or "@NAExternal"
 			end
 
 			if not okBody then
-				warn(body)
+				warn(tostring(body or "Download failed without a response"))
 			elseif type(body) ~= "string" or body == "" then
 				warn("empty source")
 			else
@@ -2491,7 +2495,8 @@ NAmanage._safeLoadStart = function()
 					warn("loadstring unavailable")
 				else
 					Wait()
-					local fn, lerr = loader(body, name)
+					local compiled, fn, lerr = pcall(loader, body, name)
+					if not compiled then lerr, fn = fn, nil end
 					body = nil
 					job.src = nil
 					if type(fn) ~= "function" then
@@ -2509,11 +2514,11 @@ NAmanage._safeLoadStart = function()
 						const n = job.n or 0
 						const results = table.pack(pcall(fn, Unpack(args, 1, n)))
 						if not results[1] then
-							warn(results[2])
+							warn(tostring(results[2] or "Queued task failed"))
 						elseif type(job.onReturn) == "function" then
 							local okAfter, errAfter = pcall(job.onReturn, Unpack(results, 2, results.n))
 							if not okAfter then
-								warn(errAfter)
+								warn(tostring(errAfter or "Return callback failed"))
 							end
 						end
 					end

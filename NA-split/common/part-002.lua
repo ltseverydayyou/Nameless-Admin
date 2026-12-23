@@ -521,26 +521,18 @@ end
 CustomFunctionSupport = isfile and isfolder and writefile and readfile and listfiles and appendfile;
 FileSupport = isfile and isfolder and writefile and readfile and makefolder;
 
-IsOnMobile=(function()
-	const platform=__lt.cm("UserInputService", "GetPlatform")
-	if platform==Enum.Platform.IOS or platform==Enum.Platform.Android or platform==Enum.Platform.AndroidTV or platform==Enum.Platform.Chromecast or platform==Enum.Platform.MetaOS then
-		return true
+do
+	const ok, platform = pcall(__lt.cm, "UserInputService", "GetPlatform")
+	const name = ok and typeof(platform) == "EnumItem" and platform.Name or "None"
+	const input = Services.UserInputService
+	if name == "None" then
+		IsOnPC = input.KeyboardEnabled or input.MouseEnabled
+		IsOnMobile = input.TouchEnabled and not IsOnPC
+	else
+		IsOnMobile = name == "IOS" or name == "Android" or name == "AndroidTV" or name == "Chromecast" or name == "MetaOS"
+		IsOnPC = name == "Windows" or name == "OSX" or name == "Linux" or name == "SteamOS" or name == "UWP" or name == "DOS" or name == "BeOS"
 	end
-	if platform==Enum.Platform.None then
-		return Services.UserInputService.TouchEnabled and not (Services.UserInputService.KeyboardEnabled or Services.UserInputService.MouseEnabled)
-	end
-	return false
-end)()
-IsOnPC=(function()
-	const platform=__lt.cm("UserInputService", "GetPlatform")
-	if platform==Enum.Platform.Windows or platform==Enum.Platform.OSX or platform==Enum.Platform.Linux or platform==Enum.Platform.SteamOS or platform==Enum.Platform.UWP or platform==Enum.Platform.DOS or platform==Enum.Platform.BeOS then
-		return true
-	end
-	if platform==Enum.Platform.None then
-		return Services.UserInputService.KeyboardEnabled or Services.UserInputService.MouseEnabled
-	end
-	return false
-end)()
+end
 
 --[[ Character helpers ]]--
 NA_GRAB_BODY = (function()

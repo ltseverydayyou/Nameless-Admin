@@ -22,24 +22,24 @@ A Roblox admin script with commands, plugins, UI tools, settings, and fixes kept
 ## Load
 
 The entrypoints below are intentionally small bootstraps. They load the
-ordered runtime chunks from `NA-split/common/`, so executors do not have to
+ordered runtime chunks from `NA-split-github/common/`, so executors do not have to
 compile the former 5 MB monolith as one unit.
 
 The bootstrap checks the remote chunk manifest and refreshes stale local
 chunks automatically when a new version is published. Runtime chunks and the
-loader itself are cached under `NA-split/`, so the last complete copy can run
+loader itself are cached under `NA-split-github/`, so the last complete copy can run
 when GitHub Pages is unavailable.
 
 ```lua
 local url = "https://ltseverydayyou.github.io/Nameless-Admin/Source.lua"
-local cache = "NA-split/Source.lua"
+local cache = "NA-split-github/Source.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
 
 if ok and type(source) == "string" and source ~= "" then
     chunk, compileError = loadstring(source)
     if chunk and type(writefile) == "function" then
-        if type(makefolder) == "function" then pcall(makefolder, "NA-split") end
+        if type(makefolder) == "function" then pcall(makefolder, "NA-split-github") end
         pcall(writefile, cache, source)
     end
 end
@@ -62,14 +62,14 @@ Use the same resilient launcher with the testing entrypoint/cache:
 
 ```lua
 local url = "https://ltseverydayyou.github.io/Nameless-Admin/NA%20testing.lua"
-local cache = "NA-split/NA testing.lua"
+local cache = "NA-split-github/NA testing.lua"
 local ok, source = pcall(game.HttpGet, game, url)
 local chunk, compileError
 
 if ok and type(source) == "string" and source ~= "" then
     chunk, compileError = loadstring(source)
     if chunk and type(writefile) == "function" then
-        if type(makefolder) == "function" then pcall(makefolder, "NA-split") end
+        if type(makefolder) == "function" then pcall(makefolder, "NA-split-github") end
         pcall(writefile, cache, source)
     end
 end

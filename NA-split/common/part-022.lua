@@ -2605,7 +2605,7 @@ end
 NAgui._menuCleanups = NAgui._menuCleanups or {}
 
 NAgui._getMenuCleanupKey = NAgui._getMenuCleanupKey or function(menu)
-	return "NAMenu_"..tostring((menu and menu.GetDebugId and menu:GetDebugId()) or menu)
+	return "NAMenu_"..NAgui.uiKey(menu)
 end
 
 NAgui.cleanupMenu = NAgui.cleanupMenu or function(menu)
@@ -6011,7 +6011,7 @@ NAmanage.computeScore=function(entry,term,len,aliasExact,savedExact,aliasPrefix,
 	const meta = entry.meta or (NAStuff.AutofillMetaByName and NAStuff.AutofillMetaByName[entry.name]) or nil
 
 	if entry.lowerName == term then return 1,entry.name end
-	if Sub(entry.lowerName,1,len) == term then return 2,entry.name end
+	if Find(entry.lowerName, term, 1, true) == 1 then return 2,entry.name end
 
 	if cmdEntry then
 		const exactAlias = aliasExact[entry.name]
@@ -6038,7 +6038,7 @@ NAmanage.computeScore=function(entry,term,len,aliasExact,savedExact,aliasPrefix,
 			if alias == term then
 				return 3, entry.name
 			end
-			if Sub(alias, 1, len) == term then
+			if Find(alias, term, 1, true) == 1 then
 				return 4, entry.name
 			end
 			if len >= 2 and Find(alias, term, 1, true) then
@@ -6047,11 +6047,13 @@ NAmanage.computeScore=function(entry,term,len,aliasExact,savedExact,aliasPrefix,
 		end
 	end
 
-	const extraAliases = entry.extraAliases or {}
-	for _,a in extraAliases do
-		if a == term then return 3,entry.name end
-		if Sub(a,1,len) == term then return 4,entry.name end
-		if Find(a,term,1,true) then return 5,entry.name end
+	const extraAliases = entry.extraAliases
+	if extraAliases and (not meta or extraAliases ~= meta.aliases or len < 2) then
+		for _, a in extraAliases do
+			if a == term then return 3,entry.name end
+			const pos = Find(a, term, 1, true)
+			if pos then return pos == 1 and 4 or 5,entry.name end
+		end
 	end
 	if len >= 2 then
 		if Find(entry.lowerName,term,1,true) then return 6,entry.name end
@@ -6123,19 +6125,20 @@ NAmanage.performSearch = function(term, ctx)
 			autofillHost.Size = targetSize
 		end
 	end
-	const function pushTop(candidate)
+	const function pushTop(entry, score, text)
+		const name = entry.name
+		const tail = results[suggestionLimit]
+		if tail and (score > tail.score or (score == tail.score and name >= tail.name)) then return end
 		local insertAt = #results + 1
 		for idx = 1, #results do
 			const existing = results[idx]
-			if candidate.score < existing.score or (candidate.score == existing.score and candidate.name < existing.name) then
+			if score < existing.score or (score == existing.score and name < existing.name) then
 				insertAt = idx
 				break
 			end
 		end
-		Insert(results, insertAt, candidate)
-		if #results > suggestionLimit then
-			table.remove(results)
-		end
+		Insert(results, insertAt, {entry = entry, score = score, text = text, name = name})
+		if #results > suggestionLimit then table.remove(results) end
 	end
 
 	const function revealEntry(entry, index)
@@ -6235,7 +6238,7 @@ NAmanage.performSearch = function(term, ctx)
 		if alias == term then
 			aliasExactCache[targetName] = alias
 		end
-		if Sub(alias,1,len) == term then
+		if Find(alias,term,1,true) == 1 then
 			aliasPrefixCache[targetName] = alias
 		end
 	end
@@ -6243,7 +6246,7 @@ NAmanage.performSearch = function(term, ctx)
 		if alias == term then
 			savedExactCache[original] = alias
 		end
-		if Sub(alias,1,len) == term then
+		if Find(alias,term,1,true) == 1 then
 			savedPrefixCache[original] = alias
 		end
 	end
@@ -6265,7 +6268,7 @@ NAmanage.performSearch = function(term, ctx)
 				end
 			end
 		end
-		if entry.extraAliases then
+		if entry.extraAliases and (not meta or entry.extraAliases ~= meta.aliases) then
 			for _, alias in entry.extraAliases do
 				if alias and Lower(alias) == lockedTerm then
 					return true
@@ -6290,7 +6293,7 @@ NAmanage.performSearch = function(term, ctx)
 		if not lockedTerm or not lockedHasMatch or matchesLockedEntry(entry) then
 			local sc, txt = NAmanage.computeScore(entry, term, len, aliasExactCache, savedExactCache, aliasPrefixCache, savedPrefixCache)
 			if sc then
-				pushTop({entry = entry, score = sc, text = txt, name = entry.name})
+				pushTop(entry, sc, txt)
 			end
 		end
 	end

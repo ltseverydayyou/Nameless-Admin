@@ -780,26 +780,70 @@ local __NA_SPLIT_CACHE_MANIFEST = __NA_SPLIT_REMOTE_META ~= nil and (
 	or __NA_SPLIT_LOCAL_META.loader_version ~= __NA_SPLIT_REMOTE_META.loader_version
 )
 
+local function __NA_SPLIT_USE_LOCAL(name)
+	if not __NA_SPLIT_LOCAL_ROOT then return false end
+	if not __NA_SPLIT_REMOTE_META then return true end
+	local remote = __NA_SPLIT_PART_FINGERPRINT(__NA_SPLIT_REMOTE_META, name)
+	local cached = __NA_SPLIT_PART_FINGERPRINT(__NA_SPLIT_LOCAL_META, name)
+	return (remote and remote == cached) or (not __NA_SPLIT_REMOTE_CHANGED and not cached)
+end
+
+-- Only overlap transport. Validation, execution and cache writes stay ordered.
+local __NA_SPLIT_AHEAD = {}
+local __NA_SPLIT_NEXT = 2
+local function __NA_SPLIT_PREFETCH(index)
+	if not __NA_SPLIT_REMOTE_META or type(task) ~= "table"
+		or type(task.defer) ~= "function" or type(task.wait) ~= "function" then return end
+	while __NA_SPLIT_NEXT <= math.min(index + 2, __NA_SPLIT_COUNT) do
+		local name = string.format("part-%03d.lua", __NA_SPLIT_NEXT)
+		__NA_SPLIT_NEXT += 1
+		if __NA_SPLIT_USE_LOCAL(name) then continue end
+		local job = {}
+		__NA_SPLIT_AHEAD[name] = job
+		local queued = pcall(task.defer, function()
+			if __NA_SPLIT_AHEAD[name] ~= job then return end
+			job.started = true
+			local ok, body = pcall(__NA_SPLIT_READ_REMOTE, name, false)
+			job.body = ok and body or nil
+			job.done = true
+		end)
+		if not queued then __NA_SPLIT_AHEAD[name] = nil end
+	end
+end
+
 local function __NA_SPLIT_READ_PART(partName)
-	if not __NA_SPLIT_REMOTE_META then
-		local source = __NA_SPLIT_LOCAL_ROOT and __NA_SPLIT_LOCAL_PART(__NA_SPLIT_LOCAL_ROOT, __NA_SPLIT_LOCAL_META, partName)
-		if source then return source end
-		error("Nameless Admin chunk unavailable or invalid: "..partName, 0)
-	end
-
-	local remoteFingerprint = __NA_SPLIT_PART_FINGERPRINT(__NA_SPLIT_REMOTE_META, partName)
-	local localFingerprint = __NA_SPLIT_PART_FINGERPRINT(__NA_SPLIT_LOCAL_META, partName)
-	if __NA_SPLIT_LOCAL_ROOT and ((remoteFingerprint and remoteFingerprint == localFingerprint)
-		or (not __NA_SPLIT_REMOTE_CHANGED and not localFingerprint)) then
-		local source = __NA_SPLIT_LOCAL_PART(__NA_SPLIT_LOCAL_ROOT, __NA_SPLIT_REMOTE_META, partName)
+	if __NA_SPLIT_USE_LOCAL(partName) then
+		local source = __NA_SPLIT_LOCAL_PART(__NA_SPLIT_LOCAL_ROOT, __NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META, partName)
 		if source then return source end
 	end
-
-	for attempt = 1, 2 do
-		local source = __NA_SPLIT_READ_REMOTE(partName, attempt == 2)
-		if __NA_SPLIT_PART_VALID(source, __NA_SPLIT_REMOTE_META, partName) then
-			__NA_SPLIT_PENDING_CACHE[partName] = source
-			return source
+	if __NA_SPLIT_REMOTE_META then
+		local job = __NA_SPLIT_AHEAD[partName]
+		for attempt = 1, 2 do
+			local source
+			if attempt == 1 and job then
+				local ticks = 0
+				while not job.done do
+					if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
+					if ticks >= 2 and not job.started then break end
+					__NA_SPLIT_YIELD()
+					ticks += 1
+				end
+				__NA_SPLIT_AHEAD[partName] = nil
+				if job.done then
+					source = job.body
+				else
+					-- Some schedulers accept defer but never start its callback.
+					__NA_SPLIT_NEXT = __NA_SPLIT_COUNT + 1
+					source = __NA_SPLIT_READ_REMOTE(partName, false)
+				end
+			else
+				source = __NA_SPLIT_READ_REMOTE(partName, attempt == 2)
+			end
+			if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
+			if __NA_SPLIT_PART_VALID(source, __NA_SPLIT_REMOTE_META, partName) then
+				__NA_SPLIT_PENDING_CACHE[partName] = source
+				return source
+			end
 		end
 	end
 	error("Nameless Admin chunk unavailable or invalid: "..partName, 0)
@@ -1270,6 +1314,7 @@ local function __NA_SPLIT_RUN()
 		__NA_GLOBAL_STATE.details.stage = partName
 		__NA_GLOBAL_STATE.details.fingerprint = __NA_SPLIT_PART_FINGERPRINT(__NA_SPLIT_REMOTE_META or __NA_SPLIT_LOCAL_META, partName)
 		__NA_SPLIT_SET_STAGE(partName)
+		__NA_SPLIT_PREFETCH(index)
 		local source = __NA_SPLIT_READ_PART(partName)
 		if not __NA_SPLIT_OWNS() then error("Nameless Admin loading was cancelled", 0) end
 		local chunk = __NA_SPLIT_LOAD_PART(__NA_SPLIT_PREPARE(source, partName), "NA-split/common/"..partName, environment)
@@ -1403,6 +1448,7 @@ local __NARootResult = table.pack(__NARootNACaller({
 	warn = true;
 	log = true;
 }, __NA_SPLIT_RUN))
+table.clear(__NA_SPLIT_AHEAD)
 
 if not __NARootResult[1] then pcall(__NA_SPLIT_ABORT) end
 
