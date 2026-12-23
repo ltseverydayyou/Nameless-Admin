@@ -75,6 +75,9 @@ _na_boot.runtimeEnv.getgenv = function()
 end
 
 _na_boot.bindChunk = function(loader, ...)
+	if select("#", ...) == 0 or select(1, ...) == nil then
+		return nil, "Missing source text"
+	end
 	local fn, err = loader(...)
 	if type(fn) == "function" and type(_na_boot.hostSetfenv) == "function" then
 		_na_boot.hostSetfenv(fn, _na_boot.runtimeEnv)
@@ -5755,19 +5758,31 @@ NAmanage.ESP_GetListObjectMap = NAmanage.ESP_GetListObjectMap or function(list)
 	return meta and meta.objects or nil
 end
 
-NAlib.huiGrabber = function()
-	if __NAUIProtector and type(__NAUIProtector.huiGrabber) == "function" then
-		local ok, hidden = pcall(__NAUIProtector.huiGrabber)
-		if ok and typeof(hidden) == "Instance" then
-			return hidden
+do
+	local resolving = false
+	local nextProbe = 0
+	NAlib.huiGrabber = function()
+		-- An unsupported executor getter may throw on a render callback.
+		-- Never retry it every frame, and never recurse through our fallback.
+		if resolving or os.clock() < nextProbe then return nil end
+		resolving = true
+		local seen = {}
+		local function tryGetter(fn)
+			if type(fn) ~= "function" or seen[fn] then return nil end
+			seen[fn] = true
+			local ok, value = pcall(fn)
+			return ok and typeof(value) == "Instance" and value or nil
 		end
+		local value = tryGetter(__NAUIProtector and __NAUIProtector.huiGrabber)
+			or tryGetter(gethui)
+			or tryGetter(gethiddenui)
+			or tryGetter(gethiddengui)
+			or tryGetter(get_hidden_ui)
+			or tryGetter(get_hidden_gui)
+		resolving = false
+		if not value then nextProbe = os.clock() + 1 end
+		return value
 	end
-	return (gethui and gethui()) or
-		(gethiddenui and gethiddenui()) or
-		(gethiddengui and gethiddengui()) or
-		(get_hidden_ui and get_hidden_ui()) or
-		(get_hidden_gui and get_hidden_gui()) or
-		nil
 end
 
 NAlib.distinctHuiGrabber = NAlib.distinctHuiGrabber or function(coreRoot)

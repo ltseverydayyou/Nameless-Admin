@@ -2496,15 +2496,27 @@ NAmanage.SetManagementAutoRefresh = function(enabled, opts)
 	end
 	NAlib.disconnect("ManagementDashboardAutoRefresh")
 	if state and Services.RunService and Services.RunService.Heartbeat then
-		local elapsed = 0
+		local elapsed, checkIn = 0, 0
 		NAlib.connect("ManagementDashboardAutoRefresh", Services.RunService.Heartbeat:Connect(function(dt)
-			elapsed += tonumber(dt) or 0
+			elapsed += dt
+			checkIn -= dt
+			if checkIn > 0 then return end
 			const interval = math.clamp(tonumber(NAStuff.ManagementRefreshInterval) or 2, 0.5, 10)
-			if elapsed >= interval then
-				elapsed %= interval
-				if type(NAmanage.RefreshManagementSummary) == "function" then
-					NAmanage.RefreshManagementSummary()
-				end
+			if elapsed < interval then
+				checkIn = math.min(0.25, interval - elapsed)
+				return
+			end
+			const frame = NAUIMANAGER and NAUIMANAGER.SettingsFrame
+			if frame and not frame.Visible then checkIn = 0.25 return end
+			const visible = NAmanage.IsGuiActuallyVisible
+			if visible and not (visible(NAStuff.MgmtCommandInfo) or visible(NAStuff.MgmtAutomationInfo) or visible(NAStuff.MgmtClientInfo)) then
+				checkIn = 0.25
+				return
+			end
+			elapsed = 0
+			checkIn = 0.25
+			if type(NAmanage.RefreshManagementSummary) == "function" then
+				NAmanage.RefreshManagementSummary()
 			end
 		end))
 	end

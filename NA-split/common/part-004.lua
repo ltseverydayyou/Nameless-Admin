@@ -182,10 +182,25 @@ NAgui.releaseTouchGesture = NAgui.releaseTouchGesture or function(owner, mode, i
 	end
 end
 
+do
+	const keys = setmetatable({}, { __mode = "k" })
+	local nextKey = 0
+	NAgui.uiKey = function(object)
+		if not object then return "nil" end
+		local key = keys[object]
+		if not key then
+			nextKey += 1
+			key = tostring(nextKey)
+			keys[object] = key
+		end
+		return key
+	end
+end
+
 NAgui.dragger = function(ui, dragui)
 	if not ui then return end
 	dragui = dragui or ui
-	const draggerId = tostring((ui and ui.GetDebugId and ui:GetDebugId()) or ui)
+	const draggerId = NAgui.uiKey(ui)
 	const connName = "Dragger_"..draggerId
 	if type(NAgui._draggerUiCleanups[draggerId]) == "function" then
 		pcall(NAgui._draggerUiCleanups[draggerId])
@@ -390,7 +405,7 @@ end
 NAgui.draggerV2 = function(ui, dragui)
 	if not ui then return end
 	dragui = dragui or ui
-	const draggerId = tostring((ui and ui.GetDebugId and ui:GetDebugId()) or ui)
+	const draggerId = NAgui.uiKey(ui)
 	const connName = "DraggerV2_"..draggerId
 	if type(NAgui._draggerUiCleanups[draggerId]) == "function" then
 		pcall(NAgui._draggerUiCleanups[draggerId])
@@ -1754,8 +1769,8 @@ local function __NA_UI_FRAME_NEW(...)
 	local __NA_UI_NOW=os.clock()
 	local __NA_PERF=type(NAStuff)=="table" and NAStuff.StartupPerformance or nil
 	local __NA_UI_FRAME_DT=type(__NA_PERF)=="table" and tonumber(__NA_PERF.lastFrameDt) or nil
-	local __NA_UI_LOW_END=IsOnMobile==true
-	local __NA_UI_BATCH=__NA_UI_LOW_END and 32 or 64
+	local __NA_UI_LOW_END=IsOnMobile==true or (type(NAStuff)=="table" and NAStuff.LowEndMode==true)
+	local __NA_UI_BATCH=__NA_UI_LOW_END and 96 or 160
 	local __NA_UI_BUDGET=math.clamp((__NA_UI_FRAME_DT and __NA_UI_FRAME_DT>0 and __NA_UI_FRAME_DT or 1/60)*0.35,0.001,0.004)
 	if __NA_UI_LOW_END then __NA_UI_BUDGET=math.min(__NA_UI_BUDGET,0.002) end
 	if __NA_UI_NEW_COUNT%__NA_UI_BATCH==0 or (__NA_UI_NOW-__NA_UI_LAST_YIELD)>=__NA_UI_BUDGET then

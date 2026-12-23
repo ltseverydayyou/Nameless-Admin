@@ -5800,37 +5800,22 @@ NAgui.filterCommandList = function(rawText)
 			return
 		end
 		const entry = entries[i]
-		if entry then
-			const meta = entry.meta or {}
-			const lowerName = Lower(tostring(entry.name or ""))
-			local matches = false
-			if searchText == "" then
-				matches = true
-			else
-				if Sub(lowerName, 1, #searchText) == searchText then
+		if not entry then continue end
+		const meta = entry.meta
+		if category ~= "All" and (not meta or meta.category ~= category) then continue end
+		const lowerName = entry.lowerName or Lower(tostring(entry.name or ""))
+		local matches = searchText == "" or Find(lowerName, searchText, 1, true) == 1
+			or (meta and meta.searchable and Find(meta.searchable, searchText, 1, true) ~= nil)
+		-- All package aliases are already in searchable. Preserve custom entries.
+		if not matches and not entry.aliasesIndexed and meta and type(meta.aliases) == "table" then
+			for _, alias in meta.aliases do
+				if Find(Lower(tostring(alias or "")), searchText, 1, true) then
 					matches = true
-				else
-					const searchableInfo = meta.searchable or ""
-					if searchableInfo ~= "" and Find(searchableInfo, searchText, 1, true) then
-						matches = true
-					else
-						const aliases = meta.aliases
-						if type(aliases) == "table" then
-							for j = 1, #aliases do
-								const alias = Lower(tostring(aliases[j] or ""))
-								if alias and (Sub(alias, 1, #searchText) == searchText or Find(alias, searchText, 1, true)) then
-									matches = true
-									break
-								end
-							end
-						end
-					end
+					break
 				end
 			end
-			if matches and (category == "All" or meta.category == category) then
-				filtered[#filtered + 1] = entry
-			end
 		end
+		if matches then filtered[#filtered + 1] = entry end
 	end
 
 	if state.filterGen ~= rev or NAStuff.CommandListState ~= state then return end

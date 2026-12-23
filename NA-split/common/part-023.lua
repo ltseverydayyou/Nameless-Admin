@@ -10850,6 +10850,26 @@ NAmanage.ExecutorRepairTabText = NAmanage.ExecutorRepairTabText or function(sour
 	return source
 end
 
+NAmanage.EditorVisibleText = function(source, first, last, visibleLines, showNumbers)
+	-- A paste can expand the edited range far beyond the viewport before scrolling.
+	const count = math.clamp(math.floor(visibleLines) + 2, 1, 2048)
+	const stop = math.min(last, first + count - 1)
+	local from = 1
+	for i = 1, count do
+		const at = string.find(source, "\n", from, true)
+		if not at then break end
+		if i == count then
+			source = source:sub(1, at - 1)
+			break
+		end
+		from = at + 1
+	end
+	if not showNumbers then return source, "" end
+	const numbers = table.create(math.max(0, stop - first + 1))
+	for i = first, stop do numbers[#numbers + 1] = tostring(i) end
+	return source, table.concat(numbers, "\n")
+end
+
 NAmanage.ExecutorRenderRange = function(lines, first, last)
 	const limit = 190000
 	local length = 0
@@ -16110,7 +16130,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const lastLine = math.clamp(tonumber(editorRenderedEnd) or editorVirtualEnd or firstLine, firstLine, total)
 		tab.lines = NAmanage.ExecutorReplaceEditorLineRange(tab.lines, firstLine, lastLine, visibleText)
 		editorVirtualStart = firstLine
-		editorVirtualEnd = firstLine + #(NAmanage.ExecutorSplitEditorLines(visibleText)) - 1
+		editorVirtualEnd = firstLine + (#tab.lines - total) + (lastLine - firstLine)
 		editorRenderedStart = editorVirtualStart
 		editorRenderedEnd = editorVirtualEnd
 		editorRenderedText = visibleText
@@ -16203,14 +16223,15 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		if current and current.linesDeferred == true then
 			return
 		end
-		const source = textBox.Text or ""
+		const text = textBox.Text or ""
 		updatePageInfo()
 		const tab = NAmanage.ExecutorNormalizeTab(current)
 		const totalLineCount = tab and math.max(#tab.lines, 1) or 1
+		const _, visibleLines = getEditorWindowMetrics()
+		const source, lineNumbers = NAmanage.EditorVisibleText(text, editorVirtualStart, editorVirtualEnd, visibleLines, cfg.lineNumbers)
 		local width, visibleHeight, renderedLineCount, lineHeight = measureSource(source)
 		editorVirtualLineHeight = lineHeight
 		const fullHeight = math.max(getEditorViewportHeight(), totalLineCount * lineHeight + 12)
-		local _, visibleLines = getEditorWindowMetrics()
 		const virtualTotal = math.max(totalLineCount + 1, visibleLines)
 		const maxTopY = math.max(0, (virtualTotal - visibleLines) * lineHeight)
 		const proxyHeight = math.max(fullHeight + lineHeight + 8, NAmanage.GetLogicalWindowSize(editorScroll).Y + maxTopY + lineHeight)
@@ -16238,12 +16259,9 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		end
 		editorScroll.Position = UDim2.new(0, gutterWidth > 0 and (gutterWidth + 6) or 0, 0, 0)
 		editorScroll.Size = UDim2.new(1, gutterWidth > 0 and -(gutterWidth + 6) or 0, 1, 0)
-		const numbers = {}
-		for index = editorVirtualStart, editorVirtualEnd do
-			numbers[#numbers + 1] = tostring(index)
-		end
-		gutterLabel.Text = Concat(numbers, "\n")
+		gutterLabel.Text = lineNumbers
 		gutterLabel.Size = UDim2.new(1, -10, 0, math.max(renderedLineCount, 1) * lineHeight + 8)
+		if not cfg.syntax then return end
 		local keywordText, globalText, stringText, commentText, numberText, functionText, methodText, propertyText, operatorText, bracketText = buildHighlightLayers(source)
 		keywordLayer.Text = keywordText
 		globalLayer.Text = globalText

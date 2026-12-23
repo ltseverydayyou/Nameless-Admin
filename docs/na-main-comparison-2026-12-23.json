@@ -1,0 +1,212 @@
+{
+  "date": "2026-12-23",
+  "mainRef": "4d3a9027e846d4a97756aed904653a451335b67e",
+  "publishedPagesRef": "e9eabafbb820265987a510b6f6dc4510f017fa3d",
+  "method": "Same localhost instrumentation, 32 original chunk files, separate default-profile cache, same Potassium client and place; later baseline runs had differing pre-load FPS, no randomized run order.",
+  "mainCold": {
+    "capture": {
+      "localHits": 0,
+      "success": true,
+      "duration": 4.490839899999628,
+      "stage": "ready",
+      "requests": 33
+    },
+    "run": {
+      "runtime": {
+        "finished": true,
+        "settings": true,
+        "loaded": true,
+        "stage": "ready",
+        "elapsed": 2.912312899999961
+      },
+      "running": false,
+      "samples": {
+        "settings": {
+          "seconds": 9.375388699998439,
+          "over50": 3,
+          "p99ms": 14,
+          "frames": 2407,
+          "fps": 256.48777768423764,
+          "worstMs": 106.46779835224152,
+          "p95ms": 8,
+          "uiErrors": 0,
+          "memDeltaMB": 20.5859375,
+          "heapDeltaKB": 2674,
+          "over100": 1,
+          "over33": 4
+        },
+        "baseline": {
+          "seconds": 5.000187300000107,
+          "over50": 0,
+          "p99ms": 6,
+          "frames": 1922,
+          "fps": 384.3013047814003,
+          "worstMs": 10.945308022201061,
+          "p95ms": 5,
+          "uiErrors": 0,
+          "memDeltaMB": 1.63671875,
+          "heapDeltaKB": -11897,
+          "over100": 0,
+          "over33": 0
+        },
+        "idle": {
+          "seconds": 60.00126249999994,
+          "over50": 4,
+          "p99ms": 8,
+          "frames": 20421,
+          "fps": 340.3305227981904,
+          "worstMs": 58.77261236310005,
+          "p95ms": 6,
+          "uiErrors": 0,
+          "memDeltaMB": 53.1484375,
+          "heapDeltaKB": 30789,
+          "over100": 0,
+          "over33": 6
+        },
+        "loader": {
+          "seconds": 4.501980600000024,
+          "over50": 6,
+          "p99ms": 32,
+          "frames": 996,
+          "fps": 221.84533848193544,
+          "worstMs": 196.46702706813812,
+          "p95ms": 13,
+          "uiErrors": 0,
+          "memDeltaMB": 33.82421875,
+          "heapDeltaKB": 34384,
+          "over100": 1,
+          "over33": 9
+        }
+      },
+      "errors": 0
+    }
+  },
+  "mainWarm": {
+    "capture": {
+      "localHits": 32,
+      "success": true,
+      "duration": 1.8912509000001592,
+      "stage": "ready",
+      "requests": 1
+    },
+    "run": {
+      "runtime": {
+        "finished": true,
+        "settings": true,
+        "loaded": true,
+        "stage": "ready",
+        "elapsed": 1.306185400000686
+      },
+      "running": false,
+      "samples": {
+        "settings": {
+          "seconds": 8.612049299999853,
+          "over50": 3,
+          "p99ms": 14,
+          "frames": 2448,
+          "fps": 278.62192786639486,
+          "worstMs": 175.99567770957947,
+          "p95ms": 8,
+          "uiErrors": 0,
+          "memDeltaMB": 43.16015625,
+          "heapDeltaKB": 33506,
+          "over100": 2,
+          "over33": 4
+        },
+        "baseline": {
+          "seconds": 5.001863099998445,
+          "over50": 1,
+          "p99ms": 6,
+          "frames": 2116,
+          "fps": 422.99548463162597,
+          "worstMs": 58.8616281747818,
+          "p95ms": 5,
+          "uiErrors": 0,
+          "memDeltaMB": 2.28515625,
+          "heapDeltaKB": 20450,
+          "over100": 0,
+          "over33": 1
+        },
+        "idle": {
+          "seconds": 60.00239890000012,
+          "over50": 2,
+          "p99ms": 7,
+          "frames": 22237,
+          "fps": 370.59713772523247,
+          "worstMs": 66.54350459575653,
+          "p95ms": 5,
+          "uiErrors": 0,
+          "memDeltaMB": 45.640625,
+          "heapDeltaKB": 6549,
+          "over100": 0,
+          "over33": 4
+        },
+        "loader": {
+          "seconds": 1.9024583999998868,
+          "over50": 5,
+          "p99ms": 87,
+          "frames": 135,
+          "fps": 78.16717516646541,
+          "worstMs": 94.21612322330475,
+          "p95ms": 38,
+          "uiErrors": 0,
+          "memDeltaMB": 28.3828125,
+          "heapDeltaKB": -41,
+          "over100": 0,
+          "over33": 11
+        }
+      },
+      "errors": 0
+    }
+  },
+  "unloadCold": {
+    "ok": true,
+    "stillLoaded": false,
+    "elapsed": 1.4352430000017193,
+    "done": true,
+    "summary": {
+      "cleanups": 85,
+      "connections": 3560,
+      "errors": 0,
+      "threads": 8,
+      "instances": 17
+    },
+    "info": {
+      "settingsSeconds": 1.76815600000009,
+      "totalStartupSeconds": 13.08972410000024,
+      "settingsReady": true,
+      "settingsOK": true
+    }
+  },
+  "unloadWarm": {
+    "ok": true,
+    "stillLoaded": false,
+    "elapsed": 1.3896772999996756,
+    "done": true,
+    "summary": {
+      "cleanups": 85,
+      "connections": 3578,
+      "errors": 0,
+      "threads": 8,
+      "instances": 17
+    },
+    "info": {
+      "settingsSeconds": 1.5860942999988765,
+      "totalStartupSeconds": 10.338135899999543,
+      "settingsReady": true,
+      "settingsOK": true
+    }
+  },
+  "mainCommandUI": {
+    "ok": true,
+    "visible": true,
+    "searchMs": 66.125599998486,
+    "filtered": 4,
+    "openMs": 135.09049999993294,
+    "reset": 1018,
+    "entries": 1018
+  },
+  "optimizedReference": "na-performance-client-2026-12-23.json",
+  "mainChunkBytes": 7042438,
+  "optimizedChunkBytes": 7043344
+}

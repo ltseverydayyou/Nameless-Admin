@@ -1,0 +1,477 @@
+{
+  "date": "2026-12-23",
+  "platform": "Windows, Potassium 2.7.4, baseplate",
+  "method": "Localhost snapshot of all 32 verified chunks, temporary loader with isolated cache and settings/plugin profile; no gameplay commands executed. Network latency is local, not representative of GitHub CDN. Each idle segment is 60 seconds after startup readiness.",
+  "previousSession": {
+    "seconds": 60.0022461,
+    "permissionErrors": 28348,
+    "fps": 236.2153659973933,
+    "worstMs": 16.00324735
+  },
+  "cold": {
+    "loader": {
+      "localHits": 0,
+      "success": true,
+      "duration": 2.2543150999990758,
+      "stage": "ready",
+      "requests": 33
+    },
+    "samples": {
+      "settings": {
+        "seconds": 5.103611300000921,
+        "over50": 4,
+        "p99ms": 16,
+        "frames": 1379,
+        "fps": 269.31742501340955,
+        "worstMs": 197.6691484451294,
+        "p95ms": 11,
+        "uiErrors": 0,
+        "memDeltaMB": 91.25390625,
+        "heapDeltaKB": 25202,
+        "over100": 3,
+        "over33": 4
+      },
+      "baseline": {
+        "seconds": 5.001221299999088,
+        "over50": 0,
+        "p99ms": 7,
+        "frames": 2214,
+        "fps": 442.56219958626923,
+        "worstMs": 41.984923183918,
+        "p95ms": 5,
+        "uiErrors": 0,
+        "memDeltaMB": 2.375,
+        "heapDeltaKB": 73,
+        "over100": 0,
+        "over33": 1
+      },
+      "idle": {
+        "seconds": 60.001846000001024,
+        "over50": 2,
+        "p99ms": 6,
+        "frames": 27025,
+        "fps": 450.4165155839404,
+        "worstMs": 82.43022859096527,
+        "p95ms": 5,
+        "uiErrors": 0,
+        "memDeltaMB": 59.87109375,
+        "heapDeltaKB": -858,
+        "over100": 0,
+        "over33": 7
+      },
+      "loader": {
+        "seconds": 2.267687300000034,
+        "over50": 5,
+        "p99ms": 60,
+        "frames": 375,
+        "fps": 166.4831177587698,
+        "worstMs": 83.30270648002625,
+        "p95ms": 28,
+        "uiErrors": 0,
+        "memDeltaMB": 53.27734375,
+        "heapDeltaKB": 25582,
+        "over100": 0,
+        "over33": 9
+      }
+    },
+    "unload": {
+      "ok": true,
+      "stillLoaded": false,
+      "elapsed": 1.4597289999983332,
+      "done": true,
+      "summary": {
+        "cleanups": 85,
+        "connections": 3566,
+        "errors": 0,
+        "threads": 7,
+        "instances": 17
+      },
+      "info": {
+        "settingsSeconds": 1.7036208000008628,
+        "totalStartupSeconds": 6.942753299999822,
+        "settingsReady": true,
+        "settingsOK": true
+      }
+    },
+    "startup": {
+      "instanceYields": 99,
+      "finished": true,
+      "spikes": [
+        {
+          "at": 1.6010867999993934,
+          "dt": 0.08330270648002625
+        },
+        {
+          "at": 2.5912195000000793,
+          "dt": 0.1976691484451294
+        },
+        {
+          "at": 3.2586436999990838,
+          "dt": 0.12858721613883972
+        },
+        {
+          "at": 4.1457064999995055,
+          "dt": 0.11143994331359863
+        }
+      ],
+      "elapsed": 1.6909058000001096,
+      "settingsBuildRunning": false,
+      "workYields": 184,
+      "maxFrame": 0.1976691484451294,
+      "stages": [
+        {
+          "elapsed": 0.00032839999948919285,
+          "name": "engine",
+          "at": 0.04839709999941988
+        },
+        {
+          "elapsed": 0.12792439999975613,
+          "name": "notifications",
+          "at": 0.176321499999176
+        },
+        {
+          "elapsed": 0.0021176000009290874,
+          "name": "assets",
+          "at": 0.1784391000001051
+        },
+        {
+          "elapsed": 0.054367099999581114,
+          "name": "nastuff",
+          "at": 0.23280619999968621
+        },
+        {
+          "elapsed": 0.00007569999979750719,
+          "name": "loader",
+          "at": 0.23288189999948372
+        },
+        {
+          "elapsed": 0.0005789000006188871,
+          "name": "changelog",
+          "at": 0.2334608000001026
+        },
+        {
+          "elapsed": 0.1633564000003389,
+          "name": "uiloader",
+          "at": 0.3968172000004415
+        },
+        {
+          "elapsed": 0.00008489999891025946,
+          "name": "queue",
+          "at": 0.3969020999993518
+        },
+        {
+          "elapsed": 0.000041700001020217314,
+          "name": "prefetch",
+          "at": 0.396943800000372
+        },
+        {
+          "elapsed": 0.00008179999895219225,
+          "name": "roblox_api_prefetch",
+          "at": 0.3970255999993242
+        },
+        {
+          "elapsed": 1.293861800000741,
+          "name": "final",
+          "at": 1.690887400000065
+        }
+      ],
+      "uiSourceInstances": 1031,
+      "commandYields": 36
+    }
+  },
+  "warm": {
+    "loader": {
+      "localHits": 32,
+      "success": true,
+      "duration": 1.5096439000008104,
+      "stage": "ready",
+      "requests": 1
+    },
+    "samples": {
+      "settings": {
+        "seconds": 5.2007465999995475,
+        "over50": 3,
+        "p99ms": 14,
+        "frames": 1478,
+        "fps": 283.7223983045237,
+        "worstMs": 171.21142148971558,
+        "p95ms": 10,
+        "uiErrors": 0,
+        "memDeltaMB": -5.390625,
+        "heapDeltaKB": 26946,
+        "over100": 2,
+        "over33": 5
+      },
+      "baseline": {
+        "seconds": 5.000460200000816,
+        "over50": 0,
+        "p99ms": 5,
+        "frames": 2181,
+        "fps": 436.0669870579714,
+        "worstMs": 13.013468123972416,
+        "p95ms": 5,
+        "uiErrors": 0,
+        "memDeltaMB": -0.20703125,
+        "heapDeltaKB": 1114,
+        "over100": 0,
+        "over33": 0
+      },
+      "idle": {
+        "seconds": 60.00054110000019,
+        "over50": 1,
+        "p99ms": 5,
+        "frames": 28752,
+        "fps": 479.17839975442143,
+        "worstMs": 52.09500342607498,
+        "p95ms": 4,
+        "uiErrors": 0,
+        "memDeltaMB": 35.6484375,
+        "heapDeltaKB": -7792,
+        "over100": 0,
+        "over33": 2
+      },
+      "loader": {
+        "seconds": 1.5201123999995616,
+        "over50": 4,
+        "p99ms": 76,
+        "frames": 141,
+        "fps": 93.33575758974172,
+        "worstMs": 90.07568657398224,
+        "p95ms": 39,
+        "uiErrors": 0,
+        "memDeltaMB": 41.203125,
+        "heapDeltaKB": 13614,
+        "over100": 0,
+        "over33": 9
+      }
+    },
+    "unload": {
+      "ok": true,
+      "stillLoaded": false,
+      "elapsed": 1.3835951000000932,
+      "done": true,
+      "summary": {
+        "cleanups": 85,
+        "connections": 3593,
+        "errors": 0,
+        "threads": 8,
+        "instances": 17
+      },
+      "info": {
+        "settingsSeconds": 1.3397507999998197,
+        "totalStartupSeconds": 6.381974199999604,
+        "settingsReady": true,
+        "settingsOK": true
+      }
+    },
+    "startup": {
+      "instanceYields": 106,
+      "total": 6.381974199999604,
+      "settingsYields": 64,
+      "spikes": [
+        {
+          "at": 0.09267349999936414,
+          "dt": 0.09007568657398224
+        },
+        {
+          "at": 1.6010085999987496,
+          "dt": 0.17121142148971558
+        },
+        {
+          "at": 2.2988375000004453,
+          "dt": 0.15570804476737976
+        },
+        {
+          "at": 3.0905088999988948,
+          "dt": 0.09852121770381927
+        }
+      ],
+      "tasks": [
+        {
+          "elapsed": 0.004081200000655372,
+          "name": "Responsive:StandardWindows",
+          "at": 1.1340048999991268
+        },
+        {
+          "elapsed": 0.05506029999924067,
+          "name": "Menu:ChatLogs",
+          "at": 1.144217999999455
+        },
+        {
+          "elapsed": 0.0015180999998847255,
+          "name": "Menu:NAChat",
+          "at": 1.199326399999336
+        },
+        {
+          "elapsed": 0.007796599998982856,
+          "name": "Menu:Console",
+          "at": 1.2330684999997175
+        },
+        {
+          "elapsed": 0.006823499999882188,
+          "name": "Menu:Commands",
+          "at": 1.2462629999990895
+        },
+        {
+          "elapsed": 0.005267499998808489,
+          "name": "Menu:CommandKeybinds",
+          "at": 1.31515330000002
+        },
+        {
+          "elapsed": 0.01248920000034559,
+          "name": "Menu:Settings",
+          "at": 1.3641454999997222
+        },
+        {
+          "elapsed": 0.17082490000029793,
+          "name": "Menu:Waypoints",
+          "at": 1.4152717999986635
+        },
+        {
+          "elapsed": 0.011246600000959006,
+          "name": "Menu:Binders",
+          "at": 1.5939237999991747
+        },
+        {
+          "elapsed": 0.0021815000000060536,
+          "name": "Menu:PluginsBind",
+          "at": 1.660170699999071
+        },
+        {
+          "elapsed": 0.013108300001476891,
+          "name": "Menu:Music",
+          "at": 1.7388923999988037
+        },
+        {
+          "elapsed": 0.011563500000193017,
+          "name": "Menu:Purchases",
+          "at": 1.9995602999988478
+        },
+        {
+          "elapsed": 0.010349700000006123,
+          "name": "Menu:Executor",
+          "at": 2.082572199999049
+        },
+        {
+          "elapsed": 0.010820299999977578,
+          "name": "Menu:Notepad",
+          "at": 2.297347499999887
+        },
+        {
+          "elapsed": 0.012734199999613338,
+          "name": "Menu:ScriptHub",
+          "at": 2.3909545999995316
+        },
+        {
+          "elapsed": 0.012497300000177347,
+          "name": "Menu:SubplaceViewer",
+          "at": 2.498545999998896
+        },
+        {
+          "elapsed": 0.013697000000320259,
+          "name": "Menu:ServerList",
+          "at": 2.6087038999994547
+        },
+        {
+          "elapsed": 0.0008480999986204552,
+          "name": "Resize:ChatLogs",
+          "at": 2.7153920000000653
+        },
+        {
+          "elapsed": 0.0007741000008536503,
+          "name": "Resize:NAChat",
+          "at": 2.8187478999989253
+        },
+        {
+          "elapsed": 0.0007239000005938578,
+          "name": "Resize:Console",
+          "at": 2.9283564999986993
+        },
+        {
+          "elapsed": 0.0010576999993645586,
+          "name": "Resize:Commands",
+          "at": 3.081105799999932
+        },
+        {
+          "elapsed": 0.0009600000012142118,
+          "name": "Resize:CommandKeybinds",
+          "at": 3.20607629999904
+        },
+        {
+          "elapsed": 0.0017726999994920334,
+          "name": "Resize:Settings",
+          "at": 3.338036600000123
+        },
+        {
+          "elapsed": 0.0009482000004936708,
+          "name": "Resize:Waypoints",
+          "at": 3.480937799999083
+        },
+        {
+          "elapsed": 0.0007808999998815125,
+          "name": "Resize:Binders",
+          "at": 3.6338694999994914
+        },
+        {
+          "elapsed": 0.001010899999528192,
+          "name": "Resize:Music",
+          "at": 3.796656599999551
+        },
+        {
+          "elapsed": 0.0008316999992530327,
+          "name": "Resize:ScriptHub",
+          "at": 4.099767100000463
+        },
+        {
+          "elapsed": 0.0011016999997082166,
+          "name": "Resize:SubplaceViewer",
+          "at": 4.412495099999433
+        },
+        {
+          "elapsed": 0.000908500000150525,
+          "name": "Resize:ServerList",
+          "at": 4.614336499998899
+        },
+        {
+          "elapsed": 0.000961499999903026,
+          "name": "Resize:Executor",
+          "at": 4.820429299999887
+        },
+        {
+          "elapsed": 0.0007879000004322734,
+          "name": "Resize:Notepad",
+          "at": 4.991986299999553
+        },
+        {
+          "elapsed": 0.0001596000001882203,
+          "name": "TopbarInit",
+          "at": 5.173110699999597
+        }
+      ],
+      "settingsBuildElapsed": 1.3397507999998197,
+      "settingsBuildStart": 1.3152379999992263,
+      "finished": true,
+      "workYields": 170,
+      "ready": 1.116909399999713
+    }
+  },
+  "commands": {
+    "ok": true,
+    "visible": true,
+    "searchMs": 2.836899999238085,
+    "filtered": 4,
+    "openMs": 123.62810000013269,
+    "reset": 1018,
+    "entries": 1018
+  },
+  "postUnload": {
+    "seconds": 5,
+    "permissionErrors": 0
+  },
+  "limitations": [
+    "Rejoin changed baseline FPS; compare within each run only.",
+    "First-run and warm initialization still included frames above 100 ms; no such frames during either 60-second idle run.",
+    "Total process memory grew while executor heap declined during idle; no long-term leak conclusion.",
+    "No physical Android/low-end or multi-hour gameplay test."
+  ]
+}

@@ -4467,27 +4467,6 @@ function NAmanage.SetSearch.ignore(element)
 	end;
 	return element:IsA("UIListLayout") or element:IsA("UIPadding") or element:IsA("UIPageLayout");
 end;
-function NAmanage.SetSearch.scan(handler)
-	if type(handler) ~= "function" then
-		return;
-	end;
-	const list = NAUIMANAGER.SettingsList;
-	if not list or typeof(list) ~= "Instance" then
-		return;
-	end;
-	local root = list;
-	for _, child in list:GetChildren() do
-		if child:IsA("GuiObject") and NAmanage.GetAttr(child, "NAAllWrapper") then
-			root = child;
-			break;
-		end;
-	end;
-	for _, child in root:GetChildren() do
-		if not NAmanage.SetSearch.ignore(child) then
-			handler(child);
-		end;
-	end;
-end;
 function NAmanage.SetSearch.tag(element, labelText)
 	if not element or typeof(element) ~= "Instance" then
 		return;
@@ -4609,9 +4588,6 @@ function NAmanage.SetSearch.match(element, query)
 	if info == "" then
 		return false;
 	end;
-	if Sub(info, 1, #query) == query then
-		return true;
-	end;
 	return Find(info, query, 1, true) ~= nil;
 end;
 function NAmanage.SetSearch.isSect(element)
@@ -4623,79 +4599,55 @@ function NAmanage.SetSearch.isSect(element)
 	end;
 	return element.Name == "SectionTitle" and element:IsA("GuiObject");
 end;
-function NAmanage.SetSearch.sectVis(list, matchesMap)
-	if not list then
-		return;
-	end;
-	local root = list;
-	for _, child in list:GetChildren() do
-		if child:IsA("GuiObject") and NAmanage.GetAttr(child, "NAAllWrapper") then
-			root = child;
-			break;
-		end;
-	end;
-	const children = root:GetChildren();
-	const lowImpact = (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI()) or IsOnMobile == true;
-	const batch = lowImpact and 40 or 100;
-	for index = 1, #children do
-		const child = children[index];
-		if child and (not NAmanage.SetSearch.ignore(child)) and NAmanage.SetSearch.isSect(child) then
-			local visible = matchesMap[child];
-			if not visible then
-				visible = false;
-				for j = index + 1, #children do
-					const candidate = children[j];
-					if candidate and (not NAmanage.SetSearch.ignore(candidate)) then
-						if NAmanage.SetSearch.isSect(candidate) then
-							break;
-						end;
-						if candidate.Visible then
-							visible = true;
-							break;
-						end;
-					end;
-				end;
-			end;
-			child.Visible = visible and true or false;
-		end;
-		if index % batch == 0 then
-			Wait();
-		end;
-	end;
-end;
 function NAmanage.SetSearch.apply(rawText)
-	const list = NAUIMANAGER.SettingsList;
-	if not list then
-		return;
-	end;
-	const query = NAmanage.SetSearch.norm(rawText);
-	NAmanage.SetSearch.state.last = rawText or "";
+	const list = NAUIMANAGER.SettingsList
+	if not list then return end
+	const search = NAmanage.SetSearch
+	const state = search.state
+	state.revision = (state.revision or 0) + 1
+	const revision, tick = state.revision, state.tick
+	const query = search.norm(rawText)
+	state.last = rawText or ""
 	if query == "" then
-		if NAmanage.SetSearch.state.active then
-			NAmanage.SetSearch.reset();
-		end;
-		return;
-	end;
-	NAmanage.SetSearch.state.active = true;
-	const matchesMap = {};
-	local scanned = 0;
-	const lowImpact = (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI()) or IsOnMobile == true;
-	const batch = lowImpact and 35 or 90;
-	NAmanage.SetSearch.scan(function(element)
-		scanned += 1;
-		if scanned % batch == 0 then
-			Wait();
-		end;
-		if NAmanage.SetSearch.state.vis[element] == nil then
-			NAmanage.SetSearch.state.vis[element] = element.Visible;
-		end;
-		const matches = NAmanage.SetSearch.match(element, query);
-		matchesMap[element] = matches;
-		element.Visible = matches;
-	end);
-	NAmanage.SetSearch.sectVis(list, matchesMap);
-	updateCanvasSize(list, NAUIMANAGER and NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil);
-end;
+		if state.active then search.reset() end
+		return
+	end
+
+	state.active = true
+	local children = list:GetChildren()
+	for _, child in children do
+		if child:IsA("GuiObject") and NAmanage.GetAttr(child, "NAAllWrapper") then
+			children = child:GetChildren()
+			break
+		end
+	end
+	const low = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI())
+	const budget = low and 0.0015 or 0.0025
+	local deadline = os.clock() + budget
+	-- Walking backwards lets each heading inherit its rows' matches in one pass.
+	local sectionMatch = false
+	for i = #children, 1, -1 do
+		if i % 16 == 0 and os.clock() >= deadline then
+			Wait()
+			deadline = os.clock() + budget
+		end
+		if state.revision ~= revision or state.tick ~= tick or NAUIMANAGER.SettingsList ~= list then return end
+		const element = children[i]
+		if not search.ignore(element) then
+			const visible = element.Visible
+			if state.vis[element] == nil then state.vis[element] = visible end
+			local show = search.match(element, query)
+			if search.isSect(element) then
+				show = show or sectionMatch
+				sectionMatch = false
+			elseif show then
+				sectionMatch = true
+			end
+			if visible ~= show then element.Visible = show end
+		end
+	end
+	updateCanvasSize(list, NAUIMANAGER.AUTOSCALER and NAUIMANAGER.AUTOSCALER.Scale or nil)
+end
 function NAmanage.SetSearch.schedule(rawText, delayTime)
 	const state = NAmanage.SetSearch.state;
 	state.tick = (tonumber(state.tick) or 0) + 1;
@@ -5858,98 +5810,59 @@ end
 NAmanage._commandWorkStates = NAmanage.ensureWeakKeyTable and NAmanage.ensureWeakKeyTable(NAmanage._commandWorkStates) or setmetatable({}, { __mode = "k" })
 NAmanage.resetCommandWorkBudget = function()
 	const thread = coroutine.running()
-	if type(thread) == "thread" then
-		const now = os.clock()
-		NAmanage._commandWorkStates[thread] = {
-			started = now;
-			last = now;
-			count = 0;
-			lowImpact = IsOnMobile == true or (type(NAmanage.IsLowEndUI) == "function" and NAmanage.IsLowEndUI() == true);
-		}
-	end
+	if type(thread) ~= "thread" then return end
+	const low = IsOnMobile == true or (type(NAmanage.IsLowEndUI) == "function" and NAmanage.IsLowEndUI() == true)
+	const budget = low and 0.0015 or 0.0025
+	NAmanage._commandWorkStates[thread] = { budget = budget; deadline = os.clock() + budget }
 end
 
 NAmanage.cmdYield=function(step, every)
+	-- Sample the clock in batches. A batch boundary alone never costs a frame.
+	if type(step) == "number" and step % math.min(every or 16, 16) ~= 0 then return end
 	const thread = coroutine.running()
-	if type(thread) ~= "thread" then
-		return
-	end
-	local state = NAmanage._commandWorkStates and NAmanage._commandWorkStates[thread]
-	if type(state) ~= "table" then
+	if type(thread) ~= "thread" then return end
+	const state = NAmanage._commandWorkStates[thread]
+	if not state then
 		NAmanage.resetCommandWorkBudget()
-		state = NAmanage._commandWorkStates and NAmanage._commandWorkStates[thread]
-		if type(state) ~= "table" then
-			return
-		end
-	end
-	state.count = (tonumber(state.count) or 0) + 1
-	const now = os.clock()
-	const interval = math.max(8, math.floor(tonumber(every) or 96))
-	const budget = state.lowImpact and 0.002 or 0.004
-	if (tonumber(step) or state.count) % interval ~= 0 and (now - (tonumber(state.last) or now)) < budget then
 		return
 	end
-	local canYield = true
-	if coroutine and type(coroutine.isyieldable) == "function" then
-		canYield = coroutine.isyieldable()
-	end
-	if canYield then
-		Wait()
-		state.last = os.clock()
-	end
+	if os.clock() < state.deadline then return end
+	if coroutine.isyieldable and not coroutine.isyieldable() then return end
+	Wait()
+	state.deadline = os.clock() + state.budget
 end
 
 NAmanage.sortCommandEntries = function(entries)
-	if type(entries) ~= "table" or #entries < 2 then
-		return entries
-	end
-	const work = {}
+	if type(entries) ~= "table" or #entries < 2 then return entries end
 	const count = #entries
+	local src, dst = entries, table.create(count)
+	const keys = {}
+	for i = 1, count do
+		const entry = entries[i]
+		keys[entry] = tostring(entry.sortKey or entry.display or entry.name or "")
+		if i % 128 == 0 then NAmanage.cmdYield() end
+	end
 	local width = 1
 	while width < count do
-		local left = 1
-		while left <= count do
+		for left = 1, count, 2 * width do
 			const middle = math.min(left + width - 1, count)
-			const right = math.min(left + width * 2 - 1, count)
-			local a = left
-			local b = middle + 1
-			local write = left
-			while a <= middle and b <= right do
-				const aEntry = entries[a]
-				const bEntry = entries[b]
-				const aKey = tostring(aEntry and (aEntry.sortKey or aEntry.display or aEntry.name) or "")
-				const bKey = tostring(bEntry and (bEntry.sortKey or bEntry.display or bEntry.name) or "")
-				if aKey <= bKey then
-					work[write] = aEntry
+			const right = math.min(left + 2 * width - 1, count)
+			local a, b = left, middle + 1
+			for i = left, right do
+				if b > right or (a <= middle and keys[src[a]] <= keys[src[b]]) then
+					dst[i] = src[a]
 					a += 1
 				else
-					work[write] = bEntry
+					dst[i] = src[b]
 					b += 1
 				end
-				write += 1
-				NAmanage.cmdYield(write, 24)
+				if i % 128 == 0 then NAmanage.cmdYield() end
 			end
-			while a <= middle do
-				work[write] = entries[a]
-				a += 1
-				write += 1
-				NAmanage.cmdYield(write, 24)
-			end
-			while b <= right do
-				work[write] = entries[b]
-				b += 1
-				write += 1
-				NAmanage.cmdYield(write, 24)
-			end
-			left += width * 2
 		end
-		for index = 1, count do
-			entries[index] = work[index]
-			work[index] = nil
-			NAmanage.cmdYield(index, 36)
-		end
+		src, dst = dst, src
 		width *= 2
 	end
+	if src ~= entries then table.move(src, 1, count, 1, entries) end
 	return entries
 end
 
@@ -6145,10 +6058,7 @@ NAmanage.buildCommandDataPackage = function()
 		else
 			displayText = (type(data[2]) == "table" and data[2][1]) or name
 		end
-		const aliasList = {}
-		for _, alias in extraAliases or {} do
-			Insert(aliasList, alias:lower())
-		end
+		const aliasList = extraAliases or {}
 		const commandMeta = (type(data[4]) == "table") and data[4] or {}
 		const isPatched = commandMeta.patched == true
 		local isPluginCmd, pluginType = NAmanage.IsPluginCommand and NAmanage.IsPluginCommand(name)
@@ -6396,12 +6306,13 @@ NAmanage.buildCommandDataPackage = function()
 			const meta = entry.meta or metaByName[cmdName] or {}
 			meta.category = NAmanage.Commands_GetCategory(cmdName, meta)
 			const lowerName = Lower(tostring(cmdName))
-			const extraAliases = {}
+			entry.lowerName = lowerName
+			entry.aliasesIndexed = true
+			const extraAliases = meta.aliases or {}
 			if type(meta.aliases) == "table" then
 				for j = 1, #meta.aliases do
-					const aliasText = Lower(tostring(meta.aliases[j] or ""))
+					const aliasText = meta.aliases[j]
 					if aliasText ~= "" then
-						extraAliases[#extraAliases + 1] = aliasText
 						if defaultTargets[aliasText] and not defaultEntryMap[aliasText] then
 							defaultEntryMap[aliasText] = entry
 						end

@@ -5233,14 +5233,24 @@ NAmanage.centerFrame = function(f)
 	return true
 end
 
+local function resolveAvailableGUI()
+	-- Fall back to the normal player UI when elevated access is unavailable.
+	local ok, value = pcall(function()
+		return __lt.cm("CoreGui", "FindFirstChildWhichIsA", "ScreenGui") or Services.CoreGui
+	end)
+	if ok and typeof(value) == "Instance" then return value end
+	local playerGuiOk, playerGui = pcall(function()
+		return Services.Players.LocalPlayer:FindFirstChildWhichIsA("PlayerGui")
+	end)
+	return playerGuiOk and typeof(playerGui) == "Instance" and playerGui or nil
+end
+
 NAmanage.guiCHECKINGAHHHHH=function()
-	return (NAlib.huiGrabber and NAlib.huiGrabber()) or __lt.cm("CoreGui", "FindFirstChildWhichIsA", "ScreenGui") or Services.CoreGui or Services.Players.LocalPlayer:FindFirstChildWhichIsA("PlayerGui")
+	return (NAlib.huiGrabber and NAlib.huiGrabber()) or resolveAvailableGUI()
 end
 
 if not NAlib.huiGrabber() then
-	_na_env.gethui=function()
-		return NAmanage.guiCHECKINGAHHHHH()
-	end
+	_na_env.gethui=resolveAvailableGUI
 end
 
 do
@@ -5337,7 +5347,11 @@ NAmanage.StartupWorkStep = function()
 		NAStuff._startupWorkBudget = state
 	end
 	state.count += 1
-	const mobile = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
+	if not state.nextDeviceCheck or now >= state.nextDeviceCheck then
+		state.lowEnd = IsOnMobile == true or (NAmanage.IsLowEndUI and NAmanage.IsLowEndUI() == true)
+		state.nextDeviceCheck = now + 0.1
+	end
+	const mobile = IsOnMobile == true or state.lowEnd or NAStuff.LowEndMode == true
 	const dt = active and tonumber(perf.lastFrameDt) or nil
 	local budget = mobile and 0.004 or 0.006
 	local batch = mobile and 96 or 160
@@ -5666,13 +5680,25 @@ NAmanage.CleanConsentError = function(value)
 	return msg ~= "" and msg or "Unknown error"
 end
 
-NAmanage.SendConsentError = function(rawError, fn, errorId)
+NAmanage.ConsentErrorLocation = function(msg, info, tracebackText)
+	const src, line = msg:match("NA%-split/common/(part%-%d%d%d%.lua):(%d+)")
+	if src then return src, line end
+	const owner, fallback = tostring(info.functionSource):match("NA%-split/common/(part%-%d%d%d%.lua):?(%d*)")
+	if not owner then return nil end
+	if type(tracebackText) == "string" then
+		for file, row in tracebackText:gmatch("NA%-split/common/(part%-%d%d%d%.lua):(%d+)") do
+			if file == owner then return file, row end
+		end
+	end
+	return owner, fallback
+end
+
+NAmanage.SendConsentError = function(rawError, fn, errorId, tracebackText)
 	if NAStuff.TelemetryConsent ~= true or NAStuff.TelemetryErrors ~= true or NAStuff._unloading or NAStuff._gateDenied then return end
 	if NAStuff.TelemetryErrorTask or (NAStuff.TelemetryErrorNext or 0) > os.clock() or (NAStuff.TelemetryErrorCount or 0) >= 10 then return end
 	const info = NAmanage.NACallerGetDebugInfo(fn, 3)
 	const msg = tostring(rawError or "")
-	local src, line = msg:match("NA%-split/common/(part%-%d%d%d%.lua):(%d+)")
-	if not src then src, line = tostring(info.functionSource):match("NA%-split/common/(part%-%d%d%d%.lua):?(%d*)") end
+	local src, line = NAmanage.ConsentErrorLocation(msg, info, tracebackText)
 	if not src then return end
 	line = math.clamp(math.floor(tonumber(line) or tonumber(info.functionLine) or 0), 0, 1000000)
 	local kind = "other"
@@ -5723,7 +5749,7 @@ NAmanage.NACallerReportExternalError = function(rawError, tracebackText, fn, nex
 	end
 	const errorId, context, report = NAmanage.NACallerBuildReport(rawError, tracebackText, fn, options)
 	const logPath = NAmanage.NACallerStoreReport(errorId, context, report, options)
-	if type(NAmanage.SendConsentError) == "function" then pcall(NAmanage.SendConsentError, rawError, fn, errorId) end
+	if type(NAmanage.SendConsentError) == "function" then pcall(NAmanage.SendConsentError, rawError, fn, errorId, tracebackText) end
 	pcall(NAmanage.NACallerShowError, errorId, context, rawError, report, logPath, options)
 	return errorId, context, report, logPath
 end
