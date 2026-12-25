@@ -4129,9 +4129,6 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 					Wait()
 				end
 				NAmanage.ClearVelocityWalkSpeedClampState()
-				if flyVariables.BG then pcall(function() flyVariables.BG:Destroy() end) end
-				if flyVariables.BV then pcall(function() flyVariables.BV:Destroy() end) end
-				flyVariables.BG=nil; flyVariables.BV=nil
 				flyVariables._stdLoop=false
 			end)
 		end
@@ -4141,8 +4138,42 @@ NAmanage.sFLY=function(vfly,cfly,tfly,tpfly)
 	return true
 end
 
+NAmanage._flyForceSessionCurrent=function(mode, helper)
+	return FLYING and NAmanage._state.mode==mode and helper and goofyFLY==helper and helper.Parent~=nil
+end
+
+NAmanage._ensureFlyForce=function(mode, helper, key, class)
+	if not NAmanage._flyForceSessionCurrent(mode, helper) then return nil end
+	local existing=flyVariables[key]
+	if existing and existing.Parent==helper then return existing,false end
+	local ok, created=pcall(InstanceNew,class)
+	if not ok or not created then return nil end
+	if not NAmanage._flyForceSessionCurrent(mode, helper) then
+		pcall(function() created:Destroy() end)
+		return nil
+	end
+	existing=flyVariables[key]
+	if existing and existing.Parent==helper then
+		pcall(function() created:Destroy() end)
+		return existing,false
+	end
+	local parented=pcall(function() created.Parent=helper end)
+	if not parented or created.Parent~=helper or not NAmanage._flyForceSessionCurrent(mode, helper) then
+		pcall(function() created:Destroy() end)
+		return nil
+	end
+	existing=flyVariables[key]
+	if existing and existing.Parent==helper then
+		pcall(function() created:Destroy() end)
+		return existing,false
+	end
+	flyVariables[key]=created
+	return created,true
+end
+
 NAmanage._ensureForces=function()
-	if NAmanage._state.mode=="none" then return end
+	const mode=NAmanage._state.mode
+	if mode=="none" then return end
 	if not FLYING then
 		NAmanage._destroyFlyHelper()
 		return
@@ -4151,72 +4182,67 @@ NAmanage._ensureForces=function()
 	const hum=getHum(); if not hum then return end
 	const root=getRoot(char); if not root then return end
 	const cam=NAmanage._camera()
-	if not goofyFLY or goofyFLY.Parent==nil then
-		goofyFLY=InstanceNew("Part",Services.Workspace)
-		NAmanage.configureFlyHelper(goofyFLY)
-		goofyFLY.Anchored=(NAmanage._state.mode=="cfly")
-		if NAmanage._smoothFlyActive() then
-			goofyFLY.CFrame = root.CFrame
-		else
-			const head=getHead(char); if head then goofyFLY:PivotTo(head:GetPivot()) end
+	local helper=goofyFLY
+	if not helper or helper.Parent==nil then
+		local ok, created=pcall(InstanceNew,"Part",Services.Workspace)
+		if not ok or not created then return end
+		NAmanage.configureFlyHelper(created)
+		if not FLYING or NAmanage._state.mode~=mode or getChar()~=char or created.Parent==nil then
+			pcall(function() created:Destroy() end)
+			return
 		end
-		if flyVariables._goofyAC then pcall(function() flyVariables._goofyAC:Disconnect() end) end
-		flyVariables._goofyAC=goofyFLY.AncestryChanged:Connect(function(_,p) if not p then Defer(NAmanage._ensureForces) end end)
+		if goofyFLY and goofyFLY.Parent and goofyFLY~=created then
+			pcall(function() created:Destroy() end)
+			helper=goofyFLY
+		else
+			helper=created
+			goofyFLY=created
+			helper.Anchored=(mode=="cfly")
+			if NAmanage._smoothFlyActive() then
+				helper.CFrame=root.CFrame
+			else
+				const head=getHead(char); if head then helper:PivotTo(head:GetPivot()) end
+			end
+			if flyVariables._goofyAC then pcall(function() flyVariables._goofyAC:Disconnect() end) end
+			if not NAmanage._flyForceSessionCurrent(mode, helper) then return end
+			flyVariables._goofyAC=helper.AncestryChanged:Connect(function(_,p) if not p then Defer(NAmanage._ensureForces) end end)
+		end
 	end
-	if NAmanage._state.mode=="tfly" then
+	if not NAmanage._flyForceSessionCurrent(mode, helper) then return end
+	if mode=="tfly" then
 		NAmanage._ensureWeldTarget()
-		if not flyVariables.TFpos or flyVariables.TFpos.Parent~=goofyFLY then
-			flyVariables.TFpos=InstanceNew("BodyPosition",goofyFLY)
-			flyVariables.TFpos.position=goofyFLY.Position
-		end
-		if not flyVariables.TFgyro or flyVariables.TFgyro.Parent~=goofyFLY then
-			flyVariables.TFgyro=InstanceNew("BodyGyro",goofyFLY)
-			flyVariables.TFgyro.cframe=(cam and cam.CFrame) or CFrame.new()
-		end
-		if FLYING then
-			flyVariables.TFpos.maxForce=Vector3.new(math.huge,math.huge,math.huge)
-			flyVariables.TFgyro.maxTorque=Vector3.new(9e9,9e9,9e9)
-		else
-			flyVariables.TFpos.maxForce=Vector3.new(0,0,0)
-			flyVariables.TFgyro.maxTorque=Vector3.new(0,0,0)
-		end
-	elseif NAmanage._state.mode=="cfly" then
-		goofyFLY.Anchored=true
+		const pos,newPos=NAmanage._ensureFlyForce(mode,helper,"TFpos","BodyPosition")
+		if not pos then return end
+		if newPos then pos.position=helper.Position end
+		const gyro,newGyro=NAmanage._ensureFlyForce(mode,helper,"TFgyro","BodyGyro")
+		if not gyro or not NAmanage._flyForceSessionCurrent(mode,helper) or pos~=flyVariables.TFpos or gyro~=flyVariables.TFgyro or pos.Parent~=helper or gyro.Parent~=helper then return end
+		if newGyro then gyro.cframe=(cam and cam.CFrame) or CFrame.new() end
+		pos.maxForce=Vector3.new(math.huge,math.huge,math.huge)
+		gyro.maxTorque=Vector3.new(9e9,9e9,9e9)
+	elseif mode=="cfly" then
+		helper.Anchored=true
 		const cflyTarget=NAmanage._getCFlyTarget(char)
 		if cflyTarget and FLYING and not cflyTarget.Anchored then
 			NAmanage._trackFlyAnchor(cflyTarget)
 			cflyTarget.Anchored=true
 		end
-	elseif NAmanage._state.mode=="tpfly" then
-		NAmanage._ensureWeldTarget()
-		if not flyVariables.BG or flyVariables.BG.Parent~=goofyFLY then
-			flyVariables.BG=InstanceNew("BodyGyro",goofyFLY)
-			flyVariables.BG.P=9e4
-		end
-		if not flyVariables.BV or flyVariables.BV.Parent~=goofyFLY then
-			flyVariables.BV=InstanceNew("BodyVelocity",goofyFLY)
-			flyVariables.BV.velocity=Vector3.zero
-		end
-		if cam then flyVariables.BG.cframe=cam.CFrame end
-		flyVariables.BG.maxTorque=FLYING and Vector3.new(0,9e9,0) or Vector3.new(0,0,0)
-		flyVariables.BV.maxForce=FLYING and Vector3.new(9e9,9e9,9e9) or Vector3.new(0,0,0)
 	else
 		NAmanage._ensureWeldTarget()
-		if not flyVariables.BG or flyVariables.BG.Parent~=goofyFLY then
-			flyVariables.BG=InstanceNew("BodyGyro",goofyFLY)
-			flyVariables.BG.P=9e4
-		end
-		if not flyVariables.BV or flyVariables.BV.Parent~=goofyFLY then
-			flyVariables.BV=InstanceNew("BodyVelocity",goofyFLY)
-			flyVariables.BV.velocity=Vector3.zero
-		end
+		const gyro,newGyro=NAmanage._ensureFlyForce(mode,helper,"BG","BodyGyro")
+		if not gyro then return end
+		if newGyro then gyro.P=9e4 end
+		const velocity,newVelocity=NAmanage._ensureFlyForce(mode,helper,"BV","BodyVelocity")
+		if not velocity then return end
+		if newVelocity then velocity.velocity=Vector3.zero end
+		if not NAmanage._flyForceSessionCurrent(mode,helper) or gyro~=flyVariables.BG or velocity~=flyVariables.BV or gyro.Parent~=helper or velocity.Parent~=helper then return end
 		if cam then
-			flyVariables.BG.cframe=NAmanage._smoothFlyActive() and NAmanage._smoothFlyFacing(cam, root) or cam.CFrame
+			gyro.cframe=mode~="tpfly" and NAmanage._smoothFlyActive() and NAmanage._smoothFlyFacing(cam,root) or cam.CFrame
 		end
-		flyVariables.BG.maxTorque=FLYING and Vector3.new(9e9,9e9,9e9) or Vector3.new(0,0,0)
-		flyVariables.BV.maxForce=FLYING and Vector3.new(9e9,9e9,9e9) or Vector3.new(0,0,0)
-		if not NAmanage._smoothFlyActive() then hum.PlatformStand = NAmanage._state.mode == "fly" and FLYING end
+		gyro.maxTorque=mode=="tpfly" and Vector3.new(0,9e9,0) or Vector3.new(9e9,9e9,9e9)
+		velocity.maxForce=Vector3.new(9e9,9e9,9e9)
+		if mode~="tpfly" and not NAmanage._smoothFlyActive() then hum.PlatformStand=mode=="fly" end
 	end
+	if not NAmanage._flyForceSessionCurrent(mode,helper) then return end
 	if flyVariables.verticalKeybindsEnabled == false then
 		NAmanage._releaseQE()
 		if CONTROL then

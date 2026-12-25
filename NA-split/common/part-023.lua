@@ -10752,22 +10752,23 @@ NAmanage.ExecutorLSP_Tokenize = function(source)
 	return out
 end
 
-NAmanage.ExecutorLSP_BuildHighlightLayers = function(source)
+NAmanage.ExecutorLSP_BuildHighlightedText = function(source, palette)
 	source = tostring(source or "")
+	if #source > 16000 then return nil end
 	local tokens = NAmanage.ExecutorLSP_Tokenize(source)
 	local locals = NAmanage.ExecutorLSP_GetLocalSymbols(source, #source + 1)
 	local state = NAmanage.ExecutorLSP_EnsureIndex()
-	local buffers = { keywords={},globals={},strings={},comments={},numbers={},functions={},methods={},properties={},operators={},brackets={} }
-	local function blanks(text)
-		return (text:gsub("[^\n\r\t]", " "))
+	local buffer = {}
+	local function escape(text)
+		return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&apos;"))
 	end
 	local function append(layer, text)
-		local blank = blanks(text)
-		for name, arr in buffers do arr[#arr + 1] = name == layer and text or blank end
+		local escaped = escape(text)
+		local color = palette[layer]
+		buffer[#buffer + 1] = color and ('<font color="#'..color..'">'..escaped..'</font>') or escaped
 	end
 	local function plain(text)
-		local blank = blanks(text)
-		for _, arr in buffers do arr[#arr + 1] = blank end
+		buffer[#buffer + 1] = escape(text)
 	end
 	local function prevSig(index)
 		for j = index - 1, 1, -1 do if tokens[j].kind ~= "space" and tokens[j].kind ~= "comment" then return tokens[j] end end
@@ -10797,7 +10798,8 @@ NAmanage.ExecutorLSP_BuildHighlightLayers = function(source)
 			else plain(text) end
 		else plain(text) end
 	end
-	return table.concat(buffers.keywords), table.concat(buffers.globals), table.concat(buffers.strings), table.concat(buffers.comments), table.concat(buffers.numbers), table.concat(buffers.functions), table.concat(buffers.methods), table.concat(buffers.properties), table.concat(buffers.operators), table.concat(buffers.brackets)
+	local markup = table.concat(buffer)
+	return #markup <= 180000 and markup or nil
 end
 
 NAmanage.ExecutorSplitEditorLines = NAmanage.ExecutorSplitEditorLines or function(source)
@@ -13736,6 +13738,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 
 	const gutterLabel = InstanceNew("TextLabel")
 	gutterLabel.Name = "Lines"
+	gutterLabel:SetAttribute("NAFontOverrideSkip", true)
 	gutterLabel.AnchorPoint = Vector2.new(1, 0)
 	gutterLabel.BackgroundTransparency = 1
 	gutterLabel.BorderSizePixel = 0
@@ -13802,6 +13805,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 
 	const textBox = InstanceNew("TextBox")
 	textBox.Name = "Source"
+	textBox:SetAttribute("NAFontOverrideSkip", true)
 	textBox.BackgroundTransparency = 1
 	textBox.BorderSizePixel = 0
 	textBox.ClearTextOnFocus = false
@@ -13820,36 +13824,29 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	textBox.TextYAlignment = Enum.TextYAlignment.Top
 	textBox.Parent = editorScroll
 
-	const function makeLayer(name, color, zIndex)
-		const layer = InstanceNew("TextLabel")
-		layer.Name = name
-		layer.BackgroundTransparency = 1
-		layer.BorderSizePixel = 0
-		layer.Font = Enum.Font.Code
-		layer.Position = textBox.Position
-		layer.Size = textBox.Size
-		layer.Text = ""
-		layer.TextColor3 = color
-		layer.TextSize = textBox.TextSize
-		layer.TextWrapped = false
-		layer.TextXAlignment = Enum.TextXAlignment.Left
-		layer.TextYAlignment = Enum.TextYAlignment.Top
-		layer.ZIndex = zIndex
-		layer.Parent = editorScroll
-		return layer
-	end
-
-	const keywordLayer = makeLayer("Keywords", colors.keyword, 4)
-	const globalLayer = makeLayer("Globals", colors.global, 4)
-	const stringLayer = makeLayer("Strings", colors.string, 4)
-	const commentLayer = makeLayer("Comments", colors.comment, 4)
-	const numberLayer = makeLayer("Numbers", colors.number, 4)
-	const functionLayer = makeLayer("Functions", colors.func, 4)
-	const methodLayer = makeLayer("Methods", colors.method, 4)
-	const propertyLayer = makeLayer("Properties", colors.property, 4)
-	const operatorLayer = makeLayer("Operators", colors.operator, 4)
-	const bracketLayer = makeLayer("Brackets", colors.bracket, 4)
+	local syntaxLabel = InstanceNew("TextLabel")
+	syntaxLabel.Name = "Syntax"
+	syntaxLabel:SetAttribute("NAFontOverrideSkip", true)
+	syntaxLabel.BackgroundTransparency = 1
+	syntaxLabel.BorderSizePixel = 0
+	syntaxLabel.Font = Enum.Font.Code
+	syntaxLabel.Position = textBox.Position
+	syntaxLabel.Size = textBox.Size
+	syntaxLabel.Text = ""
+	syntaxLabel.TextColor3 = colors.code
+	syntaxLabel.TextSize = textBox.TextSize
+	syntaxLabel.TextWrapped = false
+	syntaxLabel.RichText = true
+	syntaxLabel.TextXAlignment = Enum.TextXAlignment.Left
+	syntaxLabel.TextYAlignment = Enum.TextYAlignment.Top
+	syntaxLabel.ZIndex = 2
+	syntaxLabel.Visible = false
+	syntaxLabel.Parent = editorScroll
 	textBox.ZIndex = 3
+	const function showNativeEditorText()
+		syntaxLabel.Visible = false
+		textBox.TextTransparency = 0
+	end
 
 	local editorLastCursorPosition = 1
 	NAlib.disconnect("NAExecutorLSP")
@@ -16210,8 +16207,13 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		return firstRender, lastRender, firstVisible, lastVisible
 	end
 
-	const function buildHighlightLayers(source)
-		return NAmanage.ExecutorLSP_BuildHighlightLayers(source)
+	const function buildHighlightedText(source)
+		return NAmanage.ExecutorLSP_BuildHighlightedText(source, {
+			keywords=colors.keyword:ToHex(), globals=colors.global:ToHex(), strings=colors.string:ToHex(),
+			comments=colors.comment:ToHex(), numbers=colors.number:ToHex(), functions=colors.func:ToHex(),
+			methods=colors.method:ToHex(), properties=colors.property:ToHex(), operators=colors.operator:ToHex(),
+			brackets=colors.bracket:ToHex(),
+		})
 	end
 
 	const function syncCurrentTabText()
@@ -16238,10 +16240,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const yOffset = 0
 		textBox.Position = UDim2.new(0, 8, 0, 0)
 		textBox.Size = UDim2.new(0, width, 0, visibleHeight)
-		for _, layer in { keywordLayer, globalLayer, stringLayer, commentLayer, numberLayer, functionLayer, methodLayer, propertyLayer, operatorLayer, bracketLayer } do
-			layer.Position = textBox.Position
-			layer.Size = textBox.Size
-		end
+		syntaxLabel.Position = textBox.Position
+		syntaxLabel.Size = textBox.Size
 		const canvasWidth = math.max(NAmanage.GetLogicalWindowSize(editorScroll).X, 8 + width + 2)
 		editorScroll.CanvasSize = UDim2.new(0, canvasWidth, 0, math.max(NAmanage.GetLogicalWindowSize(editorScroll).Y, 1))
 		editorLineScroll.Position = editorScroll.Position
@@ -16261,18 +16261,16 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		editorScroll.Size = UDim2.new(1, gutterWidth > 0 and -(gutterWidth + 6) or 0, 1, 0)
 		gutterLabel.Text = lineNumbers
 		gutterLabel.Size = UDim2.new(1, -10, 0, math.max(renderedLineCount, 1) * lineHeight + 8)
-		if not cfg.syntax then return end
-		local keywordText, globalText, stringText, commentText, numberText, functionText, methodText, propertyText, operatorText, bracketText = buildHighlightLayers(source)
-		keywordLayer.Text = keywordText
-		globalLayer.Text = globalText
-		stringLayer.Text = stringText
-		commentLayer.Text = commentText
-		numberLayer.Text = numberText
-		functionLayer.Text = functionText
-		methodLayer.Text = methodText
-		propertyLayer.Text = propertyText
-		operatorLayer.Text = operatorText
-		bracketLayer.Text = bracketText
+		if not cfg.syntax or source == "" or source ~= text then
+			showNativeEditorText()
+			return
+		end
+		local markup = buildHighlightedText(source)
+		if not cfg.syntax or textBox.Text ~= text then return end
+		if not markup then showNativeEditorText(); return end
+		syntaxLabel.Text = markup
+		textBox.TextTransparency = 1
+		syntaxLabel.Visible = true
 		gutterLabel.Position = UDim2.new(1, -6, 0, 0)
 	end
 
@@ -16553,9 +16551,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		cfg.fontSize = clamp(math.floor(num(cfg.fontSize, 15) + 0.5), 11, 24)
 		textBox.TextSize = clamp(cfg.fontSize, 11, 24)
 		gutterLabel.TextSize = textBox.TextSize
-		for _, layer in { keywordLayer, globalLayer, stringLayer, commentLayer, numberLayer, functionLayer, methodLayer, propertyLayer, operatorLayer, bracketLayer } do
-			layer.TextSize = textBox.TextSize
-		end
+		syntaxLabel.TextSize = textBox.TextSize
 		NAStuff.ExecutorTools.LSP.Position()
 	end
 
@@ -16591,9 +16587,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		cfg.profileExecution = cfg.profileExecution == true
 		cfg.identityLevel = math.clamp(math.floor((tonumber(cfg.identityLevel) or 8) + 0.5), 0, 8)
 		cfg.fontSize = math.clamp(math.floor((tonumber(cfg.fontSize) or 15) + 0.5), 11, 24)
-		for _, layer in { keywordLayer, globalLayer, stringLayer, commentLayer, numberLayer, functionLayer, methodLayer, propertyLayer, operatorLayer, bracketLayer } do
-			layer.Visible = cfg.syntax
-		end
+		if not cfg.syntax then showNativeEditorText() end
 		gutter.Visible = cfg.lineNumbers
 		updateBodyLayout()
 		refreshSettingsButtons()
@@ -16997,6 +16991,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 	end
 
 	textBox:GetPropertyChangedSignal("Text"):Connect(function()
+		showNativeEditorText()
 		if not editorLoading and editorTextLock <= 0 then
 			syncCurrentTabText()
 		end
