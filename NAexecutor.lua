@@ -176,6 +176,7 @@ local function AttachEditor(cfg)
 	local function newLayer(name, col, dz)
 		local l = Instance.new("TextLabel")
 		l.Name = name
+		l:SetAttribute("NAFontOverrideSkip", true)
 		l.BackgroundTransparency = 1
 		l.BorderSizePixel = 0
 		l.ZIndex = src.ZIndex + (dz or 0)
@@ -1542,6 +1543,7 @@ s.ScrollingDirection = Enum.ScrollingDirection.XY
 s.ClipsDescendants = true
 local ln = Instance.new("TextLabel")
 ln.Name = "LN"
+ln:SetAttribute("NAFontOverrideSkip", true)
 ln.Parent = s
 ln.BackgroundColor3 = col.lnBg
 ln.BorderSizePixel = 0
@@ -1557,6 +1559,7 @@ ln.RichText = false
 ln.ZIndex = 1
 local t = Instance.new("TextBox")
 t.Name = "Text"
+t:SetAttribute("NAFontOverrideSkip", true)
 t.Parent = s
 t.BackgroundTransparency = 1
 t.BorderSizePixel = 0

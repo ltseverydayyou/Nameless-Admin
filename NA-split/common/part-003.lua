@@ -2415,6 +2415,9 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		end
 		const watcher = {}
 		watcher.change = target:GetPropertyChangedSignal("FontFace"):Connect(function()
+			if target:GetAttribute("NAFontOverrideSkip") == true then
+				return
+			end
 			if FontEditor.restoring then
 				return
 			end
@@ -2546,7 +2549,7 @@ NAmanage.initUIEditors=function(coreGui, HUI)
 		if isNAUIElement(o) and not FontEditor.data.targetHiddenUi then
 			return false
 		end
-		if not isFontClassTarget(o) then
+		if not isFontClassTarget(o) or o:GetAttribute("NAFontOverrideSkip") == true then
 			return false
 		end
 		if FontEditor.data.targetHiddenUi and HUI and o:IsDescendantOf(HUI) then

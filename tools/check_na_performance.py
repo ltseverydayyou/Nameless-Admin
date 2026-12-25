@@ -327,6 +327,117 @@ assert(select(2,NAmanage.EditorVisibleText("a\n",1,2,38,true))=="1\n2")
 print("PASS 58,650 pasted rows, original error length, bounded line numbers, retained text and final page")
 """))
 
+
+font_target = section(3, "const function isFontTarget(o)", "const function isInPlayerGui(o)")
+highlight = section(23, "NAmanage.ExecutorLSP_Tokenize =", "NAmanage.ExecutorSplitEditorLines =")
+print(run(r"""
+local FontEditor={data={targetHiddenUi=true}}
+local HUI={}
+local function isNAUIElement() return false end
+local function isFontClassTarget(o) return o.class=="TextBox" or o.class=="TextLabel" end
+local function elem(mark,class)
+    return {Parent=true,class=class,GetAttribute=function(_,k) return k=="NAFontOverrideSkip" and mark end,
+      IsDescendantOf=function(_,r) return r==HUI end}
+end
+""" + font_target + r"""
+assert(isFontTarget(elem(false,"TextBox")))
+assert(isFontTarget(elem(nil,"TextLabel")))
+assert(not isFontTarget(elem(true,"TextBox")))
+assert(not isFontTarget(elem(true,"TextLabel")))
+assert(not isFontTarget(elem(false,"Frame")))
+local NAmanage,NAStuff={}, {ExecutorKeywordSet={local_=false,["local"]=true},ExecutorTypeSet={}}
+NAmanage.ExecutorLSP_GetLocalSymbols=function() return {} end
+NAmanage.ExecutorLSP_EnsureIndex=function() return {globals={print={kind="f"},workspace={kind="v"}},data={classes={}}} end
+""" + highlight + r"""
+local src='local x = 123\n\tprint("test <&>", workspace.Name) -- comment\n'..utf8.char(0x0411,0x1F600)
+local palette={keywords="FF0000",globals="0000FF",strings="00FF00",comments="AAAAAA",numbers="F0F000"}
+local rich=NAmanage.ExecutorLSP_BuildHighlightedText(src,palette)
+assert(rich:find('<font color="#FF0000">local</font>',1,true))
+assert(rich:find("&lt;&amp;&gt;",1,true))
+assert(rich:find(utf8.char(0x0411,0x1F600),1,true))
+local stripped=rich:gsub("<[^>]+>",""):gsub("&lt;","<"):gsub("&gt;",">"):gsub("&quot;",'"'):gsub("&apos;","'"):gsub("&amp;","&")
+assert(stripped==src)
+assert(NAmanage.ExecutorLSP_BuildHighlightedText("",palette)=="")
+assert(NAmanage.ExecutorLSP_BuildHighlightedText(string.rep("x",16001),palette)==nil)
+print("PASS editor font exclusions, single escaped color stream, Unicode and paste fallback")
+"""))
+editor_source=(root/"NA-split/common/part-023.lua").read_text(encoding="utf-8-sig")
+for name,parent in (("gutterLabel","gutterClip"),("textBox","editorScroll"),("syntaxLabel","editorScroll")):
+    assert editor_source.index(f'{name}:SetAttribute("NAFontOverrideSkip", true)') < editor_source.index(f"{name}.Parent = {parent}")
+
+
+controller = section(7, "NAmanage._flyForceSessionCurrent=", "NAmanage._ensureLoops=")
+print(run(r"""
+local NAmanage, flyVariables = {_state={mode="fly"}}, {verticalKeybindsEnabled=false}
+local FLYING=true
+local root={CFrame="root"}
+local char={Parent=true}
+local hum={}
+local cam={CFrame="camera"}
+local goofyFLY={Parent=true,Position="position"}
+local CONTROL={}
+local Vector3={new=function(a,b,c) return {a,b,c} end,zero={0,0,0}}
+local CFrame={new=function() return "identity" end}
+local mode="normal"
+local destroyed=0
+local function newObject()
+    return {Destroy=function(self) self.Parent=nil; destroyed+=1 end}
+end
+local function InstanceNew(class,par)
+    if mode=="fail" then return nil end
+    if mode=="remove-gyro" and class=="BodyVelocity" then
+        flyVariables.BG:Destroy(); flyVariables.BG=nil
+    elseif mode=="switch" and class=="BodyVelocity" then
+        NAmanage._state.mode="none"; FLYING=false
+    elseif mode=="replace-helper" and class=="BodyVelocity" then
+        goofyFLY={Parent=true,Position="new position"}
+    elseif mode=="parallel" and class=="BodyGyro" then
+        flyVariables.BG=newObject(); flyVariables.BG.Parent=goofyFLY
+    end
+    local obj=newObject();obj.Parent=par;return obj
+end
+local function getChar() return char end
+local function getHum() return hum end
+local function getRoot() return root end
+local function getHead() return nil end
+NAmanage._camera=function() return cam end
+NAmanage._ensureWeldTarget=function() end
+NAmanage._releaseQE=function() end
+NAmanage._smoothFlyActive=function() return false end
+NAmanage._destroyFlyHelper=function() end
+""" + controller + r"""
+local function reset(m)
+    mode=m; NAmanage._state.mode="fly";FLYING=true;hum.PlatformStand=nil
+    flyVariables.BG=nil;flyVariables.BV=nil
+end
+reset("normal")
+NAmanage._ensureForces()
+assert(flyVariables.BG.cframe=="camera" and flyVariables.BV.Parent==goofyFLY and hum.PlatformStand)
+reset("remove-gyro")
+assert(pcall(NAmanage._ensureForces))
+assert(flyVariables.BG==nil and hum.PlatformStand==nil)
+mode="normal";NAmanage._ensureForces()
+assert(flyVariables.BG.cframe=="camera" and hum.PlatformStand)
+reset("switch")
+assert(pcall(NAmanage._ensureForces))
+assert(flyVariables.BV==nil and not FLYING and hum.PlatformStand==nil)
+reset("replace-helper")
+assert(pcall(NAmanage._ensureForces))
+assert(flyVariables.BV==nil and hum.PlatformStand==nil)
+reset("fail")
+assert(pcall(NAmanage._ensureForces))
+assert(flyVariables.BG==nil and flyVariables.BV==nil and hum.PlatformStand==nil)
+reset("parallel")
+local before=destroyed;NAmanage._ensureForces()
+assert(destroyed>before and flyVariables.BG.cframe=="camera")
+reset("normal");NAmanage._state.mode="tpfly"
+NAmanage._ensureForces()
+assert(flyVariables.BG.maxTorque[1]==0 and hum.PlatformStand==nil)
+NAmanage._state.mode="tfly";NAmanage._ensureForces()
+assert(flyVariables.TFpos.position=="new position" and flyVariables.TFgyro.cframe=="camera")
+print("PASS stale controller race, cancelled mode, replaced helper, creation failure and unchanged normal paths")
+"""))
+
 location = section(3, "NAmanage.ConsentErrorLocation =", "NAmanage.SendConsentError =")
 binder = section(1, "_na_boot.bindChunk =", "if type(_na_boot.hostLoadstring)")
 worker = section(6, "NAmanage._safeLoadQ = {}", "NAmanage.RunSource =")
