@@ -1535,6 +1535,7 @@ NAAssetsLoading.fetchCachedScript = function(key, url, force)
 			and cached:find('"RigViewport"', 1, true) ~= nil
 			and cached:find('G2L["nachat_settings"]', 1, true) ~= nil
 			and cached:find("local uiAssets = ...;", 1, true) ~= nil
+			and cached:find("Places-Browser-10b", 1, true) ~= nil
 	if cached and (cfg.offline == true or cfg.fastStart == true and currentUI) and force ~= true then
 		if cfg.offline ~= true and type(cfg.moduleRefresh) == "function" then
 			cfg.moduleRefresh(key, NAAssetsLoading.uiModuleUrls[key] or url, function()
@@ -1861,8 +1862,44 @@ NAmanage.uiRun = NAmanage.uiRun or function(force)
 		else
 			ok, result = pcall(chunk)
 		end
-		if ok and type(NAmanage.uiObj) == "function" and not NAmanage.uiObj(result) then
-			return false, "UI loader did not return a ScreenGui"
+		if ok and type(NAmanage.uiObj) == "function" then
+			result = NAmanage.uiObj(result)
+			if not result then return false, "UI loader did not return a ScreenGui" end
+			if assets then
+				const required = {
+					{"CmdBar", "CenterBar", "Input"},
+					{"CmdBar", "Autofill"},
+					{"CmdBar", "LeftFill"},
+					{"CmdBar", "RightFill"},
+					{"Commands", "Container", "Filter"},
+					{"Commands", "Container", "CategoryFilter"},
+					{"Commands", "Container", "CategoryMenu"},
+					{"Commands", "Container", "List"},
+					{"setsettings", "Container", "TabContainer", "Pages", "List"},
+					{"setsettings", "Container", "TabContainer", "TabList"},
+					{"ChatLogs", "Container", "Logs"},
+					{"soRealConsole", "Container", "Logs"},
+					{"Executor", "Container"},
+					{"Notepad", "Container"},
+					{"Plugins", "Container"},
+					{"MusicPlayer", "Container"},
+					{"CommandKeybinds", "Container"},
+					{"NAChatUI", "Container"},
+					{"AnimationPicker", "Container"},
+					{"EmotePicker", "Container"},
+				}
+				for _, path in required do
+					local obj = result
+					for _, name in path do
+						obj = obj and obj:FindFirstChild(name)
+						if not obj then break end
+					end
+					if not obj then
+						result:Destroy()
+						return false, "Incomplete built-in UI: "..table.concat(path, ".")
+					end
+				end
+			end
 		end
 		return ok, result
 	end

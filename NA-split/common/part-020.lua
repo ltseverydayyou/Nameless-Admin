@@ -1713,10 +1713,11 @@ NAmanage.EnsurePluginsWindow = NAmanage.EnsurePluginsWindow or function()
 		const container = NAUIMANAGER.PluginsContainer
 		const list = NAUIMANAGER.PluginsList
 		if list then
-			list.ScrollingDirection = Enum.ScrollingDirection.XY
+			const modern = container and container:GetAttribute("NAPluginsDesk") == true
+			list.ScrollingDirection = modern and Enum.ScrollingDirection.Y or Enum.ScrollingDirection.XY
 			if NAmanage.CreateCustomScrollbar then
 				NAmanage.CreateCustomScrollbar(list)
-				NAmanage.CreateCustomScrollbar(list, { axis = "X" })
+				if not modern then NAmanage.CreateCustomScrollbar(list, { axis = "X" }) end
 			end
 		end
 	end
@@ -4184,10 +4185,11 @@ NAmanage.updateTabVisual = function(tabInfo, isActive)
 		return;
 	end;
 	const btn = tabInfo.button;
-	btn.BackgroundTransparency = isActive and 0.1 or 0.25;
+	btn.BackgroundTransparency = isActive and (tonumber(btn:GetAttribute("NAActiveAlpha")) or .1) or (tonumber(btn:GetAttribute("NAInactiveAlpha")) or .25);
 	const stroke = btn:FindFirstChildWhichIsA("UIStroke", true);
 	if stroke then
 		NAgui.RegisterColoredStroke(stroke);
+		if btn:GetAttribute("NAInactiveAlpha") ~= nil then stroke.Transparency = isActive and .7 or 1 end;
 		const computeColor = NAmanage.getTabStrokeColor;
 		if typeof(computeColor) == "function" then
 			stroke.Color = computeColor(isActive);
@@ -6475,41 +6477,93 @@ NAmanage.cmdResp = function(center)
 	const container = frame:FindFirstChild("Container")
 	if container and container:IsA("GuiObject") then
 		container.Visible = true
-		container.Size = compact and UDim2.new(1, -10, 1, -42) or UDim2.new(1, -15, 1, -50)
-		container.Position = compact and UDim2.new(0.5, 0, 1, -6) or UDim2.new(0.5, 0, 1, -10)
+		const dock = frame:FindFirstChild("Topbar") and frame.Topbar.Position.Y.Offset == 6
+		container.Size = dock and UDim2.new(1,-16,1,-66) or (compact and UDim2.new(1, -10, 1, -42) or UDim2.new(1, -15, 1, -50))
+		container.Position = dock and UDim2.new(.5,0,1,-8) or (compact and UDim2.new(0.5, 0, 1, -6) or UDim2.new(0.5, 0, 1, -10))
 
 		const filter = container:FindFirstChild("Filter")
-		if filter and filter:IsA("GuiObject") then
-			filter.Size = compact and UDim2.new(1, -8, 0, 20) or UDim2.new(1, -10, 0, 24)
-			filter.Position = compact and UDim2.new(0.5, 0, 0, 4) or UDim2.new(0.5, 0, 0, 5)
-			if NAlib and NAlib.isProperty and NAlib.isProperty(filter, "TextSize") then
-				filter.TextSize = compact and 14 or 16
-			end
-		end
-
 		const button = container:FindFirstChild("CategoryFilter")
 		const menu = container:FindFirstChild("CategoryMenu")
 		const empty = container:FindFirstChild("NoCommands")
 		const hasCats = button and menu and empty
-		const listTop = hasCats and (compact and 55 or 62) or (compact and 27 or 30)
+		const wide = hasCats and nextW >= 330 and nextH >= 150
+		const inset = compact and 4 or 5
+		const categoryWidth = math.clamp(math.floor(nextW * .36), 112, 165)
+		const rail = hasCats and container:GetAttribute("NAWorkshopCommands") == true and nextW >= 455 and nextH >= 215
+		const railWidth = math.clamp(math.floor(nextW * .27), 122, 168)
+		const railX = railWidth + inset * 3
+		if filter and filter:IsA("GuiObject") then
+			if rail then
+				filter.AnchorPoint = Vector2.zero
+				filter.Position = UDim2.fromOffset(railX,5)
+				filter.Size = UDim2.new(1,-(railX+inset),0,dock and 34 or 29)
+				filter.TextSize = 14
+			elseif wide then
+				filter.AnchorPoint = Vector2.zero
+				filter.Position = UDim2.fromOffset(inset, 5)
+				filter.Size = UDim2.new(1, -(categoryWidth + inset * 3), 0, 29)
+				filter.TextSize = 14
+			else
+				filter.AnchorPoint = Vector2.new(.5, 0)
+				filter.Size = compact and UDim2.new(1, -8, 0, 20) or UDim2.new(1, -10, 0, 24)
+				filter.Position = UDim2.new(0.5, 0, 0, inset)
+				filter.TextSize = compact and 12 or 14
+			end
+		end
+
+		const listTop = wide and (dock and 44 or 39) or hasCats and (compact and 55 or 62) or (compact and 27 or 30)
 		const list = NAUIMANAGER.commandsList or container:FindFirstChild("List")
 		if list and list:IsA("GuiObject") then
-			list.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
-			list.Size = UDim2.new(1, compact and -8 or -10, 1, -(listTop + (compact and 4 or 5)))
+			list.Position = UDim2.fromOffset(rail and railX or inset, listTop)
+			list.Size = UDim2.new(1, -(rail and railX+inset or inset*2), 1, -(listTop + inset))
 		end
 		if hasCats then
-			button.Position = UDim2.new(0, compact and 4 or 5, 0, compact and 28 or 33)
-			button.Size = UDim2.new(1, compact and -8 or -10, 0, compact and 22 or 24)
-			button.TextSize = compact and 12 or 14
-			menu.Position = UDim2.new(0, compact and 4 or 5, 0, listTop)
-			const avail = nextH + container.Size.Y.Offset - listTop - 4
-			menu.Size = UDim2.new(1, compact and -8 or -10, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
+			if rail then
+				button.AnchorPoint = Vector2.zero
+				button.Position = UDim2.fromOffset(inset,5)
+				button.Size = UDim2.fromOffset(railWidth,dock and 34 or 29)
+				button.TextSize = 12
+			elseif wide then
+				button.AnchorPoint = Vector2.new(1, 0)
+				button.Position = UDim2.new(1, -inset, 0, 5)
+				button.Size = UDim2.fromOffset(categoryWidth, 29)
+				button.TextSize = 12
+			else
+				button.AnchorPoint = Vector2.zero
+				button.Position = UDim2.fromOffset(inset, compact and 28 or 33)
+				button.Size = UDim2.new(1, -inset * 2, 0, compact and 22 or 24)
+				button.TextSize = compact and 12 or 14
+			end
+			menu.Position = UDim2.fromOffset(inset, listTop)
+			const avail = nextH + container.Size.Y.Offset - listTop - inset
+			menu.Size = rail and UDim2.new(0,railWidth,1,-(listTop+inset)) or UDim2.new(1, -inset * 2, 0, math.max(0, math.min(#NAmanage.CommandCategories * 28, avail)))
+			if container:GetAttribute("NAWorkshopCommands") == true then
+				const wasRail = menu:GetAttribute("NACommandRail") == true
+				const arrow = button:FindFirstChild("Arrow")
+				if arrow then arrow.Visible = not rail end
+				if rail then
+					menu:SetAttribute("NACommandRail",true)
+					menu.Visible = true
+					if list then list.Visible = true end
+				elseif wasRail then
+					menu.Visible = false
+					menu:SetAttribute("NACommandRail",false)
+					if list then list.Visible = true end
+				end
+				const ui = NAStuff.CommandCategoriesUI
+				if ui and ui.menu == menu then
+					if rail and dock then button.Text = "Categories" elseif wasRail and not rail then
+						const cat = NAStuff.CommandCategory or "All"
+						button.Text = (cat == "All" and "All categories" or cat).." ("..tostring(ui.counts[cat] or 0)..")"
+					end
+					empty.Visible = ui.noMatch == true and (rail or not menu.Visible)
+				end
+			end
 			if list then
 				empty.Position = list.Position
 				empty.Size = list.Size
 			end
 		end
-
 
 	end
 

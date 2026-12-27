@@ -1039,7 +1039,13 @@ NAmanage.MusicWindowLayout = function(frame)
 	const function lay()
 		if not c.Parent or c.AbsoluteSize.X <= 0 or c.AbsoluteSize.Y < 80 then return end
 		const scale = NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(c) or 1
-		const w,h = c.AbsoluteSize.X/math.max(scale,0.01),c.AbsoluteSize.Y/math.max(scale,0.01)
+		const totalW,h = c.AbsoluteSize.X/math.max(scale,0.01),c.AbsoluteSize.Y/math.max(scale,0.01)
+		const title = c:FindFirstChild("LibraryTitle")
+		const divider = c:FindFirstChild("LibraryDivider")
+		const split = title ~= nil and totalW >= 760 and h >= 365
+		const w = split and math.floor(totalW*.56) or totalW
+		if title then title.Visible = split; place(title,w+16,4,totalW-w-24,24) end
+		if divider then divider.Visible = split; place(divider,w+4,4,1,h-8) end
 		const small = w < 460
 		const compact = h < 460
 		const rowH = compact and 26 or 30
@@ -1100,14 +1106,16 @@ NAmanage.MusicWindowLayout = function(frame)
 			place(files:FindFirstChild("Rename"),w-96,0,76,rowH)
 		end
 		y += rowH+gap
-		place(library,10,y,w-20,rowH)
+		const libW = split and totalW-w-26 or w-20
+		place(library,split and w+16 or 10,split and 34 or y,libW,rowH)
 		if library then
-			place(library:FindFirstChild("SearchBox"),0,0,w-160,rowH)
-			place(library:FindFirstChild("SeekBox"),w-152,0,72,rowH)
-			place(library:FindFirstChild("Seek"),w-72,0,52,rowH)
+			place(library:FindFirstChild("SearchBox"),0,0,libW-140,rowH)
+			place(library:FindFirstChild("SeekBox"),libW-132,0,72,rowH)
+			place(library:FindFirstChild("Seek"),libW-52,0,52,rowH)
 		end
 		y += rowH+gap
-		place(c:FindFirstChild("LocalList"),8,y,w-16,math.max(24,h-y-8))
+		const listY = split and 34+rowH+gap or y
+		place(c:FindFirstChild("LocalList"),split and w+16 or 8,listY,split and libW or w-16,math.max(24,h-listY-8))
 	end
 	NAlib.connect("NA_MusicPlayer",c:GetPropertyChangedSignal("AbsoluteSize"):Connect(lay))
 	lay()
@@ -2485,6 +2493,134 @@ NAmanage.PluginsWindow_Clear = NAmanage.PluginsWindow_Clear or function()
 	end
 end
 
+NAmanage.PluginsDesk_Get=function()
+	const frame = NAUIMANAGER and NAUIMANAGER.PluginsFrame
+	const body = NAUIMANAGER and NAUIMANAGER.PluginsContainer
+	const templates = frame and frame:FindFirstChild("PluginTemplates")
+	if not (body and templates and body:GetAttribute("NAPluginsDesk") == true) then return nil end
+	return body,templates
+end
+
+NAmanage.PluginsDesk_LayoutRow=function(row)
+	const kind=row:GetAttribute("NAPluginRowKind")
+	if not kind then return end
+	const list=NAUIMANAGER.PluginsList
+	const scale=math.max(.01,NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(list) or 1)
+	const width=list.AbsoluteSize.X > 0 and list.AbsoluteSize.X/scale or 685
+	const compact=width<460
+	const touch=IsOnMobile==true or compact
+	const h=touch and 44 or 36
+	local height
+	if kind=="Heading" then height=26
+	elseif kind=="Info" then height=compact and 70 or 52
+	elseif kind=="Action" or kind=="Toggle" then
+		const b=row[kind=="Action" and "Action" or "Toggle"]
+		if compact then
+			height=88
+			row.Label.Position=UDim2.fromOffset(10,4) row.Label.Size=UDim2.new(1,-20,0,30)
+			b.Position=UDim2.new(0,10,1,-h-5) b.Size=UDim2.new(1,-20,0,h)
+		else
+			height=h+12
+			row.Label.Position=UDim2.fromOffset(12,4) row.Label.Size=UDim2.new(1,-138,1,-8)
+			b.Position=UDim2.new(1,-118,.5,-h/2) b.Size=UDim2.fromOffset(110,h)
+		end
+	elseif kind=="Input" then
+		if compact then
+			height=100
+			row.Label.Position=UDim2.fromOffset(10,4) row.Label.Size=UDim2.new(1,-20,0,35)
+			row.Input.Position=UDim2.new(0,10,1,-h-5) row.Input.Size=UDim2.new(1,-109,0,h)
+			row.Apply.Position=UDim2.new(1,-94,1,-h-5) row.Apply.Size=UDim2.fromOffset(84,h)
+		else
+			height=h+12
+			row.Label.Position=UDim2.fromOffset(10,4) row.Label.Size=UDim2.new(.39,-14,1,-8)
+			row.Input.Position=UDim2.new(.39,2,.5,-h/2) row.Input.Size=UDim2.new(.61,-91,0,h)
+			row.Apply.Position=UDim2.new(1,-82,.5,-h/2) row.Apply.Size=UDim2.fromOffset(74,h)
+		end
+	elseif kind=="Installed" then
+		const actionH=touch and 44 or 32
+		height=compact and 140 or 116
+		row.Title.Size=UDim2.new(1,-116,0,24)
+		row.Meta.Size=UDim2.new(1,-126,0,18)
+		row.Toggle.Size=UDim2.fromOffset(92,h) row.Toggle.Position=UDim2.new(1,-102,0,8)
+		row.Detail.Position=UDim2.fromOffset(12,50) row.Detail.Size=UDim2.new(1,-24,0,compact and 36 or 23)
+		row.Detail.TextWrapped=compact row.Detail.TextTruncate=compact and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
+		row.Reload.Position=UDim2.new(0,10,1,-actionH-7)
+		row.Uninstall.Position=UDim2.new(.5,3,1,-actionH-7)
+		row.Reload.Size=UDim2.new(.5,-13,0,actionH) row.Uninstall.Size=UDim2.new(.5,-13,0,actionH)
+	elseif kind=="Workspace" then
+		if compact then
+			height=120
+			row.Title.Size=UDim2.new(1,-24,0,23)
+			row.Detail.Position=UDim2.fromOffset(12,32) row.Detail.Size=UDim2.new(1,-24,0,32)
+			row.Detail.TextWrapped=true row.Detail.TextTruncate=Enum.TextTruncate.None
+			row.Install.Position=UDim2.new(0,10,1,-h-6) row.Install.Size=UDim2.new(1,-20,0,h)
+		else
+			height=70
+			row.Title.Size=UDim2.new(1,-126,0,22)
+			row.Detail.Position=UDim2.fromOffset(12,34) row.Detail.Size=UDim2.new(1,-126,0,27)
+			row.Detail.TextWrapped=false row.Detail.TextTruncate=Enum.TextTruncate.AtEnd
+			row.Install.Position=UDim2.new(1,-108,.5,-h/2) row.Install.Size=UDim2.fromOffset(100,h)
+		end
+	end
+	if height then row.Size=UDim2.new(1,-6,0,height) end
+end
+
+NAmanage.PluginsDesk_Clone=function(kind,search)
+	const body,templates=NAmanage.PluginsDesk_Get()
+	const template=templates and templates:FindFirstChild(kind)
+	if not template then return nil end
+	const row=template:Clone()
+	row:SetAttribute("NAPluginRowKind",kind)
+	row:SetAttribute("NAPluginDeskSection",NAStuff.PluginsBuildSection or "installed")
+	NAmanage.SetAttr(row,"NAPluginSearch",tostring(search or ""))
+	row.Parent=NAUIMANAGER.PluginsList
+	row.Visible=true
+	NAmanage.PluginsDesk_LayoutRow(row)
+	return row
+end
+
+NAmanage.PluginsDesk_Bind=function()
+	const body=NAmanage.PluginsDesk_Get()
+	if not body or NAStuff.PluginsDeskBound==body then return end
+	NAStuff.PluginsDeskBound=body
+	NAStuff.PluginsDeskPage=NAStuff.PluginsDeskPage or "installed"
+	const list=NAUIMANAGER.PluginsList
+	const tabs=body.PluginTabs
+	const function layout()
+		const scale=math.max(.01,NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(body) or 1)
+		const width=body.AbsoluteSize.X > 0 and body.AbsoluteSize.X/scale or 685
+		const touch=IsOnMobile==true or width<460
+		const tabH=touch and 48 or 44
+		local y=tabH+6
+		tabs.Size=UDim2.new(1,0,0,tabH)
+		NAUIMANAGER.PluginsFilter.Position=UDim2.fromOffset(2,y)
+		NAUIMANAGER.PluginsFilter.Size=UDim2.new(1,-4,0,touch and 44 or 38)
+		y+=touch and 50 or 44
+		body.PluginSummary.Position=UDim2.fromOffset(7,y)
+		y+=22
+		list.Position=UDim2.fromOffset(2,y)
+		list.Size=UDim2.new(1,-4,1,-y-2)
+		body.PluginEmpty.Position=UDim2.fromOffset(7,y+7)
+	end
+	layout()
+	for _,b in tabs:GetChildren() do
+		if b:IsA("TextButton") then
+			MouseButtonFix(b,function()
+				NAStuff.PluginsDeskPage=Lower(b.Name)
+				list.CanvasPosition=Vector2.zero
+				NAmanage.PluginsWindow_Filter()
+				if NAStuff.PluginsDeskPage=="workspace" and not (NAmanage.PluginAvailableCacheGet and NAmanage.PluginAvailableCacheGet(30)) then NAmanage.PluginsWindow_RequestRebuild({placeholder=false}) end
+			end)
+		end
+	end
+	NAlib.disconnect("NAPluginsDeskLayout")
+	NAlib.connect("NAPluginsDeskLayout",body:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	NAlib.connect("NAPluginsDeskLayout",list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for _,row in list:GetChildren() do if row:IsA("GuiObject") then NAmanage.PluginsDesk_LayoutRow(row) end end
+		NAmanage.PluginsWindow_Filter()
+	end))
+end
+
 NAmanage.PluginsWindow_Row = NAmanage.PluginsWindow_Row or function(height)
 	const list = NAUIMANAGER and NAUIMANAGER.PluginsList
 	if not list then
@@ -2501,6 +2637,11 @@ NAmanage.PluginsWindow_Row = NAmanage.PluginsWindow_Row or function(height)
 end
 
 NAmanage.PluginsWindow_AddSection = NAmanage.PluginsWindow_AddSection or function(text)
+	if NAmanage.PluginsDesk_Get() then
+		if text=="Manager" or text=="Installed Plugins" or text=="Available Plugins" or text=="Plugin UI" then return end
+		const heading=NAmanage.PluginsDesk_Clone("Heading",text)
+		if heading then heading.Title.Text=tostring(text or ""); return heading end
+	end
 	const row = NAmanage.PluginsWindow_Row(28)
 	if not row then return end
 	row.BackgroundTransparency = 1
@@ -2518,6 +2659,8 @@ NAmanage.PluginsWindow_AddSection = NAmanage.PluginsWindow_AddSection or functio
 end
 
 NAmanage.PluginsWindow_AddInfo = NAmanage.PluginsWindow_AddInfo or function(text)
+	const modern=NAmanage.PluginsDesk_Clone("Info",text)
+	if modern then modern.Label.Text=tostring(text or ""); return modern end
 	const row = NAmanage.PluginsWindow_Row(46)
 	if not row then return end
 	row.BackgroundColor3 = Color3.fromRGB(38, 38, 45)
@@ -2538,6 +2681,14 @@ NAmanage.PluginsWindow_AddInfo = NAmanage.PluginsWindow_AddInfo or function(text
 end
 
 NAmanage.PluginsWindow_AddButton = NAmanage.PluginsWindow_AddButton or function(text, callback)
+	const modern=NAmanage.PluginsDesk_Clone("Action",text)
+	if modern then
+		modern.Label.Text=tostring(text or "")
+		const verbs={["Create plugin with Plugin Maker"]="Create",["Reload enabled plugins"]="Reload",["Move all workspace plugins into plugin folders"]="Move all",["Enable all installed plugins"]="Enable all",["Disable all installed plugins"]="Disable all"}
+		modern.Action.Text=verbs[text] or (tostring(text):find("No plugins",1,true) and "Choose file" or "Run")
+		MouseButtonFix(modern.Action,function() if type(callback)=="function" then pcall(callback) end end)
+		return modern
+	end
 	const row = NAmanage.PluginsWindow_Row(38)
 	if not row then return end
 	const label = InstanceNew("TextLabel", row)
@@ -2577,6 +2728,15 @@ NAmanage.PluginsWindow_AddButton = NAmanage.PluginsWindow_AddButton or function(
 end
 
 NAmanage.PluginsWindow_AddToggle = NAmanage.PluginsWindow_AddToggle or function(text, enabled, callback)
+	const modern=NAmanage.PluginsDesk_Clone("Toggle",text)
+	if modern then
+		modern.Label.Text=tostring(text or "")
+		local on=enabled==true
+		const function paint() modern.Toggle.Text=on and "On" or "Off"; modern.Toggle.BackgroundColor3=on and Color3.fromRGB(46,111,85) or Color3.fromRGB(56,62,76) end
+		paint()
+		MouseButtonFix(modern.Toggle,function() on=not on; paint(); if type(callback)=="function" then pcall(callback,on) end end)
+		return modern
+	end
 	const row = NAmanage.PluginsWindow_Row(42)
 	if not row then return end
 	const label = InstanceNew("TextLabel", row)
@@ -2632,6 +2792,25 @@ NAmanage.PluginsWindow_AddToggle = NAmanage.PluginsWindow_AddToggle or function(
 end
 
 NAmanage.PluginsWindow_AddInput = NAmanage.PluginsWindow_AddInput or function(text, placeholder, defaultText, callback)
+	const modern=NAmanage.PluginsDesk_Clone("Input",text)
+	if modern then
+		modern.Label.Text=tostring(text or "")
+		const box=modern.Input
+		box.PlaceholderText=tostring(placeholder or "")
+		box.Text=tostring(defaultText or "")
+		const explicit=text=="Install plugin from URL"
+		modern.Apply.Text=explicit and "Install" or "Apply"
+		local last=box.Text
+		const function submit(force)
+			const value=box.Text
+			if not force and value==last then return end
+			last=value
+			if type(callback)=="function" then pcall(callback,value) end
+		end
+		MouseButtonFix(modern.Apply,function() submit(explicit) end)
+		box.FocusLost:Connect(function(enter) if explicit then if enter then submit(true) end else submit(false) end end)
+		return modern
+	end
 	const row = NAmanage.PluginsWindow_Row(42)
 	if not row then return end
 	const label = InstanceNew("TextLabel", row)
@@ -2678,6 +2857,47 @@ NAmanage.PluginsWindow_AddInput = NAmanage.PluginsWindow_AddInput or function(te
 end
 
 NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(entry)
+	if type(entry) ~= "table" then return end
+	const modern=NAmanage.PluginsDesk_Clone("Installed",entry.name)
+	if modern then
+		const name=tostring(entry.name or "Plugin")
+		const kind=tostring(entry.kind or name:match("(%.%w+)$") or "file")
+		const display=name:gsub("%.[nN][aA]$",""):gsub("%.[iI][yY]$","")
+		const commands=type(entry.commands)=="table" and entry.commands or {}
+		local on=entry.enabled==true
+		local preview={}
+		for i=1,math.min(#commands,4) do preview[#preview+1]=tostring(commands[i]) end
+		modern.Title.Text=display~="" and display or name
+		local detail=#commands>0 and (tostring(#commands).." commands: "..table.concat(preview,", ")..(#commands>#preview and " +"..tostring(#commands-#preview) or "")) or (on and (entry.loaded and "Loaded without commands" or "Not loaded yet") or "Plugin is disabled")
+		modern.Detail.Text=detail
+		NAmanage.SetAttr(modern,"NAPluginSearch",(name.." "..display.." "..kind.." "..detail):lower())
+		const function paint()
+			modern.Meta.Text=kind.."  |  "..(on and (entry.loaded and "Loaded" or "Enabled") or "Disabled")
+			modern.Meta.TextColor3=on and Color3.fromRGB(139,218,170) or Color3.fromRGB(159,168,184)
+			modern.Toggle.Text=on and "Enabled" or "Disabled"
+			modern.Toggle.BackgroundColor3=on and Color3.fromRGB(48,105,82) or Color3.fromRGB(56,62,76)
+		end
+		paint()
+		MouseButtonFix(modern.Toggle,function()
+			on=not on
+			paint()
+			NAmanage.PluginSetEnabled(entry.path,on)
+			if NAmanage.LoadPlugins then NAmanage.LoadPlugins({silent=true}) end
+			DoNotif(name.." "..(on and "enabled" or "disabled"),2)
+			NAmanage.PluginsWindow_RequestRebuild()
+		end)
+		MouseButtonFix(modern.Reload,function()
+			if NAmanage.LoadPlugins then NAmanage.LoadPlugins({forceNotify=true}) end
+			NAmanage.PluginsWindow_RequestRebuild()
+		end)
+		MouseButtonFix(modern.Uninstall,function()
+			local ok,msg=NAmanage.PluginMoveToWorkspace(entry.path)
+			DoNotif(ok and ("Uninstalled "..name) or ("Uninstall failed: "..tostring(msg)),3)
+			if NAmanage.LoadPlugins then NAmanage.LoadPlugins({silent=true}) end
+			NAmanage.PluginsWindow_RequestRebuild()
+		end)
+		return modern
+	end
 	const row = NAmanage.PluginsWindow_Row(108)
 	if not row or type(entry) ~= "table" then return end
 	row.BackgroundTransparency = 0.03
@@ -2838,6 +3058,24 @@ NAmanage.PluginsWindow_AddPlugin = NAmanage.PluginsWindow_AddPlugin or function(
 end
 
 NAmanage.PluginsWindow_AddAvailablePlugin = NAmanage.PluginsWindow_AddAvailablePlugin or function(entry)
+	if type(entry)~="table" then return end
+	const modern=NAmanage.PluginsDesk_Clone("Workspace",entry.name)
+	if modern then
+		const name=tostring(entry.name or "Plugin")
+		const display=name:gsub("%.[nN][aA]$",""):gsub("%.[iI][yY]$","")
+		const kind=tostring(entry.kind or "")
+		const path=tostring(entry.path or "")
+		modern.Title.Text=display~="" and display or name
+		modern.Detail.Text=(kind~="" and kind.."  |  " or "")..path
+		NAmanage.SetAttr(modern,"NAPluginSearch",(name.." "..kind.." "..path):lower())
+		MouseButtonFix(modern.Install,function()
+			local ok,msg=NAmanage.PluginInstallFromWorkspace(entry.path)
+			DoNotif(ok and ("Installed "..name) or ("Install failed: "..tostring(msg)),3)
+			if ok and NAmanage.LoadPlugins then NAmanage.LoadPlugins({silent=true}) end
+			NAmanage.PluginsWindow_RequestRebuild()
+		end)
+		return modern
+	end
 	const row = NAmanage.PluginsWindow_Row(70)
 	if not row or type(entry) ~= "table" then return end
 	row.BackgroundTransparency = 0.08
@@ -2916,6 +3154,26 @@ NAmanage.PluginsWindow_Filter = NAmanage.PluginsWindow_Filter or function()
 	const filter = NAUIMANAGER and NAUIMANAGER.PluginsFilter
 	if not list then return end
 	const query = Lower(tostring(filter and filter.Text or ""))
+	const body=NAmanage.PluginsDesk_Get()
+	if body then
+		const page=NAStuff.PluginsDeskPage or "installed"
+		local count=0
+		for _,child in list:GetChildren() do
+			if child:IsA("GuiObject") then
+				const match=child:GetAttribute("NAPluginDeskSection")==page and (query=="" or tostring(NAmanage.GetAttr(child,"NAPluginSearch") or ""):lower():find(query,1,true)~=nil)
+				child.Visible=match
+				if match then count+=1 end
+			end
+		end
+		for _,b in body.PluginTabs:GetChildren() do if b:IsA("TextButton") then b.BackgroundTransparency=Lower(b.Name)==page and .18 or 1; b.BackgroundColor3=Lower(b.Name)==page and Color3.fromRGB(85,71,146) or Color3.fromRGB(40,47,61) end end
+		const labels={installed="Installed plugins",workspace="Workspace plugins",manager="Manager actions",controls="Plugin controls"}
+		body.PluginSummary.Text=(labels[page] or "Plugins").."  |  "..tostring(count).." shown"
+		filter.PlaceholderText="Search "..Lower(labels[page] or "plugins")
+		body.PluginEmpty.Visible=count==0
+		body.PluginEmpty.Text=query~="" and "No matching results" or (page=="controls" and "No plugin controls available" or "Nothing to show")
+		Defer(function() if list.Parent then pcall(updateCanvasSize,list); if NAmanage.CustomScroll and NAmanage.CustomScroll.refreshByTarget then NAmanage.CustomScroll.refreshByTarget(list) end end end)
+		return
+	end
 	for _, child in list:GetChildren() do
 		if child:IsA("GuiObject") then
 			if query == "" then
@@ -2934,14 +3192,16 @@ end
 NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts)
 	opts = opts or {}
 	const frame = NAmanage.EnsurePluginsWindow()
+	NAmanage.PluginsDesk_Bind()
 	NAmanage.PluginsWindow_Clear()
+	NAStuff.PluginsBuildSection="manager"
 	const entries = NAmanage.PluginListFiles and NAmanage.PluginListFiles() or {}
 	local builtRows = 0
+	const rebuildToken=NAStuff.PluginsWindowRebuildRequestToken
 	const function pulse()
 		builtRows += 1
-		if builtRows % 8 == 0 then
-			Wait()
-		end
+		if builtRows % 8 == 0 then Wait() end
+		return rebuildToken==NAStuff.PluginsWindowRebuildRequestToken
 	end
 	NAmanage.PluginsWindow_AddSection("Manager")
 	NAmanage.PluginsWindow_AddToggle("Load plugins on startup", NAStuff.PluginAutoLoad ~= false, function(on)
@@ -3006,6 +3266,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 		DoNotif("Disabled all installed plugins", 2)
 		NAmanage.PluginsWindow_RequestRebuild()
 	end)
+	NAStuff.PluginsBuildSection="installed"
 	NAmanage.PluginsWindow_AddSection("Installed Plugins")
 	if #entries == 0 then
 		NAmanage.PluginsWindow_AddButton("No plugins found in Plugins or PluginsIY", function()
@@ -3016,7 +3277,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 	else
 		for _, entry in entries do
 			NAmanage.PluginsWindow_AddPlugin(entry)
-			pulse()
+			if not pulse() then return end
 		end
 	end
 	local available = type(opts.availableEntries) == "table" and opts.availableEntries or nil
@@ -3025,7 +3286,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 		const cachedAvailable = NAmanage.PluginAvailableCacheGet and NAmanage.PluginAvailableCacheGet(30) or nil
 		available = cachedAvailable or {}
 		availablePending = cachedAvailable == nil
-		if availablePending and opts.scanAvailable ~= false and NAmanage.PluginScanAvailableAsync then
+		if availablePending and opts.scanAvailable ~= false and NAmanage.PluginScanAvailableAsync and (not NAmanage.PluginsDesk_Get() or NAStuff.PluginsDeskPage=="workspace") then
 			const token = NAStuff.PluginsWindowRebuildRequestToken
 			NAmanage.PluginScanAvailableAsync(opts.forceScan == true, function(fresh)
 				if frame and frame.Visible == true and token == NAStuff.PluginsWindowRebuildRequestToken and NAmanage.PluginsWindow_RequestRebuild then
@@ -3038,9 +3299,12 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 			end)
 		end
 	end
+	NAStuff.PluginsBuildSection="workspace"
 	NAmanage.PluginsWindow_AddSection("Available Plugins")
-	if #available == 0 then
-		NAmanage.PluginsWindow_AddButton(availablePending and "Scanning workspace plugins..." or "No workspace plugins outside Plugins or PluginsIY", function()
+	if #available == 0 and availablePending and NAmanage.PluginsDesk_Get() then
+		NAmanage.PluginsWindow_AddInfo("Scanning workspace plugins...")
+	elseif #available == 0 then
+		NAmanage.PluginsWindow_AddButton("No workspace plugins outside Plugins or PluginsIY", function()
 			if cmd and cmd.run then
 				cmd.run({"addplugin"})
 			end
@@ -3048,7 +3312,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 	else
 		for _, entry in available do
 			NAmanage.PluginsWindow_AddAvailablePlugin(entry)
-			pulse()
+			if not pulse() then return end
 		end
 	end
 	if NAStuff.PluginSettingsUIEnabled ~= false and type(NAmanage._pluginControlSpecs) == "table" then
@@ -3062,6 +3326,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 			return tostring(a.name or "") < tostring(b.name or "")
 		end)
 		if #controlGroups > 0 then
+			NAStuff.PluginsBuildSection="controls"
 			NAmanage.PluginsWindow_AddSection("Plugin UI")
 			for _, group in controlGroups do
 				local lastTab
@@ -3080,7 +3345,7 @@ NAmanage.PluginsWindow_Rebuild = NAmanage.PluginsWindow_Rebuild or function(opts
 					elseif item.kind == "toggle" then
 						NAmanage.PluginsWindow_AddToggle(item.label, item.defaultValue == true, item.callback)
 					end
-					pulse()
+					if not pulse() then return end
 				end
 			end
 		end

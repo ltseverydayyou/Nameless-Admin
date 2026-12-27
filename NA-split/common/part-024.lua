@@ -3807,6 +3807,21 @@ NAmanage.SubplaceViewer_UpdateResponsiveLayout = function()
 	const previousPhone = state.phone == true
 	state.compact = IsOnMobile == true or width < 660
 	state.phone = width < 500
+	if ui.frame:FindFirstChild("PlaceTemplates") and ui.container.Parent and ui.search and ui.filter and ui.sort and ui.current and ui.status and ui.list then
+		local narrow=state.phone
+		local h=state.compact and 44 or 38
+		ui.search.Position=UDim2.fromOffset(2,2)
+		ui.search.Size=narrow and UDim2.new(1,-4,0,h) or UDim2.new(.49,-6,0,h)
+		for i,b in {ui.filter,ui.sort,ui.current} do
+			b.Position=narrow and UDim2.new((i-1)/3,2,0,h+7) or UDim2.new(.49+(i-1)*.17,0,0,2)
+			b.Size=narrow and UDim2.new(1/3,-6,0,h) or UDim2.new(.17,-4,0,h)
+		end
+		local y=narrow and h*2+12 or h+8
+		ui.status.Position=UDim2.fromOffset(5,y)
+		ui.status.Size=UDim2.new(1,-10,0,22)
+		ui.list.Position=UDim2.fromOffset(2,y+26)
+		ui.list.Size=UDim2.new(1,-4,1,-y-28)
+	end
 	return previousCompact ~= state.compact or previousPhone ~= state.phone
 end
 
@@ -5076,6 +5091,58 @@ NAmanage.SubplaceViewer_Render = function()
 		const phone = state.phone == true
 		const iconSize = compact and (phone and 54 or 60) or 72
 		const rowHeight = compact and (phone and 216 or 222) or 142
+
+		local template=ui.frame:FindFirstChild("PlaceTemplates")
+		template=template and template:FindFirstChild("Place")
+		local favorite,join,rejoin,advanced,smallest,fullest,oldest,newest,oldversion,servers,copy
+		if template then
+			local row=template:Clone() row.Visible=true
+			row.Name="Place_"..tostring(place.PlaceId)
+			row.LayoutOrder=index
+			row.Icon.Image=NAmanage.SubplaceViewer_GetPlaceIcon(place.PlaceId,150,150,place.IconAssetId)
+			row.PlaceTitle.Text=place.Name
+			row.PlaceMeta.Text=(isCurrent and "CURRENT PLACE  |  " or "PLACE ID  ")..tostring(place.PlaceId)
+			row.AccessStatus.Text=NAmanage.SubplaceViewer_AccessText(place.PlaceId)
+			if state.accessResults[place.PlaceId] then row.AccessStatus.TextColor3=Color3.fromRGB(255,158,126) end
+			if isCurrent then row.BackgroundColor3=Color3.fromRGB(48,45,68) end
+			favorite=row.Favorite
+			const isFavorite=state.favorites[tostring(place.PlaceId)]==true
+			NAmanage.SetIcon(favorite,"star",{color=isFavorite and Color3.fromRGB(255,214,139) or nil,bold=isFavorite})
+			const primary=row.Primary
+			const extra=row.MoreActions
+			join=primary.Join servers=primary.Servers copy=primary.Copy
+			join.Text=isCurrent and "Server Hop" or "Join"
+			rejoin=isCurrent and extra.Rejoin or nil
+			extra.Rejoin.Visible=isCurrent
+			advanced=extra.Advanced smallest=extra.Smallest fullest=extra.Fullest oldest=extra.Oldest newest=extra.Newest oldversion=extra.OldVersion
+			const touch=state.compact==true
+			const narrow=state.phone==true
+			const h=touch and 44 or 34
+			const base=narrow and 190 or (touch and 142 or 132)
+			primary.Size=UDim2.new(1,-20,0,narrow and (h*2+5) or h)
+			primary.Position=UDim2.fromOffset(10,90)
+			for i,b in {join,servers,copy,primary.More} do
+				local n=narrow and 2 or 4
+				b.Position=UDim2.new(((i-1)%n)/n,0,0,math.floor((i-1)/n)*(h+5))
+				b.Size=UDim2.new(1/n,-5,0,h)
+			end
+			if touch then favorite.Size=UDim2.fromOffset(44,44) favorite.Position=UDim2.new(1,-54,0,10) end
+			const columns=narrow and 2 or 4
+			const rows=math.ceil((isCurrent and 7 or 6)/columns)
+			const moreHeight=rows*(h+5)
+			extra.Position=UDim2.fromOffset(10,base)
+			extra.Size=UDim2.new(1,-20,0,moreHeight)
+			const grid=extra:FindFirstChildOfClass("UIGridLayout")
+			grid.FillDirectionMaxCells=columns grid.CellSize=UDim2.new(1/columns,-4,0,h)
+			const expanded=state.expandedPlace==place.PlaceId
+			extra.Visible=expanded primary.More.Text=expanded and "Less" or "More"
+			row.Size=UDim2.new(1,-4,0,base+(expanded and moreHeight+6 or 0))
+			row.Parent=ui.list
+			NAlib.connect("NASubplaceViewerCards",primary.More.Activated:Connect(function()
+				if state.expandedPlace==place.PlaceId then state.expandedPlace=nil else state.expandedPlace=place.PlaceId end
+				NAmanage.SubplaceViewer_Render()
+			end))
+		else
 		local row = Instance.new("Frame", ui.list)
 		row.Name = "Place_"..tostring(place.PlaceId)
 		row.LayoutOrder = index
@@ -5151,20 +5218,20 @@ NAmanage.SubplaceViewer_Render = function()
 			return b
 		end
 		const isFavorite = state.favorites[tostring(place.PlaceId)] == true
-		local favorite = makeAction("Favorite", "", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
+		favorite = makeAction("Favorite", "", 1, isFavorite and Color3.fromRGB(115,88,55) or nil)
 		favorite.TextSize = phone and 17 or 18
 		NAmanage.SetIcon(favorite, "star", {color = isFavorite and Color3.fromRGB(255, 214, 139) or nil, bold = isFavorite})
-		local join = makeAction("Join", isCurrent and "Server Hop" or "Join", 2, isCurrent and Color3.fromRGB(55,126,255) or nil)
-		local rejoin
-		if isCurrent then rejoin = makeAction("Rejoin", "Rejoin", 3, Color3.fromRGB(55,126,255)) end
-		local advanced = makeAction("Advanced", "Best Latency", isCurrent and 4 or 3, Color3.fromRGB(90,94,255))
-		local smallest = makeAction("Smallest", "Smallest", isCurrent and 5 or 4, Color3.fromRGB(45,166,125))
-		local fullest = makeAction("Fullest", "Fullest", isCurrent and 6 or 5, Color3.fromRGB(150,93,255))
-		local oldest = makeAction("Oldest", "Oldest", isCurrent and 7 or 6, Color3.fromRGB(125,94,62))
-		local newest = makeAction("Newest", "Newest", isCurrent and 8 or 7, Color3.fromRGB(55,126,180))
-		local oldversion = makeAction("OldVersion", "Old Version", isCurrent and 9 or 8, Color3.fromRGB(125,75,110))
-		local servers = makeAction("Servers", "Servers", isCurrent and 10 or 9)
-		local copy = makeAction("Copy", "Copy ID", isCurrent and 11 or 10)
+		join = makeAction("Join", isCurrent and "Server Hop" or "Join", 2, isCurrent and Color3.fromRGB(55,126,255) or nil)
+				if isCurrent then rejoin = makeAction("Rejoin", "Rejoin", 3, Color3.fromRGB(55,126,255)) end
+		advanced = makeAction("Advanced", "Best Latency", isCurrent and 4 or 3, Color3.fromRGB(90,94,255))
+		smallest = makeAction("Smallest", "Smallest", isCurrent and 5 or 4, Color3.fromRGB(45,166,125))
+		fullest = makeAction("Fullest", "Fullest", isCurrent and 6 or 5, Color3.fromRGB(150,93,255))
+		oldest = makeAction("Oldest", "Oldest", isCurrent and 7 or 6, Color3.fromRGB(125,94,62))
+		newest = makeAction("Newest", "Newest", isCurrent and 8 or 7, Color3.fromRGB(55,126,180))
+		oldversion = makeAction("OldVersion", "Old Version", isCurrent and 9 or 8, Color3.fromRGB(125,75,110))
+		servers = makeAction("Servers", "Servers", isCurrent and 10 or 9)
+		copy = makeAction("Copy", "Copy ID", isCurrent and 11 or 10)
+		end
 		NAlib.connect("NASubplaceViewerCards", favorite.Activated:Connect(function()
 			const key = tostring(place.PlaceId)
 			state.favorites[key] = not state.favorites[key] or nil
@@ -5331,7 +5398,10 @@ NAmanage.SubplaceViewer_Init = function()
 		NAmanage.SubplaceViewer_Render()
 	end))
 	NAlib.connect("NASubplaceViewer", ui.current.Activated:Connect(function()
+		state.filter = "all"
+		ui.filter.Text = "All Places"
 		ui.search.Text = tostring(game.PlaceId)
+		NAmanage.SubplaceViewer_Render()
 	end))
 	NAmanage.SubplaceViewer_RefreshScroll()
 	return true
@@ -5384,10 +5454,10 @@ NAmanage.StandardWindowResponsive = type(NAmanage.StandardWindowResponsive) == "
 NAmanage.StandardWindowResponsive.configs = {
 	ChatLogs = { frame = "chatLogsFrame"; baseWidth = 560; baseHeight = 365; minWidth = 420; minHeight = 280; mobileMinWidth = 300; mobileMinHeight = 260; };
 	Console = { frame = "NAconsoleFrame"; baseWidth = 530; baseHeight = 345; minWidth = 400; minHeight = 270; mobileMinWidth = 280; mobileMinHeight = 220; };
-	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 600; baseHeight = 420; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
+	CommandKeybinds = { frame = "CommandKeybindsFrame"; baseWidth = 850; baseHeight = 540; minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Waypoints = { frame = "WaypointFrame"; baseWidth = 590; baseHeight = 390; minWidth = 460; minHeight = 300; mobileMinWidth = 320; mobileMinHeight = 270; };
 	Binders = { frame = "BindersFrame"; baseWidth = 530; baseHeight = 365; minWidth = 400; minHeight = 280; mobileMinWidth = 280; mobileMinHeight = 220; };
-	Plugins = { frame = "PluginsFrame"; baseWidth = 585; baseHeight = 390; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
+	Plugins = { frame = "PluginsFrame"; baseWidth = 715; baseHeight = 510; minWidth = 440; minHeight = 300; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Music = { frame = "MusicFrame"; baseWidth = 620; baseHeight = 450; minWidth = 420; minHeight = 290; mobileMinWidth = 300; mobileMinHeight = 240; };
 	Purchases = { frame = "PurchaseFrame"; baseWidth = 750; baseHeight = 580; minWidth = 460; minHeight = 360; mobileMinWidth = 280; mobileMinHeight = 280; };
 }
@@ -5540,7 +5610,7 @@ NAStartupUI("Resize:Commands", 0.12, function()
 end)
 NAStartupUI("Resize:CommandKeybinds", 0.13, function()
 	if NAUIMANAGER.CommandKeybindsFrame then
-		const metrics = NAmanage.ExecutorWindowSizing.GetSize(600, 420, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
+		const metrics = NAmanage.ExecutorWindowSizing.GetSize(850, 540, { minWidth = 460; minHeight = 320; mobileMinWidth = 300; mobileMinHeight = 240; })
 		NAgui.resizeable(NAUIMANAGER.CommandKeybindsFrame, Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(1400, 920))
 	end
 end)
@@ -5684,10 +5754,18 @@ NAmanage.Commands_InitCategories = function()
 		ui.rows[cat] = row
 	end
 	NAlib.disconnect("NA_CommandCategories")
-	menu.Visible = false
+	const function isRail()
+		return menu:GetAttribute("NACommandRail") == true
+	end
+	menu.Visible = isRail()
 	empty.Visible = false
 	const arrow = button:FindFirstChild("Arrow")
 	NAlib.connect("NA_CommandCategories", menu:GetPropertyChangedSignal("Visible"):Connect(function()
+		if isRail() then
+			list.Visible = true
+			empty.Visible = ui.noMatch == true
+			return
+		end
 		if menu.Visible then
 			ui.listShown = list.Visible
 			list.Visible = false
@@ -5702,23 +5780,23 @@ NAmanage.Commands_InitCategories = function()
 	for cat, row in ui.rows do
 		NAlib.connect("NA_CommandCategories", row.Activated:Connect(function()
 			NAStuff.CommandCategory = cat
-			menu.Visible = false
+			if not isRail() then menu.Visible = false end
 			NAgui.filterCommandList(filter.Text)
 		end))
 	end
 	NAlib.connect("NA_CommandCategories", button.Activated:Connect(function()
-		menu.Visible = not menu.Visible
+		if not isRail() then menu.Visible = not menu.Visible end
 	end))
 	NAlib.connect("NA_CommandCategories", filter.Focused:Connect(function()
-		menu.Visible = false
+		if not isRail() then menu.Visible = false end
 	end))
 	for _, obj in {frame, cont} do
 		NAlib.connect("NA_CommandCategories", obj:GetPropertyChangedSignal("Visible"):Connect(function()
-			if not obj.Visible then menu.Visible = false end
+			if not obj.Visible and not isRail() then menu.Visible = false end
 		end))
 	end
 	NAlib.connect("NA_CommandCategories", Services.UserInputService.InputBegan:Connect(function(input)
-		if not menu.Visible then return end
+		if isRail() or not menu.Visible then return end
 		if input.KeyCode == Enum.KeyCode.Escape then
 			menu.Visible = false
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -5759,13 +5837,13 @@ NAmanage.Commands_UpdateCategories = function(entries, count)
 		cat = "All"
 		NAStuff.CommandCategory = cat
 	end
-	ui.button.Text = (cat == "All" and "All categories" or cat).." ("..tostring(ui.counts[cat] or 0)..")"
+	ui.button.Text = ui.menu:GetAttribute("NACommandRail") == true and "Categories" or (cat == "All" and "All categories" or cat).." ("..tostring(ui.counts[cat] or 0)..")"
 	for key, row in ui.rows do
 		row.Text = (key == "All" and "All categories" or key).." ("..tostring(ui.counts[key] or 0)..")"
-		row.BackgroundTransparency = key == cat and 0.9 or 1
+		row.BackgroundTransparency = key == cat and (ui.menu:GetAttribute("NACommandRail") == true and .12 or .9) or 1
 	end
 	ui.noMatch = count == 0
-	ui.empty.Visible = ui.noMatch and not ui.menu.Visible
+	ui.empty.Visible = ui.noMatch and (ui.menu:GetAttribute("NACommandRail") == true or not ui.menu.Visible)
 end
 
 NAgui.filterCommandList = function(rawText)

@@ -5936,6 +5936,29 @@ do
 		preserveAnchor = true;
 	}
 
+	NAmanage.NAChat_UpdateConversationLayout = function(frame)
+		if not frame or frame:GetAttribute("NAChatConversationLayout") ~= true then return end
+		const tabs = frame:FindFirstChild("Tabs")
+		const body = frame:FindFirstChild("Container")
+		if not tabs or not body then return end
+		const scale = math.max(.01,NAmanage.ExecutorWindowSizing.GetScale())
+		const width = frame.AbsoluteSize.X > 0 and frame.AbsoluteSize.X/scale or frame.Size.X.Offset
+		const iconOnly = width < 460
+		const rail = iconOnly and 46 or (width < 620 and 108 or 132)
+		tabs.Size = UDim2.new(0,rail,1,-66)
+		body.Position = UDim2.fromOffset(rail+16,58)
+		body.Size = UDim2.new(1,-(rail+24),1,-66)
+		for _,button in tabs:GetChildren() do
+			if button:IsA("TextButton") and button:GetAttribute("NAChatNav") == true then
+				const icon,label = button:FindFirstChild("NavIcon"),button:FindFirstChild("NavLabel")
+				if label then label.Visible = not iconOnly end
+				if icon then
+					icon.AnchorPoint = iconOnly and Vector2.new(.5,.5) or Vector2.new(0,.5)
+					icon.Position = iconOnly and UDim2.fromScale(.5,.5) or UDim2.new(0,8,.5,0)
+				end
+			end
+		end
+	end
 	NAmanage.NAChat_GetResizeBounds = function()
 		const metrics = NAmanage.ExecutorWindowSizing.GetSize(cfg.baseWidth, cfg.baseHeight, cfg)
 		return Vector2.new(metrics.minWidth, metrics.minHeight), Vector2.new(metrics.capWidth, metrics.capHeight)
@@ -5954,6 +5977,7 @@ do
 		const limit = frame:FindFirstChildOfClass("UISizeConstraint") or InstanceNew("UISizeConstraint", frame)
 		const low = Vector2.new(metrics.minWidth, metrics.minHeight)
 		if limit.MinSize ~= low then limit.MinSize = low end
+		NAmanage.NAChat_UpdateConversationLayout(frame)
 		if center == true and frame.Visible then
 			Defer(function()
 				if frame.Parent and frame.Visible and NAmanage.GetAttr(frame, "NAMenuTransition") ~= true then
@@ -6224,7 +6248,7 @@ NAmanage.ScriptHub_ToggleEngineDropdown = function()
 	menu.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
 	menu.BackgroundTransparency = 0.03
 	menu.AnchorPoint = Vector2.new(1, 0)
-	menu.Position = UDim2.new(1, -10, 0, 70)
+	menu.Position = UDim2.new(1, -10, 0, ui.topbar and (ui.topbar.Position.Y.Offset + ui.topbar.Size.Y.Offset + 4) or 70)
 	const width = math.clamp(ui.frame.AbsoluteSize.X / NAmanage.ExecutorWindowSizing.GetScale() - 20, 1, 240)
 	menu.Size = UDim2.fromOffset(width, #hub.engines * 30 + 60 + (hub.rsKey and 30 or 0))
 	menu.ZIndex = 210
@@ -6402,24 +6426,20 @@ NAmanage.ScriptHub_Message = function(text, color)
 		return
 	end
 	NAmanage.ScriptHub_ClearResults()
-	const message = InstanceNew("TextLabel", results)
+	const template = ui.container and ui.container:FindFirstChild("StatusTemplate")
+	const message = template and template:Clone() or InstanceNew("TextLabel")
 	message.Name = "ScriptHubMessage"
+	message.Visible = true
+	message.BackgroundTransparency = 1
 	message.BorderSizePixel = 0
-	message.BackgroundColor3 = color or Color3.fromRGB(55, 55, 65)
-	message.BackgroundTransparency = 0.2
+	message.Parent = results
 	message.Size = UDim2.new(1, -4, 0, 54)
 	message.Text = tostring(text or "")
 	message.TextWrapped = true
 	message.TextColor3 = Color3.fromRGB(240, 240, 248)
 	message.TextSize = 14
 	message.FontFace = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-	const corner = InstanceNew("UICorner", message)
-	corner.CornerRadius = UDim.new(0, 6)
-	const stroke = InstanceNew("UIStroke", message)
-	stroke.Name = "UIStroker"
-	stroke.Thickness = 1.25
-	stroke.Color = NAUISTROKER or Color3.fromRGB(155, 100, 255)
-	stroke.Transparency = 0.35
+
 end
 
 NAmanage.ScriptHub_RequiresKey = function(data)

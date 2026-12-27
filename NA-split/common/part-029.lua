@@ -981,6 +981,8 @@ originalIO.runNACHAT=function()
 	local dmNotifBtn = NAUIMANAGER and NAUIMANAGER.NAchatDmNotifyButton
 	local settingsBtn = NAUIMANAGER and NAUIMANAGER.NAchatSettingsButton
 	local disconnectBtn = NAUIMANAGER and NAUIMANAGER.NAchatDisconnectButton
+	local messageTemplate = chatFrame and chatFrame:FindFirstChild("NAChatMessageTemplate")
+	local conversationStyle = chatFrame and chatFrame:GetAttribute("NAChatConversationLayout") == true
 
 	NAlib.disconnect("NAChatResponsive")
 	NAlib.disconnect("NAChatWindowState")
@@ -997,6 +999,11 @@ originalIO.runNACHAT=function()
 			end)
 		end
 		NAmanage.NAChat_ApplyResponsive(false)
+		if NAmanage.NAChat_UpdateConversationLayout then
+			NAlib.connect("NAChatResponsive", chatFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				NAmanage.NAChat_UpdateConversationLayout(chatFrame)
+			end))
+		end
 		if NAStuff.NASCREENGUI then
 			NAlib.connect("NAChatResponsive", NAStuff.NASCREENGUI:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshChatResponsive))
 		end
@@ -1044,6 +1051,14 @@ originalIO.runNACHAT=function()
 	local function styleChatTab(button, selected)
 		if not button then return end
 		button.AutoButtonColor = false
+		if button:GetAttribute("NAChatNav") == true then
+			button.BackgroundTransparency = selected and .14 or 1
+			const title = button:FindFirstChild("NavLabel")
+			const glyph = button:FindFirstChild("NavIcon")
+			if title then title.TextColor3 = selected and Color3.fromRGB(247,248,255) or Color3.fromRGB(196,204,222) end
+			if glyph then glyph.TextColor3 = selected and Color3.fromRGB(222,212,255) or Color3.fromRGB(167,178,197) end
+			return
+		end
 		button.BackgroundColor3 = selected and Color3.fromRGB(72, 54, 126) or CHAT_OFF
 		button.BackgroundTransparency = selected and 0.04 or 0.08
 		button.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(196, 199, 214)
@@ -2035,7 +2050,7 @@ originalIO.runNACHAT=function()
 			if NAChat.currentDMTarget then
 				return ("DM to %s..."):format(tostring(NAChat.currentDMTarget))
 		end
-			return "Send a message (/w name)..."
+			return "Message public chat (/w name)..."
 		end
 
 		local function refreshComposePlaceholder()
@@ -2097,6 +2112,10 @@ originalIO.runNACHAT=function()
 			end
 
 			local editedMark = entry.edited and ' <font color="#9A9EAF">(edited)</font>' or ""
+			if conversationStyle and not NAmanage.NAChat_GetCompactMessages() then
+				local header = '<font color="#E9EDF7"><b>'..prefix..sender..'</b></font>'
+				return header..(timePrefix ~= "" and "   "..timePrefix or "").."\n"..replyLine..displayText..editedMark
+			end
 			return timePrefix..replyLine.."<b>"..prefix..sender.."</b>: "..displayText..editedMark
 		end
 
@@ -2135,13 +2154,13 @@ originalIO.runNACHAT=function()
 					avatar.ZIndex = (tonumber(lbl.ZIndex) or 1) + 2
 					local avatarCorner = InstanceNew("UICorner", avatar)
 					avatarCorner.CornerRadius = UDim.new(1, 0)
-					ensureChatStroke(avatar, CHAT_ACCENT, 0.48)
+					if not conversationStyle then ensureChatStroke(avatar, CHAT_ACCENT, 0.48) end
 				end
-				local avatarSize = compact and 26 or 30
+				local avatarSize = compact and 26 or (conversationStyle and 34 or 30)
 				avatar.Visible = true
-				avatar.AnchorPoint = Vector2.new(0, 0.5)
-				avatar.Size = UDim2.new(0, avatarSize, 0, avatarSize)
-				avatar.Position = UDim2.new(0, 8, 0.5, 0)
+				avatar.AnchorPoint = conversationStyle and not compact and Vector2.zero or Vector2.new(0,.5)
+				avatar.Size = UDim2.fromOffset(avatarSize,avatarSize)
+				avatar.Position = conversationStyle and not compact and UDim2.fromOffset(9,5) or UDim2.new(0,8,.5,0)
 				if tonumber(avatar:GetAttribute("NAChatAvatarUserId")) ~= avatarUserId then
 					avatar:SetAttribute("NAChatAvatarUserId", avatarUserId)
 					avatar.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(avatarUserId)
@@ -2163,9 +2182,10 @@ originalIO.runNACHAT=function()
 				messageLabel.ZIndex = (tonumber(lbl.ZIndex) or 1) + 1
 			end
 
-			local textLeft = avatarUserId and (compact and 42 or 46) or 10
-			messageLabel.AnchorPoint = Vector2.new(0, 0.5)
-			messageLabel.Position = UDim2.new(0, textLeft, 0.5, 0)
+			local roomy = conversationStyle and not compact
+			local textLeft = avatarUserId and (compact and 42 or (roomy and 54 or 46)) or 10
+			messageLabel.AnchorPoint = roomy and Vector2.zero or Vector2.new(0,.5)
+			messageLabel.Position = roomy and UDim2.fromOffset(textLeft,4) or UDim2.new(0,textLeft,.5,0)
 			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8)
 			messageLabel.FontFace = lbl.FontFace
 			messageLabel.TextSize = NAmanage.NAChat_GetMessageTextSize()
@@ -2200,7 +2220,7 @@ originalIO.runNACHAT=function()
 			textTarget.TextWrapped = true
 			textTarget.RichText = true
 			textTarget.TextXAlignment = Enum.TextXAlignment.Left
-			textTarget.TextYAlignment = Enum.TextYAlignment.Center
+			textTarget.TextYAlignment = roomy and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
 
 			if entry.rainbow then
 				NAmanage.NAChat_ClearGradient(messageLabel)
@@ -2485,19 +2505,19 @@ originalIO.runNACHAT=function()
 			if entry.frame and entry.frame.Parent == chatScroll then
 				const lbl = entry.frame
 				lbl.Position = UDim2.new(0,3,0,math.max(0,tonumber(rowY) or 0))
-				NAmanage.NAChat_SetSurface(lbl,0.05)
+				NAmanage.NAChat_SetSurface(lbl,conversationStyle and 1 or .05)
 				if entry._naRenderRevision ~= rt.RenderRevision then refreshChatEntry(entry) end
 				if entry.frame ~= lbl or not lbl.Parent or (gen and rt.VirtualGeneration ~= gen) then return nil end
 				return lbl
 			end
 			if entry.frame then NAmanage.NAChat_ReleaseLabel(entry) end
-			const lbl = InstanceNew("TextButton")
+			const lbl = messageTemplate and messageTemplate:Clone() or InstanceNew("TextButton")
 			lbl.Name = "NAChatMessage"
 			lbl.Visible = false
 			lbl.Size = UDim2.new(1,-6,0,tonumber(entry.virtualHeight) or 24)
 			lbl.Position = UDim2.new(0,3,0,math.max(0,tonumber(rowY) or 0))
 			lbl.BackgroundColor3 = CHAT_SURFACE
-			lbl.BackgroundTransparency = 0.05
+			lbl.BackgroundTransparency = conversationStyle and 1 or .05
 			lbl.BorderSizePixel = 0
 			lbl.ClipsDescendants = true
 			lbl.FontFace = Font.new("rbxasset://fonts/families/Roboto.json",Enum.FontWeight.Regular,Enum.FontStyle.Normal)
@@ -2505,12 +2525,14 @@ originalIO.runNACHAT=function()
 			lbl.LayoutOrder = entry.order or 0
 			lbl.AutoButtonColor = false
 			lbl:SetAttribute("NAChatMessageRow",true)
-			const cr = InstanceNew("UICorner",lbl)
-			cr.CornerRadius = UDim.new(0,8)
-			ensureChatStroke(lbl,Color3.fromRGB(69,72,96),0.72)
+			if not conversationStyle then
+				const cr = InstanceNew("UICorner",lbl)
+				cr.CornerRadius = UDim.new(0,8)
+				ensureChatStroke(lbl,Color3.fromRGB(69,72,96),0.72)
+			end
 			entry.frame = lbl
 			lbl.Parent = chatScroll
-			NAmanage.NAChat_SetSurface(lbl,0.05)
+			NAmanage.NAChat_SetSurface(lbl,conversationStyle and 1 or .05)
 			bindMessageContextMenu(entry,lbl)
 			refreshChatEntry(entry)
 			if entry.frame ~= lbl or not lbl.Parent or (gen and rt.VirtualGeneration ~= gen) then return nil end
@@ -2631,7 +2653,7 @@ originalIO.runNACHAT=function()
 		NAmanage.NAChat_MeasureEntryHeight = function(entry)
 			local compact = NAmanage.NAChat_GetCompactMessages()
 			local hasAvatar = NAmanage.NAChat_GetEntryAvatarUserId(entry) ~= nil
-			local minHeight = hasAvatar and (compact and 36 or 40) or (compact and 20 or 24)
+			local minHeight = compact and (hasAvatar and 36 or 20) or (conversationStyle and entry.kind == "chat" and 46 or (hasAvatar and 40 or 24))
 			local padding = 8
 			local width = NAmanage.NAChat_GetMessageMeasureWidth(entry)
 			local textSize = NAmanage.NAChat_GetMessageTextSize()
@@ -2672,7 +2694,7 @@ originalIO.runNACHAT=function()
 			if entry._naEstimateRevision == rt.RenderRevision and entry._naEstimateHeight then return entry._naEstimateHeight end
 			local compact = NAmanage.NAChat_GetCompactMessages()
 			local hasAvatar = NAmanage.NAChat_GetEntryAvatarUserId(entry) ~= nil
-			local base = hasAvatar and (compact and 36 or 40) or (compact and 20 or 24)
+			local base = compact and (hasAvatar and 36 or 20) or (conversationStyle and entry.kind == "chat" and 46 or (hasAvatar and 40 or 24))
 			local width = NAmanage.NAChat_GetMessageMeasureWidth(entry)
 			local textSize = NAmanage.NAChat_GetMessageTextSize()
 			local charsPerLine = math.max(8, math.floor(width / math.max(5, textSize * 0.54)))
@@ -2680,7 +2702,7 @@ originalIO.runNACHAT=function()
 			for line in (virtualMeasureText(entry).."\n"):gmatch("(.-)\n") do
 				lines += math.max(1, math.ceil(#line / charsPerLine))
 			end
-			const height = math.max(base,base+math.max(0,lines-1)*(textSize+2))
+			const height = conversationStyle and math.max(base,8+lines*(textSize+2)) or math.max(base,base+math.max(0,lines-1)*(textSize+2))
 			entry._naEstimateRevision,entry._naEstimateHeight = rt.RenderRevision,height
 			return height
 		end
@@ -3904,7 +3926,7 @@ originalIO.runNACHAT=function()
 				local fr = NAChat.userFrames[uidKey]
 				if fr and fr.Parent and NAChat.userFrameState[uidKey] == rowSignature then
 					fr.Position = UDim2.new(0, 3, 0, rowY)
-					NAmanage.NAChat_SetSurface(fr,0.03)
+					NAmanage.NAChat_SetSurface(fr,conversationStyle and 1 or .03)
 					for _,name in {"JoinButton","DMButton"} do
 						const button=fr:FindFirstChild(name)
 						if button then NAmanage.NAChat_SetSurface(button,0.04) end
@@ -3921,7 +3943,7 @@ originalIO.runNACHAT=function()
 					NAChat.userFrames[uidKey] = fr
 					local cr = InstanceNew("UICorner", fr)
 					cr.CornerRadius = UDim.new(0, 9)
-					ensureChatStroke(fr, Color3.fromRGB(72, 75, 99), 0.58)
+					if not conversationStyle then ensureChatStroke(fr, Color3.fromRGB(72,75,99), .58) end
 					local avatar = InstanceNew("ImageLabel", fr)
 					avatar.Name = "Avatar"
 					avatar.BackgroundTransparency = 1
@@ -3930,7 +3952,7 @@ originalIO.runNACHAT=function()
 					avatar.Image = ""
 					local avatarCorner = InstanceNew("UICorner", avatar)
 					avatarCorner.CornerRadius = UDim.new(1, 0)
-					ensureChatStroke(avatar, CHAT_ACCENT, 0.35)
+					if not conversationStyle then ensureChatStroke(avatar, CHAT_ACCENT, .35) end
 					local nameLbl = InstanceNew("TextLabel", fr)
 					nameLbl.Name = "NameLabel"
 					nameLbl.BackgroundTransparency = 1

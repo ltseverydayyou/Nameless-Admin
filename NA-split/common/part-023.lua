@@ -15128,7 +15128,7 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		shell.skinLogo.Name = "SkinLogo"
 		shell.skinLogo.BackgroundTransparency = 1
 		shell.skinLogo.Size = UDim2.fromOffset(22, 22)
-		shell.skinLogo.Position = UDim2.new(0, 14, 0.5, -11)
+		shell.skinLogo.Position = topbar and topbar.Position.Y.Offset == 6 and UDim2.fromOffset(12,12) or UDim2.new(0, 14, 0.5, -11)
 		shell.skinLogo.ScaleType = Enum.ScaleType.Fit
 		shell.skinLogo.Visible = false
 		if topbar then shell.skinLogo.Parent = topbar end
@@ -15210,8 +15210,11 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 				const title = topbar:FindFirstChild("Title")
 				if title then
 					title.Text = name == "Default" and "Nameless / Executor" or name.." / Executor"
-					title.Position = UDim2.new(0, skin.logo and 42 or 16, 0.5, 0)
-					title.Size = UDim2.new(1, skin.logo and -204 or -178, 1, 0)
+					const mark = topbar:FindFirstChild("NAWindowMark")
+					const dock = topbar.Position.Y.Offset == 6
+					title.Position = dock and UDim2.fromOffset((mark or skin.logo) and 47 or 16,23) or UDim2.new(0, (mark or skin.logo) and 43 or 16, .5, 0)
+					title.Size = dock and UDim2.new(1,-190,0,40) or UDim2.new(1, (mark or skin.logo) and -204 or -178, 1, 0)
+					if mark then mark.Visible = skin.logo == nil end
 					title.TextWrapped = false
 				end
 			end
@@ -15346,8 +15349,8 @@ NAmanage.Executor_Init = NAmanage.Executor_Init or function()
 		const pad = compact and 6 or 8
 		const gap = compact and 6 or 8
 		const custom = cfg.skin ~= "Default"
-		const railW = phone and 36 or (cfg.skin == "Codex" and 76 or (cfg.skin == "Vega X" and 100 or (cfg.skin == "Fluxus" and 60 or (compact and 42 or 48))))
-		const dockTop = cfg.skin == "Vega X"
+		const railW = phone and 36 or (cfg.skin == "Codex" and 76 or (cfg.skin == "Vega X" and 100 or (cfg.skin == "Fluxus" and 60 or (compact and 62 or 88))))
+		const dockTop = cfg.skin == "Vega X" or (cfg.skin == "Default" and topbar and topbar.Position.Y.Offset == 6)
 		const tabsH = compact and 30 or (cfg.skin == "Codex" and 40 or 34)
 		const dockH = compact and 40 or 44
 		const statusH = 16

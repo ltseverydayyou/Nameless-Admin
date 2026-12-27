@@ -333,8 +333,9 @@ NAmanage.InitWindowTools = function()
 	T.layout = function(w)
 		const narrow = w.frame.AbsoluteSize.X < 600 and (w.frame.AbsoluteSize.X < 480 or w.frame.AbsoluteSize.Y > 420)
 		const short = w.frame.AbsoluteSize.Y < 300 and w.frame.AbsoluteSize.X >= 480
-		w.frame.Topbar.Size = UDim2.new(1, 0, 0, short and 36 or 44)
-		w.body.Size = UDim2.new(1, -20, 1, short and -56 or -66)
+		const dock = w.frame.Topbar.Position.Y.Offset == 6
+		w.frame.Topbar.Size = dock and UDim2.new(1,-16,0,46) or UDim2.new(1, 0, 0, short and 36 or 44)
+		w.body.Size = UDim2.new(1, dock and -16 or -20, 1, dock and -66 or (short and -56 or -66))
 		w.bar.Size = UDim2.new(1, 0, 0, short and 34 or 72)
 		w.cols.Position = UDim2.fromOffset(0, short and 40 or 78)
 		w.cols.Size = UDim2.new(1, 0, 1, short and -64 or -102)

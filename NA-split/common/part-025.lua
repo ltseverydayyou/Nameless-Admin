@@ -2143,7 +2143,7 @@ NAmanage.CommandKeybindsList=function()
 	end
 end
 
-NAmanage.CommandKeybindsUIInit=function()
+NAmanage.CommandKeybindsUIInitLegacy=function()
 	const root = NAUIMANAGER and NAUIMANAGER.CommandKeybindsContainer
 	if not root then
 		return false
@@ -2335,6 +2335,87 @@ NAmanage.CommandKeybindsUIInit=function()
 	return true
 end
 
+NAmanage.CommandKeybindsLayout=function(ui)
+	if not (ui and ui.mappingStyle and ui.root.Parent) then return end
+	const scale = math.max(.01,NAmanage.GetUIScaleFactor and NAmanage.GetUIScaleFactor(ui.root) or 1)
+	const width = ui.root.AbsoluteSize.X > 0 and ui.root.AbsoluteSize.X/scale or 830
+	const narrow = width < 620
+	ui.narrow = narrow
+	ui.listPane.Visible = not narrow or not ui.editorOpen
+	ui.editorPane.Visible = not narrow or ui.editorOpen == true
+	ui.listPane.Position = UDim2.fromOffset(0,0)
+	ui.listPane.Size = narrow and UDim2.fromScale(1,1) or UDim2.new(.44,-5,1,0)
+	ui.editorPane.Position = narrow and UDim2.fromOffset(0,0) or UDim2.new(.44,5,0,0)
+	ui.editorPane.Size = narrow and UDim2.fromScale(1,1) or UDim2.new(.56,-5,1,0)
+	ui.back.Visible = narrow and ui.editorOpen == true
+	ui.heading.Position = UDim2.fromOffset(ui.back.Visible and 96 or 12,8)
+	ui.heading.Size = UDim2.new(1,ui.back.Visible and -108 or -24,0,26)
+end
+
+NAmanage.CommandKeybindsUpdateSelection=function(ui)
+	if not (ui and ui.mappingStyle) then return end
+	ui.heading.Text = ui.selectedKey and ("Edit "..tostring(ui.selectedKey)) or "New mapping"
+	ui.saveBtn.Text = ui.selectedKey and "Save changes" or "Add mapping"
+	ui.delBtn.Visible = ui.selectedKey ~= nil
+	for _,row in ui.listFrame:GetChildren() do
+		if row:IsA("Frame") and row:GetAttribute("NAMappingKey") ~= nil then
+			const selected = row:GetAttribute("NAMappingKey") == ui.selectedKey
+			row.BackgroundColor3 = selected and Color3.fromRGB(66,58,99) or Color3.fromRGB(40,47,61)
+			row.BackgroundTransparency = selected and .14 or .55
+		end
+	end
+end
+
+NAmanage.CommandKeybindsUIInit=function()
+	const root = NAUIMANAGER and NAUIMANAGER.CommandKeybindsContainer
+	if not root then return false end
+	const left,right = root:FindFirstChild("MappingList"),root:FindFirstChild("MappingEditor")
+	if not left or not right then return NAmanage.CommandKeybindsUIInitLegacy() end
+	NAStuff._commandKeybindUI = NAStuff._commandKeybindUI or {}
+	const ui = NAStuff._commandKeybindUI
+	if ui._initialized and ui.listFrame and ui.listFrame:IsDescendantOf(root) then return true end
+	const editor,footer = right.EditorScroll,right.Footer
+	const secondary=editor.ToggleFields
+	ui.root,ui.listPane,ui.editorPane = root,left,right
+	ui.mappingStyle,ui.editorOpen=true,false
+	ui.searchBox,ui.listFrame,ui.countLabel,ui.emptyLabel=left.Search,left.List,left.Count,left.Empty
+	ui.rowTemplate=root.MappingRowTemplate
+	ui.keyBox,ui.cmdBox,ui.argsBox=editor.KeyBox,editor.CmdBox,editor.ArgsBox
+	ui.toggleCmdBox,ui.toggleArgsBox=secondary.ToggleCmdBox,secondary.ToggleArgsBox
+	ui.secondary,ui.editorScroll=secondary,editor
+	ui.setKeyBtn,ui.pressBtn,ui.toggleBtn,ui.spamBtn,ui.holdBtn=editor.SetKeyBtn,editor.PressBtn,editor.ToggleBtn,editor.SpamBtn,editor.HoldBtn
+	ui.holdHint=editor.HoldHint
+	ui.newBtn,ui.back,ui.heading=left.NewBtn,right.Back,right.Heading
+	ui.saveBtn,ui.delBtn=footer.SaveBtn,footer.DelBtn
+	ui.selectedKey=nil
+	ui.toggleState,ui.spamState,ui.holdState,ui.disabledState=false,false,false,false
+	ui._initialized=true
+	NAUIMANAGER.CommandKeybindsList=ui.listFrame
+	NAgui.RegisterStrokesFrom(root)
+	const canvasKey="CommandKeybinds_canvas"
+	NAlib.disconnect(canvasKey)
+	const layout=ui.listFrame:FindFirstChildOfClass("UIListLayout")
+	const function refresh()
+		if not root.Parent then return end
+		pcall(function() updateCanvasSize(ui.listFrame) end)
+		if NAmanage.CommandKeybindsScroll and NAmanage.CommandKeybindsScroll.setTarget then
+			NAmanage.CommandKeybindsScroll.setTarget(ui.listFrame)
+			if NAmanage.CommandKeybindsScroll.scheduleRefresh then NAmanage.CommandKeybindsScroll.scheduleRefresh() end
+		end
+	end
+	NAmanage.CommandKeybindsLayout(ui)
+	NAmanage.CommandKeybindsUpdateSelection(ui)
+	refresh()
+	NAlib.connect(canvasKey,layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh))
+	NAlib.connect(canvasKey,ui.listFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh))
+	NAlib.connect(canvasKey,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() NAmanage.CommandKeybindsLayout(ui); refresh() end))
+	NAlib.connect(canvasKey,root.Parent:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not root.Parent.Visible and ui._stopCapture then ui._stopCapture() end
+	end))
+	NAlib.connect(canvasKey,root.AncestryChanged:Connect(function(_,parent) if not parent then Defer(function() NAlib.disconnect(canvasKey) end) end end))
+	return true
+end
+
 NAmanage.CommandKeybindsRefreshScroll=function()
 	const ui = NAStuff._commandKeybindUI
 	const list = ui and ui.listFrame or (NAUIMANAGER and NAUIMANAGER.CommandKeybindsList)
@@ -2365,6 +2446,28 @@ end
 
 NAmanage.CommandKeybindsUpdateToggleLayout=function(ui)
 	if not ui then return end
+	if ui.mappingStyle then
+		const show = ui.toggleState and not ui.spamState
+		ui.secondary.Visible = show == true
+		ui.toggleCmdBox.Visible = show == true
+		ui.toggleArgsBox.Visible = show == true
+		ui.editorScroll.CanvasSize = UDim2.fromOffset(0,show and 448 or 306)
+		if not show then ui.editorScroll.CanvasPosition = Vector2.zero end
+		const active = Color3.fromRGB(87,74,148)
+		const idle = Color3.fromRGB(40,47,61)
+		ui.pressBtn.BackgroundColor3 = not (ui.toggleState or ui.spamState) and active or idle
+		ui.toggleBtn.BackgroundColor3 = ui.toggleState and active or idle
+		ui.spamBtn.BackgroundColor3 = ui.spamState and active or idle
+		const modeActive = ui.toggleState or ui.spamState
+		ui.holdBtn.Text = ui.holdState and "Hold: On" or "Hold: Off"
+		ui.holdBtn.BackgroundColor3 = ui.holdState and active or idle
+		ui.holdBtn.BackgroundTransparency = modeActive and .1 or .65
+		ui.holdBtn.AutoButtonColor = modeActive == true
+		ui.holdHint.Text = ui.spamState and "Repeat while held" or (ui.toggleState and "Second command on release" or "Enable Toggle or Repeat")
+		NAmanage.CommandKeybindsLayout(ui)
+		NAmanage.CommandKeybindsUpdateSelection(ui)
+		return
+	end
 	const show = ui.toggleState and not ui.spamState and ui.toggleCmdBox and ui.toggleArgsBox
 	if ui.toggleCmdBox then ui.toggleCmdBox.Visible = show and true or false end
 	if ui.toggleArgsBox then ui.toggleArgsBox.Visible = show and true or false end
@@ -2497,7 +2600,18 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		end
 
 		idx += 1
-		const row = InstanceNew("Frame", ui.listFrame)
+		local row,keyLbl,cmdLbl,editBtn,disableBtn,remBtn
+		if ui.mappingStyle and ui.rowTemplate then
+			row=ui.rowTemplate:Clone()
+			row.Name="Row_"..tostring(keyName)
+			row:SetAttribute("NAMappingKey",tostring(keyName))
+			row.LayoutOrder=idx
+			row.Visible=true
+			row.Parent=ui.listFrame
+			keyLbl,cmdLbl,editBtn,disableBtn,remBtn=row.Key,row.Command,row.Select,row.Enable,row.Delete
+			keyLbl.Text=tostring(keyName)
+		else
+		row = InstanceNew("Frame", ui.listFrame)
 		row.Name = "Row_"..tostring(keyName)
 		row.BorderSizePixel = 0
 		row.BackgroundColor3 = Color3.fromRGB(49, 49, 54)
@@ -2510,7 +2624,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		rs.Thickness = 1
 		NAgui.RegisterColoredStroke(rs)
 
-		const keyLbl = InstanceNew("TextLabel", row)
+		keyLbl = InstanceNew("TextLabel", row)
 		keyLbl.BackgroundTransparency = 1
 		keyLbl.Size = UDim2.new(0, 130, 1, 0)
 		keyLbl.Position = UDim2.new(0, 10, 0, 0)
@@ -2520,7 +2634,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		keyLbl.TextXAlignment = Enum.TextXAlignment.Left
 		keyLbl.Text = tostring(keyName)
 
-		const cmdLbl = InstanceNew("TextLabel", row)
+		cmdLbl = InstanceNew("TextLabel", row)
 		cmdLbl.BackgroundTransparency = 1
 		cmdLbl.Size = UDim2.new(1, -310, 1, 0)
 		cmdLbl.Position = UDim2.new(0, 140, 0, 0)
@@ -2529,7 +2643,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		cmdLbl.TextWrapped = true
 		cmdLbl.TextXAlignment = Enum.TextXAlignment.Left
 
-		const editBtn = InstanceNew("TextButton", row)
+		editBtn = InstanceNew("TextButton", row)
 		editBtn.BorderSizePixel = 0
 		editBtn.BackgroundColor3 = Color3.fromRGB(54, 54, 64)
 		editBtn.BackgroundTransparency = 0.2
@@ -2543,7 +2657,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		ec.CornerRadius = UDim.new(0, 6)
 		NAgui.RegisterStrokesFrom(editBtn)
 
-		const disableBtn = InstanceNew("TextButton", row)
+		disableBtn = InstanceNew("TextButton", row)
 		disableBtn.BorderSizePixel = 0
 		disableBtn.BackgroundTransparency = 0.2
 		disableBtn.Size = UDim2.new(0, 60, 0, 24)
@@ -2555,7 +2669,7 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		dbc.CornerRadius = UDim.new(0, 6)
 		NAgui.RegisterStrokesFrom(disableBtn)
 
-		const remBtn = InstanceNew("TextButton", row)
+		remBtn = InstanceNew("TextButton", row)
 		remBtn.BorderSizePixel = 0
 		remBtn.BackgroundColor3 = Color3.fromRGB(184, 54, 54)
 		remBtn.BackgroundTransparency = 0.2
@@ -2569,9 +2683,12 @@ NAmanage.CommandKeybindsUIRefresh=function()
 		dc.CornerRadius = UDim.new(0, 6)
 		NAgui.RegisterStrokesFrom(remBtn)
 
+		end
+
 		MouseButtonFix(editBtn, function()
 			ui._saveTok = (ui._saveTok or 0) + 1
 			ui.selectedKey = tostring(keyName)
+			ui.editorOpen = true
 			if ui.keyBox then ui.keyBox.Text = tostring(keyName) end
 			if ui.cmdBox then ui.cmdBox.Text = (type(args) == "table" and tostring(args[1] or "")) or "" end
 			if ui.argsBox then
@@ -2624,9 +2741,22 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			row.BackgroundTransparency = disabled and 0.35 or 0.25
 			keyLbl.TextColor3 = disabled and Color3.fromRGB(184, 184, 194) or Color3.fromRGB(234, 234, 244)
 			cmdLbl.TextColor3 = disabled and Color3.fromRGB(170, 170, 182) or Color3.fromRGB(214, 214, 224)
-			cmdLbl.Text = buildDisplayLabel(keyName, args)
-			disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
-			disableBtn.Text = disabled and "Enable" or "Disable"
+			if ui.mappingStyle then
+				const opt=CommandKeybindOptions[tostring(keyName)]
+				const mode=opt and opt.spam and (opt.hold and "Hold repeat" or "Repeat") or opt and opt.toggle and (opt.hold and "Hold" or "Toggle") or "Press"
+				row.Mode.Text=mode
+				cmdLbl.Text=normalizeLabel(args) ~= "" and normalizeLabel(args) or "(empty)"
+				if opt and opt.toggle and opt.args2 and opt.args2[1] then cmdLbl.Text ..= " / "..tostring(opt.args2[1]) end
+				disableBtn.BackgroundColor3=disabled and Color3.fromRGB(66,71,82) or Color3.fromRGB(45,99,77)
+				disableBtn.Text=disabled and "Off" or "On"
+				const selected=ui.selectedKey==tostring(keyName)
+				row.BackgroundColor3=selected and Color3.fromRGB(66,58,99) or Color3.fromRGB(40,47,61)
+				row.BackgroundTransparency=selected and .14 or .55
+			else
+				cmdLbl.Text = buildDisplayLabel(keyName, args)
+				disableBtn.BackgroundColor3 = disabled and Color3.fromRGB(80, 120, 80) or Color3.fromRGB(184, 124, 54)
+				disableBtn.Text = disabled and "Enable" or "Disable"
+			end
 		end
 		updateRow()
 
@@ -2670,9 +2800,13 @@ NAmanage.CommandKeybindsUIRefresh=function()
 			NAmanage.CommandKeybindsUIRefresh()
 		end)
 	end
-	if NAmanage.CommandKeybindsRefreshScroll then
-		NAmanage.CommandKeybindsRefreshScroll()
+	if ui.mappingStyle then
+		ui.countLabel.Text=(filter=="" and (tostring(#keys).." mappings") or (tostring(idx).." / "..tostring(#keys).." mappings")).."  |  Select to edit"
+		ui.emptyLabel.Visible=idx==0
+		ui.emptyLabel.Text=#keys==0 and "No mappings yet. Choose + New." or "No matching mappings"
+		NAmanage.CommandKeybindsUpdateSelection(ui)
 	end
+	if NAmanage.CommandKeybindsRefreshScroll then NAmanage.CommandKeybindsRefreshScroll() end
 end
 
 NAmanage.CommandKeybindsUIWire=function()
@@ -2692,6 +2826,7 @@ NAmanage.CommandKeybindsUIWire=function()
 	end
 
 	const function clearEditor()
+		if ui._stopCapture then ui._stopCapture() end
 		ui._saveTok = (ui._saveTok or 0) + 1
 		ui.selectedKey = nil
 		if ui.keyBox then ui.keyBox.Text = "" end
@@ -2708,7 +2843,22 @@ NAmanage.CommandKeybindsUIWire=function()
 
 	if ui.newBtn then
 		MouseButtonFix(ui.newBtn, function()
+			ui.editorOpen=true
 			clearEditor()
+		end)
+	end
+	if ui.mappingStyle and ui.back then
+		MouseButtonFix(ui.back,function()
+			if ui._stopCapture then ui._stopCapture() end
+			ui.editorOpen=false
+			NAmanage.CommandKeybindsLayout(ui)
+		end)
+	end
+	if ui.pressBtn then
+		MouseButtonFix(ui.pressBtn,function()
+			ui._saveTok=(ui._saveTok or 0)+1
+			ui.toggleState,ui.spamState,ui.holdState=false,false,false
+			NAmanage.CommandKeybindsUpdateToggleLayout(ui)
 		end)
 	end
 
@@ -2759,10 +2909,7 @@ NAmanage.CommandKeybindsUIWire=function()
 	if ui.setKeyBtn then
 		MouseButtonFix(ui.setKeyBtn, function()
 			if ui._cap then
-				ui._cap = false
-				NAStuff._capturingCommandKeybind = false
-				ui.setKeyBtn.Text = "Set Key/Combo"
-				DoNotif("Cancelled", 1.5)
+				if ui._stopCapture then ui._stopCapture("Cancelled") end
 				return
 			end
 
@@ -2779,7 +2926,8 @@ NAmanage.CommandKeybindsUIWire=function()
 				if tok ~= ui._capTok then return end
 				ui._capTok = (ui._capTok or 0) + 1
 				ui._cap = false
-				ui.setKeyBtn.Text = "Set Key/Combo"
+				ui.setKeyBtn.Text = ui.mappingStyle and "Capture" or "Set Key/Combo"
+				ui._stopCapture=nil
 				if conn then conn:Disconnect() conn = nil end
 				Defer(function()
 					NAStuff._capturingCommandKeybind = false
@@ -2787,6 +2935,7 @@ NAmanage.CommandKeybindsUIWire=function()
 				if msg then DoNotif(msg, 1.5) end
 			end
 
+			ui._stopCapture=stop
 			conn = Services.UserInputService.InputBegan:Connect(function(input, gp)
 				if tok ~= ui._capTok then return end
 				if gp and input and input.UserInputType ~= Enum.UserInputType.Keyboard then return end
@@ -2828,6 +2977,10 @@ NAmanage.CommandKeybindsUIWire=function()
 			end
 			if ui.keyBox and ui.keyBox.Text ~= keyName then
 				ui.keyBox.Text = keyName
+			end
+			if ui.mappingStyle and CommandKeybinds[keyName] and ui.selectedKey ~= keyName then
+				DoNotif("That shortcut is already mapped. Select it from the list to edit it.",3)
+				return
 			end
 			if cmdName == "" then
 				DoNotif("Command cannot be empty.", 2)
@@ -2904,7 +3057,7 @@ NAmanage.CommandKeybindsUIWire=function()
 	if ui.delBtn then
 		MouseButtonFix(ui.delBtn, function()
 			const rawKey = ui.keyBox and tostring(ui.keyBox.Text or ""):match("^%s*(.-)%s*$") or ""
-			const keyName = NAmanage.CKBNorm(rawKey) or rawKey
+			const keyName = ui.mappingStyle and tostring(ui.selectedKey or "") or (NAmanage.CKBNorm(rawKey) or rawKey)
 			if keyName == "" then
 				DoNotif("No key or combo selected.", 2)
 				return

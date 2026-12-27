@@ -501,6 +501,11 @@ SpawnCall(function()
 						NAStuff.TelemetrySent = true
 					else
 						if type(state.cancel) == "function" then pcall(state.cancel) end
+						const status = tonumber(state.httpStatus)
+						NAStuff.TelemetryLastDeliveryFailure = {phase = state.phase; httpStatus = status; httpFailure = state.httpFailure}
+						if state.phase == "delivery_failed" and state.httpFailure == "http" and (status == 429 or status == 502 or status == 503 or status == 504) then
+							return
+						end
 						error("Security module did not confirm delivery ("..tostring(state.phase or "unknown")..", HTTP "..tostring(state.httpStatus or "none")..", "..tostring(state.httpFailure or "none")..")")
 					end
 				end)

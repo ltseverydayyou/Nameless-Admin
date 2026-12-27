@@ -475,7 +475,7 @@ do
 			if obj:IsA("TextButton") or obj:IsA("TextLabel") then
 				local name = obj:GetAttribute("NAIcon")
 				if not name and obj.FontFace.Family:find("BuilderIcons/BuilderIcons.json", 1, true) then name = obj.Text end
-				if type(name) == "string" and name ~= "" then NAmanage.SetIcon(obj, name) end
+				if type(name) == "string" and name ~= "" then NAmanage.SetIcon(obj, name, {fallback = obj:GetAttribute("NAIconFallback")}) end
 			elseif obj:IsA("ImageButton") or obj:IsA("ImageLabel") then
 				const name = obj:GetAttribute("NAIcon")
 				if type(name) == "string" and name ~= "" then NAmanage.SetImageIcon(obj, name) end
