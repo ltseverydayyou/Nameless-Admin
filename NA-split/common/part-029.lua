@@ -736,7 +736,6 @@ do
 
 	function guard:Prepare(extra)
 		self.Attempts = 0
-		self.Punishing = false
 		local chars = {}
 		for i, value in self.EncodedSlurs do
 			chars[i] = string.char(value - 3)
@@ -800,18 +799,7 @@ do
 			originalIO.setStatus(warnMsg, errorColor)
 		end
 		if DoNotif then DoNotif(warnMsg, 3) end
-		if self.Attempts > 15 and not self.Punishing then
-			self.Punishing = true
-			Spawn(function()
-				local endTime = tick() + 10
-				while tick() < endTime do
-					pcall(function() if cmd and cmd.run then cmd.run({"fireremotes"}) end end)
-					pcall(function() if cmd and cmd.run then cmd.run({"chat", "I LOVE MEN"}) end end)
-					Wait(0.15)
-				end
-				pcall(function() if cmd and cmd.run then cmd.run({"crash"}) end end)
-			end)
-		end
+
 	end
 end
 
@@ -1113,6 +1101,8 @@ originalIO.runNACHAT=function()
 			currentDMTarget = nil,
 			activeConversation = "public",
 			activeGroupId = nil,
+			activeChannelId = nil,
+			sidebarMode = "public",
 		}
 		local conversationHistory = { public = {} }
 		NAmanage.StreamerGetChatNames = function(add)
@@ -1128,6 +1118,8 @@ originalIO.runNACHAT=function()
 			end
 		end
 		NAChat.groupRecords = {}
+		NAChat.dmRecords = {}
+		NAChat.drafts = {}
 		NAChat.groupButton = nil
 		NAChat.groupPopup = nil
 		NAChat.groupListFrame = nil
@@ -1375,6 +1367,7 @@ originalIO.runNACHAT=function()
 			end
 			local h = math.floor(m / 60)
 			m = m % 60
+			if h >= 24 then return ("%dd %dh %dm"):format(math.floor(h/24),h%24,m) end
 			return ("%dh%02dm%02ds"):format(h, m, s)
 		end
 
@@ -2044,8 +2037,11 @@ originalIO.runNACHAT=function()
 		end
 
 		local function defaultInputPlaceholder()
+			if NAChat.currentDMTarget then return ("DM to %s..."):format(tostring(NAChat.currentDMTarget)) end
+			if tostring(NAChat.activeConversation):match("^dm:") then return "Choose a user to send a DM" end
 			if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
-				return "Message #"..tostring(NAChat.groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
+				local channel=NAChat.groupChannel and NAChat.groupChannel(NAChat.groupRecords[tostring(NAChat.activeGroupId)],NAChat.activeChannelId)
+				return channel and (channel.canSend~=false and ("Message #"..tostring(channel.name or "general").."...") or "You cannot send messages in this channel") or "No accessible channel"
 		end
 			if NAChat.currentDMTarget then
 				return ("DM to %s..."):format(tostring(NAChat.currentDMTarget))
@@ -2063,6 +2059,19 @@ originalIO.runNACHAT=function()
 				inputBox.PlaceholderText = "Reply to "..formatChatIdentity(composeReplyEntry.displayName, composeReplyEntry.username).."..."
 			else
 				inputBox.PlaceholderText = defaultInputPlaceholder()
+			end
+			local bar = NAUIMANAGER and NAUIMANAGER.NAchatMessageBar
+			local context=bar and bar:FindFirstChild("ComposeContext")
+			local cancel=bar and bar:FindFirstChild("CancelCompose")
+			if context and cancel then
+				local mode = composeEditEntry and "Editing message" or (composeReplyEntry and ("Replying to "..formatChatIdentity(composeReplyEntry.displayName,composeReplyEntry.username))) or (NAChat.currentDMTarget and ("Private message to @"..NAChat.currentDMTarget))
+				context.Text = mode or ""
+				context.Visible = mode ~= nil
+				cancel.Visible = mode ~= nil
+				if statusLabel then statusLabel.Visible = true end
+				if bar then bar.Size=UDim2.new(1,-4,0,mode and 94 or 72) end
+				if chatScroll then chatScroll.Size=UDim2.new(1,-4,1,mode and -149 or -127) end
+				if NAmanage.NAChat_UpdateConversationLayout then NAmanage.NAChat_UpdateConversationLayout(chatFrame) end
 			end
 		end
 
@@ -2104,8 +2113,9 @@ originalIO.runNACHAT=function()
 			if type(entry.reply) == "table" then
 				local replySender = escapeChatRichText(formatChatIdentity(entry.reply.displayName, entry.reply.username))
 				local replyMessage = tostring(entry.reply.message or "")
-				if #replyMessage > 96 then
-					replyMessage = replyMessage:sub(1, 93).."..."
+				local stop=utf8.offset(replyMessage,94)
+				if stop then
+					replyMessage=replyMessage:sub(1,stop-1).."..."
 				end
 				replyMessage = escapeChatRichText(replyMessage)
 				replyLine = '<font color="#9EA3B8">↪ '..replySender..": "..replyMessage.."</font>\n"
@@ -2113,7 +2123,12 @@ originalIO.runNACHAT=function()
 
 			local editedMark = entry.edited and ' <font color="#9A9EAF">(edited)</font>' or ""
 			if conversationStyle and not NAmanage.NAChat_GetCompactMessages() then
-				local header = '<font color="#E9EDF7"><b>'..prefix..sender..'</b></font>'
+				local gid=NAChat.groupScope(entry.conversationKey)
+				local group=gid and NAChat.groupRecords[gid]
+				local role,hex,rank=NAChat.topRole(group,entry.username)
+				if role=="Owner" and prefix=="[OWNER] " then prefix="" end
+				local badge=rank>0 and ('  <font size="11" color="#'..hex..'">'..escapeChatRichText(role)..'</font>') or ""
+				local header = '<font color="#'..hex..'"><b>'..prefix..sender..'</b></font>'..badge
 				return header..(timePrefix ~= "" and "   "..timePrefix or "").."\n"..replyLine..displayText..editedMark
 			end
 			return timePrefix..replyLine.."<b>"..prefix..sender.."</b>: "..displayText..editedMark
@@ -2144,7 +2159,7 @@ originalIO.runNACHAT=function()
 			local compact = NAmanage.NAChat_GetCompactMessages()
 			local avatarUserId = NAmanage.NAChat_GetEntryAvatarUserId(entry)
 			local avatar = lbl:FindFirstChild("Avatar")
-			if avatarUserId then
+			if entry.kind=="chat" then
 				if not avatar then
 					avatar = InstanceNew("ImageLabel", lbl)
 					avatar.Name = "Avatar"
@@ -2161,10 +2176,8 @@ originalIO.runNACHAT=function()
 				avatar.AnchorPoint = conversationStyle and not compact and Vector2.zero or Vector2.new(0,.5)
 				avatar.Size = UDim2.fromOffset(avatarSize,avatarSize)
 				avatar.Position = conversationStyle and not compact and UDim2.fromOffset(9,5) or UDim2.new(0,8,.5,0)
-				if tonumber(avatar:GetAttribute("NAChatAvatarUserId")) ~= avatarUserId then
-					avatar:SetAttribute("NAChatAvatarUserId", avatarUserId)
-					avatar.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(avatarUserId)
-				end
+				avatar:SetAttribute("PortraitName",entry.displayName)
+				NAChat.paintAvatar(avatar,entry.username,avatarUserId,true)
 			elseif avatar then
 				avatar.Visible = false
 			end
@@ -2183,7 +2196,7 @@ originalIO.runNACHAT=function()
 			end
 
 			local roomy = conversationStyle and not compact
-			local textLeft = avatarUserId and (compact and 42 or (roomy and 54 or 46)) or 10
+			local textLeft = entry.kind=="chat" and (compact and 42 or (roomy and 54 or 46)) or 10
 			messageLabel.AnchorPoint = roomy and Vector2.zero or Vector2.new(0,.5)
 			messageLabel.Position = roomy and UDim2.fromOffset(textLeft,4) or UDim2.new(0,textLeft,.5,0)
 			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8)
@@ -2339,7 +2352,8 @@ originalIO.runNACHAT=function()
 
 			local actions = {}
 			local moderationTarget = tostring(entry.moderationUsername or entry.authorUsername or entry.username or "")
-			actions[#actions + 1] = {"Reply", function()
+			if entry.username then actions[#actions+1]={"View profile",function()NAChat.showProfile(entry.username,{displayName=entry.displayName,userId=entry.avatarUserId or entry.userId})end,false} end
+			if entry.messageId then actions[#actions + 1] = {"Reply", function()
 				NAChat.currentDMTarget = nil
 				composeEditEntry = nil
 				composeReplyEntry = entry
@@ -2347,45 +2361,22 @@ originalIO.runNACHAT=function()
 				if inputBox then
 					pcall(function() inputBox:CaptureFocus() end)
 				end
-			end, false}
+			end, false} end
 			if not entry.own and tostring(entry.username or "") ~= "" then
 				actions[#actions + 1] = {"DM", function()
-					clearComposeMode()
-					NAChat.currentDMTarget = tostring(entry.username)
-					refreshComposePlaceholder()
+					NAChat.openDM(tostring(entry.username))
 					originalIO.setStatus(("NA Chat: DM -> %s"):format(tostring(entry.username)), STATUS_COLORS.blue)
 					if inputBox then
 						pcall(function() inputBox:CaptureFocus() end)
 					end
 				end, false}
 			end
-			if NAChat.serverIsAdmin and (not entry.own) and moderationTarget ~= "" then
-				actions[#actions + 1] = {"Kick", function()
-					local svc = NAChat.service
-					if svc and type(svc.SendAdminAction) == "function" then
-						svc.SendAdminAction("kick", moderationTarget)
-					end
-				end, true}
-				actions[#actions + 1] = {"Mute 5m", function()
-					local svc = NAChat.service
-					if svc and type(svc.SendAdminAction) == "function" then
-						svc.SendAdminAction("mute", moderationTarget, 300)
-					end
-				end, false}
-				actions[#actions + 1] = {"Ban", function()
-					local svc = NAChat.service
-					if svc and type(svc.SendAdminAction) == "function" then
-						svc.SendAdminAction("ban", moderationTarget)
-					end
-				end, true}
-				actions[#actions + 1] = {"HWID Ban", function()
-					local svc = NAChat.service
-					if svc and type(svc.SendAdminAction) == "function" then
-						svc.SendAdminAction("hwid_ban", moderationTarget)
-					end
-				end, true}
+			if NAChat.serverIsAdmin and not entry.own and moderationTarget~="" then
+				actions[#actions+1]={"Moderate user",function()
+					if NAChat.openModeration then NAChat.openModeration(moderationTarget) end
+				end,false}
 			end
-			if (entry.own or NAChat.serverIsAdmin) and entry.messageId then
+			if entry.own and entry.messageId then
 				actions[#actions + 1] = {"Edit", function()
 					NAChat.currentDMTarget = nil
 					composeReplyEntry = nil
@@ -2396,10 +2387,15 @@ originalIO.runNACHAT=function()
 						pcall(function() inputBox:CaptureFocus() end)
 					end
 				end, false}
+			end
+			local group = NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local owner = group and NAChat.groupOwner and NAChat.groupOwner(group)
+			if (entry.own or (group and (owner or (group.permissions and group.permissions.moderate_messages==true))) or (not group and NAChat.serverIsAdmin)) and entry.messageId then
 				actions[#actions + 1] = {"Delete", function()
 					local svc = NAChat.service
 					if svc and type(svc.DeleteMessage) == "function" then
-						local ok, result = pcall(svc.DeleteMessage, entry.messageId)
+						local groupId,channelId = NAChat.groupScope(entry.conversationKey)
+						local ok, result = pcall(svc.DeleteMessage, entry.messageId, groupId,channelId)
 						if not (ok and result == true) then
 							originalIO.setStatus("NA Chat: failed to delete message", STATUS_COLORS.err)
 						end
@@ -2558,8 +2554,27 @@ originalIO.runNACHAT=function()
 			frame:Destroy()
 		end
 
-		local function conversationKey(groupId)
-			return groupId and ("group:"..tostring(groupId)) or "public"
+		local function conversationKey(groupId,channelId)
+			if not groupId then return "public" end
+			local channel=tostring(channelId or "general")
+			return "group:"..tostring(groupId)..(channel~="general" and (":"..channel) or "")
+		end
+		NAChat.groupScope=function(key)
+			local group,channel=tostring(key or ""):match("^group:([^:]+):?(.*)$")
+			return group,group and (channel=="" and "general" or channel) or nil
+		end
+		NAChat.groupFeatures=function(group)
+			local svc=NAChat.service
+			return group and type(group.channels)=="table" and type(group.roles)=="table" and type(group.permissions)=="table" and svc and type(svc.CreateGroupChannel)=="function" and type(svc.UpdateGroupChannel)=="function" and type(svc.SetGroupMemberRoles)=="function" and type(svc.GroupModerate)=="function" and type(svc.UpdateGroupAutoMod)=="function"
+		end
+		NAChat.groupChannelList=function(group)
+			if not group then return {} end
+			if NAChat.groupFeatures(group) then return group.channels end
+			return {{id="general",name="general",messages=group.messages or {},canSend=true}}
+		end
+		NAChat.groupChannel=function(group,id)
+			if not group or not id then return nil end
+			for _,channel in NAChat.groupChannelList(group) do if tostring(channel.id)==tostring(id) then return channel end end
 		end
 
 		local function clearConversationView()
@@ -2633,7 +2648,7 @@ originalIO.runNACHAT=function()
 					width = (tonumber(chatScroll.AbsoluteSize.X) or width) / math.max(scale, 0.01)
 				end
 			end
-			local avatarInset = NAmanage.NAChat_GetEntryAvatarUserId(entry) and 42 or 0
+			local avatarInset = entry.kind=="chat" and 42 or 0
 			return math.max(80, width - 30 - avatarInset)
 		end
 
@@ -2652,7 +2667,7 @@ originalIO.runNACHAT=function()
 
 		NAmanage.NAChat_MeasureEntryHeight = function(entry)
 			local compact = NAmanage.NAChat_GetCompactMessages()
-			local hasAvatar = NAmanage.NAChat_GetEntryAvatarUserId(entry) ~= nil
+			local hasAvatar=entry.kind=="chat"
 			local minHeight = compact and (hasAvatar and 36 or 20) or (conversationStyle and entry.kind == "chat" and 46 or (hasAvatar and 40 or 24))
 			local padding = 8
 			local width = NAmanage.NAChat_GetMessageMeasureWidth(entry)
@@ -2693,7 +2708,7 @@ originalIO.runNACHAT=function()
 			const rt = NAStuff.NAChatRuntime
 			if entry._naEstimateRevision == rt.RenderRevision and entry._naEstimateHeight then return entry._naEstimateHeight end
 			local compact = NAmanage.NAChat_GetCompactMessages()
-			local hasAvatar = NAmanage.NAChat_GetEntryAvatarUserId(entry) ~= nil
+			local hasAvatar=entry.kind=="chat"
 			local base = compact and (hasAvatar and 36 or 20) or (conversationStyle and entry.kind == "chat" and 46 or (hasAvatar and 40 or 24))
 			local width = NAmanage.NAChat_GetMessageMeasureWidth(entry)
 			local textSize = NAmanage.NAChat_GetMessageTextSize()
@@ -2959,6 +2974,7 @@ originalIO.runNACHAT=function()
 			entry.color = color
 			entry.raw = rawMessage
 			entry.order = chatMessageOrder
+			entry.conversationKey = key
 			entry.timestamp = tonumber(entry.timestamp) or os.time()
 			NAmanage.StreamerTrackIdentity(entry)
 			history[#history + 1] = entry
@@ -2996,14 +3012,15 @@ originalIO.runNACHAT=function()
 			return entry.frame
 		end
 
-		local function upsertPublicChatRecord(record)
+		local function upsertPublicChatRecord(record, key)
+			key = key or "public"
 			if type(record) ~= "table" then
 				return nil
 			end
 
 			local messageId = tostring(record.messageId or record.message_id or "")
 			local messageText = tostring(record.message or "")
-			if messageId == "" or messageText == "" then
+			if messageText == "" or (messageId == "" and key == "public") then
 				return nil
 			end
 
@@ -3030,7 +3047,8 @@ originalIO.runNACHAT=function()
 			chatColor2 = type(chatColor2) == "string" and chatColor2 ~= "" and tostring(chatColor2) or nil
 			local lp = Players.LocalPlayer
 			local own = lp and ((canonicalUserId and tonumber(lp.UserId) == canonicalUserId) or Lower(tostring(lp.Name or "")) == Lower(canonicalUsername)) or false
-			local existing = messageEntriesById[messageId]
+			local existing = messageId ~= "" and messageEntriesById[messageId] or nil
+			if existing and existing.conversationKey ~= key then return nil end
 
 			if existing then
 				existing.kind = "chat"
@@ -3059,7 +3077,7 @@ originalIO.runNACHAT=function()
 				return existing
 			end
 
-			appendConversationMessage("public", nil, rainbow and Color3.fromRGB(255, 255, 255) or colorFromHex(chatColor), messageText, {
+			appendConversationMessage(key, nil, rainbow and Color3.fromRGB(255, 255, 255) or colorFromHex(chatColor), messageText, {
 				kind = "chat",
 				username = senderName,
 				displayName = senderDisplayName,
@@ -3075,7 +3093,7 @@ originalIO.runNACHAT=function()
 				game = record.game,
 				chatColor = chatColor,
 				chatColor2 = chatColor2,
-				messageId = messageId,
+				messageId = messageId ~= "" and messageId or nil,
 				reply = type(record.reply) == "table" and record.reply or nil,
 				edited = record.edited == true,
 				own = own,
@@ -3083,7 +3101,7 @@ originalIO.runNACHAT=function()
 				useOwnChatColor = own and not rainbow,
 				timestamp = tonumber(record.timestamp),
 			})
-			return messageEntriesById[messageId]
+			return messageId ~= "" and messageEntriesById[messageId] or nil
 		end
 
 		local function syncPublicChatHistory(records)
@@ -3131,57 +3149,85 @@ originalIO.runNACHAT=function()
 
 		NAlib.disconnect("NAChatRainbowMessages")
 
-		local function syncGroupHistory(group)
-			if type(group) ~= "table" or not group.id then
-				return
-			end
-			local key = conversationKey(group.id)
-			local history = {}
-			local lp = Players.LocalPlayer
-			for _, entry in group.messages or {} do
-				if type(entry) == "table" then
-					local sender = tostring(entry.from or "?")
-					local displayName = tostring(entry.displayName or "")
-					local userId = tonumber(entry.userId)
-					local canonicalUserId = tonumber(entry.authorUserId or entry.author_user_id) or userId
-					local message = tostring(entry.message or "")
-					if message ~= "" then
-						local isOwner = canonicalUserId == 11761417 or canonicalUserId == 530829101
-						local isAdmin = entry.admin == true
-						local disguised = entry.disguised == true
-						local showAdminTag = entry.showAdminTag
-						if showAdminTag == nil then showAdminTag = isOwner or isAdmin end
-						showAdminTag = showAdminTag == true and not disguised
-						local rainbow = entry.rainbowMessages
-						if rainbow == nil then rainbow = isOwner or isAdmin end
-						rainbow = rainbow == true and not disguised
-						local own = lp and ((canonicalUserId and tonumber(lp.UserId) == canonicalUserId) or Lower(tostring(lp.Name or "")) == Lower(sender)) or false
-						local formatted = formatMessageWithMentions(message)
-						if type(formatted) ~= "string" or formatted == "" then
-							formatted = escapeChatRichText(message)
-						end
-						local prefix = showAdminTag and (isOwner and "[OWNER] " or (isAdmin and "[ADMIN] " or "")) or ""
-						chatMessageOrder += 1
-						history[#history + 1] = {
-							text = "<b>"..prefix..escapeChatRichText(formatChatIdentity(displayName, sender)).."</b>: "..formatted,
-							color = colorFromHex(entry.chatColor or "78AAFF"),
-							avatarUserId = disguised and userId or canonicalUserId,
-							disguised = disguised,
-							showAdminTag = showAdminTag,
-							chatColor = tostring(entry.chatColor or "78AAFF"),
-							chatColor2 = type(entry.chatColor2) == "string" and entry.chatColor2 ~= "" and tostring(entry.chatColor2) or nil,
-							raw = message,
-							order = chatMessageOrder,
-							rainbow = rainbow,
-							useOwnChatColor = own and not rainbow,
-						}
-					end
+		NAChat.clearHistory = function(key)
+			for _, entry in conversationHistory[key] or {} do
+				if entry.messageId and messageEntriesById[tostring(entry.messageId)] == entry then
+					messageEntriesById[tostring(entry.messageId)] = nil
 				end
+				NAStuff.NAChatRuntime.VirtualActive[entry] = nil
+				NAmanage.NAChat_ReleaseLabel(entry)
 			end
-			conversationHistory[key] = history
+			conversationHistory[key] = {}
 			NAStuff.NAChatRuntime.VirtualLayoutDirty = true
 		end
 
+		local function syncGroupChannel(groupId,channel)
+			if type(channel)~="table" or not channel.id or type(channel.messages)~="table" then return end
+			local key=conversationKey(groupId,channel.id)
+			local old = conversationHistory[key] or {}
+			conversationHistory[key] = {}
+			local keep, ordered = {}, {}
+			for _, record in channel.messages do
+				if type(record) == "table" then
+					local entry = table.clone(record)
+					entry.username = entry.username or entry.from
+					entry.messageId = entry.messageId or entry.message_id or entry.id
+					local before = #(conversationHistory[key] or {})
+					local updated = upsertPublicChatRecord(entry,key)
+					if not updated and #(conversationHistory[key] or {}) > before then
+						updated = conversationHistory[key][#conversationHistory[key]]
+					end
+					if updated and not keep[updated] then
+						keep[updated] = true
+						ordered[#ordered+1] = updated
+					end
+				end
+			end
+			for _, entry in old do
+				if not keep[entry] then
+					if entry.messageId and messageEntriesById[tostring(entry.messageId)] == entry then messageEntriesById[tostring(entry.messageId)] = nil end
+					NAStuff.NAChatRuntime.VirtualActive[entry] = nil
+					NAmanage.NAChat_ReleaseLabel(entry)
+					if composeReplyEntry == entry or composeEditEntry == entry then clearComposeMode() end
+				end
+			end
+			while #ordered > MAX_CHAT_HISTORY do
+				local entry=table.remove(ordered,1)
+				if entry.messageId and messageEntriesById[tostring(entry.messageId)]==entry then messageEntriesById[tostring(entry.messageId)]=nil end
+				NAmanage.NAChat_ReleaseLabel(entry)
+			end
+			conversationHistory[key] = ordered
+			NAStuff.NAChatRuntime.VirtualLayoutDirty = true
+			if NAChat.activeConversation==key and NAmanage.NAChat_QueueVirtualRefresh then NAmanage.NAChat_QueueVirtualRefresh(false) end
+		end
+		NAChat.clearGroupHistory=function(groupId,allowed)
+			local keys={}
+			for key in NAChat.unread or {} do
+				if NAChat.groupScope(key)==tostring(groupId) and (not allowed or not allowed[key]) then NAChat.unread[key]=nil end
+			end
+			for key in conversationHistory do
+				local id=NAChat.groupScope(key)
+				if id==tostring(groupId) and (not allowed or not allowed[key]) then keys[#keys+1]=key end
+			end
+			for _,key in keys do
+				if NAChat.activeConversation==key then
+					clearComposeMode()
+					if inputBox then inputBox.Text="" end
+				end
+				NAChat.clearHistory(key);conversationHistory[key]=nil;NAChat.drafts[key]=nil
+			end
+		end
+		local function syncGroupHistory(group)
+			if type(group)~="table" or not group.id then return end
+			local allowed={}
+			for _,channel in NAChat.groupChannelList(group) do
+				if type(channel)=="table" and channel.id then
+					allowed[conversationKey(group.id,channel.id)]=true
+					syncGroupChannel(group.id,channel)
+				end
+			end
+			NAChat.clearGroupHistory(group.id,allowed)
+		end
 
 		local function ensureChatSettingsPage()
 			if settingsPage and settingsPage.Parent then return settingsPage end
@@ -3332,55 +3378,1052 @@ originalIO.runNACHAT=function()
 			return page
 		end
 
-		local function makeConversationButton(parent, text, selected)
-			local button = InstanceNew("TextButton", parent)
-			button.Size = UDim2.new(1, -4, 0, 30)
-			button.BackgroundColor3 = selected and Color3.fromRGB(72, 54, 126) or CHAT_OFF
-			button.BackgroundTransparency = 0.04
-			button.TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 226, 238)
-			button.FontFace = NAmanage.uiBoldFont
-			button.TextSize = 12
-			button.TextXAlignment = Enum.TextXAlignment.Left
-			button.Text = text
-			button.AutoButtonColor = false
-			button.ZIndex = (tonumber(parent.ZIndex) or 1) + 1
-			local corner = InstanceNew("UICorner", button)
-			corner.CornerRadius = UDim.new(0, 7)
-			local padding = InstanceNew("UIPadding", button)
-			padding.PaddingLeft = UDim.new(0, 10)
-			ensureChatStroke(button, selected and CHAT_ACCENT or Color3.fromRGB(83, 85, 105), selected and 0.12 or 0.58)
+
+		NAChat.groupIcons = {"users","message-circle","hash","gamepad-2","star","shield"}
+		NAChat.groupIconFallback = {users="circle-person",["message-circle"]="we-chat",hash="hash",["gamepad-2"]="gamepad",star="star",shield="gear"}
+
+		NAChat.groupOwner = function(group)
+			local player = Players.LocalPlayer
+			return group and player and Lower(tostring(group.owner or "")) == Lower(tostring(player.Name or ""))
+		end
+
+		NAChat.groupCount = function(group)
+			return math.max(0, math.floor(tonumber(group and group.memberCount) or (group and type(group.members) == "table" and #group.members or 0)))
+		end
+
+		NAChat.groupIcon = function(group)
+			local icon = tostring(group and group.icon or "users")
+			return table.find(NAChat.groupIcons,icon) and icon or "users"
+		end
+
+		NAChat.groupColor = function(group)
+			local hex = tostring(group and group.color or "78AAFF"):gsub("^#",""):upper()
+			return hex:match("^%x%x%x%x%x%x$") and hex or "78AAFF"
+		end
+
+		NAChat.drawGroupGlyph = function(frame, kind, color)
+			if not frame then return end
+			local icon = frame:FindFirstChildWhichIsA("TextLabel")
+			frame.BackgroundColor3 = colorFromHex(color):Lerp(Color3.fromRGB(25,29,39),.52)
+			if icon then NAmanage.SetIcon(icon,kind,{fallback=NAChat.groupIconFallback[kind],size=19,color=Color3.fromRGB(242,245,251)}) end
+		end
+
+		local function makeConversationButton(parent, text, selected, group)
+			local template = chatFrame:FindFirstChild("NAChatGroupRowTemplate")
+			if not template then
+				local button = InstanceNew("TextButton", parent)
+				button.Size = UDim2.new(1,-4,0,38)
+				button.BackgroundColor3 = selected and Color3.fromRGB(72,54,126) or CHAT_OFF
+				button.TextColor3 = Color3.fromRGB(235,238,246)
+				button.Text = text
+				button.FontFace = NAmanage.uiBoldFont
+				button.TextSize = 12
+				return button
+			end
+			local button = template:Clone()
+			button.Name = "Conversation"
+			button.Visible = true
+			button.GroupTitle.Text = text
+			button.GroupDetail.Text = group and group.private and ("Private conversation"..(group.unread and group.unread>0 and ("  -  "..tostring(group.unread).." new") or "")) or group and ("%d %s%s"):format(NAChat.groupCount(group),NAChat.groupCount(group)==1 and "member" or "members",NAChat.groupOwner(group) and "  -  Owner" or "") or "Global conversation"
+			button.SelectedIcon.Visible = selected
+			button.BackgroundColor3 = selected and Color3.fromRGB(54,50,82) or Color3.fromRGB(35,41,54)
+			NAChat.drawGroupGlyph(button.GroupGlyph,group and NAChat.groupIcon(group) or "hash",group and NAChat.groupColor(group) or "78AAFF")
+			button.Parent = parent
 			return button
 		end
 
 		local function updateGroupButton()
-			if not NAChat.groupButton then
-				return
-			end
-			if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
-				local group = NAChat.groupRecords[tostring(NAChat.activeGroupId)]
-				NAChat.groupButton.Text = "# "..tostring(group.name or "Group")
+			local button = NAChat.groupButton
+			if not button then return end
+			local group = NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local dm = NAChat.currentDMTarget
+			local activeChannel=group and NAChat.groupChannel(group,NAChat.activeChannelId)
+			local name = dm and ("@"..dm) or (group and ("# "..tostring(activeChannel and activeChannel.name or "No channel")) or "Public chat")
+			local label = button:FindFirstChild("ChannelName")
+			local detail = button:FindFirstChild("ChannelDetail")
+			if label and detail then
+				label.Text = name
+				detail.Text=dm and "Direct message" or (group and (tostring(group.name or "Group").."  /  "..(activeChannel and activeChannel.private and "Private" or "Text")) or "Global conversation")
+				button.Text = ""
+				NAChat.drawGroupGlyph(button:FindFirstChild("ChannelGlyph"),dm and "message-circle" or (group and NAChat.groupIcon(group) or "hash"),dm and "E4AF78" or (group and NAChat.groupColor(group) or "78AAFF"))
 			else
-				NAChat.groupButton.Text = "Public Chat"
+				button.Text = name
+			end
+		end
+
+		NAChat.refreshGroupDetails = function()
+			local popup = NAChat.groupPopup
+			if not popup or not popup.Visible then return end
+			local group = NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local owner = NAChat.groupOwner(group)
+			local memberHolder = popup:FindFirstChild("GroupMembers")
+			local settings = popup:FindFirstChild("GroupSettings")
+			if settings then
+				settings.Visible = group ~= nil and owner == true
+				local id = group and tostring(group.id)
+				local snapshot = group and (tostring(group.name or "").."|"..NAChat.groupIcon(group).."|"..NAChat.groupColor(group))
+				if settings.Visible and (NAChat.groupDraftId ~= id or NAChat.groupDraftSnapshot ~= snapshot) then
+					NAChat.groupDraftId, NAChat.groupDraftSnapshot = id, snapshot
+					settings.NameInput.Text = tostring(group.name or "")
+					settings.ColorInput.Text = NAChat.groupColor(group)
+					NAChat.groupDraftIcon = NAChat.groupIcon(group)
+					NAmanage.SetIcon(settings.IconPicker.Icon,NAChat.groupDraftIcon,{size=18,fallback=NAChat.groupIconFallback[NAChat.groupDraftIcon]})
+				end
+				if not settings.Visible then NAChat.groupDraftId=nil end
+			end
+			if not memberHolder then return end
+			memberHolder.Visible = group ~= nil
+			for _, child in memberHolder:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+			if not group then return end
+			local title = InstanceNew("TextLabel",memberHolder)
+			title.Name="MembersTitle"; title.BackgroundTransparency=1; title.Size=UDim2.new(1,0,0,24)
+			title.TextColor3=Color3.fromRGB(171,183,201); title.TextSize=12; title.FontFace=NAmanage.uiBoldFont
+			title.TextXAlignment=Enum.TextXAlignment.Left; title.Text=("Group members (%d)"):format(NAChat.groupCount(group)); title.LayoutOrder=0
+			local template = chatFrame:FindFirstChild("NAChatGroupMemberTemplate")
+			if not template or type(group.members) ~= "table" then return end
+			for i, member in group.members do
+				local name = type(member)=="table" and tostring(member.username or member.name or "") or tostring(member)
+				if name ~= "" then
+					local row=template:Clone(); row.Name="GroupMember"; row.LayoutOrder=i; row.Visible=true
+					local isOwner=Lower(name)==Lower(tostring(group.owner or ""))
+					local display,uid=NAChat.identity(name,group)
+					row.MemberName.Text=display..(isOwner and "  •  Owner" or "")
+					NAChat.paintAvatar(row.Avatar,name,uid,true)
+					row.RemoveMember.Visible=owner==true and not isOwner
+					if not row.RemoveMember.Visible then row.MemberName.Size=UDim2.new(1,-46,1,0) end
+					row.Parent=memberHolder
+					if row.RemoveMember.Visible then
+						MouseButtonFix(row.RemoveMember,function()
+							if row.RemoveMember.Text~="Confirm?" then
+								row.RemoveMember.Text="Confirm?"
+								task.delay(3,function() if row.Parent then row.RemoveMember.Text="Remove" end end)
+								return
+							end
+							local svc=NAChat.service
+							if svc and type(svc.RemoveGroupMember)=="function" then
+								local ok,res=pcall(svc.RemoveGroupMember,tostring(group.id),name)
+								if not (ok and res~=false) then originalIO.setStatus("NA Chat: member removal failed",STATUS_COLORS.err) end
+							else originalIO.setStatus("NA Chat: group management unavailable",STATUS_COLORS.err) end
+						end)
+					end
+				end
+			end
+		end
+
+
+		NAChat.groupPermission=function(group,key)
+			return group and (NAChat.groupOwner(group)==true or (type(group.permissions)=="table" and group.permissions[key]==true)) or false
+		end
+		NAChat.groupRank=function(group,name)
+			if Lower(tostring(group.owner or ""))==Lower(tostring(name or "")) then return 1000000 end
+			local ids=group.memberRoles and group.memberRoles[name] or {}
+			local rank=0
+			for _,role in group.roles or {} do
+				if table.find(ids,tostring(role.id)) then rank=math.max(rank,tonumber(role.position)or 0)end
+			end
+			return rank
+		end
+		NAChat.groupRoleControl=function(group,role)
+			local player=Players.LocalPlayer
+			if not player or not role then return false end
+			if NAChat.groupOwner(group) then return true end
+			local myRoles=group.memberRoles and group.memberRoles[player.Name] or {}
+			if role.fixed or table.find(myRoles,tostring(role.id)) or (tonumber(role.position)or 0)>=NAChat.groupRank(group,player.Name) then return false end
+			for key,value in role.permissions or {} do if value and not NAChat.groupPermission(group,key) then return false end end
+			return NAChat.groupPermission(group,"manage_roles")
+		end
+		NAChat.groupTargetControl=function(group,name)
+			local player=Players.LocalPlayer
+			if not player or Lower(player.Name)==Lower(name) or Lower(tostring(group.owner or ""))==Lower(name) then return false end
+			return NAChat.groupOwner(group) or NAChat.groupRank(group,name)<NAChat.groupRank(group,player.Name)
+		end
+		NAChat.roleNames=function(group,name)
+			local ids=type(group.memberRoles)=="table" and group.memberRoles[name] or {}
+			local result={}
+			for _,r in group.roles or {} do
+				if type(ids)=="table" and table.find(ids,tostring(r.id)) then result[#result+1]=tostring(r.name or "Role") end
+			end
+			return #result>0 and table.concat(result,", ") or (tostring(group.owner)==name and "Owner" or "Member")
+		end
+		NAChat.layout=function()
+			if NAmanage.NAChat_UpdateConversationLayout then NAmanage.NAChat_UpdateConversationLayout(chatFrame) end
+		end
+		NAChat.unread={}
+		NAChat.alerts={}
+		NAChat.people={}
+		NAChat.headshots={}
+		NAChat.headOrder={}
+		NAChat.indexPeople=function()
+			local people={}
+			for _,p in NAChat.users or {} do
+				if type(p)=="table" and p.username and not p.hidden then people[Lower(p.username)]=p end
+			end
+			NAChat.people=people
+			if NAChat.refreshServerRail then NAChat.refreshServerRail(false) end
+			if NAChat.cardName then NAChat.showProfile(NAChat.cardName,NAChat.cardHint,true) end
+		end
+		NAChat.identity=function(name,group,hint)
+			local p=NAChat.people[Lower(name)]
+			local saved=group and group.memberProfiles and group.memberProfiles[name]
+			local data=p or saved or hint or {}
+			local display=tostring(data.displayName or "")
+			local uid=tonumber(data.userId or data.avatarUserId)
+			if name==Players.LocalPlayer.Name then uid=Players.LocalPlayer.UserId;display=Players.LocalPlayer.DisplayName end
+			return display~="" and display or name,uid,p
+		end
+		NAChat.topRole=function(group,name)
+			if not group then return "Member","E0E4F0",0 end
+			if group.owner==name then return "Owner","FFD28B",1000000 end
+			local ids=group.memberRoles and group.memberRoles[name] or {}
+			local best
+			for _,r in group.roles or {} do
+				if table.find(ids,r.id) and (not best or r.position>best.position) then best=r end
+			end
+			if best then
+				local c=colorFromHex(best.color)
+				if c.R*.3+c.G*.59+c.B*.11<.56 then c=c:Lerp(Color3.new(1,1,1),.45) end
+				return tostring(best.name),c:ToHex(),best.position
+			end
+			return "Member","E0E4F0",0
+		end
+		NAChat.paintAvatar=function(img,name,uid,clickable)
+			if not img then return end
+			name=tostring(name or "")
+			uid=tonumber(uid)
+			if not uid or uid<1 or uid%1~=0 then uid=nil end
+			local layer=img:FindFirstChild("ProfileHit")
+			if not layer then
+				layer=InstanceNew("TextButton",img)
+				layer.Name="ProfileHit";layer.Size=UDim2.fromScale(1,1);layer.BorderSizePixel=0
+				layer.AutoButtonColor=false;layer.FontFace=NAmanage.uiBoldFont;layer.TextSize=14
+				layer.TextColor3=Color3.fromRGB(228,225,255);layer.BackgroundColor3=Color3.fromRGB(66,59,103)
+				InstanceNew("UICorner",layer).CornerRadius=UDim.new(1,0)
+				local function loaded()
+					local ready=img.Image~="" and img.IsLoaded
+					layer.BackgroundTransparency=ready and 1 or 0
+					layer.TextTransparency=ready and 1 or 0
+				end
+				img:GetPropertyChangedSignal("IsLoaded"):Connect(loaded)
+				img:GetPropertyChangedSignal("Image"):Connect(loaded)
+				MouseButtonFix(layer,function()
+					local who=img:GetAttribute("ProfileName")
+					if who and who~="" then NAChat.showProfile(who,{userId=img:GetAttribute("PortraitId"),displayName=img:GetAttribute("PortraitName")}) end
+				end)
+			end
+			layer.ZIndex=img.ZIndex+1
+			layer.Text=string.upper((name:gsub("^QA_","")):match("[%w]") or "?")
+			layer.Active=clickable==true;layer.Selectable=clickable==true;layer.Interactable=clickable==true
+			img:SetAttribute("ProfileName",clickable and name or nil)
+			img:SetAttribute("PortraitId",uid)
+			img.Visible=true
+			local function readyCheck()
+				if not layer.Parent or img:GetAttribute("PortraitId")~=uid then return true end
+				if img.IsLoaded and img.Image~="" then
+					layer.BackgroundTransparency=1;layer.TextTransparency=1
+					return true
+				end
+				return false
+			end
+			local function show(url)
+				if img.Image~=url then img.Image=url end
+				local ready=url~="" and img.IsLoaded
+				layer.BackgroundTransparency=ready and 1 or 0
+				layer.TextTransparency=ready and 1 or 0
+			end
+			if not uid then show("");return end
+			local cache=NAChat.headshots
+			local rec=cache[uid]
+			if not rec then
+				if #NAChat.headOrder>=128 then cache[table.remove(NAChat.headOrder,1)]=nil end
+				table.insert(NAChat.headOrder,uid)
+				rec={url=("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(uid),waiting=setmetatable({},{__mode="k"})}
+				cache[uid]=rec
+			end
+			show(rec.url)
+			if layer.TextTransparency==0 and not layer:GetAttribute("Checking") then
+				layer:SetAttribute("Checking",true)
+				task.spawn(function()
+					for _,delayTime in {.15,.5,1.5,4} do
+						task.wait(delayTime)
+						if readyCheck() then break end
+					end
+					if layer.Parent then layer:SetAttribute("Checking",nil) end
+				end)
+			end
+			if rec.done then return end
+			rec.waiting[img]=true
+			if rec.loading or os.clock()<(rec.retry or 0) then return end
+			rec.loading=true
+			task.spawn(function()
+				local ok,url,ready=pcall(Players.GetUserThumbnailAsync,Players,uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
+				rec.loading=false
+				if not ok or not ready or type(url)~="string" or url=="" then rec.retry=os.clock()+30;return end
+				rec.url=url;rec.done=true
+				for view in rec.waiting do
+					if view.Parent and view:GetAttribute("PortraitId")==uid then view.Image=url end
+				end
+				table.clear(rec.waiting)
+			end)
+		end
+		NAChat.hideProfile=function()
+			NAChat.cardName=nil;NAChat.cardHint=nil
+			local overlay=chatFrame:FindFirstChild("ProfileOverlay")
+			if overlay then overlay.Visible=false end
+		end
+		NAChat.showProfile=function(name,hint,refresh)
+			local overlay=chatFrame:FindFirstChild("ProfileOverlay")
+			if not overlay or not name or name=="" then return end
+			hideMessageContextMenu()
+			local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local display,uid,p=NAChat.identity(name,group,hint)
+			if group and not table.find(group.members or {},name) then group=nil end
+			local mine=name==Players.LocalPlayer.Name
+			local card=overlay.Card
+			NAChat.cardName=name;NAChat.cardHint=hint
+			local _,hex=NAChat.topRole(group,name)
+			card.Display.Text=display;card.Display.TextColor3=colorFromHex(hex)
+			card.Handle.Text="@"..name
+			card.Status.Text=(p and "Online" or "Offline")..(p and (p.executor or "")~="" and "   /   "..p.executor or "")
+			card.Status.TextColor3=p and Color3.fromRGB(117,222,178) or Color3.fromRGB(162,170,192)
+			card.Roles.Text=group and NAChat.roleNames(group,name) or (mine and "My profile" or "NA Chat")
+			card.Roles.TextColor3=colorFromHex(hex)
+			card.Stripe.BackgroundColor3=group and colorFromHex(NAChat.groupColor(group)) or Color3.fromRGB(124,101,206)
+			NAChat.paintAvatar(card.Avatar,name,uid,false)
+			card.Message.Visible=not mine
+			card.Manage.Visible=not mine and group~=nil and NAChat.groupTargetControl(group,name) and (NAChat.groupPermission(group,"manage_roles") or NAChat.groupPermission(group,"timeout_members") or NAChat.groupPermission(group,"kick_members") or NAChat.groupPermission(group,"ban_members"))
+			card.Label.Visible=mine;card.Share.Visible=mine;card.Note.Visible=mine
+			card.Label.Text="Executor label    /    "..(NAChat.chosenLabel or "Choose")
+			local enabled=p and (p.executor or "")~=""
+			card.Share.Text=enabled and "Stop sharing executor" or "Share for this session"
+			card.Share.BackgroundColor3=enabled and Color3.fromRGB(126,60,78) or Color3.fromRGB(86,71,157)
+			card.Alerts.Visible=mine
+			local id=tostring(NAChat.activeGroupId or "public")
+			card.Alerts.Text=(group and "Server alerts" or "DM alerts").."    /    "..(NAChat.alerts[id] or (group and "Mentions" or (isDmNotifyEnabled() and "All" or "Muted")))
+			local height=mine and 338 or (card.Manage.Visible and 220 or 180)
+			card.Size=UDim2.new(1,-22,1,-22);card.Bounds.MaxSize=Vector2.new(324,height)
+			card.CanvasSize=UDim2.fromOffset(0,height)
+			if not refresh then card.CanvasPosition=Vector2.zero end
+			overlay.Visible=true
+		end
+		NAChat.bindProfile=function()
+			local overlay=chatFrame:FindFirstChild("ProfileOverlay")
+			if not overlay then return end
+			local card=overlay.Card
+			local sidebar=chatFrame.ChannelSidebar
+			local drawer=NAUIMANAGER.NAchatContent.MemberDrawer
+			local me=Players.LocalPlayer
+			NAChat.paintAvatar(sidebar.MyProfile.Avatar,me.Name,me.UserId,false)
+			sidebar.MyProfile.Handle.Text="@"..me.Name
+			local settings=settingsPage or NAUIMANAGER.NAchatContent:FindFirstChild("NAChatSettings")
+			if settings and settings:FindFirstChild("Privacy") then MouseButtonFix(settings.Privacy,function()NAChat.showProfile(me.Name)end) end
+			MouseButtonFix(sidebar.MyProfile,function()NAChat.showProfile(me.Name)end)
+			MouseButtonFix(card.Close,NAChat.hideProfile)
+			MouseButtonFix(overlay.Dismiss,NAChat.hideProfile)
+			MouseButtonFix(card.Message,function()
+				local name=NAChat.cardName;NAChat.hideProfile()
+				if name and name~=me.Name then NAChat.openDM(name) end
+			end)
+			MouseButtonFix(card.Manage,function()
+				local name=NAChat.cardName;NAChat.hideProfile()
+				if name then NAChat.openServerSettings("Members",name) end
+			end)
+			MouseButtonFix(card.Label,function()
+				local labels={"Lynx","Potassium","Volt","Madium","Real","Arceus X","Delta","Solara","Xeno","Other"}
+				NAChat.chosenLabel=labels[(table.find(labels,NAChat.chosenLabel) or 0)%#labels+1]
+				card.Label.Text="Executor label    /    "..NAChat.chosenLabel
+			end)
+			MouseButtonFix(card.Share,function()
+				local svc=NAChat.service
+				local p=NAChat.people[Lower(me.Name)]
+				local enable=not p or (p.executor or "")==""
+				if enable and NAChat.isHidden then card.Share.Text="Go visible first";return end
+				if enable and not NAChat.chosenLabel then card.Label.Text="Select a label first";return end
+				if not svc or not svc.SetExecutorPresence or not svc.SetExecutorPresence(enable,NAChat.chosenLabel) then card.Share.Text="Sharing unavailable";return end
+			end)
+			MouseButtonFix(card.Alerts,function()
+				local key=tostring(NAChat.activeGroupId or "public")
+				if key=="public" then
+					local enabled=not isDmNotifyEnabled()
+					NAmanage.NAChat_SetSetting("naChatDmNotify",enabled)
+					NAStuff.dmNotificationsEnabled=enabled
+					NAChat.showProfile(me.Name,nil,true)
+					return
+				end
+				local modes={"Mentions","All","Muted"}
+				NAChat.alerts[key]=modes[(table.find(modes,NAChat.alerts[key]) or 1)%#modes+1]
+				NAChat.showProfile(me.Name,nil,true)
+			end)
+			drawer.Search:GetPropertyChangedSignal("Text"):Connect(function()NAChat.refreshMemberDrawer()end)
+			MouseButtonFix(drawer.Close,function()NAChat.toggleMemberDrawer()end)
+		end
+		NAChat.refreshMemberDrawer=function()
+			local drawer=NAUIMANAGER.NAchatContent:FindFirstChild("MemberDrawer")
+			local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			if not drawer or not group or not drawer.Visible then return end
+			local template=chatFrame:FindFirstChild("NAChatMemberTileTemplate")
+			if not template or not drawer:FindFirstChild("Search") then return end
+			local rows={}
+			local query=Lower(drawer.Search.Text):gsub("^@","")
+			local online=0
+			for _,member in group.members or {} do
+				local name=type(member)=="table" and tostring(member.username or member.name or "") or tostring(member)
+				local display,uid,p=NAChat.identity(name,group,type(member)=="table" and member or nil)
+				local role,hex,rank=NAChat.topRole(group,name)
+				if p then online+=1 end
+				if name~="" and Lower(display.." "..name.." "..NAChat.roleNames(group,name)):find(query,1,true) then
+					table.insert(rows,{name=name,display=display,uid=uid,p=p,role=role,hex=hex,rank=rank})
+				end
+			end
+			table.sort(rows,function(a,b)
+				if a.rank~=b.rank then return a.rank>b.rank end
+				if a.role~=b.role then return a.role<b.role end
+				if (a.p~=nil)~=(b.p~=nil) then return a.p~=nil end
+				return Lower(a.name)<Lower(b.name)
+			end)
+			drawer.Title.Text=("%d online / %d"):format(online,NAChat.groupCount(group))
+			local signature={tostring(group.id),query}
+			for _,person in rows do
+				signature[#signature+1]=table.concat({person.name,person.display,tostring(person.uid),person.role,person.hex,person.p and "1" or "0"},"|")
+			end
+			local key=table.concat(signature,"/")
+			if NAChat.drawerSignature==key then return end
+			NAChat.drawerSignature=key
+			drawer.List.CanvasPosition=Vector2.zero
+			for _,item in drawer.List:GetChildren() do if item:IsA("GuiObject") then item:Destroy() end end
+			local last
+			for i,person in rows do
+				if person.role~=last then
+					last=person.role
+					local h=chatFrame.NAChatCategoryTemplate:Clone()
+					h.Text=string.upper(last);h.TextColor3=colorFromHex(person.hex);h.LayoutOrder=i*2;h.Visible=true;h.Parent=drawer.List
+				end
+				local row=template:Clone();row.Name="MemberTile";row.Visible=true;row.LayoutOrder=i*2+1
+				row.MemberName.Text=person.display;row.MemberName.TextColor3=colorFromHex(person.hex)
+				row.Role.Text="@"..person.name
+				row.Dot.BackgroundColor3=person.p and Color3.fromRGB(83,208,149) or Color3.fromRGB(121,130,148)
+				row.BackgroundTransparency=.55
+				NAChat.paintAvatar(row.Avatar,person.name,person.uid,false)
+				row.Parent=drawer.List
+				MouseButtonFix(row,function()NAChat.showProfile(person.name)end)
+			end
+			if #rows==0 then
+				local empty=chatFrame.NAChatCategoryTemplate:Clone();empty.Text="No matching members";empty.Visible=true;empty.Parent=drawer.List
+			end
+		end
+		NAChat.refreshServerRail=function(force)
+			local sidebar=chatFrame:FindFirstChild("ChannelSidebar")
+			local rail=chatFrame:FindFirstChild("Tabs")
+			if not sidebar or not rail then return end
+			local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local list=sidebar.ChannelList
+			local search=Lower(tostring(sidebar.Search.Text or ""))
+			local mode=NAChat.sidebarMode or "public"
+			local online=0
+			for _,m in group and group.members or {} do
+				local username=type(m)=="table" and m.username or m
+				if NAChat.people[Lower(tostring(username))] then online+=1 end
+			end
+			local dots={}
+			for key,count in NAChat.unread do
+				local gid=NAChat.groupScope(key)
+				if gid and count>0 then dots[gid]=true end
+			end
+			local home=rail:FindFirstChild("ChatTab");if home then home.BackgroundTransparency=mode=="public" and .14 or 1 end
+			local dmRail=rail:FindFirstChild("DirectMessages");if dmRail then dmRail.BackgroundColor3=mode=="dm" and Color3.fromRGB(66,56,108) or Color3.fromRGB(35,41,54) end
+			local groupIds={};for id in NAChat.groupRecords do groupIds[#groupIds+1]=id end
+			table.sort(groupIds,function(a,b)return Lower(tostring(NAChat.groupRecords[a].name or ""))<Lower(tostring(NAChat.groupRecords[b].name or ""))end)
+			local signature={mode,tostring(NAChat.activeGroupId),tostring(NAChat.activeChannelId),tostring(NAChat.currentDMTarget),search}
+			signature[#signature+1]=tostring(online)
+			for key,count in NAChat.unread do signature[#signature+1]=key..tostring(count) end
+			for _,id in groupIds do local g=NAChat.groupRecords[id];signature[#signature+1]=id..tostring(g.name)..NAChat.groupColor(g)..NAChat.groupIcon(g) end
+			for id,dm in NAChat.dmRecords do
+				local display,uid,p=NAChat.identity(dm.name)
+				signature[#signature+1]=id..tostring(dm.unread or 0)..display..tostring(uid)..tostring(p~=nil)
+			end
+			for _,channel in NAChat.groupChannelList(group) do signature[#signature+1]=tostring(channel.id)..tostring(channel.name)..tostring(channel.category)..tostring(channel.private)..tostring(channel.canSend) end
+			if group then signature[#signature+1]=tostring(NAChat.groupCount(group))..tostring(NAChat.groupPermission(group,"manage_channels"))..tostring(NAChat.groupPermission(group,"invite_members")) end
+			local sig=table.concat(signature,"|")
+			if group and sidebar:FindFirstChild("MyProfile") then sidebar.MyProfile.Hint.Text="Profile & server alerts" elseif sidebar:FindFirstChild("MyProfile") then sidebar.MyProfile.Hint.Text="Profile & privacy" end
+			if not force and NAChat.railSignature==sig then NAChat.refreshMemberDrawer();return end
+			NAChat.railSignature=sig
+			local dmTotal=0
+			for _,dm in NAChat.dmRecords do dmTotal+=dm.unread or 0 end
+			if dmRail and dmRail:FindFirstChild("Unread") then dmRail.Unread.Visible=dmTotal>0 end
+			local template=chatFrame:FindFirstChild("NAChatServerRailTemplate")
+			if template then
+				for _,child in rail:GetChildren() do if child.Name=="ServerRailItem" then child:Destroy() end end
+				for i,id in groupIds do
+					local g=NAChat.groupRecords[id]
+					local b=template:Clone();b.Name="ServerRailItem";b.LayoutOrder=10+i;b.Visible=true
+					b.BackgroundColor3=NAChat.activeGroupId==id and Color3.fromRGB(66,56,108) or Color3.fromRGB(35,41,54)
+					if b:FindFirstChild("Unread") then b.Unread.Visible=dots[id]==true end
+					NAChat.drawGroupGlyph(b.ServerGlyph,NAChat.groupIcon(g),NAChat.groupColor(g))
+					b.Parent=rail
+					MouseButtonFix(b,function()if sidebar.Search.Text~="" then sidebar.Search.Text="" end;NAChat.switchConversation(id)end)
+				end
+			end
+			for _,child in list:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+			sidebar.Header.Title.Text=group and tostring(group.name or "Group") or (mode=="dm" and "Direct messages" or "Nameless Admin")
+			sidebar.Header.Detail.Text=group and ("%d online / %d members"):format(online,NAChat.groupCount(group)) or (mode=="dm" and "Private conversations" or "Global conversation")
+			sidebar.Search.PlaceholderText=group and "Find a channel" or "Find a conversation"
+			sidebar.Footer.Members.Text=group and "Members" or "Find users"
+			sidebar.Footer.Settings.Text=group and "Settings" or "Settings"
+			local order=0
+			local function heading(caption)
+				local t=chatFrame:FindFirstChild("NAChatCategoryTemplate")
+				if not t then return end
+				order+=1;local h=t:Clone();h.Name="Category";h.Text=caption;h.LayoutOrder=order;h.Visible=true;h.Parent=list
+			end
+			local function channelRow(name,selected,iconName,locked,onSelect,count,dm)
+				local display,uid
+				if dm then display,uid=NAChat.identity(dm.name) end
+				if search~="" and not Lower(name.." "..(display or "")):find(search,1,true) then return end
+				local t=chatFrame:FindFirstChild("NAChatChannelRowTemplate")
+				if not t then return end
+				order+=1
+				local b=t:Clone();b.Name="ChannelRow";b.LayoutOrder=order;b.Visible=true
+				b.ChannelTitle.Text=name;b.BackgroundColor3=selected and Color3.fromRGB(58,62,81) or Color3.fromRGB(35,41,54)
+				b.BackgroundTransparency=selected and 0 or .68
+				if count and count>0 then
+					b.ChannelTitle.Text=name.."   • "..count
+					b.ChannelTitle.TextColor3=Color3.fromRGB(205,187,255)
+				end
+				if dm then
+					b.Size=UDim2.new(1,-2,0,44)
+					b.ChannelIcon.Visible=false
+					b.ChannelTitle.Visible=false
+					local tile=chatFrame.NAChatMemberTileTemplate:Clone()
+					tile.Visible=true;tile.Interactable=false;tile.BackgroundTransparency=1
+					tile.Position=UDim2.fromOffset(0,2);tile.Parent=b
+					tile.MemberName.Text=display..(count and count>0 and ("  • "..count) or "")
+					tile.Role.Text="@"..dm.name
+					tile.Dot.BackgroundColor3=NAChat.people[Lower(dm.name)] and Color3.fromRGB(83,208,149) or Color3.fromRGB(121,130,148)
+					NAChat.paintAvatar(tile.Avatar,dm.name,uid,false)
+				end
+				b.LockIcon.Visible=locked==true
+				NAmanage.SetIcon(b.ChannelIcon,iconName,{fallback=iconName=="hash" and "grid" or "we-chat",size=17})
+				if locked then NAmanage.SetIcon(b.LockIcon,"lock",{fallback="gear",size=13}) end
+				b.Parent=list
+				MouseButtonFix(b,onSelect)
+			end
+			if group then
+				local channels=table.clone(NAChat.groupChannelList(group))
+				table.sort(channels,function(a,b)
+					local ac,bc=tostring(a.category or ""),tostring(b.category or "")
+					if ac~=bc then return ac<bc end
+					if tostring(a.id)==tostring(b.id) then return false end
+					if tostring(a.id)=="general" then return true elseif tostring(b.id)=="general" then return false end
+					return Lower(tostring(a.name or ""))<Lower(tostring(b.name or ""))
+				end)
+				local currentCategory=nil
+				for _,channel in channels do
+					local name=tostring(channel.name or "general")
+					if search=="" or Lower(name):find(search,1,true) then
+						local category=tostring(channel.category or "")
+						if currentCategory~=category then currentCategory=category;heading(category~="" and string.upper(category) or "TEXT CHANNELS") end
+						channelRow(name,tostring(channel.id)==tostring(NAChat.activeChannelId),channel.canSend==false and "lock" or "hash",channel.private==true,function()NAChat.switchConversation(group.id,channel.id)end,NAChat.unread[conversationKey(group.id,channel.id)])
+					end
+				end
+			else
+				if mode~="dm" then
+					heading("GLOBAL")
+					channelRow("public-chat",NAChat.activeConversation=="public","hash",false,function()NAChat.switchConversation(nil)end)
+				end
+				heading("DIRECT MESSAGES")
+				local dms={};for _,dm in NAChat.dmRecords do dms[#dms+1]=dm end
+				table.sort(dms,function(a,b)return Lower(a.name)<Lower(b.name)end)
+				for _,dm in dms do
+					channelRow("@"..dm.name,NAChat.currentDMTarget and Lower(NAChat.currentDMTarget)==Lower(dm.name),"message-circle",false,function()NAChat.openDM(dm.name)end,dm.unread,dm)
+				end
+				if #dms==0 then heading("Start from Find users") end
+			end
+			updateGroupButton()
+			NAChat.layout()
+			NAChat.refreshMemberDrawer()
+		end
+		NAChat.bindServerRail=function()
+			local sidebar=chatFrame:FindFirstChild("ChannelSidebar")
+			local rail=chatFrame:FindFirstChild("Tabs")
+			local menu=chatFrame:FindFirstChild("ServerActionsMenu")
+			local body=NAUIMANAGER and NAUIMANAGER.NAchatContent
+			local tools=NAUIMANAGER and NAUIMANAGER.NAchatToolsBar
+			if not sidebar or not rail or not tools or not menu then return end
+			NAChat.toggleSidebar=function()
+			chatFrame:SetAttribute("NAChatMembersOpen",false)
+				chatFrame:SetAttribute("NAChatSidebarOpen",not chatFrame:GetAttribute("NAChatSidebarOpen"))
+				NAChat.layout()
+			end
+			NAChat.toggleMemberDrawer=function()
+				if not NAChat.activeGroupId then NAChat.switchTab("users");return end
+				chatFrame:SetAttribute("NAChatMembersOpen",not chatFrame:GetAttribute("NAChatMembersOpen"))
+				chatFrame:SetAttribute("NAChatSidebarOpen",false);NAChat.layout();NAChat.refreshMemberDrawer()
+			end
+			NAChat.toggleServerMenu=function()
+				local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+				if not group then if NAChat.groupPopup then NAChat.groupPopup.Visible=not NAChat.groupPopup.Visible;NAChat.refreshGroupPicker() end;return end
+				menu.Invite.Visible=NAChat.groupPermission(group,"invite_members")
+				menu.CreateChannel.Visible=NAChat.groupFeatures(group)==true and NAChat.groupPermission(group,"manage_channels")
+				menu.Visible=not menu.Visible
+			end
+			MouseButtonFix(sidebar.Header,function()NAChat.toggleServerMenu()end)
+			MouseButtonFix(sidebar.Footer.Members,function()NAChat.toggleMemberDrawer()end)
+			MouseButtonFix(sidebar.Footer.Settings,function()
+				if NAChat.activeGroupId then NAChat.openServerSettings("Profile") else NAChat.switchTab("settings") end
+			end)
+			local nav=tools:FindFirstChild("ToggleChannels");if nav then MouseButtonFix(nav,NAChat.toggleSidebar)end
+			local mem=tools:FindFirstChild("ToggleMembers");if mem then MouseButtonFix(mem,NAChat.toggleMemberDrawer)end
+			sidebar.Search:GetPropertyChangedSignal("Text"):Connect(function()NAChat.refreshServerRail(true)end)
+			MouseButtonFix(rail.DirectMessages,function()
+				local selected=NAChat.currentDMTarget
+				if not selected then for _,dm in NAChat.dmRecords do selected=dm.name;break end end
+				if selected then NAChat.openDM(selected)else
+					NAChat.switchConversation(nil);NAChat.sidebarMode="dm";NAChat.activeConversation="dm:_none";NAChat.currentDMTarget=nil
+					if inputBox then inputBox.Text="";inputBox.PlaceholderText="Choose a user to send a DM" end
+					chatFrame:SetAttribute("NAChatSidebarOpen",true);NAChat.refreshServerRail(true);renderConversation(true)
+				end
+			end)
+			MouseButtonFix(rail.NewGroup,function()
+				NAChat.switchConversation(nil)
+				if NAChat.groupPopup then NAChat.groupPopup.Visible=true;NAChat.refreshGroupPicker();if NAChat.groupNameInput then NAChat.groupNameInput:CaptureFocus()end end
+			end)
+			for name,section in {Invite="Invites",Settings="Profile",CreateChannel="Channels",Permissions="Profile"} do
+				MouseButtonFix(menu[name],function()menu.Visible=false;if name=="CreateChannel"then NAChat.settingsChannel=nil end;NAChat.openServerSettings(section)end)
+			end
+			MouseButtonFix(menu.Leave,function()
+				local id=NAChat.activeGroupId;local svc=NAChat.service
+				if id and svc and svc.LeaveGroup then
+					if menu.Leave.Text~="Confirm leave?" then menu.Leave.Text="Confirm leave?";task.delay(4,function()if menu.Parent then menu.Leave.Text="Leave server"end end);return end
+					menu.Leave.Text="Leave server";menu.Visible=false;svc.LeaveGroup(id)
+				end
+			end)
+			NAChat.refreshServerRail(true)
+		end
+
+
+		NAChat.permissionDefinitions={
+			{"manage_group","Manage server profile"},{"manage_roles","Manage roles / assign permissions"},{"manage_channels","Manage channels"},{"invite_members","Invite members"},{"moderate_messages","Moderate messages"},{"timeout_members","Timeout members"},{"kick_members","Kick members"},{"ban_members","Ban members"},{"manage_automod","Manage AutoMod"},{"view_audit","View audit log"},{"send_messages","Send messages"},{"view_channels","View channels"}
+		}
+		NAChat.settingsPermission=function(group,section)
+			if not group then return false end
+			if section=="Profile" or section=="Members" then return true end
+			if section=="Invites" then return NAChat.groupPermission(group,"invite_members") end
+			if not NAChat.groupFeatures(group) then return false end
+			if section=="Channels" or section=="Roles" then return true end
+			if section=="AutoMod" then return NAChat.groupPermission(group,"manage_automod") and type(group.automod)=="table" end
+			if section=="Audit" then return NAChat.groupPermission(group,"view_audit") and type(group.audit)=="table" end
+			if section=="Bans" then return NAChat.groupPermission(group,"ban_members") or NAChat.groupPermission(group,"timeout_members") end
+			return false
+		end
+		NAChat.refreshServerSettings=function(force)
+			local view=chatFrame:FindFirstChild("ServerSettingsView")
+			local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			if not view or NAChat.activeTab~="groupSettings" then return end
+			if not group then NAChat.switchTab("chat");return end
+			local section=NAChat.settingsSection or "Profile"
+			if not NAChat.settingsPermission(group,section) then section="Profile";NAChat.settingsSection=section;force=true end
+			for _,b in view.Sections:GetChildren() do
+				if b:IsA("TextButton") then b.Visible=NAChat.settingsPermission(group,b.Name);b.BackgroundColor3=b.Name==section and Color3.fromRGB(71,61,122) or Color3.fromRGB(35,41,54) end
+			end
+			task.defer(function()
+				local nav=view:FindFirstChild("Sections")
+				local current=nav and nav:FindFirstChild(section)
+				if not current or not current.Visible or not view.Visible then return end
+				local horizontal=nav.ScrollingDirection==Enum.ScrollingDirection.X
+				local start=horizontal and current.AbsolutePosition.X-nav.AbsolutePosition.X or current.AbsolutePosition.Y-nav.AbsolutePosition.Y
+				local width=horizontal and nav.AbsoluteSize.X or nav.AbsoluteSize.Y
+				local size=horizontal and current.AbsoluteSize.X or current.AbsoluteSize.Y
+				local pos=horizontal and nav.CanvasPosition.X or nav.CanvasPosition.Y
+				pos+=math.min(0,start)+math.max(0,start+size-width)
+				nav.CanvasPosition=horizontal and Vector2.new(math.max(0,pos),0) or Vector2.new(0,math.max(0,pos))
+			end)
+			local revision={tostring(group.id),section,tostring(group.name),tostring(group.description),tostring(group.icon),tostring(group.color),tostring(group.banner),tostring(group.bannerColor)}
+			for _,def in NAChat.permissionDefinitions do revision[#revision+1]=tostring(NAChat.groupPermission(group,def[1])) end
+			for _,r in group.roles or {} do
+				revision[#revision+1]=tostring(r.id)..tostring(r.position)..tostring(r.name)..tostring(r.color)
+				for _,def in NAChat.permissionDefinitions do revision[#revision+1]=tostring(r.permissions and r.permissions[def[1]])end
+			end
+			for _,c in NAChat.groupChannelList(group) do revision[#revision+1]=tostring(c.id)..tostring(c.name)..tostring(c.category)..tostring(c.private)..table.concat(c.roleIds or {},",")..table.concat(c.memberNames or {},",") end
+			for _,m in group.members or {} do local name=type(m)=="table" and tostring(m.username or m.name or "") or tostring(m);revision[#revision+1]=name..NAChat.roleNames(group,name) end
+			if group.automod then revision[#revision+1]=table.concat(group.automod.words or {},",")..tostring(group.automod.spamEnabled)..tostring(group.automod.spamLimit) end
+			for _,name in group.pending or {} do revision[#revision+1]=tostring(name) end
+			for _,entry in group.audit or {} do revision[#revision+1]=tostring(entry.timestamp)..tostring(entry.action)..tostring(entry.actor)..tostring(entry.target)end
+			for _,entry in group.bans or {} do revision[#revision+1]=tostring(entry.username)..tostring(entry.at)end
+			for _,entry in group.timeouts or {} do revision[#revision+1]=tostring(entry.username)..tostring(entry["until"])end
+			local sig=table.concat(revision,"|")
+			local access={}
+			for _,def in NAChat.permissionDefinitions do access[#access+1]=tostring(NAChat.groupPermission(group,def[1])) end
+			for _,room in NAChat.groupChannelList(group) do access[#access+1]=tostring(room.id) end
+			access=table.concat(access,"|")
+			if access~=NAChat.settingsAccess then force=true;NAChat.settingsAccess=access end
+			if not force and NAChat.settingsRevision==sig then return end
+			if not force and NAChat.settingsDirty and not NAChat.settingsAwaiting then return end
+			NAChat.settingsRevision=sig;NAChat.settingsAwaiting=false;NAChat.settingsDirty=false
+			view.Header.Text=tostring(group.name or "Server").." / "..({Profile="Profile",Channels="Channels",Members="Members",Roles="Roles",Invites="Invites",AutoMod="AutoMod",Audit="Audit log",Bans="Bans"})[section]
+			view.Header.TextColor3=Color3.fromRGB(237,241,249)
+			local editor=view.Editor
+			for _,child in editor:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+			if force then editor.CanvasPosition=Vector2.zero end
+			local order=0
+			local function mount(templateName)
+				local template=chatFrame:FindFirstChild(templateName)
+				if not template then return nil end
+				order+=1;local row=template:Clone();row.Name="SettingsRow";row.LayoutOrder=order;row.Visible=true;row.Parent=editor
+				return row
+			end
+			local function title(value)local row=mount("NAChatSettingTitleTemplate");if row then row.Text=tostring(value) end;return row end
+			local function info(value)local row=mount("NAChatSettingTextTemplate");if row then row.Text=tostring(value);row.Size=UDim2.new(1,-14,0,math.max(29,math.ceil(#row.Text/40)*16+10)) end;return row end
+			local function field(label,value,placeholder)
+				local row=mount("NAChatSettingFieldTemplate");if not row then return end
+				row.Caption.Text=label;row.Value.Text=tostring(value or "");row.Value.PlaceholderText=placeholder or ""
+				row.Value:GetPropertyChangedSignal("Text"):Connect(function()NAChat.settingsDirty=true end)
+				return row.Value
+			end
+			local function action(label,fn,danger)
+				local row=mount("NAChatSettingActionTemplate");if not row then return end
+				row.Text=label
+				row.BackgroundColor3=danger and Color3.fromRGB(83,46,57) or Color3.fromRGB(87,74,148)
+				MouseButtonFix(row,function()
+					if danger and row.Text~="Confirm?" then row.Text="Confirm?";task.delay(4,function()if row.Parent then row.Text=label end end);return end
+					row.Text=label;fn()
+				end)
+				return row
+			end
+			local function item(label,detail,fn)
+				local row=mount("NAChatSettingItemTemplate");if not row then return end
+				row.Caption.Text=tostring(label);row.Detail.Text=tostring(detail or "")
+				if fn then MouseButtonFix(row,fn)else row.Active=false;row.AutoButtonColor=false end
+				return row
+			end
+			local function toggle(label,enabled,onChange,disabled)
+				local row=mount("NAChatSettingToggleTemplate");if not row then return end
+				local value=enabled==true
+				row.Caption.Text=label
+				local function draw()
+					row.Switch.BackgroundColor3=value and Color3.fromRGB(52,127,99) or Color3.fromRGB(69,75,89)
+					row.Switch.Thumb.Position=UDim2.fromOffset(value and 24 or 3,3)
+				end
+				draw()
+				if not disabled then MouseButtonFix(row,function()value=not value;draw();NAChat.settingsDirty=true;if onChange then onChange(value)end end)
+				else row.AutoButtonColor=false;row.Active=false;row.Caption.TextColor3=Color3.fromRGB(150,156,175);row.Caption.Text=label.."  ·  Locked" end
+				return row
+			end
+			local function feedback(message,errorState)
+				view.Header.Text=tostring(message)
+				view.Header.TextColor3=errorState and Color3.fromRGB(255,154,166) or Color3.fromRGB(171,215,193)
+				originalIO.setStatus("NA Chat: "..tostring(message),errorState and STATUS_COLORS.err or STATUS_COLORS.info)
+			end
+			local function request(method,...)
+				local svc=NAChat.service
+				if not svc or type(svc[method])~="function" then feedback("Update requires the new server",true);return false end
+				NAChat.settingsAwaiting=true
+				local ok,result=pcall(svc[method],tostring(group.id),...)
+				if not ok or result~=true then NAChat.settingsAwaiting=false;feedback("Request failed",true);return false end
+				NAChat.settingsDirty=false;feedback("Request sent",false)
+				task.delay(5,function()if NAChat.settingsAwaiting then NAChat.settingsAwaiting=false end end)
+				return true
+			end
+			local function trim(value)return tostring(value or ""):match("^%s*(.-)%s*$") or "" end
+			local function hex(value)local v=trim(value):gsub("^#",""):upper();return v:match("^%x%x%x%x%x%x$") and v or nil end
+			local function words(value)
+				local out,seen={},{}
+				for part in tostring(value or ""):gmatch("[^,\n]+") do local v=trim(part);if v~="" and not seen[Lower(v)]then seen[Lower(v)]=true;out[#out+1]=v end end
+				return out
+			end
+			local function chooseRole(id)
+				NAChat.settingsRole=id
+				NAChat.refreshServerSettings(true)
+			end
+			local roleRows=table.clone(group.roles or {})
+			table.sort(roleRows,function(a,b)return (tonumber(a.position)or 0)>(tonumber(b.position)or 0)end)
+			if section=="Profile" then
+				title("Server profile")
+				action("My profile and server alerts",function()NAChat.showProfile(Players.LocalPlayer.Name)end)
+				local preview=mount("NAChatServerProfileTemplate")
+				local icon=NAChat.groupIcon(group);local banner=tostring(group.banner or "none")
+				local bannerColor=hex(group.bannerColor or group.color or "78AAFF") or "78AAFF"
+				local function redraw(name,color)
+					if not preview then return end
+					preview.ServerName.Text=name;preview.MemberCount.Text=("%d members"):format(NAChat.groupCount(group))
+					NAChat.drawGroupGlyph(preview.ProfileIcon,icon,color or NAChat.groupColor(group))
+					local surface=preview.Banner;surface.BackgroundColor3=colorFromHex(bannerColor);surface.ClipsDescendants=true
+					for _,child in surface:GetChildren() do if child.Name=="BannerDetail" then child:Destroy() end end
+					if banner=="gradient" then
+						local gradient=InstanceNew("UIGradient",surface);gradient.Name="BannerDetail";gradient.Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(94,103,143));gradient.Rotation=18
+					elseif banner=="waves" or banner=="grid" then
+						for n=1,5 do
+							local line=InstanceNew("Frame",surface);line.Name="BannerDetail";line.BorderSizePixel=0;line.BackgroundColor3=Color3.fromRGB(255,255,255);line.BackgroundTransparency=.8
+							if banner=="waves" then line.Size=UDim2.new(.31,0,1.3,0);line.Position=UDim2.new((n-1)*.26,-22,-.13,0);line.Rotation=20;local corner=InstanceNew("UICorner",line);corner.CornerRadius=UDim.new(1,0)
+							else line.Size=UDim2.new(1,0,0,1);line.Position=UDim2.new(0,0,n/6,0) end
+						end
+					end
+				end
+				redraw(tostring(group.name or "Group"),NAChat.groupColor(group))
+				info(tostring(group.description or "")~="" and group.description or "No description yet.")
+				if NAChat.groupPermission(group,"manage_group") then
+					local name=field("Server name",group.name,"Name")
+					local advanced=NAChat.groupFeatures(group)==true
+					local description=advanced and field("Description",group.description,"A short description") or nil
+					local color=field("Icon color",NAChat.groupColor(group),"Hex color")
+					local bannerHex=advanced and field("Banner color",bannerColor,"Hex color") or nil
+					local iconButton,bannerButton
+					iconButton=action("Icon: "..icon,function()
+						local index=table.find(NAChat.groupIcons,icon) or 1;icon=NAChat.groupIcons[index%#NAChat.groupIcons+1];iconButton.Text="Icon: "..icon;NAChat.settingsDirty=true;redraw(name.Text,hex(color.Text) or NAChat.groupColor(group))
+					end)
+					if advanced then bannerButton=action("Banner: "..banner,function()
+						local presets={"none","gradient","waves","grid"};local i=table.find(presets,banner)or 1;banner=presets[i%#presets+1];bannerButton.Text="Banner: "..banner;NAChat.settingsDirty=true;redraw(name.Text,hex(color.Text) or NAChat.groupColor(group))
+					end) end
+					for _,f in {name,color,bannerHex} do if f then f:GetPropertyChangedSignal("Text"):Connect(function()bannerColor=bannerHex and hex(bannerHex.Text)or bannerColor;redraw(name.Text,hex(color.Text)or NAChat.groupColor(group))end)end end
+					action("Save server profile",function()
+						local chosen=hex(color.Text);local chosenBanner=bannerHex and hex(bannerHex.Text) or bannerColor
+						if trim(name.Text)=="" or not chosen or not chosenBanner then feedback("Name and valid hex colors required",true);return end
+						local payload={name=trim(name.Text),icon=icon,color=chosen}
+						if advanced then payload.description=trim(description.Text);payload.banner=banner;payload.bannerColor=chosenBanner end
+						request("UpdateGroup",payload)
+					end)
+				end
+				title("Your permissions")
+				if NAChat.groupFeatures(group) then for _,def in NAChat.permissionDefinitions do toggle(def[2],NAChat.groupPermission(group,def[1]),nil,true) end else info("Advanced permissions require the updated chat server and client.") end
+			elseif section=="Channels" then
+				title("Channels")
+				local canManage=NAChat.groupPermission(group,"manage_channels")
+				for _,channel in NAChat.groupChannelList(group) do
+					local label="# "..tostring(channel.name or "Channel")
+					item(label,(channel.private and "Private" or "Visible to members")..(tostring(channel.category or "")~="" and (" | "..channel.category) or ""),function()NAChat.settingsChannel=tostring(channel.id);NAChat.refreshServerSettings(true)end)
+				end
+				if canManage then
+					action("Create channel",function()NAChat.settingsChannel=false;NAChat.refreshServerSettings(true)end)
+					local selected=NAChat.settingsChannel and NAChat.groupChannel(group,NAChat.settingsChannel)
+					if selected and tostring(selected.id)=="general" then info("General is the permanent default channel and cannot be changed.") end
+					if (selected and tostring(selected.id)~="general") or NAChat.settingsChannel==false then
+						title(selected and ("Edit #"..tostring(selected.name)) or "New channel")
+						local name=field("Channel name",selected and selected.name or "","Channel name")
+						local category=field("Category",selected and selected.category or "","Leave blank for uncategorized")
+						local private=selected and selected.private==true or false
+						local allowed={}
+						for _,id in selected and selected.roleIds or {} do allowed[tostring(id)]=true end
+						toggle("Private channel",private,function(v)private=v end,selected and tostring(selected.id)=="general")
+						info("Private channels are visible only to selected roles and members.")
+						for _,role in roleRows do
+							if tostring(role.id)~="everyone"then
+								local rid=tostring(role.id)
+								toggle("Allow role: "..tostring(role.name),allowed[rid]==true,function(v)allowed[rid]=v end)
+							end
+						end
+						local members=field("Allow individual members",selected and table.concat(selected.memberNames or {},", ") or "","Comma-separated usernames")
+						action(selected and "Save channel" or "Create channel",function()
+							if trim(name.Text)=="" then feedback("Enter a channel name",true);return end
+							local roleIds={};for id,on in allowed do if on then roleIds[#roleIds+1]=id end end
+							local payload={name=trim(name.Text),category=trim(category.Text),private=private,roleIds=private and roleIds or {},memberNames=private and words(members.Text) or {}}
+							if selected then request("UpdateGroupChannel",tostring(selected.id),payload)else request("CreateGroupChannel",payload)end
+						end)
+						if selected and tostring(selected.id)~="general" then action("Delete channel",function()NAChat.settingsChannel=nil;request("DeleteGroupChannel",tostring(selected.id))end,true)end
+					end
+				end
+			elseif section=="Roles" then
+				title("Roles")
+				info("Higher role positions control lower roles. Server checks permission grants and hierarchy.")
+				local canManage=NAChat.groupPermission(group,"manage_roles")
+				local selected=nil
+				for _,role in roleRows do
+					local id=tostring(role.id)
+					if NAChat.settingsRole==id then selected=role end
+					local tile=item(tostring(role.name or "Role"),("Position %d%s"):format(tonumber(role.position)or 0,role.fixed and " / Default" or ""),function()chooseRole(id)end)
+					if tile then
+						tile.Caption.TextColor3=colorFromHex(role.color):Lerp(Color3.new(1,1,1),.28)
+						if NAChat.settingsRole==id then tile.BackgroundColor3=Color3.fromRGB(61,56,94) end
+					end
+				end
+				if canManage then action("Create role",function()chooseRole(false)end)end
+				if selected or NAChat.settingsRole==false then
+					title(selected and ("Role: "..tostring(selected.name)) or "New role")
+					local name=field("Role name",selected and selected.name or "","Role name")
+					local color=field("Role color",selected and selected.color or "78AAFF","Hex color")
+					local position=selected and field("Position",selected.position or 0,"Higher number = higher rank")
+					local perms=table.clone(selected and selected.permissions or {})
+					for _,def in NAChat.permissionDefinitions do perms[def[1]]=perms[def[1]]==true end
+					local canEdit=canManage and (not selected or NAChat.groupRoleControl(group,selected))
+					if selected and selected.fixed then name.TextEditable=false;color.TextEditable=false;if position then position.TextEditable=false end end
+					if not canEdit then name.TextEditable=false;color.TextEditable=false;if position then position.TextEditable=false end end
+					for _,def in NAChat.permissionDefinitions do
+						local key=def[1]
+						toggle(def[2],perms[key]==true,function(v)perms[key]=v end,not canEdit or not NAChat.groupPermission(group,key))
+					end
+					if canEdit then action(selected and "Save role" or "Create role",function()
+						local h=hex(color.Text);if trim(name.Text)=="" or not h then feedback("Role name and hex color required",true);return end
+						local payload={name=trim(name.Text),color=h,permissions=perms}
+						if selected then
+							local pos=tonumber(position and position.Text)
+							if not pos or pos~=math.floor(pos) or (selected.fixed and pos~=0) or (not selected.fixed and (pos<1 or pos>1000 or pos>=NAChat.groupRank(group,Players.LocalPlayer.Name))) then feedback("Invalid role position for your hierarchy",true);return end
+							payload.position=pos;request("UpdateGroupRole",tostring(selected.id),payload)
+						else request("CreateGroupRole",payload)end
+					end)
+					if selected and not selected.fixed then action("Delete role",function()NAChat.settingsRole=nil;request("DeleteGroupRole",tostring(selected.id))end,true)end end
+				end
+			elseif section=="Members" then
+				title(NAChat.settingsMember and "Member actions" or ("Members (%d)"):format(NAChat.groupCount(group)))
+				if NAChat.settingsMember then action("Show all members",function()NAChat.settingsMember=nil;NAChat.refreshServerSettings(true)end) end
+				local chosen
+				for _,member in group.members or {} do
+					local name=type(member)=="table" and tostring(member.username or member.name or "") or tostring(member)
+					if name~="" then
+						if NAChat.settingsMember==name then chosen=name end
+						if not NAChat.settingsMember or name==NAChat.settingsMember then
+							local display=NAChat.identity(name,group)
+							local tile=item(display.."  @"..name,NAChat.roleNames(group,name),function()NAChat.settingsMember=name;NAChat.refreshServerSettings(true)end)
+							local _,color=NAChat.topRole(group,name)
+							if tile then tile.Caption.TextColor3=colorFromHex(color) end
+						end
+					end
+				end
+				if chosen then
+					title("Manage @"..chosen)
+					local isOwner=Lower(chosen)==Lower(tostring(group.owner or ""))
+					local canTarget=NAChat.groupTargetControl(group,chosen)
+					if not canTarget and not isOwner then info("You cannot manage a member at or above your role, or yourself.") end
+					if isOwner then info("The server owner's permissions cannot be changed.")end
+					if canTarget and NAChat.groupFeatures(group) and NAChat.groupPermission(group,"manage_roles") then
+						local assigned={}
+						for _,id in (group.memberRoles and group.memberRoles[chosen]) or {} do assigned[tostring(id)]=true end
+						local canAssign=true
+						for _,role in roleRows do if assigned[tostring(role.id)] and not NAChat.groupRoleControl(group,role) then canAssign=false end end
+						for _,role in roleRows do
+							local rid=tostring(role.id)
+							if not role.fixed and rid~="everyone" then toggle("Assign "..tostring(role.name),assigned[rid]==true,function(v)assigned[rid]=v end,not canAssign or not NAChat.groupRoleControl(group,role))end
+						end
+						if canAssign then action("Save member roles",function()
+							local ids={};for id,on in assigned do if on and id~="everyone" then ids[#ids+1]=id end end
+							request("SetGroupMemberRoles",chosen,ids)
+						end)else info("A current role is outside your management authority.")end
+					end
+					if canTarget and NAChat.groupFeatures(group) and (NAChat.groupPermission(group,"timeout_members") or NAChat.groupPermission(group,"kick_members") or NAChat.groupPermission(group,"ban_members")) then
+						title("Moderation")
+						local reason=field("Reason","","Optional reason")
+						local function presets(target,values)
+							local row=mount("NAChatSettingTextTemplate")
+							row.Text="";row.Size=UDim2.new(1,-14,0,36)
+							for n,v in values do
+								local b=chatFrame.NAChatSettingActionTemplate:Clone()
+								b.Text=v;b.Name="Preset";b.Visible=true;b.TextSize=12
+								b.BackgroundColor3=Color3.fromRGB(52,54,78)
+								b.Size=UDim2.new(1/#values,-4,1,0);b.Position=UDim2.fromScale((n-1)/#values,0)
+								b.Parent=row;MouseButtonFix(b,function()target.Text=v end)
+							end
+						end
+						presets(reason,{"Spam","Abuse","Flooding"})
+						if NAChat.groupPermission(group,"timeout_members") then
+						local duration=field("Timeout duration","5m","30s, 5m, 1h or 1d")
+						presets(duration,{"30s","5m","1h","1d"})
+							action("Timeout member",function()
+								local amount,suffix=Lower(trim(duration.Text)):match("^(%d+)%s*(%a*)$")
+								local mult=({s=1,m=60,h=3600,d=86400,[""]=1})[suffix or ""]
+								local seconds=tonumber(amount)and mult and tonumber(amount)*mult
+								if not seconds or seconds<1 or seconds>2592000 then feedback("Enter 1s to 30d",true);return end
+								request("GroupModerate","timeout",chosen,seconds,trim(reason.Text))
+							end)
+							action("Remove timeout",function()request("GroupModerate","untimeout",chosen,nil,trim(reason.Text))end)
+						end
+						if NAChat.groupPermission(group,"kick_members") then action("Kick member",function()request("GroupModerate","kick",chosen,nil,trim(reason.Text))end,true)end
+						if NAChat.groupPermission(group,"ban_members") then action("Ban member",function()request("GroupModerate","ban",chosen,nil,trim(reason.Text))end,true)end
+					end
+				end
+			elseif section=="Invites" then
+				title("Invites")
+				local target=field("Invite username","","Username")
+				action("Send invitation",function()local name=trim(target.Text);if name~=""then request("InviteToGroup",name)end end)
+				title("Pending invitations")
+				if #(group.pending or {})==0 then info("No pending invitations.")end
+				for _,name in group.pending or {} do action("Revoke @"..tostring(name),function()request("RevokeGroupInvite",tostring(name))end,true)end
+			elseif section=="AutoMod" then
+				title("Safety / AutoMod")
+				info("Global filters stay on. Separate blocked phrases with commas. Rules also apply to edits and private rooms.")
+				local model=group.automod or {}
+				local blocked=field("Blocked words",table.concat(model.words or {},", "),"Comma-separated phrases")
+				blocked.MultiLine=true;blocked.TextWrapped=true;blocked.Parent.Size=UDim2.new(1,-4,0,96);blocked.Size=UDim2.new(1,-14,0,68)
+				local spam=model.spamEnabled==true
+				toggle("Spam protection",spam,function(v)spam=v end)
+				local limit=field("Messages per 5 seconds",model.spamLimit or 6,"3 to 20")
+				action("Save AutoMod rules",function()
+					local count=tonumber(trim(limit.Text));if not count or count~=math.floor(count) or count<3 or count>20 then feedback("Enter a message limit from 3 to 20",true);return end
+					request("UpdateGroupAutoMod",{words=words(blocked.Text),spamEnabled=spam,spamLimit=count})
+				end)
+			elseif section=="Audit" then
+				title("Audit log")
+				local entries=group.audit or {}
+				if #entries==0 then info("No recent moderation actions.")end
+				for i=math.min(#entries,100),1,-1 do
+					local e=entries[i];if type(e)=="table"then
+						local at=tonumber(e.timestamp)
+						local room=e.channelId and NAChat.groupChannel(group,e.channelId)
+						local scope=room and ("  #"..room.name) or ""
+						item(tostring(e.action or "Action"):gsub("_"," ")..scope.."  ·  "..tostring(e.target or ""),tostring(e.actor or "System")..(at and ("  ·  "..os.date("%m/%d %H:%M",math.floor(at)))or ""))
+					end
+				end
+			elseif section=="Bans" then
+				title("Banned members")
+				local bans=group.bans or {}
+				if #bans==0 then info("No banned members.")end
+				for _,b in bans do
+					local name=tostring(b.username or "")
+					item(name,tostring(b.reason or "No reason"))
+					if NAChat.groupPermission(group,"ban_members") then action("Unban @"..name,function()request("GroupModerate","unban",name,nil,"")end,true)end
+				end
+				title("Active timeouts")
+				for _,b in group.timeouts or {} do
+					local name=tostring(b.username or "");local untilAt=tonumber(b["until"])or 0
+					item(name,tostring(b.reason or "").." | "..tostring(math.max(0,math.ceil(untilAt-os.time()))).."s left")
+					if NAChat.groupPermission(group,"timeout_members")then action("Remove timeout @"..name,function()request("GroupModerate","untimeout",name,nil,"")end,true)end
+				end
+			end
+		end
+		NAChat.openServerSettings=function(section,member)
+			local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+			local view=chatFrame:FindFirstChild("ServerSettingsView")
+			if not group or not view then return end
+			if NAChat.settingsGroupId~=tostring(group.id) then
+				NAChat.settingsGroupId=tostring(group.id);NAChat.settingsChannel=nil;NAChat.settingsRole=nil;NAChat.settingsMember=nil
+			end
+			if section=="Members" then NAChat.settingsMember=member end
+			NAChat.settingsSection=NAChat.settingsPermission(group,section) and section or "Profile"
+			local menu=chatFrame:FindFirstChild("ServerActionsMenu");if menu then menu.Visible=false end
+			chatFrame:SetAttribute("NAChatSidebarOpen",false);chatFrame:SetAttribute("NAChatMembersOpen",false)
+			NAChat.switchTab("groupSettings")
+			NAChat.refreshServerSettings(true)
+		end
+		NAChat.bindServerSettings=function()
+			local window=chatFrame:FindFirstChild("ServerSettingsView")
+			if not window then return end
+			MouseButtonFix(window.Back,function()NAChat.switchTab("chat");NAChat.refreshServerRail(true)end)
+			for _,button in window.Sections:GetChildren()do
+				if button:IsA("TextButton")then MouseButtonFix(button,function()NAChat.settingsSection=button.Name;NAChat.refreshServerSettings(true)end)end
 			end
 		end
 
 		NAChat.refreshGroupPicker = function()
-			if not NAChat.groupListFrame then
-				return
-			end
+			if NAChat.refreshServerRail then NAChat.refreshServerRail(false) end
+			updateGroupButton()
+			if not NAChat.groupListFrame or not NAChat.groupPopup or not NAChat.groupPopup.Visible then return end
 			for _, child in NAChat.groupListFrame:GetChildren() do
 				if child:IsA("TextButton") then
 					child:Destroy()
 				end
 			end
 
-			local publicButton = makeConversationButton(NAChat.groupListFrame, "Public Chat", not NAChat.activeGroupId)
+			local publicButton = makeConversationButton(NAChat.groupListFrame, "Public chat", NAChat.activeConversation=="public")
+			publicButton.LayoutOrder=0
 			MouseButtonFix(publicButton, function()
 				if NAChat.switchConversation then
 					NAChat.switchConversation(nil)
 				end
 			end)
 
+			local dms={}
+			for _, dm in NAChat.dmRecords do dms[#dms+1]=dm end
+			table.sort(dms,function(a,b) return Lower(a.name)<Lower(b.name) end)
+			for index,dm in dms do
+				local row=makeConversationButton(NAChat.groupListFrame,"@"..dm.name,NAChat.currentDMTarget and Lower(NAChat.currentDMTarget)==Lower(dm.name),{private=true,icon="message-circle",color="E4AF78",unread=dm.unread})
+				row.LayoutOrder=index
+				MouseButtonFix(row,function() NAChat.openDM(dm.name) end)
+			end
 			local ids = {}
 			for id in NAChat.groupRecords do
 				Insert(ids, id)
@@ -3388,11 +4431,10 @@ originalIO.runNACHAT=function()
 			table.sort(ids, function(a, b)
 				return tostring(NAChat.groupRecords[a].name or "") < tostring(NAChat.groupRecords[b].name or "")
 			end)
-			for _, id in ids do
+			for index, id in ids do
 				local group = NAChat.groupRecords[id]
-				local count = type(group.members) == "table" and #group.members or 0
-				local label = ("# %s  (%d)"):format(tostring(group.name or "Group"), count)
-				local button = makeConversationButton(NAChat.groupListFrame, label, tostring(NAChat.activeGroupId or "") == tostring(id))
+				local button = makeConversationButton(NAChat.groupListFrame, tostring(group.name or "Group"), tostring(NAChat.activeGroupId or "") == tostring(id), group)
+				button.LayoutOrder=#dms+index
 				MouseButtonFix(button, function()
 					if NAChat.switchConversation then
 						NAChat.switchConversation(id)
@@ -3401,25 +4443,71 @@ originalIO.runNACHAT=function()
 			end
 
 			updateGroupButton()
+			NAChat.refreshGroupDetails()
 		end
 
-		NAChat.switchConversation = function(groupId)
-			local normalized = groupId and tostring(groupId) or nil
-			if normalized and not NAChat.groupRecords[normalized] then
-				return
+		NAChat.saveDraft=function()
+			if NAChat.clearTyping then NAChat.clearTyping() end
+			if inputBox then
+				NAChat.drafts[NAChat.activeConversation]=(not composeEditEntry and not composeReplyEntry and inputBox.Text) or ""
 			end
+		end
+		NAChat.restoreDraft=function()
+			if inputBox then inputBox.Text=NAChat.drafts[NAChat.activeConversation] or "" end
+		end
+		NAChat.openDM=function(name)
+		NAChat.hideProfile()
+			name=tostring(name or "")
+			if name=="" then return end
+			local key="dm:"..Lower(name)
+			NAChat.saveDraft()
+			clearComposeMode()
+			hideMessageContextMenu()
+			local record=NAChat.dmRecords[key] or {name=name}
+			record.unread=0
+			NAChat.dmRecords[key]=record
+			NAChat.activeConversation=key
+			NAChat.activeGroupId=nil
+			NAChat.activeChannelId=nil
+			NAChat.sidebarMode="dm"
+			NAChat.currentDMTarget=name
+			chatFrame:SetAttribute("NAChatGroupMode",false)
+			chatFrame:SetAttribute("NAChatMembersOpen",false)
+			chatFrame:SetAttribute("NAChatSidebarOpen",false)
+			refreshComposePlaceholder()
+			NAChat.restoreDraft()
+			if NAChat.groupInviteInput then NAChat.groupInviteInput.Parent.Visible=false end
+			if NAChat.groupLeaveButton then NAChat.groupLeaveButton.Visible=false end
+			if NAChat.groupPopup then NAChat.groupPopup.Visible=false end
+			updateGroupButton()
+			local menu=chatFrame:FindFirstChild("ServerActionsMenu");if menu then menu.Visible=false end
+			NAChat.layout()
+			if NAChat.activeTab~="chat" then NAChat.switchTab("chat") end
+			if NAChat.refreshServerRail then NAChat.refreshServerRail() end
+			renderConversation(true)
+		end
+		NAChat.switchConversation = function(groupId,channelId)
+		NAChat.hideProfile()
+			local normalized = groupId and tostring(groupId) or nil
+			if normalized and not NAChat.groupRecords[normalized] then return end
+			NAChat.saveDraft()
 			clearComposeMode()
 			hideMessageContextMenu()
 			NAChat.activeGroupId = normalized
-			NAChat.activeConversation = conversationKey(normalized)
+			local group=normalized and NAChat.groupRecords[normalized]
+			if group and chatFrame:FindFirstChild("Container") and chatFrame.Container:FindFirstChild("MemberDrawer") and chatFrame.Container.MemberDrawer:FindFirstChild("Search") then chatFrame.Container.MemberDrawer.Search.Text="" end
+			local channel=group and NAChat.groupChannel(group,channelId or "general")
+			if group and not channel then channel=NAChat.groupChannelList(group)[1] end
+			NAChat.activeChannelId=channel and tostring(channel.id) or nil
+			NAChat.activeConversation=conversationKey(normalized,normalized and (NAChat.activeChannelId or "_unavailable") or nil)
+			NAChat.unread[NAChat.activeConversation]=nil
+			NAChat.sidebarMode=normalized and "group" or "public"
+			chatFrame:SetAttribute("NAChatGroupMode",normalized~=nil)
+			chatFrame:SetAttribute("NAChatMembersOpen",false)
+			chatFrame:SetAttribute("NAChatSidebarOpen",false)
 			NAChat.currentDMTarget = nil
-			if inputBox then
-				if normalized and NAChat.groupRecords[normalized] then
-					inputBox.PlaceholderText = "Message #"..tostring(NAChat.groupRecords[normalized].name or "group").."..."
-				else
-					inputBox.PlaceholderText = "Send a message (/w name)..."
-				end
-			end
+			refreshComposePlaceholder()
+			NAChat.restoreDraft()
 			if NAChat.groupInviteInput then
 				NAChat.groupInviteInput.Parent.Visible = normalized ~= nil
 			end
@@ -3430,6 +4518,8 @@ originalIO.runNACHAT=function()
 			if NAChat.groupPopup then
 				NAChat.groupPopup.Visible = false
 			end
+			local menu=chatFrame:FindFirstChild("ServerActionsMenu");if menu then menu.Visible=false end
+			NAChat.layout()
 			if NAChat.activeTab ~= "chat" then
 				NAChat.switchTab("chat")
 			else
@@ -3498,6 +4588,28 @@ originalIO.runNACHAT=function()
 			NAChat.groupInviteInput = popup.InviteRow.GroupInviteInput
 			NAChat.groupInviteButton = popup.InviteRow.InviteGroup
 			NAChat.groupLeaveButton = popup.LeaveGroup
+			local settings=popup:FindFirstChild("GroupSettings")
+			if settings then
+				MouseButtonFix(settings.IconPicker,function()
+					local index=table.find(NAChat.groupIcons,NAChat.groupDraftIcon) or 1
+					NAChat.groupDraftIcon=NAChat.groupIcons[index % #NAChat.groupIcons + 1]
+					NAmanage.SetIcon(settings.IconPicker.Icon,NAChat.groupDraftIcon,{size=18,fallback=NAChat.groupIconFallback[NAChat.groupDraftIcon]})
+				end)
+				MouseButtonFix(settings.Save,function()
+					local group=NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)]
+					if not group or not NAChat.groupOwner(group) then return end
+					local svc=NAChat.service
+					local name=tostring(settings.NameInput.Text):match("^%s*(.-)%s*$")
+					local color=tostring(settings.ColorInput.Text):gsub("^#",""):upper()
+					if not color:match("^%x%x%x%x%x%x$") or not name or name=="" then
+						originalIO.setStatus("NA Chat: enter a group name and 6-digit hex color",STATUS_COLORS.err); return
+					end
+					if svc and type(svc.UpdateGroup)=="function" then
+						local ok,res=pcall(svc.UpdateGroup,tostring(group.id),{name=name,icon=NAChat.groupDraftIcon or "users",color=color})
+						if not (ok and res~=false) then originalIO.setStatus("NA Chat: group update failed",STATUS_COLORS.err) end
+					else originalIO.setStatus("NA Chat: group management unavailable",STATUS_COLORS.err) end
+				end)
+			end
 			NAChat.groupInvitePrompt = prompt
 			NAChat.groupInvitePromptTitle = prompt.Title
 			NAChat.groupInvitePromptText = prompt.Message
@@ -3577,6 +4689,10 @@ originalIO.runNACHAT=function()
 			NAChat.refreshGroupInvitePrompt()
 			NAChat.refreshGroupPicker()
 			MouseButtonFix(NAChat.groupButton, function()
+				if chatFrame:FindFirstChild("ChannelSidebar") then
+					if chatFrame.AbsoluteSize.X < 620 and NAChat.toggleSidebar then NAChat.toggleSidebar() elseif NAChat.toggleServerMenu then NAChat.toggleServerMenu() end
+					return
+				end
 				if NAChat.groupPopup then
 					NAChat.groupPopup.Visible = not NAChat.groupPopup.Visible
 					if NAChat.groupPopup.Visible then
@@ -3587,6 +4703,9 @@ originalIO.runNACHAT=function()
 		end
 
 		bindGroupUi()
+		NAChat.bindServerRail()
+		NAChat.bindProfile()
+		NAChat.bindServerSettings()
 
 		local function buildServerSet(list)
 			local set = {}
@@ -3991,8 +5110,9 @@ originalIO.runNACHAT=function()
 				local gameLbl = fr:FindFirstChild("GameLabel")
 				local execLbl = fr:FindFirstChild("ExecutorLabel")
 
-				if avatar and userId and (avatar.Image == nil or avatar.Image == "") then
-					avatar.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(userId)
+				if avatar then
+					avatar:SetAttribute("PortraitName",displayName)
+					NAChat.paintAvatar(avatar,serverUsername or fallbackUsername or canonicalUsername,userId,true)
 				end
 
 				local isOwner = userId == 11761417 or userId == 530829101
@@ -4044,12 +5164,7 @@ originalIO.runNACHAT=function()
 				if execLbl then
 					execLbl.TextColor3 = Color3.fromRGB(132, 137, 160)
 					local execLine = tostring(executorName or "")
-					if execLine == "" then
-						execLine = "Unknown executor"
-					end
-					if tostring(executorVersion or "") ~= "" then
-						execLine = execLine.."  •  "..tostring(executorVersion)
-					end
+					if execLine=="" then execLine="Online" end
 					execLbl.Text = execLine
 				end
 
@@ -4142,11 +5257,7 @@ originalIO.runNACHAT=function()
 							if NAChat.currentDMTarget == uname then
 								NAChat.clearDMTarget("NA Chat: DM cleared")
 							else
-								clearComposeMode()
-								NAChat.currentDMTarget = uname
-								if inputBox then
-									inputBox.PlaceholderText = ("DM to %s..."):format(uname)
-								end
+								NAChat.openDM(uname)
 								originalIO.setStatus(("NA Chat: DM -> %s"):format(uname), STATUS_COLORS.blue)
 							end
 							NAChat.switchTab("chat")
@@ -4239,6 +5350,12 @@ originalIO.runNACHAT=function()
 
 		originalIO.setHiddenState = function(newHidden, skipRemote)
 			NAChat.isHidden = newHidden
+			if newHidden then
+				local svc=NAChat.service
+				if svc and svc.SetExecutorPresence then pcall(svc.SetExecutorPresence,false) end
+				NAChat.people={};NAChat.lastUserSig=nil
+				NAChat.hideProfile()
+			end
 			local freezeUI = isChatUiSuppressed()
 			if NAmanage and type(NAmanage.NASettingsSet) == "function" then
 				pcall(NAmanage.NASettingsSet, "naChatHidden", newHidden)
@@ -4287,6 +5404,10 @@ originalIO.runNACHAT=function()
 				return
 			end
 			NAChat.activeTab = tab
+			if tab~="chat" then chatFrame:SetAttribute("NAChatSidebarOpen",false) end
+			chatFrame:SetAttribute("NAChatGroupSettingsOpen",tab=="groupSettings")
+			if tab~="chat" then chatFrame:SetAttribute("NAChatMembersOpen",false) end
+			if NAmanage.NAChat_UpdateConversationLayout then NAmanage.NAChat_UpdateConversationLayout(chatFrame) end
 			hideMessageContextMenu()
 			if page then page.Visible = tab == "settings" end
 
@@ -4366,7 +5487,7 @@ originalIO.runNACHAT=function()
 			end
 			local errors = {}
 			for _, url in urls do
-				local ok, body, err = NAAssetsLoading.fetchCachedScript("NAChatIntegration", url, true)
+				local ok, body, err = NAAssetsLoading.fetchCachedScript("NAChatIntegrationV5", url, true)
 				if ok and type(body) == "string" and body ~= "" then
 					return true, body, url
 				end
@@ -4413,7 +5534,7 @@ originalIO.runNACHAT=function()
 			end
 
 			function sig:Fire(...)
-				for con, fn in cbs do
+				for con, fn in pairs(cbs) do
 					if con.Connected then
 						task.spawn(fn, ...)
 					end
@@ -4421,7 +5542,7 @@ originalIO.runNACHAT=function()
 			end
 
 			function sig:Destroy()
-				for con in cbs do
+				for con in pairs(cbs) do
 					con:Disconnect()
 				end
 			end
@@ -4481,7 +5602,7 @@ originalIO.runNACHAT=function()
 						warn("[NA Chat] ServiceResolver injection failed: "..tostring(injectErr))
 					end
 				end
-				NAAssetsLoading.writeCachedScript("NAChatIntegration", sourceUrl, payload)
+				NAAssetsLoading.writeCachedScript("NAChatIntegrationV5", sourceUrl, payload)
 				NAChat.service = res
 				return true
 			end
@@ -4693,10 +5814,10 @@ originalIO.runNACHAT=function()
 			end)
 
 			if NAChat.service.OnMessageEdited then
-				NAChat.service.OnMessageEdited.Event:Connect(function(messageId, message, _, username, userId, displayName, isAdmin, reply, chatColor, chatColor2, disguised, showAdminTag, rainbowMessages)
+				NAChat.service.OnMessageEdited.Event:Connect(function(messageId, message, _, username, userId, displayName, isAdmin, reply, chatColor, chatColor2, disguised, showAdminTag, rainbowMessages, groupId,channelId)
 					local id = tostring(messageId or "")
 					local entry = messageEntriesById[id]
-					if not entry then
+					if not entry or entry.conversationKey ~= conversationKey(groupId,channelId) then
 						return
 					end
 					entry.raw = tostring(message or entry.raw or "")
@@ -4714,7 +5835,7 @@ originalIO.runNACHAT=function()
 					if type(reply) == "table" then entry.reply = reply end
 					refreshChatEntry(entry)
 
-					for _, other in conversationHistory.public or {} do
+					for _, other in conversationHistory[entry.conversationKey or "public"] or {} do
 						if type(other.reply) == "table" and tostring(other.reply.messageId or "") == id then
 							other.reply.message = entry.raw
 							other.reply.edited = true
@@ -4726,14 +5847,14 @@ originalIO.runNACHAT=function()
 				end)
 			end
 
-			local function removeChatMessageById(messageId)
+			local function removeChatMessageById(messageId,groupId,channelId)
 				local id = tostring(messageId or "")
 				local entry = messageEntriesById[id]
-				if not entry then
+				if not entry or entry.conversationKey ~= conversationKey(groupId,channelId) then
 					return
 				end
 				messageEntriesById[id] = nil
-				local history = conversationHistory.public or {}
+				local history = conversationHistory[entry.conversationKey or "public"] or {}
 				for index = #history, 1, -1 do
 					if history[index] == entry then
 						table.remove(history, index)
@@ -4759,14 +5880,14 @@ originalIO.runNACHAT=function()
 						refreshChatEntry(other)
 					end
 				end
-				if NAChat.activeConversation == "public" and NAmanage.NAChat_QueueVirtualRefresh then
+				if NAChat.activeConversation == (entry.conversationKey or "public") and NAmanage.NAChat_QueueVirtualRefresh then
 					NAmanage.NAChat_QueueVirtualRefresh(false)
 				end
 			end
 
 			if NAChat.service.OnMessageDeleted then
-				NAChat.service.OnMessageDeleted.Event:Connect(function(messageId)
-					removeChatMessageById(messageId)
+				NAChat.service.OnMessageDeleted.Event:Connect(function(messageId,_,_,_,groupId,channelId)
+					removeChatMessageById(messageId,groupId,channelId)
 					hideMessageContextMenu()
 				end)
 			end
@@ -4799,7 +5920,7 @@ originalIO.runNACHAT=function()
 					return
 				end
 				lastSysText, lastSysTime = m, now
-				appendConversationMessage("public", ("[System]: %s"):format(m), STATUS_COLORS.info, m)
+				appendConversationMessage(NAChat.activeConversation or "public", ("[System]: %s"):format(escapeChatRichText(m)), STATUS_COLORS.info, m)
 				if isBan then
 					NAChat.banNoticeShown = true
 				end
@@ -4948,55 +6069,31 @@ originalIO.runNACHAT=function()
 			end
 
 			if NAChat.service.OnPrivateMessage then
-				NAChat.service.OnPrivateMessage.Event:Connect(function(fromName, toName, text)
-					local lp = Players.LocalPlayer
-					local me = lp and lp.Name or ""
-					fromName = tostring(fromName or "?")
-					toName = tostring(toName or "?")
-					local msgText = tostring(text or "")
-
-					local base, mentioned = formatMessageWithMentions(msgText)
-					if base == "" then base = msgText end
-
-					local label
-					if toName == me then
-						label = ("[DM FROM %s]: %s"):format(fromName, base)
-						local chatVisible = chatFrame and chatFrame.Visible
-						if not chatVisible and isDmNotifyEnabled() then
-							local function openChatView()
-								if chatTab then
-									NAChat.switchTab("chat")
-								end
-								if type(NAgui) == "table" and type(NAgui.nachat) == "function" then
-									pcall(NAgui.nachat)
-								end
-							end
-
-							local payload = {
-								Title = adminName,
-								Description = ("DM from %s"):format(fromName),
-								Duration = 10,
-								Buttons = {
-									{
-										Text = "Open",
-										Callback = openChatView,
-									},
-								},
-							}
-
-							if type(DoNotif) == "function" then
-								DoNotif(payload)
-							elseif type(Notify) == "function" then
-								Notify(payload)
-							end
+				NAChat.service.OnPrivateMessage.Event:Connect(function(fromName,toName,text)
+					local lp=Players.LocalPlayer
+					local me=lp and Lower(lp.Name) or ""
+					local sender,receiver=tostring(fromName or ""),tostring(toName or "")
+					local own=Lower(sender)==me
+					if me=="" or (not own and Lower(receiver)~=me) then return end
+					local target=own and receiver or sender
+					local msg=tostring(text or "")
+					if target=="" or msg=="" or NAChat.mutedUsers[Lower(sender)] then return end
+					local key="dm:"..Lower(target)
+					local record=NAChat.dmRecords[key] or {name=target,unread=0}
+					NAChat.dmRecords[key]=record
+					local display,id=NAChat.identity(sender)
+					appendConversationMessage(key,nil,colorFromHex("B9D2FF"),msg,{kind="chat",username=sender,authorUsername=sender,displayName=display,userId=id,avatarUserId=id,own=own,chatColor="B9D2FF",showAdminTag=false})
+					local viewing=chatFrame.Visible and NAChat.activeTab=="chat" and NAChat.activeConversation==key
+					if not own and not viewing then
+						record.unread=math.min(99,(record.unread or 0)+1)
+						if isDmNotifyEnabled() and type(DoNotif)=="function" then
+							DoNotif({Title=adminName,Description="DM from @"..sender,Duration=6,Buttons={{Text="Open",Callback=function()
+								NAChat.openDM(sender)
+								if type(NAgui.nachat)=="function" then pcall(NAgui.nachat) end
+							end}}})
 						end
-					elseif fromName == me then
-						label = ("[DM TO %s]: %s"):format(toName, base)
-					else
-						label = ("[DM %s -> %s]: %s"):format(fromName, toName, base)
 					end
-
-					appendConversationMessage("public", label, Color3.fromRGB(250, 220, 140), msgText)
+					if NAChat.refreshGroupPicker then NAChat.refreshGroupPicker() end
 				end)
 			end
 
@@ -5050,6 +6147,7 @@ originalIO.runNACHAT=function()
 
 			if NAChat.service.OnGroupList then
 				NAChat.service.OnGroupList.Event:Connect(function(list)
+					local previousGroups=NAChat.groupRecords
 					NAChat.groupRecords = {}
 					for _, group in list or {} do
 						if type(group) == "table" and group.id then
@@ -5058,8 +6156,13 @@ originalIO.runNACHAT=function()
 							syncGroupHistory(group)
 						end
 					end
+					for id in previousGroups do
+						if not NAChat.groupRecords[id] then NAChat.clearGroupHistory(id) end
+					end
 					if NAChat.activeGroupId and not NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
 						NAChat.switchConversation(nil)
+					elseif NAChat.activeGroupId and not NAChat.groupChannel(NAChat.groupRecords[tostring(NAChat.activeGroupId)],NAChat.activeChannelId) then
+						NAChat.switchConversation(NAChat.activeGroupId)
 					elseif NAChat.refreshGroupPicker then
 						NAChat.refreshGroupPicker()
 					end
@@ -5074,11 +6177,14 @@ originalIO.runNACHAT=function()
 					local id = tostring(group.id)
 					NAChat.groupRecords[id] = group
 					syncGroupHistory(group)
+					if NAChat.cardName and tostring(NAChat.activeGroupId)==id then NAChat.hideProfile() end
 					if NAChat.refreshGroupPicker then
 						NAChat.refreshGroupPicker()
 					end
 					if tostring(NAChat.activeGroupId or "") == id then
-						renderConversation(true)
+					if NAChat.settingsMember and not table.find(group.members or {},NAChat.settingsMember) then NAChat.settingsMember=nil;NAChat.settingsDirty=false end
+						if not NAChat.groupChannel(group,NAChat.activeChannelId) then NAChat.switchConversation(id) else renderConversation(true) end
+						if NAChat.refreshServerSettings then NAChat.refreshServerSettings(false) end
 					end
 				end)
 			end
@@ -5087,7 +6193,7 @@ originalIO.runNACHAT=function()
 				NAChat.service.OnGroupRemoved.Event:Connect(function(groupId)
 					local id = tostring(groupId or "")
 					NAChat.groupRecords[id] = nil
-					conversationHistory[conversationKey(id)] = nil
+					NAChat.clearGroupHistory(id)
 					removePendingGroupInvite(id)
 					if tostring(NAChat.activeGroupId or "") == id then
 						NAChat.switchConversation(nil)
@@ -5118,7 +6224,7 @@ originalIO.runNACHAT=function()
 			end
 
 			if NAChat.service.OnGroupMessage then
-				NAChat.service.OnGroupMessage.Event:Connect(function(groupId, groupName, fromName, text, _, displayName, userId, isAdmin, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages)
+				NAChat.service.OnGroupMessage.Event:Connect(function(groupId, groupName, fromName, text, timestamp, displayName, userId, isAdmin, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages, messageId, reply, edited, editedAt, channelId)
 					local id = tostring(groupId or "")
 					local sender = tostring(fromName or "?")
 					local senderDisplayName = tostring(displayName or "")
@@ -5142,18 +6248,26 @@ originalIO.runNACHAT=function()
 					rainbowMessages = rainbowMessages == true and not isDisguised
 					local lp = Players.LocalPlayer
 					local own = lp and ((canonicalUserId and tonumber(lp.UserId) == canonicalUserId) or Lower(tostring(lp.Name or "")) == Lower(canonicalUsername)) or false
-					local prefix = showAdminTag and (isOwner and "[OWNER] " or (isNAadmin and "[ADMIN] " or "")) or ""
-					appendConversationMessage(conversationKey(id), "<b>"..prefix..escapeChatRichText(formatChatIdentity(senderDisplayName, sender)).."</b>: "..formatted, colorFromHex(chatColor or "78AAFF"), msgText, {
-						avatarUserId = isDisguised and senderId or canonicalUserId,
-						disguised = isDisguised,
-						showAdminTag = showAdminTag,
-						chatColor = tostring(chatColor or "78AAFF"),
-						chatColor2 = type(chatColor2) == "string" and chatColor2 ~= "" and tostring(chatColor2) or nil,
-						rainbow = rainbowMessages,
-						useOwnChatColor = own and not rainbowMessages,
-					})
-					if mentioned and type(DoNotif) == "function" then
-						DoNotif(("%s mentioned you in #%s."):format(formatChatIdentity(senderDisplayName, sender), tostring(groupName or "group")), 3)
+					if not NAChat.groupChannel(NAChat.groupRecords[id],channelId or "general") then return end
+					local known = messageId and messageEntriesById[tostring(messageId)]
+					upsertPublicChatRecord({
+						username=sender, displayName=senderDisplayName, userId=senderId,
+						authorUsername=canonicalUsername, authorUserId=canonicalUserId,
+						admin=isNAadmin, disguised=isDisguised, showAdminTag=showAdminTag,
+						chatColor=chatColor, chatColor2=chatColor2, rainbowMessages=rainbowMessages,
+						message=msgText, messageId=messageId, timestamp=timestamp,
+						reply=reply, edited=edited == true or editedAt ~= nil,
+					}, conversationKey(id,channelId))
+					local key=conversationKey(id,channelId)
+					local viewing=chatFrame.Visible and NAChat.activeTab=="chat" and NAChat.activeConversation==key
+					if not known and not own and not viewing then
+						NAChat.unread[key]=math.min(99,(NAChat.unread[key] or 0)+1)
+						NAChat.refreshServerRail()
+						local mode=NAChat.alerts[id] or "Mentions"
+						if type(DoNotif)=="function" and (mode=="All" or (mode=="Mentions" and mentioned)) then
+							local channel=NAChat.groupChannel(NAChat.groupRecords[id],channelId or "general")
+							DoNotif(formatChatIdentity(senderDisplayName,sender).."  ·  "..tostring(groupName or "Group").." / #"..tostring(channel and channel.name or "general"),3)
+						end
 					end
 				end)
 			end
@@ -5239,35 +6353,13 @@ originalIO.runNACHAT=function()
 				local newSig = makeUserSignature(NAChat.users)
 				local changed = (newSig ~= NAChat.lastUserSig)
 				NAChat.lastUserSig = newSig
+				if changed then NAChat.indexPeople() end
 
 				refreshStatus()
 
 				local newSet, reliable = buildServerSet(NAChat.users)
 				updateServerJoinState(newSet, reliable)
 
-				if NAChat.currentDMTarget then
-					local stillHere = false
-					for _, info in NAChat.users or {} do
-						if type(info) == "table" then
-							local uid = tonumber(info.userId)
-							local uname = getVerifiedUsername(uid, tostring(info.username or ""))
-							if uname == NAChat.currentDMTarget then
-								stillHere = true
-								break
-							end
-						end
-					end
-					if not stillHere then
-						local hadTarget = NAChat.currentDMTarget ~= nil
-						NAChat.currentDMTarget = nil
-						if inputBox then
-							inputBox.PlaceholderText = "Send a message (/w name)..."
-						end
-						if hadTarget then
-							originalIO.setStatus("NA Chat: DM target left", STATUS_COLORS.info)
-						end
-					end
-				end
 
 				if changed and not isChatUiSuppressed() and NAChat.activeTab == "users" then
 					queueUsersListRefresh()
@@ -5288,78 +6380,17 @@ originalIO.runNACHAT=function()
 					local newSig = makeUserSignature(NAChat.users)
 					local changed = (newSig ~= NAChat.lastUserSig)
 					NAChat.lastUserSig = newSig
+					if changed then NAChat.indexPeople() end
 
 					refreshStatus()
 
 					local newSet, reliable = buildServerSet(NAChat.users)
 					updateServerJoinState(newSet, reliable)
 
-					if NAChat.currentDMTarget then
-						local stillHere = false
-						for _, info in NAChat.users or {} do
-							if type(info) == "table" then
-								local uid = tonumber(info.userId)
-								local uname = getVerifiedUsername(uid, tostring(info.username or ""))
-								if uname == NAChat.currentDMTarget then
-									stillHere = true
-									break
-								end
-							end
-						end
-						if not stillHere then
-							local hadTarget = NAChat.currentDMTarget ~= nil
-							NAChat.currentDMTarget = nil
-							if inputBox then
-								inputBox.PlaceholderText = "Send a message (/w name)..."
-							end
-							if hadTarget then
-								originalIO.setStatus("NA Chat: DM target left", STATUS_COLORS.info)
-							end
-						end
-					end
 
 					if changed and not isChatUiSuppressed() and NAChat.activeTab == "users" then
 						queueUsersListRefresh()
 					end
-				end)
-			end
-
-			if NAChat.service.OnRemoteCommand then
-				NAChat.service.OnRemoteCommand.Event:Connect(function(fromId, fromName, argList, target)
-					local lp = Players.LocalPlayer
-					if not lp then
-						return
-					end
-					local myId = lp.UserId
-
-					local runForMe = false
-					if target == nil or target == "" or target == "all" then
-						runForMe = true
-					else
-						local tNum = tonumber(target)
-						if tNum and tNum == myId then
-							runForMe = true
-						end
-					end
-
-					if not runForMe then
-						return
-					end
-
-					if type(argList) ~= "table" or #argList == 0 then
-						return
-					end
-
-					local args = {}
-					for i, v in argList do
-						args[i] = tostring(v)
-					end
-
-					SpawnCall(function()
-						local ok = pcall(function()
-							cmd.run(args)
-						end)
-					end)
 				end)
 			end
 
@@ -5419,6 +6450,15 @@ originalIO.runNACHAT=function()
 
 			NAChat.service.OnError.Event:Connect(function(err, _, data)
 				local errText = tostring(err or "Unknown error")
+				local errorCode=type(data)=="table" and tostring(data.code or data.error or "") or ""
+				if errorCode:match("^group_") or (NAChat.activeTab=="groupSettings" and NAChat.settingsAwaiting) then
+					NAChat.settingsAwaiting=false;NAChat.settingsDirty=true
+					local view=chatFrame:FindFirstChild("ServerSettingsView")
+					if view and view.Visible then view.Header.Text=errText;view.Header.TextColor3=Color3.fromRGB(255,154,166) end
+					originalIO.setStatus("NA Chat: "..errText,STATUS_COLORS.err)
+					appendConversationMessage(NAChat.activeConversation or "public",escapeChatRichText(errText),STATUS_COLORS.err,errText)
+					return
+				end
 				local isBan = isBanMessage(errText)
 				local isMute = false
 				if type(data) == "table" and (data.code == "muted" or data.error == "muted") then
@@ -5452,7 +6492,7 @@ originalIO.runNACHAT=function()
 				local now = os.clock()
 				if lastErrText ~= msg or (now - (lastErrTime or 0)) > 15 then
 					lastErrText, lastErrTime = msg, now
-					appendConversationMessage("public", msg, STATUS_COLORS.err)
+					appendConversationMessage(NAChat.activeConversation or "public", escapeChatRichText(msg), STATUS_COLORS.err)
 					if isBan then
 						NAChat.banNoticeShown = true
 					end
@@ -5604,6 +6644,7 @@ originalIO.runNACHAT=function()
 		local lastTypeTime = 0
 
 		local function noteLocalTyping()
+			if NAChat.activeConversation~="public" then return end
 			lastTypeTime = os.clock()
 			if myTyping then
 				return
@@ -5631,16 +6672,10 @@ originalIO.runNACHAT=function()
 			end
 		end
 
+		NAChat.clearTyping=clearTyping
 		NAChat.clearDMTarget = function(reason)
 			local hadTarget = NAChat.currentDMTarget ~= nil
-			NAChat.currentDMTarget = nil
-			if inputBox then
-				if NAChat.activeGroupId and NAChat.groupRecords[tostring(NAChat.activeGroupId)] then
-					inputBox.PlaceholderText = "Message #"..tostring(NAChat.groupRecords[tostring(NAChat.activeGroupId)].name or "group").."..."
-				else
-					inputBox.PlaceholderText = "Send a message (/w name)..."
-				end
-			end
+			if hadTarget then NAChat.switchConversation(nil) else refreshComposePlaceholder() end
 			if reason and hadTarget then
 				originalIO.setStatus(reason, STATUS_COLORS.info)
 			end
@@ -5716,12 +6751,12 @@ originalIO.runNACHAT=function()
 				if NAmanage.NAChatSlurGuard:IsAttempt(t) then
 					NAmanage.NAChatSlurGuard:Warn(STATUS_COLORS.err)
 					clearTyping()
-					return true
+					return false
 				end
 
 				if NAmanage._c29:_m(t) then
 					clearTyping()
-					return true
+					return false
 				end
 			end
 
@@ -5734,10 +6769,13 @@ originalIO.runNACHAT=function()
 			end
 
 			if composeEditEntry then
+				if composeEditEntry.conversationKey ~= NAChat.activeConversation then return false end
+				local editing=composeEditEntry
 				local svc = NAChat.service
-				local ok = svc and type(svc.EditMessage) == "function" and svc.EditMessage(composeEditEntry.messageId, t) or false
+				local groupId,channelId=NAChat.groupScope(composeEditEntry.conversationKey)
+				local ok = svc and type(svc.EditMessage) == "function" and svc.EditMessage(composeEditEntry.messageId, t, groupId,channelId) or false
 				if ok then
-					clearComposeMode()
+					if composeEditEntry==editing then clearComposeMode() end
 				else
 					originalIO.setStatus("NA Chat: failed to edit message", STATUS_COLORS.err)
 				end
@@ -5746,10 +6784,18 @@ originalIO.runNACHAT=function()
 			end
 
 			if composeReplyEntry then
+				local replying=composeReplyEntry
 				local svc = NAChat.service
-				local ok = svc and type(svc.SendMessage) == "function" and svc.SendMessage(t, composeReplyEntry.messageId) or false
+				local ok = false
+				if composeReplyEntry.messageId and composeReplyEntry.conversationKey == NAChat.activeConversation then
+					if NAChat.activeGroupId and svc and type(svc.SendGroupMessage) == "function" then
+						ok = svc.SendGroupMessage(NAChat.activeGroupId, t, composeReplyEntry.messageId,NAChat.activeChannelId)
+					elseif not NAChat.activeGroupId and svc and type(svc.SendMessage) == "function" then
+						ok = svc.SendMessage(t, composeReplyEntry.messageId)
+					end
+				end
 				if ok then
-					clearComposeMode()
+					if composeReplyEntry==replying then clearComposeMode() end
 				else
 					originalIO.setStatus("NA Chat: failed to send reply", STATUS_COLORS.err)
 				end
@@ -5769,11 +6815,7 @@ originalIO.runNACHAT=function()
 				if cmdName == "w" or cmdName == "whisper" or cmdName == "dm" then
 					local resolved = findUserByPrefix(shortTarget)
 					if resolved then
-						clearComposeMode()
-						NAChat.currentDMTarget = resolved
-						if inputBox then
-							inputBox.PlaceholderText = ("DM to %s..."):format(resolved)
-						end
+						NAChat.openDM(resolved)
 						originalIO.setStatus(("NA Chat: DM -> %s"):format(resolved), STATUS_COLORS.blue)
 					else
 						originalIO.setStatus(("NA Chat: user '%s' not found"):format(shortTarget), STATUS_COLORS.err)
@@ -5784,25 +6826,21 @@ originalIO.runNACHAT=function()
 			end
 
 			local ok = false
-			local dmTarget, dmMsg = t:match("^/%a+%s+(%S+)%s+(.+)$")
-			if dmTarget and dmMsg then
-				local cmdName = (t:match("^/(%a+)%s+") or ""):lower()
-				if (cmdName == "w" or cmdName == "whisper" or cmdName == "dm") and NAChat.service and NAChat.service.SendPrivateMessage then
-					local resolved = findUserByPrefix(dmTarget) or dmTarget
-					ok = NAChat.service.SendPrivateMessage(resolved, dmMsg)
-				elseif NAChat.currentDMTarget and NAChat.service and NAChat.service.SendPrivateMessage then
-					ok = NAChat.service.SendPrivateMessage(NAChat.currentDMTarget, t)
-				elseif NAChat.service and NAChat.service.SendMessage then
-					ok = NAChat.service.SendMessage(t)
+			local svc=NAChat.service
+			local dmTarget,dmMsg=t:match("^/%a+%s+(%S+)%s+(.+)$")
+			local cmdName=Lower(t:match("^/(%a+)%s+") or "")
+			if dmTarget and dmMsg and (cmdName=="w" or cmdName=="whisper" or cmdName=="dm") then
+				if svc and type(svc.SendPrivateMessage)=="function" then
+					local resolved=findUserByPrefix(dmTarget) or dmTarget
+					ok=svc.SendPrivateMessage(resolved,dmMsg)
 				end
-			else
-				if NAChat.activeGroupId and NAChat.service and NAChat.service.SendGroupMessage then
-					ok = NAChat.service.SendGroupMessage(NAChat.activeGroupId, t)
-				elseif NAChat.currentDMTarget and NAChat.service and NAChat.service.SendPrivateMessage then
-					ok = NAChat.service.SendPrivateMessage(NAChat.currentDMTarget, t)
-				elseif NAChat.service and NAChat.service.SendMessage then
-					ok = NAChat.service.SendMessage(t)
-				end
+			elseif NAChat.currentDMTarget or tostring(NAChat.activeConversation):match("^dm:") then
+				if NAChat.currentDMTarget and svc and type(svc.SendPrivateMessage)=="function" then ok=svc.SendPrivateMessage(NAChat.currentDMTarget,t) end
+			elseif NAChat.activeGroupId then
+				local channel=NAChat.groupChannel(NAChat.groupRecords[tostring(NAChat.activeGroupId)],NAChat.activeChannelId)
+				if channel and channel.canSend~=false and svc and type(svc.SendGroupMessage)=="function" then ok=svc.SendGroupMessage(NAChat.activeGroupId,t,nil,NAChat.activeChannelId) end
+			elseif NAChat.activeConversation=="public" and svc and type(svc.SendMessage)=="function" then
+				ok=svc.SendMessage(t)
 			end
 
 			if not ok then
@@ -5813,17 +6851,40 @@ originalIO.runNACHAT=function()
 			return ok
 		end
 
+		NAChat.sendQueued=function(text,convo,edit,reply)
+			local function restore()
+				if convo==NAChat.activeConversation and edit==composeEditEntry and reply==composeReplyEntry then
+					if inputBox and inputBox.Text=="" then inputBox.Text=text end
+				elseif not edit and not reply and text~="" and (not NAChat.drafts[convo] or NAChat.drafts[convo]=="") then
+					local group,channel=NAChat.groupScope(convo)
+					if not group or NAChat.groupChannel(NAChat.groupRecords[group],channel) then NAChat.drafts[convo]=text end
+				end
+			end
+			if convo~=NAChat.activeConversation or edit~=composeEditEntry or reply~=composeReplyEntry then restore(); return false end
+			local ok=sendMessage(text)
+			if not ok then restore() end
+			return ok
+		end
+		do
+			local bar=NAUIMANAGER and NAUIMANAGER.NAchatMessageBar
+			local cancel=bar and bar:FindFirstChild("CancelCompose")
+			if cancel then
+				MouseButtonFix(cancel,function()
+					if inputBox then inputBox.Text="" end
+					if NAChat.currentDMTarget then NAChat.switchConversation(nil) else clearComposeMode() end
+					clearTyping()
+				end)
+			end
+		end
 		if sendBtn then
 			MouseButtonFix(sendBtn, function()
 				local pendingText = inputBox and inputBox.Text or ""
+				local convo,edit,reply=NAChat.activeConversation,composeEditEntry,composeReplyEntry
 				if inputBox then
 					inputBox.Text = ""
 				end
 				Defer(function()
-					local ok = sendMessage(pendingText)
-					if ok == false and inputBox and inputBox.Text == "" then
-						inputBox.Text = pendingText
-					end
+					NAChat.sendQueued(pendingText,convo,edit,reply)
 				end)
 			end)
 		end
@@ -5840,12 +6901,10 @@ originalIO.runNACHAT=function()
 			inputBox.FocusLost:Connect(function(enter)
 				if enter then
 					local pendingText = inputBox.Text
+					local convo,edit,reply=NAChat.activeConversation,composeEditEntry,composeReplyEntry
 					inputBox.Text = ""
 					Defer(function()
-						local ok = sendMessage(pendingText)
-						if ok == false and inputBox and inputBox.Text == "" then
-							inputBox.Text = pendingText
-						end
+						NAChat.sendQueued(pendingText,convo,edit,reply)
 					end)
 				end
 			end)
@@ -5854,7 +6913,7 @@ originalIO.runNACHAT=function()
 		if clearBtn and chatScroll then
 			MouseButtonFix(clearBtn, function()
 				clearComposeMode()
-				conversationHistory[NAChat.activeConversation] = {}
+				NAChat.clearHistory(NAChat.activeConversation)
 				renderConversation(true)
 			end)
 		end
@@ -5879,7 +6938,7 @@ originalIO.runNACHAT=function()
 
 		if chatTab and MouseButtonFix then
 			MouseButtonFix(chatTab, function()
-				NAChat.switchTab("chat")
+				if chatFrame:FindFirstChild("ChannelSidebar") then NAChat.switchConversation(nil) else NAChat.switchTab("chat") end
 			end)
 		end
 
@@ -5911,6 +6970,7 @@ originalIO.runNACHAT=function()
 						pcall(svc.Disconnect)
 					end
 					NAChat.users = {}
+					NAChat.people={};NAChat.unread={};NAChat.lastUserSig=nil;NAChat.drawerSignature=nil;NAChat.hideProfile()
 					NAChat.usersFetchInFlight = false
 					if usersScroll then
 						updateUsersList({})
@@ -6070,6 +7130,71 @@ originalIO.runNACHAT=function()
 					const purgeBtn = page.AdminPurgeButton
 					const adminTagToggleBtn = page.AdminTagToggleButton
 					const adminRainbowToggleBtn = page.AdminRainbowToggleButton
+					local unitFrame=page:FindFirstChild("DurationUnits")
+					local presets=page:FindFirstChild("DurationPresets")
+					local summary=page:FindFirstChild("DurationSummary")
+					local unit=unitFrame and 60 or 1
+					local units={Seconds=1,Minutes=60,Hours=3600,Days=86400}
+					local function durationSeconds()
+						local raw=tostring(durBox.Text or ""):lower():match("^%s*(.-)%s*$")
+						local number,suffix=raw:match("^(%d+)%s*(%a+)$")
+						local multiplier=unit
+						if number then
+							multiplier=({s=1,sec=1,second=1,seconds=1,m=60,min=60,minute=60,minutes=60,h=3600,hr=3600,hour=3600,hours=3600,d=86400,day=86400,days=86400})[suffix]
+						else number=raw:match("^(%d+)$") end
+						local amount=tonumber(number)
+						if not amount or not multiplier then return nil end
+						local duration=amount*multiplier
+						if duration<1 or duration>2592000 or duration~=math.floor(duration) then return nil end
+						return duration
+					end
+					local function updateDuration()
+						if unitFrame then
+							for name,mult in units do
+								local b=unitFrame:FindFirstChild(name)
+								if b then b.BackgroundColor3=mult==unit and Color3.fromRGB(87,74,148) or Color3.fromRGB(35,41,54) end
+							end
+						end
+						local secs=durationSeconds()
+						if summary then
+							summary.Text=secs and ("Mute for "..formatDurationSeconds(secs).." ("..secs.." seconds)") or "Enter a duration between 1 second and 30 days"
+							summary.TextColor3=secs and Color3.fromRGB(171,183,201) or Color3.fromRGB(255,154,166)
+						end
+					end
+					if unitFrame then
+						for name,mult in units do
+							local b=unitFrame:FindFirstChild(name)
+							if b then MouseButtonFix(b,function() local n=durBox.Text:match("^%s*(%d+)"); if n then durBox.Text=n end; unit=mult; updateDuration() end) end
+						end
+					end
+					if presets then
+						for name,preset in {ThirtySeconds={30,1},FiveMinutes={5,60},OneHour={1,3600},OneDay={1,86400}} do
+							local b=presets:FindFirstChild(name)
+							if b then MouseButtonFix(b,function() unit=preset[2]; durBox.Text=tostring(preset[1]); updateDuration() end) end
+						end
+					end
+					local reasons=page:FindFirstChild("ReasonPresets")
+					if reasons then for _,b in reasons:GetChildren() do if b:IsA("TextButton") then MouseButtonFix(b,function() reasonBox.Text=b.Text end) end end end
+					durBox:GetPropertyChangedSignal("Text"):Connect(updateDuration)
+					updateDuration()
+					NAChat.openModeration=function(target)
+						if not NAChat.serverIsAdmin then return end
+						userBox.Text=tostring(target or "")
+						page.CanvasPosition=Vector2.zero
+						NAChat.switchTab("admin")
+					end
+					local confirmations={}
+					local function confirmAction(button, key)
+						local existing=confirmations[button]
+						if existing and existing.key==key and os.clock()-existing.at<4 then
+							button.Text=existing.text; confirmations[button]=nil; return true
+						end
+						local rec={key=key,at=os.clock(),text=existing and existing.text or button.Text}
+						confirmations[button]=rec
+						button.Text="Confirm?"
+						task.delay(4,function() if confirmations[button]==rec then confirmations[button]=nil; if button.Parent then button.Text=rec.text end end end)
+						return false
+					end
 
 					refreshAdminAppearanceSettingsUI = function()
 						local tagEnabled = NAmanage.NAChat_GetShowAdminTag()
@@ -6481,6 +7606,7 @@ originalIO.runNACHAT=function()
 						end)
 
 						local function resolveTargetOrWarn(actionLabel)
+							if not NAChat.serverIsAdmin then return nil end
 							local targetName = userBox.Text or ""
 							targetName = targetName:match("^%s*(.-)%s*$") or ""
 							if targetName ~= "" then
@@ -6491,7 +7617,7 @@ originalIO.runNACHAT=function()
 								end
 							end
 							if targetName == "" then
-								local auto = getAdminActionTarget()
+								local auto = NAChat.currentDMTarget or (usersSearchBox and findUserByPrefix(usersSearchBox.Text))
 								if auto then
 									targetName = auto
 									userBox.Text = auto
@@ -6512,7 +7638,8 @@ originalIO.runNACHAT=function()
 								return
 							end
 
-							local duration = tonumber(durBox.Text) or 300
+							local duration = durationSeconds()
+							if not duration then originalIO.setStatus("NA Chat: invalid mute duration",STATUS_COLORS.err); return end
 							local reason = ""
 							if reasonBox then
 								reason = tostring(reasonBox.Text or ""):match("^%s*(.-)%s*$") or ""
@@ -6523,6 +7650,12 @@ originalIO.runNACHAT=function()
 							end
 						end)
 
+						local kickBtn=page:FindFirstChild("AdminKickButton")
+						if kickBtn then MouseButtonFix(kickBtn,function()
+							local target=resolveTargetOrWarn("disconnect")
+							local svc=NAChat.service
+							if target and confirmAction(kickBtn,Lower(target)) and svc and svc.SendAdminAction then svc.SendAdminAction("kick",target) end
+						end) end
 						MouseButtonFix(banBtn, function()
 							local targetName = resolveTargetOrWarn("ban")
 							if not targetName then
@@ -6530,8 +7663,7 @@ originalIO.runNACHAT=function()
 							end
 							local svc = NAChat.service
 							if svc and svc.SendAdminAction then
-								svc.SendAdminAction("ban", targetName)
-								addBannedUser(targetName)
+								if confirmAction(banBtn,Lower(targetName)) then svc.SendAdminAction("ban", targetName) end
 							end
 						end)
 
@@ -6544,7 +7676,6 @@ originalIO.runNACHAT=function()
 							local svc = NAChat.service
 							if svc and svc.SendAdminAction then
 								svc.SendAdminAction("unban", targetName)
-								removeBannedUser(targetName)
 							end
 						end)
 
@@ -6567,7 +7698,7 @@ originalIO.runNACHAT=function()
 							end
 							local svc = NAChat.service
 							if svc and svc.SendAdminAction then
-								svc.SendAdminAction("hwid_ban", targetName)
+								if confirmAction(hwidBanBtn,Lower(targetName)) then svc.SendAdminAction("hwid_ban", targetName) end
 							end
 						end)
 
@@ -6583,12 +7714,13 @@ originalIO.runNACHAT=function()
 						end)
 
 						MouseButtonFix(purgeBtn, function()
+							if not NAChat.serverIsAdmin then return end
 							local count = math.floor(tonumber(purgeCountBox.Text) or 1)
 							count = math.clamp(count, 1, 1000)
 							purgeCountBox.Text = tostring(count)
 							local svc = NAChat.service
 							if svc and svc.SendAdminAction then
-								svc.SendAdminAction("purge", "", nil, nil, count)
+								if confirmAction(purgeBtn,tostring(count)) then svc.SendAdminAction("purge", "", nil, nil, count) end
 							end
 						end)
 					end
@@ -6696,34 +7828,6 @@ originalIO.runNACHAT=function()
 					return
 				end
 				svc.SetAdminDisguise(username)
-			end,
-		})
-
-		cmd.register({
-			name = "nacmd",
-			aliases = { "naremote" },
-			description = "Send a command to NA Chat user(s)",
-			usage = "nacmd <target> <command> (naremote)",
-			requiresArguments = true,
-			callback = function(targetSpec, ...)
-				local svc = NAChat.service
-				if not (svc and svc.IsConnected and svc.IsConnected()) then
-					return
-				end
-
-				local args = { ... }
-				if #args == 0 then
-					return
-				end
-
-				local target = findTargets(targetSpec)
-				if not target then
-					return
-				end
-
-				if svc.SendRemoteCommand then
-					svc.SendRemoteCommand(target, args)
-				end
 			end,
 		})
 

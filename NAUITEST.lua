@@ -12933,6 +12933,279 @@ local text = Instance.new("TextLabel",row); text.Name = "MessageText"; text.Back
 end;
 
 
+
+do
+	local root, body, tools = G2L["nachat"], G2L["nachat_body"], G2L["nachat_tools"]
+	local bg = Color3.fromRGB(25,29,39)
+	local surface = Color3.fromRGB(35,41,54)
+	local primary = Color3.fromRGB(87,74,148)
+	local ink = Color3.fromRGB(237,241,249)
+	local muted = Color3.fromRGB(171,183,201)
+	local function frame(parent,name,size,position,color,radius)
+		local f = Instance.new("Frame",parent)
+		f.Name=name; f.Size=size; f.Position=position or UDim2.new(); f.BorderSizePixel=0
+		f.BackgroundColor3=color or bg; f.BackgroundTransparency=color and 0 or 1
+		if radius then Instance.new("UICorner",f).CornerRadius=UDim.new(0,radius) end
+		return f
+	end
+	local function text(parent,name,caption,size,position,font,point,color)
+		local l=Instance.new("TextLabel",parent)
+		l.Name=name; l.Text=caption; l.Size=size; l.Position=position or UDim2.new()
+		l.BackgroundTransparency=1; l.BorderSizePixel=0; l.FontFace=font or fontMed; l.TextSize=point or 12
+		l.TextColor3=color or ink; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextTruncate=Enum.TextTruncate.AtEnd
+		l.Active=false; l.Selectable=false
+		return l
+	end
+	local function button(parent,name,caption,size,position,color)
+		local b=Instance.new("TextButton",parent)
+		b.Name=name; b.Text=caption; b.Size=size; b.Position=position or UDim2.new()
+		b.BackgroundColor3=color or surface; b.BorderSizePixel=0; b.TextColor3=ink
+		b.FontFace=fontMed; b.TextSize=12; b.TextTruncate=Enum.TextTruncate.AtEnd
+		b.AutoButtonColor=true; Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+		return b
+	end
+	local function input(parent,name,placeholder,size,position)
+		local t=Instance.new("TextBox",parent)
+		t.Name=name; t.PlaceholderText=placeholder; t.Text=""; t.Size=size; t.Position=position
+		t.FontFace=fontMed; t.TextSize=12; t.TextColor3=ink; t.PlaceholderColor3=muted
+		t.ClearTextOnFocus=false; t.TextXAlignment=Enum.TextXAlignment.Left
+		t.BackgroundColor3=surface; t.BorderSizePixel=0
+		local pad=Instance.new("UIPadding",t); pad.PaddingLeft=UDim.new(0,9); pad.PaddingRight=UDim.new(0,5)
+		Instance.new("UICorner",t).CornerRadius=UDim.new(0,6)
+		return t
+	end
+	local function icon(parent,name,kind,size,position)
+		local l=text(parent,name,"",size,position,fontMed,16,ink)
+		l.TextXAlignment=Enum.TextXAlignment.Center; l:SetAttribute("NAIcon",kind)
+		return l
+	end
+	local channel=G2L["nachat_group"]
+	channel.Text=""; channel.BackgroundTransparency=1
+	local pad=channel:FindFirstChildOfClass("UIPadding"); if pad then pad:Destroy() end
+	local channelGlyph=frame(channel,"ChannelGlyph",UDim2.fromOffset(34,34),UDim2.fromOffset(4,4),surface,10)
+	icon(channelGlyph,"ChannelIcon","hash",UDim2.fromScale(1,1))
+	text(channel,"ChannelName","Public chat",UDim2.new(1,-80,0,22),UDim2.fromOffset(47,2),fontBold,15)
+	text(channel,"ChannelDetail","Global conversation",UDim2.new(1,-80,0,16),UDim2.fromOffset(47,26),fontMed,11,muted)
+	local clear=G2L["nachat_clear"]; clear.Text=""; clear.Size=UDim2.fromOffset(42,34)
+	icon(clear,"ClearGlyph","eraser",UDim2.fromScale(1,1))
+	channel.Size=UDim2.new(1,-48,1,0)
+	local dropdown=tools:FindFirstChild("ChannelDropdownIcon"); if dropdown then dropdown.Position=UDim2.new(1,-54,.5,0) end
+	G2L["nachat_tools"].Size=UDim2.new(1,-4,0,46)
+	G2L["nachat_messages"].Position=UDim2.fromOffset(2,49)
+	G2L["nachat_messages"].Size=UDim2.new(1,-4,1,-127)
+	G2L["nachat_messages"].BackgroundColor3=Color3.fromRGB(23,28,37)
+	G2L["nachat_messages"].BackgroundTransparency=.04
+	G2L["nachat_msgbar"].BackgroundTransparency=1
+	G2L["nachat_input"].BackgroundColor3=surface
+	G2L["nachat_send"].Text=""; G2L["nachat_send"].Size=UDim2.fromOffset(48,42)
+	G2L["nachat_input"].Size=UDim2.new(1,-55,0,42)
+	icon(G2L["nachat_send"],"SendGlyph","send",UDim2.fromScale(1,1))
+	local compose=text(G2L["nachat_msgbar"],"ComposeContext","",UDim2.new(1,-44,0,22),UDim2.fromOffset(8,24),fontMed,12,Color3.fromRGB(202,189,255))
+	compose.Visible=false
+	local cancel=button(G2L["nachat_msgbar"],"CancelCompose","",UDim2.fromOffset(29,23),UDim2.new(1,-31,0,24))
+	icon(cancel,"CancelIcon","x",UDim2.fromScale(1,1)); cancel.Visible=false
+	local popup=G2L["nachat_group_page"]
+	popup.Position=UDim2.fromOffset(2,49); popup.Size=UDim2.new(1,-4,1,-53)
+	G2L["nachat_group_limit"].MaxSize=Vector2.new(1400,600)
+	G2L["nachat_group_title"].Text="Your conversations"; G2L["nachat_group_title"].TextSize=15
+	G2L["nachat_group_create_row"].Size=UDim2.new(1,0,0,36)
+	G2L["nachat_group_create_button"].Size=UDim2.fromOffset(66,36)
+	G2L["nachat_group_invite_row"].Size=UDim2.new(1,0,0,36)
+	G2L["nachat_group_invite_button"].Size=UDim2.fromOffset(66,36)
+	G2L["nachat_group_leave"].LayoutOrder=9
+	local row=button(root,"NAChatGroupRowTemplate","",UDim2.new(1,-4,0,52),UDim2.new(),surface)
+	row.Visible=false
+	local glyph=frame(row,"GroupGlyph",UDim2.fromOffset(36,36),UDim2.fromOffset(8,8),Color3.fromRGB(57,74,110),10)
+	icon(glyph,"GroupIcon","users",UDim2.fromScale(1,1))
+	text(row,"GroupTitle","Group",UDim2.new(1,-92,0,22),UDim2.fromOffset(54,5),fontBold,13)
+	text(row,"GroupDetail","Members",UDim2.new(1,-92,0,18),UDim2.fromOffset(54,27),fontMed,11,muted)
+	icon(row,"SelectedIcon","check",UDim2.fromOffset(28,28),UDim2.new(1,-32,.5,-14)).Visible=false
+	local members=frame(popup,"GroupMembers",UDim2.new(1,0,0,0),nil,nil)
+	members.LayoutOrder=7; members.Visible=false; members.AutomaticSize=Enum.AutomaticSize.Y
+	local layout=Instance.new("UIListLayout",members); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Padding=UDim.new(0,4)
+	local member=frame(root,"NAChatGroupMemberTemplate",UDim2.new(1,0,0,34),nil,surface,5); member.Visible=false
+	local face=Instance.new("ImageLabel",member); face.Name="Avatar"; face.Size=UDim2.fromOffset(24,24); face.Position=UDim2.fromOffset(5,5); face.BackgroundTransparency=1; Instance.new("UICorner",face).CornerRadius=UDim.new(1,0)
+	text(member,"MemberName","Member",UDim2.new(1,-115,1,0),UDim2.fromOffset(37,0),fontMed,12)
+	button(member,"RemoveMember","Remove",UDim2.fromOffset(68,26),UDim2.new(1,-73,.5,-13),Color3.fromRGB(83,46,57)).Visible=false
+	local groupSettings=frame(popup,"GroupSettings",UDim2.new(1,0,0,151),nil,bg,8)
+	groupSettings.LayoutOrder=8; groupSettings.Visible=false
+	text(groupSettings,"Title","Group settings",UDim2.new(1,-20,0,24),UDim2.fromOffset(10,4),fontBold,13)
+	input(groupSettings,"NameInput","Group name",UDim2.new(1,-20,0,34),UDim2.fromOffset(10,32))
+	local iconButton=button(groupSettings,"IconPicker","",UDim2.new(.5,-13,0,34),UDim2.fromOffset(10,72))
+	icon(iconButton,"Icon","users",UDim2.fromOffset(26,26),UDim2.fromOffset(4,4))
+	text(iconButton,"Value","Change icon",UDim2.new(1,-33,1,0),UDim2.fromOffset(33,0),fontMed,11)
+	local colorBox=input(groupSettings,"ColorInput","Hex color",UDim2.new(.5,-13,0,34),UDim2.new(.5,3,0,72))
+	button(groupSettings,"Save","Save changes",UDim2.new(.5,-13,0,32),UDim2.new(.5,3,0,112),primary)
+	text(groupSettings,"Hint","Owner only",UDim2.new(.5,-13,0,32),UDim2.fromOffset(10,112),fontMed,11,muted)
+	local admin=G2L["nachat_admin"]
+	admin.BackgroundTransparency=1; G2L["nachat_admin_stroke"].Transparency=1
+	G2L["nachat_admin_title"].Text="Moderation"; G2L["nachat_admin_title"].TextSize=17
+	G2L["nachat_admin_user"].Position=UDim2.fromOffset(10,36)
+	G2L["nachat_admin_dur"].Text="5"; G2L["nachat_admin_dur"].PlaceholderText="Amount"
+	G2L["nachat_admin_dur"].Size=UDim2.new(0.39,-12,0,34); G2L["nachat_admin_dur"].Position=UDim2.fromOffset(10,100)
+	text(admin,"DurationLabel","Mute duration",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,76),fontBold,13)
+	local unit=frame(admin,"DurationUnits",UDim2.new(.61,-12,0,34),UDim2.new(.39,2,0,100))
+	local presets=frame(admin,"DurationPresets",UDim2.new(1,-20,0,31),UDim2.fromOffset(10,140))
+	for n, def in ipairs({{"Seconds","s"},{"Minutes","m"},{"Hours","h"},{"Days","d"}}) do
+		button(unit,def[1],def[2],UDim2.new(.25,-3,1,0),UDim2.new((n-1)*.25,1,0,0),n==2 and primary or surface)
+	end
+	for n, def in ipairs({{"ThirtySeconds","30s"},{"FiveMinutes","5 min"},{"OneHour","1 hour"},{"OneDay","1 day"}}) do
+		button(presets,def[1],def[2],UDim2.new(.25,-4,1,0),UDim2.new((n-1)*.25,2,0,0),surface)
+	end
+	text(admin,"DurationSummary","5 minutes",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,175),fontMed,11,muted)
+	G2L["nachat_admin_reason"].Size=UDim2.new(1,-20,0,34); G2L["nachat_admin_reason"].Position=UDim2.fromOffset(10,198)
+	local reasonPresets=frame(admin,"ReasonPresets",UDim2.new(1,-20,0,31),UDim2.fromOffset(10,238))
+	for n,reason in ipairs({"Spam","Harassment","Blocked words"}) do
+		button(reasonPresets,"Reason"..n,reason,UDim2.new(1/3,-4,1,0),UDim2.new((n-1)/3,2,0,0),surface)
+	end
+	local function adminPos(name,x,offset,y,width)
+		local child=G2L[name]; child.Position=UDim2.new(x,offset,0,y); child.Size=UDim2.new(width,-13,0,34)
+	end
+	adminPos("nachat_admin_mute",0,10,280,.5); adminPos("nachat_admin_unmute",.5,3,280,.5)
+	button(admin,"AdminKickButton","Disconnect user",UDim2.new(1,-20,0,34),UDim2.fromOffset(10,320),surface)
+	text(admin,"BanLabel","Account restrictions",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,360),fontBold,13)
+	adminPos("nachat_admin_ban",0,10,386,.5); adminPos("nachat_admin_unban",.5,3,386,.5)
+	adminPos("nachat_admin_hwban",0,10,426,.5); adminPos("nachat_admin_hwunban",.5,3,426,.5)
+	text(admin,"MessagesLabel","Chat maintenance",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,468),fontBold,13)
+	adminPos("nachat_admin_count",0,10,494,.5); adminPos("nachat_admin_purge",.5,3,494,.5)
+	G2L["nachat_admin_tag"].Position=UDim2.fromOffset(10,534)
+	G2L["nachat_admin_rgb"].Position=UDim2.fromOffset(10,574)
+	G2L["nachat_admin_access"].Position=UDim2.fromOffset(10,616)
+	G2L["nachat_admin_list"].Position=UDim2.fromOffset(10,644)
+
+	local sidebar=frame(root,"ChannelSidebar",UDim2.new(0,198,1,-66),UDim2.fromOffset(64,58),Color3.fromRGB(28,32,41),8)
+	sidebar.Visible=true
+	local sideTitle=button(sidebar,"Header","",UDim2.new(1,-12,0,45),UDim2.fromOffset(6,5),Color3.fromRGB(38,43,54))
+	text(sideTitle,"Title","Conversations",UDim2.new(1,-48,0,22),UDim2.fromOffset(10,4),fontBold,14)
+	text(sideTitle,"Detail","Public and private chat",UDim2.new(1,-48,0,16),UDim2.fromOffset(10,25),fontMed,10,muted)
+	icon(sideTitle,"Chevron","chevron-down",UDim2.fromOffset(28,28),UDim2.new(1,-32,.5,-14))
+	input(sidebar,"Search","Find a conversation",UDim2.new(1,-16,0,31),UDim2.fromOffset(8,56))
+	local list=Instance.new("ScrollingFrame",sidebar)
+	list.Name="ChannelList";list.BackgroundTransparency=1;list.BorderSizePixel=0;list.ScrollBarThickness=3;list.ScrollBarImageColor3=muted;list.Size=UDim2.new(1,-12,1,-143);list.Position=UDim2.fromOffset(6,94);list.CanvasSize=UDim2.new();list.AutomaticCanvasSize=Enum.AutomaticSize.Y;list.ScrollingDirection=Enum.ScrollingDirection.Y
+	local channelLayout=Instance.new("UIListLayout",list);channelLayout.Padding=UDim.new(0,3);channelLayout.SortOrder=Enum.SortOrder.LayoutOrder
+	local footer=frame(sidebar,"Footer",UDim2.new(1,-12,0,40),UDim2.new(0,6,1,-44),Color3.fromRGB(23,27,35),6)
+	button(footer,"Members","Members",UDim2.new(.5,-3,1,-8),UDim2.fromOffset(3,4),Color3.fromRGB(40,46,58))
+	button(footer,"Settings","Settings",UDim2.new(.5,-3,1,-8),UDim2.new(.5,0,0,4),Color3.fromRGB(40,46,58))
+	local navigation=button(tools,"ToggleChannels","",UDim2.fromOffset(34,34),UDim2.fromOffset(0,6),surface);icon(navigation,"NavigationIcon","menu",UDim2.fromScale(1,1))
+	navigation.Visible=false
+	local memberToggle=button(tools,"ToggleMembers","",UDim2.fromOffset(38,34),UDim2.new(1,-88,.5,-17),surface);icon(memberToggle,"MembersIcon","users",UDim2.fromScale(1,1))
+	memberToggle.Visible=false
+	local rail=G2L["nachat_tabs"]
+	rail.Size=UDim2.new(0,50,1,-66);rail.BackgroundColor3=Color3.fromRGB(19,22,29);rail.BackgroundTransparency=0;rail.ScrollBarThickness=0
+	for _,key in ipairs({"nachat_tab_chat","nachat_tab_users","nachat_tab_admin","nachat_tab_settings"}) do
+		local item=G2L[key];item.Size=UDim2.new(1,-2,0,42);item.LayoutOrder=key=="nachat_tab_chat" and 1 or (key=="nachat_tab_users" and 10000 or (key=="nachat_tab_admin" and 10001 or 10002))
+		local g=item:FindFirstChild("NavIcon");local c=item:FindFirstChild("NavLabel")
+		if g then g.AnchorPoint=Vector2.new(.5,.5);g.Position=UDim2.fromScale(.5,.5)end
+		if c then c.Visible=false end
+	end
+	local direct=button(rail,"DirectMessages","",UDim2.new(1,-2,0,42),nil,surface);direct.LayoutOrder=2
+	icon(direct,"RailGlyph","message-circle",UDim2.fromScale(1,1))
+	local newGroup=button(rail,"NewGroup","",UDim2.new(1,-2,0,42),nil,Color3.fromRGB(38,61,57));newGroup.LayoutOrder=9999
+	icon(newGroup,"RailGlyph","plus",UDim2.fromScale(1,1))
+	local separator=frame(rail,"RailDivider",UDim2.new(1,-4,0,2),nil,Color3.fromRGB(53,59,71));separator.LayoutOrder=3
+	local serverTemplate=button(root,"NAChatServerRailTemplate","",UDim2.new(1,-2,0,42),nil,surface)
+	serverTemplate.Visible=false
+	local serverGlyph=frame(serverTemplate,"ServerGlyph",UDim2.fromOffset(36,36),UDim2.new(.5,-18,.5,-18),Color3.fromRGB(57,74,110),11)
+	icon(serverGlyph,"ServerIcon","users",UDim2.fromScale(1,1))
+	local rowTemplate=button(root,"NAChatChannelRowTemplate","",UDim2.new(1,-2,0,34),nil,surface)
+	rowTemplate.Visible=false
+	icon(rowTemplate,"ChannelIcon","hash",UDim2.fromOffset(25,25),UDim2.fromOffset(5,4))
+	text(rowTemplate,"ChannelTitle","general",UDim2.new(1,-64,1,0),UDim2.fromOffset(34,0),fontMed,13)
+	icon(rowTemplate,"LockIcon","lock",UDim2.fromOffset(22,22),UDim2.new(1,-26,.5,-11)).Visible=false
+	local categoryTemplate=text(root,"NAChatCategoryTemplate","TEXT CHANNELS",UDim2.new(1,-2,0,24),nil,fontBold,11,muted); categoryTemplate.Visible=false
+	local drawer=frame(body,"MemberDrawer",UDim2.new(0,174,1,-54),UDim2.new(1,-174,0,49),Color3.fromRGB(27,31,40),7);drawer.Visible=false
+	text(drawer,"Title","Members",UDim2.new(1,-16,0,30),UDim2.fromOffset(8,4),fontBold,14)
+	local drawerList=Instance.new("ScrollingFrame",drawer);drawerList.Name="List";drawerList.BackgroundTransparency=1;drawerList.BorderSizePixel=0;drawerList.Position=UDim2.fromOffset(7,38);drawerList.Size=UDim2.new(1,-14,1,-44);drawerList.CanvasSize=UDim2.new();drawerList.AutomaticCanvasSize=Enum.AutomaticSize.Y;drawerList.ScrollBarThickness=2;drawerList.ScrollingDirection=Enum.ScrollingDirection.Y
+	local dl=Instance.new("UIListLayout",drawerList);dl.Padding=UDim.new(0,3);dl.SortOrder=Enum.SortOrder.LayoutOrder
+	local memberTile=button(root,"NAChatMemberTileTemplate","",UDim2.new(1,-2,0,40),nil,Color3.fromRGB(35,41,54));memberTile.Visible=false
+	local avatar=Instance.new("ImageLabel",memberTile);avatar.Name="Avatar";avatar.Size=UDim2.fromOffset(30,30);avatar.Position=UDim2.fromOffset(5,5);avatar.BackgroundTransparency=1;Instance.new("UICorner",avatar).CornerRadius=UDim.new(1,0)
+	text(memberTile,"MemberName","Name",UDim2.new(1,-43,0,21),UDim2.fromOffset(40,2),fontBold,12)
+	text(memberTile,"Role","Member",UDim2.new(1,-43,0,16),UDim2.fromOffset(40,22),fontMed,10,muted)
+	local menu=frame(root,"ServerActionsMenu",UDim2.fromOffset(230,0),UDim2.fromOffset(64,109),Color3.fromRGB(29,34,43),8)
+	menu.Visible=false;menu.AutomaticSize=Enum.AutomaticSize.Y
+	local menuPad=Instance.new("UIPadding",menu);menuPad.PaddingTop=UDim.new(0,5);menuPad.PaddingLeft=UDim.new(0,5);menuPad.PaddingRight=UDim.new(0,5);menuPad.PaddingBottom=UDim.new(0,5)
+	local menuLayout=Instance.new("UIListLayout",menu);menuLayout.SortOrder=Enum.SortOrder.LayoutOrder;menuLayout.Padding=UDim.new(0,3)
+	for i,def in ipairs({{"Invite","Invite people"},{"Settings","Server settings"},{"CreateChannel","Create channel"},{"Permissions","View permissions"},{"Leave","Leave server"}})do
+		local b=button(menu,def[1],def[2],UDim2.new(1,0,0,34),nil,def[1]=="Leave" and Color3.fromRGB(83,46,57) or surface);b.LayoutOrder=i
+	end
+	local settingsView=frame(root,"ServerSettingsView",UDim2.new(1,-66,1,-66),UDim2.fromOffset(64,58),Color3.fromRGB(26,30,39),8);settingsView.Visible=false
+	local back=button(settingsView,"Back","Back",UDim2.fromOffset(70,34),UDim2.fromOffset(8,8),surface)
+	text(settingsView,"Header","Server settings",UDim2.new(1,-92,0,34),UDim2.fromOffset(87,8),fontBold,16)
+	local nav=Instance.new("ScrollingFrame",settingsView);nav.Name="Sections";nav.BorderSizePixel=0;nav.BackgroundColor3=Color3.fromRGB(22,26,34);nav.Position=UDim2.fromOffset(8,50);nav.Size=UDim2.new(0,150,1,-58);nav.CanvasSize=UDim2.new();nav.AutomaticCanvasSize=Enum.AutomaticSize.Y;nav.ScrollingDirection=Enum.ScrollingDirection.Y;nav.ScrollBarThickness=2
+	Instance.new("UICorner",nav).CornerRadius=UDim.new(0,6)
+	local navLayout=Instance.new("UIListLayout",nav);navLayout.Padding=UDim.new(0,3);navLayout.SortOrder=Enum.SortOrder.LayoutOrder
+	for i,def in ipairs({{"Profile","Server profile"},{"Channels","Channels"},{"Members","Members"},{"Roles","Roles"},{"Invites","Invites"},{"AutoMod","Safety / AutoMod"},{"Audit","Audit log"},{"Bans","Bans"}})do
+		local b=button(nav,def[1],def[2],UDim2.new(1,-6,0,34),nil,surface);b.LayoutOrder=i
+	end
+	local editor=Instance.new("ScrollingFrame",settingsView);editor.Name="Editor";editor.BorderSizePixel=0;editor.BackgroundTransparency=1;editor.Position=UDim2.fromOffset(166,50);editor.Size=UDim2.new(1,-174,1,-58);editor.CanvasSize=UDim2.new();editor.AutomaticCanvasSize=Enum.AutomaticSize.Y;editor.ScrollingDirection=Enum.ScrollingDirection.Y;editor.ScrollBarThickness=3
+	local editLayout=Instance.new("UIListLayout",editor);editLayout.Padding=UDim.new(0,5);editLayout.SortOrder=Enum.SortOrder.LayoutOrder
+	local nameTemplate=frame(root,"NAChatSettingFieldTemplate",UDim2.new(1,-4,0,60),nil,nil);nameTemplate.Visible=false
+	text(nameTemplate,"Caption","Field",UDim2.new(1,-14,0,22),UDim2.fromOffset(7,0),fontBold,12)
+	input(nameTemplate,"Value","",UDim2.new(1,-14,0,34),UDim2.fromOffset(7,24))
+	local textTemplate=text(root,"NAChatSettingTextTemplate","",UDim2.new(1,-14,0,29),nil,fontMed,12,muted);textTemplate.Visible=false;textTemplate.TextWrapped=true;textTemplate.TextTruncate=Enum.TextTruncate.None
+	local titleTemplate=text(root,"NAChatSettingTitleTemplate","",UDim2.new(1,-14,0,32),nil,fontBold,17);titleTemplate.Visible=false
+	local actionTemplate=button(root,"NAChatSettingActionTemplate","",UDim2.new(1,-14,0,35),nil,primary);actionTemplate.Visible=false
+	local toggleTemplate=button(root,"NAChatSettingToggleTemplate","",UDim2.new(1,-14,0,37),nil,surface);toggleTemplate.Visible=false
+	text(toggleTemplate,"Caption","Permission",UDim2.new(1,-71,1,0),UDim2.fromOffset(9,0),fontMed,12)
+	local switch=frame(toggleTemplate,"Switch",UDim2.fromOffset(44,23),UDim2.new(1,-53,.5,-11.5),Color3.fromRGB(69,75,89),12)
+	frame(switch,"Thumb",UDim2.fromOffset(17,17),UDim2.fromOffset(3,3),ink,9)
+	local itemTemplate=button(root,"NAChatSettingItemTemplate","",UDim2.new(1,-14,0,44),nil,surface);itemTemplate.Visible=false
+	text(itemTemplate,"Caption","Item",UDim2.new(1,-23,0,23),UDim2.fromOffset(10,2),fontBold,13)
+	text(itemTemplate,"Detail","Detail",UDim2.new(1,-23,0,17),UDim2.fromOffset(10,24),fontMed,11,muted)
+	local profile=frame(root,"NAChatServerProfileTemplate",UDim2.new(1,-14,0,115),nil,Color3.fromRGB(35,41,54),8);profile.Visible=false
+	local banner=frame(profile,"Banner",UDim2.new(1,0,0,42),nil,Color3.fromRGB(76,62,125),8)
+	local badge=frame(profile,"ProfileIcon",UDim2.fromOffset(48,48),UDim2.fromOffset(12,27),surface,11);icon(badge,"Icon","users",UDim2.fromScale(1,1))
+	text(profile,"ServerName","Server",UDim2.new(1,-83,0,27),UDim2.fromOffset(72,47),fontBold,16)
+	text(profile,"MemberCount","Members",UDim2.new(1,-83,0,18),UDim2.fromOffset(72,73),fontMed,11,muted)
+	do
+		local function portrait(parent,x,y,size)
+			local img=Instance.new("ImageLabel",parent)
+			img.Name="Avatar";img.Size=UDim2.fromOffset(size,size);img.Position=UDim2.fromOffset(x,y)
+			img.BackgroundColor3=Color3.fromRGB(54,58,77);img.BorderSizePixel=0
+			Instance.new("UICorner",img).CornerRadius=UDim.new(1,0)
+			return img
+		end
+		local overlay=frame(root,"ProfileOverlay",UDim2.fromScale(1,1))
+		overlay.Visible=false;overlay.ZIndex=95
+		local dismiss=button(overlay,"Dismiss","",UDim2.fromScale(1,1),nil,Color3.new())
+		dismiss.BackgroundTransparency=.45;dismiss.AutoButtonColor=false
+		local card=Instance.new("ScrollingFrame",overlay)
+		card.Name="Card";card.AnchorPoint=Vector2.new(.5,.5);card.Position=UDim2.fromScale(.5,.5)
+		card.BorderSizePixel=0;card.ScrollBarThickness=3;card.BackgroundColor3=Color3.fromRGB(30,33,45)
+		card.ScrollingDirection=Enum.ScrollingDirection.Y;card.ZIndex=96
+		Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
+		Instance.new("UISizeConstraint",card).Name="Bounds"
+		frame(card,"Stripe",UDim2.new(1,0,0,6),nil,primary,2)
+		portrait(card,14,22,58)
+		text(card,"Display","",UDim2.new(1,-123,0,24),UDim2.fromOffset(84,17),fontBold,17)
+		text(card,"Handle","",UDim2.new(1,-97,0,19),UDim2.fromOffset(84,42),fontMed,13,muted)
+		text(card,"Status","",UDim2.new(1,-97,0,20),UDim2.fromOffset(84,63),fontMed,12,muted)
+		text(card,"Roles","",UDim2.new(1,-28,0,26),UDim2.fromOffset(14,90),fontBold,13)
+		button(card,"Close","×",UDim2.fromOffset(32,32),UDim2.new(1,-38,0,11),surface).TextSize=21
+		for _,v in {{"Message","Send message",126,primary},{"Manage","Roles and moderation",168,surface},{"Label","Choose executor",126,surface},{"Share","Share for this session",168,primary},{"Alerts","Alerts",285,surface}} do
+			button(card,v[1],v[2],UDim2.new(1,-28,0,36),UDim2.fromOffset(14,v[3]),v[4]).TextSize=14
+		end
+		local note=text(card,"Note","Your label is public until you turn it off or disconnect. No automatic detection.",UDim2.new(1,-28,0,65),UDim2.fromOffset(14,211),fontMed,12,muted)
+		note.TextWrapped=true;note.TextTruncate=Enum.TextTruncate.None
+		list.Size=UDim2.new(1,-12,1,-187)
+		local mine=button(sidebar,"MyProfile","",UDim2.new(1,-12,0,40),UDim2.new(0,6,1,-87),Color3.fromRGB(35,38,53))
+		portrait(mine,5,5,30)
+		text(mine,"Handle","",UDim2.new(1,-46,0,19),UDim2.fromOffset(41,2),fontBold,12)
+		text(mine,"Hint","Profile & privacy",UDim2.new(1,-46,0,16),UDim2.fromOffset(41,20),fontMed,11,muted)
+		drawer.Title.Size=UDim2.new(1,-46,0,30)
+		button(drawer,"Close","×",UDim2.fromOffset(30,30),UDim2.new(1,-34,0,4),surface).TextSize=19
+		input(drawer,"Search","Find name or role",UDim2.new(1,-14,0,31),UDim2.fromOffset(7,39))
+		drawerList.Position=UDim2.fromOffset(7,76);drawerList.Size=UDim2.new(1,-14,1,-82)
+		frame(memberTile,"Dot",UDim2.fromOffset(10,10),UDim2.fromOffset(26,27),muted,6)
+		local pip=frame(serverTemplate,"Unread",UDim2.fromOffset(5,18),UDim2.new(0,0,.5,-9),Color3.fromRGB(199,180,255),3)
+		pip.Visible=false
+		pip:Clone().Parent=rail.DirectMessages
+		button(G2L["nachat_settings"],"Privacy","My profile and privacy",UDim2.new(1,-20,0,34),UDim2.fromOffset(10,234),primary)
+		G2L["nachat_appearance"].Position=UDim2.fromOffset(0,276)
+	end
+
+end;
+
 do
 	local win = G2L["command_keybinds_frame"]
 	local body = G2L["command_keybinds_container"]

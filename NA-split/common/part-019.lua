@@ -5644,15 +5644,28 @@ NAmanage.NAChatNormalizeZIndex = function(added)
 	const container = frame:FindFirstChild("Container")
 	const messageBar = NAUIMANAGER.NAchatMessageBar
 	const groupPopup = container and container:FindFirstChild("NAChatGroupPopup")
+	const sidebar = frame:FindFirstChild("ChannelSidebar")
+	const groupSettings = frame:FindFirstChild("ServerSettingsView")
+	const serverMenu=frame:FindFirstChild("ServerActionsMenu")
+	const drawer = container and container:FindFirstChild("MemberDrawer")
 	const invitePrompt = frame:FindFirstChild("NAChatInvitePrompt")
 	const messageMenu = frame:FindFirstChild("NAChatMessageMenu")
+	const profileOverlay=frame:FindFirstChild("ProfileOverlay")
 	const function apply(item)
 		if not (item and item:IsA("GuiObject") and item:IsDescendantOf(frame)) then return end
 		local layer = 10
-		if messageMenu and (item == messageMenu or item:IsDescendantOf(messageMenu)) then
+		if profileOverlay and (item==profileOverlay or item:IsDescendantOf(profileOverlay)) then
+			layer=item.Name=="Dismiss" and 95 or 96
+		elseif messageMenu and (item == messageMenu or item:IsDescendantOf(messageMenu)) then
 			layer = 90
 		elseif (groupPopup and (item == groupPopup or item:IsDescendantOf(groupPopup))) or (invitePrompt and (item == invitePrompt or item:IsDescendantOf(invitePrompt))) then
 			layer = 70
+		elseif serverMenu and (item==serverMenu or item:IsDescendantOf(serverMenu)) then
+			layer=80
+		elseif groupSettings and (item==groupSettings or item:IsDescendantOf(groupSettings)) then
+			layer=75
+		elseif (sidebar and (item==sidebar or item:IsDescendantOf(sidebar))) or (drawer and (item==drawer or item:IsDescendantOf(drawer))) then
+			layer=60
 		elseif (topbar and item:IsDescendantOf(topbar)) or (messageBar and item:IsDescendantOf(messageBar)) then
 			layer = 50
 		elseif tabs and item:IsDescendantOf(tabs) then
@@ -5943,7 +5956,9 @@ do
 		if not tabs or not body then return end
 		const scale = math.max(.01,NAmanage.ExecutorWindowSizing.GetScale())
 		const width = frame.AbsoluteSize.X > 0 and frame.AbsoluteSize.X/scale or frame.Size.X.Offset
-		const iconOnly = width < 460
+		const sidebar=frame:FindFirstChild("ChannelSidebar")
+		if not sidebar then
+			const iconOnly = width < 460
 		const rail = iconOnly and 46 or (width < 620 and 108 or 132)
 		tabs.Size = UDim2.new(0,rail,1,-66)
 		body.Position = UDim2.fromOffset(rail+16,58)
@@ -5956,6 +5971,87 @@ do
 					icon.AnchorPoint = iconOnly and Vector2.new(.5,.5) or Vector2.new(0,.5)
 					icon.Position = iconOnly and UDim2.fromScale(.5,.5) or UDim2.new(0,8,.5,0)
 				end
+			end
+		end
+			return
+		end
+		local wide=width>=620
+		local group=frame:GetAttribute("NAChatGroupMode")==true
+		local settings=frame:GetAttribute("NAChatGroupSettingsOpen")==true
+		local sidebarOpen=frame:GetAttribute("NAChatSidebarOpen")==true
+		local memberOpen=group and frame:GetAttribute("NAChatMembersOpen")==true and not settings
+		local rail=50
+		local sideWidth=wide and 198 or math.min(240,math.max(190,width-76))
+		tabs.Size=UDim2.new(0,rail,1,-66)
+		sidebar.Position=UDim2.fromOffset(64,58)
+		sidebar.Size=UDim2.new(0,sideWidth,1,-66)
+		sidebar.Visible=not settings and (wide or sidebarOpen)
+		local x=wide and 64+sideWidth+8 or 64
+		body.Position=UDim2.fromOffset(x,58)
+		body.Size=UDim2.new(1,-(x+8),1,-66)
+		for _,button in tabs:GetChildren() do
+			if button:IsA("TextButton") and button:GetAttribute("NAChatNav")==true then
+				local icon,label=button:FindFirstChild("NavIcon"),button:FindFirstChild("NavLabel")
+				if label then label.Visible=false end
+				if icon then icon.AnchorPoint=Vector2.new(.5,.5);icon.Position=UDim2.fromScale(.5,.5) end
+			end
+		end
+		local tools=body:FindFirstChild("ToolsBar")
+		local scroll=body:FindFirstChild("ChatScroll")
+		local bar=body:FindFirstChild("MessageBar")
+		local drawer=body:FindFirstChild("MemberDrawer")
+		local window=frame:FindFirstChild("ServerSettingsView")
+		if tools then
+			local nav=tools:FindFirstChild("ToggleChannels")
+			local members=tools:FindFirstChild("ToggleMembers")
+			local channel=tools:FindFirstChild("NAChatGroups")
+			local arrow=tools:FindFirstChild("ChannelDropdownIcon")
+			local clear=tools:FindFirstChild("ClearChat")
+			if nav then nav.Visible=not wide end
+			if members then members.Visible=group end
+			if clear then clear.Visible=wide or not group end
+			local left=wide and 0 or 38
+			local right=(clear and clear.Visible and 48 or 0)+(members and members.Visible and 42 or 0)
+			if channel then channel.Position=UDim2.fromOffset(left,0);channel.Size=UDim2.new(1,-left-right,1,0) end
+			if arrow then arrow.Position=UDim2.new(1,-right-6,.5,0) end
+			if channel and channel:FindFirstChild("ChannelGlyph") then
+				local slim=width<460
+				channel.ChannelGlyph.Visible=not slim
+				for _,key in {"ChannelName","ChannelDetail"} do
+					local item=channel[key]
+					item.Position=UDim2.fromOffset(slim and 4 or 47,item.Position.Y.Offset)
+					item.Size=UDim2.new(1,slim and -26 or -80,0,item.Size.Y.Offset)
+				end
+			end
+			if members then members.Position=UDim2.new(1,-(clear and clear.Visible and 88 or 40),.5,-17) end
+		end
+		local docked=memberOpen and width>=810
+		if drawer then
+			drawer.Visible=memberOpen
+			drawer.Position=docked and UDim2.new(1,-202,0,49) or UDim2.fromOffset(2,49)
+			drawer.Size=docked and UDim2.new(0,202,1,-54) or UDim2.new(1,-4,1,-54)
+		end
+		local context=bar and bar:FindFirstChild("ComposeContext")
+		local expanded=context and context.Visible
+		local inset=docked and 208 or 4
+		if scroll then scroll.Size=UDim2.new(1,-inset,1,expanded and -149 or -127) end
+		if bar then bar.Size=UDim2.new(1,-inset,0,expanded and 94 or 72) end
+		if window then
+			window.Visible=settings
+			window.Position=UDim2.fromOffset(64,58);window.Size=UDim2.new(1,-72,1,-66)
+			local nav=window:FindFirstChild("Sections")
+			local editor=window:FindFirstChild("Editor")
+			if nav and editor then
+				local vertical=width>=670
+				nav.Size=vertical and UDim2.new(0,150,1,-58) or UDim2.new(1,-16,0,38)
+				nav.Position=UDim2.fromOffset(8,50)
+				nav.AutomaticCanvasSize=vertical and Enum.AutomaticSize.Y or Enum.AutomaticSize.X
+				nav.ScrollingDirection=vertical and Enum.ScrollingDirection.Y or Enum.ScrollingDirection.X
+				local list=nav:FindFirstChildWhichIsA("UIListLayout")
+				if list then list.FillDirection=vertical and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal end
+				for _,button in nav:GetChildren() do if button:IsA("TextButton") then button.Size=vertical and UDim2.new(1,-6,0,34) or UDim2.fromOffset(108,34) end end
+				editor.Position=vertical and UDim2.fromOffset(166,50) or UDim2.fromOffset(8,94)
+				editor.Size=vertical and UDim2.new(1,-174,1,-58) or UDim2.new(1,-16,1,-102)
 			end
 		end
 	end
