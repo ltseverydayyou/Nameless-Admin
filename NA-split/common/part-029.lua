@@ -2081,6 +2081,37 @@ originalIO.runNACHAT=function()
 			refreshComposePlaceholder()
 		end
 
+		NAChat.dateKey=function(timestamp)
+			local value=tonumber(timestamp)
+			return value and value>0 and os.date("%Y-%m-%d",math.floor(value)) or nil
+		end
+		NAChat.dateLabel=function(timestamp)
+			local key=NAChat.dateKey(timestamp)
+			if not key then return nil end
+			local now=os.time()
+			if key==NAChat.dateKey(now) then return "Today" end
+			local yesterday=os.date("*t",now);yesterday.day-=1
+			if key==NAChat.dateKey(os.time(yesterday)) then return "Yesterday" end
+			return os.date("%B %d, %Y",math.floor(timestamp))
+		end
+		NAChat.sortDates=function(history)
+			table.sort(history,function(a,b)
+				local at,bt=tonumber(a.timestamp) or 0,tonumber(b.timestamp) or 0
+				return at==bt and (tonumber(a.order)or 0)<(tonumber(b.order)or 0) or at<bt
+			end)
+			local previous
+			for _,entry in history do
+				local label
+				if entry.kind=="chat" then
+					local key=NAChat.dateKey(entry.timestamp)
+					if key and previous~=key then label=NAChat.dateLabel(entry.timestamp) end
+					previous=key or previous
+				end
+				if entry.dateLabel~=label then
+					entry.dateLabel=label;entry.virtualHeight=nil;entry._naEstimateRevision=nil;entry._naHeightRevision=nil;entry._naRenderRevision=nil
+				end
+			end
+		end
 		local function buildChatEntryText(entry)
 			local timePrefix = ""
 			if NAmanage.NAChat_GetShowTimestamps() and tonumber(entry.timestamp) then
@@ -2122,6 +2153,16 @@ originalIO.runNACHAT=function()
 			end
 
 			local editedMark = entry.edited and ' <font color="#9A9EAF">(edited)</font>' or ""
+			if entry.pinned then editedMark..=' <font color="#E5C47B">[Pinned]</font>' end
+			local chips={}
+			for _,emoji in NAChat.reactionTypes or {} do
+				local data=type(entry.reactions)=="table" and entry.reactions[emoji[1]]
+				local count=type(data)=="table" and tonumber(data.count) or 0
+				if count and count>0 then
+					chips[#chips+1]='<font color="'..(data.own and "#C9B6FF" or "#AFB7C7")..'">'..emoji[2].." "..tostring(count).."</font>"
+				end
+			end
+			if #chips>0 then editedMark..="\n"..table.concat(chips,"    ") end
 			if conversationStyle and not NAmanage.NAChat_GetCompactMessages() then
 				local gid=NAChat.groupScope(entry.conversationKey)
 				local group=gid and NAChat.groupRecords[gid]
@@ -2157,6 +2198,13 @@ originalIO.runNACHAT=function()
 			end
 
 			local compact = NAmanage.NAChat_GetCompactMessages()
+			local dateOffset=entry.dateLabel and 23 or 0
+			local dateRow=lbl:FindFirstChild("DateSeparator")
+			if entry.dateLabel and not dateRow and chatFrame:FindFirstChild("NAChatDateTemplate") then
+				dateRow=chatFrame.NAChatDateTemplate:Clone()
+				dateRow.Name="DateSeparator";dateRow.Parent=lbl
+			end
+			if dateRow then dateRow.Visible=entry.dateLabel~=nil;dateRow.Caption.Text=entry.dateLabel or "" end
 			local avatarUserId = NAmanage.NAChat_GetEntryAvatarUserId(entry)
 			local avatar = lbl:FindFirstChild("Avatar")
 			if entry.kind=="chat" then
@@ -2175,9 +2223,9 @@ originalIO.runNACHAT=function()
 				avatar.Visible = true
 				avatar.AnchorPoint = conversationStyle and not compact and Vector2.zero or Vector2.new(0,.5)
 				avatar.Size = UDim2.fromOffset(avatarSize,avatarSize)
-				avatar.Position = conversationStyle and not compact and UDim2.fromOffset(9,5) or UDim2.new(0,8,.5,0)
+				avatar.Position = conversationStyle and not compact and UDim2.fromOffset(9,5+dateOffset) or UDim2.new(0,8,.5,dateOffset/2)
 				avatar:SetAttribute("PortraitName",entry.displayName)
-				NAChat.paintAvatar(avatar,entry.username,avatarUserId,true)
+				NAChat.paintAvatar(avatar,entry.username,avatarUserId,true,entry.disguised)
 			elseif avatar then
 				avatar.Visible = false
 			end
@@ -2198,8 +2246,8 @@ originalIO.runNACHAT=function()
 			local roomy = conversationStyle and not compact
 			local textLeft = entry.kind=="chat" and (compact and 42 or (roomy and 54 or 46)) or 10
 			messageLabel.AnchorPoint = roomy and Vector2.zero or Vector2.new(0,.5)
-			messageLabel.Position = roomy and UDim2.fromOffset(textLeft,4) or UDim2.new(0,textLeft,.5,0)
-			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8)
+			messageLabel.Position = roomy and UDim2.fromOffset(textLeft,4+dateOffset) or UDim2.new(0,textLeft,.5,dateOffset/2)
+			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8-dateOffset)
 			messageLabel.FontFace = lbl.FontFace
 			messageLabel.TextSize = NAmanage.NAChat_GetMessageTextSize()
 
@@ -2252,7 +2300,7 @@ originalIO.runNACHAT=function()
 			entry.virtualHeight = newHeight
 			entry._naRenderRevision = rev
 			lbl.Size = UDim2.new(1, -6, 0, newHeight)
-			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8)
+			messageLabel.Size = UDim2.new(1, -(textLeft + 10), 1, -8-dateOffset)
 			if textTarget ~= messageLabel then
 				textTarget.Size = UDim2.new(1, 0, 1, 0)
 			end
@@ -2351,6 +2399,20 @@ originalIO.runNACHAT=function()
 			hideMessageContextMenu()
 
 			local actions = {}
+			local key=entry.conversationKey
+			local gid,cid=NAChat.groupScope(key)
+			local svc=NAChat.service
+			local scopeGroup=gid and NAChat.groupRecords[gid]
+			if entry.messageId and svc and not key:match("^dm:") and NAChat.scopeAvailable(key) then
+				if svc.ToggleReaction then actions[#actions+1]={"React",function()NAChat.openUtility("reactions",nil,entry)end,false} end
+				if svc.SetPinned and (scopeGroup and NAChat.groupPermission(scopeGroup,"moderate_messages") or not scopeGroup and NAChat.serverIsAdmin) then
+					actions[#actions+1]={entry.pinned and "Unpin message" or "Pin message",function()NAChat.utilityRequest("SetPinned",entry.messageId,not entry.pinned,gid,cid)end,false}
+				end
+			end
+			if not entry.own and entry.username and inputBox then actions[#actions+1]={"Mention",function()
+				local name=tostring(entry.username)
+				if NAChat.validAvatarName(name) then inputBox.Text=inputBox.Text.." @"..name.." ";inputBox:CaptureFocus()end
+			end,false} end
 			local moderationTarget = tostring(entry.moderationUsername or entry.authorUsername or entry.username or "")
 			if entry.username then actions[#actions+1]={"View profile",function()NAChat.showProfile(entry.username,{displayName=entry.displayName,userId=entry.avatarUserId or entry.userId})end,false} end
 			if entry.messageId then actions[#actions + 1] = {"Reply", function()
@@ -2693,7 +2755,7 @@ originalIO.runNACHAT=function()
 				end
 				measuredY = math.max(textSize, lines * (textSize + 2))
 			end
-			const height = math.max(minHeight,math.ceil(measuredY+padding))
+			const height = math.max(minHeight,math.ceil(measuredY+padding))+(entry.dateLabel and 23 or 0)
 			entry._naHeightRevision,entry._naHeightText = rev,content
 			entry._naHeightWidth,entry._naHeightSize,entry._naHeightMin = width,textSize,minHeight
 			entry._naHeightValue = height
@@ -2717,13 +2779,14 @@ originalIO.runNACHAT=function()
 			for line in (virtualMeasureText(entry).."\n"):gmatch("(.-)\n") do
 				lines += math.max(1, math.ceil(#line / charsPerLine))
 			end
-			const height = conversationStyle and math.max(base,8+lines*(textSize+2)) or math.max(base,base+math.max(0,lines-1)*(textSize+2))
+			const height = (conversationStyle and math.max(base,8+lines*(textSize+2)) or math.max(base,base+math.max(0,lines-1)*(textSize+2)))+(entry.dateLabel and 23 or 0)
 			entry._naEstimateRevision,entry._naEstimateHeight = rt.RenderRevision,height
 			return height
 		end
 
 		NAmanage.NAChat_BuildVirtualLayout = function(history)
 			const rt = NAStuff.NAChatRuntime
+			NAChat.sortDates(history)
 			const tops, heights = {}, {}
 			local total = 0
 			for i, entry in history do
@@ -2975,7 +3038,7 @@ originalIO.runNACHAT=function()
 			entry.raw = rawMessage
 			entry.order = chatMessageOrder
 			entry.conversationKey = key
-			entry.timestamp = tonumber(entry.timestamp) or os.time()
+			entry.timestamp = tonumber(entry.timestamp) or (entry.kind~="chat" and os.time() or nil)
 			NAmanage.StreamerTrackIdentity(entry)
 			history[#history + 1] = entry
 			NAStuff.NAChatRuntime.VirtualLayoutDirty = true
@@ -2983,6 +3046,7 @@ originalIO.runNACHAT=function()
 				messageEntriesById[tostring(entry.messageId)] = entry
 			end
 			if #history > MAX_CHAT_HISTORY then
+				NAChat.sortDates(history)
 				local removed = table.remove(history, 1)
 				if removed then
 					if removed.messageId then
@@ -3036,6 +3100,10 @@ originalIO.runNACHAT=function()
 			local isOwner = canonicalUserId == 11761417 or canonicalUserId == 530829101
 			local isNAadmin = record.admin == true or record.isAdmin == true
 			local disguised = record.disguised == true
+			if not disguised and NAChat.avatarNameRecord and NAChat.validAvatarId(canonicalUserId) then
+				local known=NAChat.avatarNameRecord(canonicalUsername)
+				if known then known.uid=canonicalUserId end
+			end
 			local showAdminTag = record.showAdminTag
 			if showAdminTag == nil then showAdminTag = isOwner or isNAadmin end
 			showAdminTag = showAdminTag == true and not disguised
@@ -3069,6 +3137,8 @@ originalIO.runNACHAT=function()
 				existing.chatColor2 = chatColor2
 				existing.reply = type(record.reply) == "table" and record.reply or nil
 				existing.edited = record.edited == true
+				if type(record.reactions)=="table" then existing.reactions=record.reactions end
+				if record.pinned~=nil then existing.pinned=record.pinned==true end
 				existing.own = own
 				existing.rainbow = rainbow
 				existing.useOwnChatColor = own and not rainbow
@@ -3096,6 +3166,8 @@ originalIO.runNACHAT=function()
 				messageId = messageId ~= "" and messageId or nil,
 				reply = type(record.reply) == "table" and record.reply or nil,
 				edited = record.edited == true,
+				reactions = type(record.reactions)=="table" and record.reactions or {},
+				pinned = record.pinned==true,
 				own = own,
 				rainbow = rainbow,
 				useOwnChatColor = own and not rainbow,
@@ -3553,6 +3625,45 @@ originalIO.runNACHAT=function()
 		NAChat.people={}
 		NAChat.headshots={}
 		NAChat.headOrder={}
+		NAChat.avatarNames={}
+		NAChat.avatarNameOrder={}
+		NAChat.avatarQueue={}
+		NAChat.avatarWorkers=0
+		NAChat.validAvatarId=function(value)
+			local uid=tonumber(value)
+			return uid and uid>0 and uid<2^53 and uid%1==0 and uid or nil
+		end
+		NAChat.validAvatarName=function(name)
+			return type(name)=="string" and #name>=1 and #name<=20 and name:match("^[%w_]+$")~=nil
+		end
+		NAChat.avatarNameRecord=function(name)
+			if not NAChat.validAvatarName(name) then return nil end
+			local key=Lower(name)
+			local rec=NAChat.avatarNames[key]
+			if not rec then
+				if #NAChat.avatarNameOrder>=512 then
+					NAChat.avatarNames[table.remove(NAChat.avatarNameOrder,1)]=nil
+				end
+				rec={waiting=setmetatable({},{__mode="k"})}
+				NAChat.avatarNames[key]=rec
+				table.insert(NAChat.avatarNameOrder,key)
+			end
+			return rec,key
+		end
+		NAChat.queueAvatar=function(fn)
+			table.insert(NAChat.avatarQueue,fn)
+			while NAChat.avatarWorkers<3 and #NAChat.avatarQueue>0 do
+				NAChat.avatarWorkers+=1
+				task.spawn(function()
+					while #NAChat.avatarQueue>0 do
+						local work=table.remove(NAChat.avatarQueue,1)
+						pcall(work)
+						task.wait(.1)
+					end
+					NAChat.avatarWorkers-=1
+				end)
+			end
+		end
 		NAChat.indexPeople=function()
 			local people={}
 			for _,p in NAChat.users or {} do
@@ -3566,8 +3677,9 @@ originalIO.runNACHAT=function()
 			local p=NAChat.people[Lower(name)]
 			local saved=group and group.memberProfiles and group.memberProfiles[name]
 			local data=p or saved or hint or {}
-			local display=tostring(data.displayName or "")
-			local uid=tonumber(data.userId or data.avatarUserId)
+			local display=tostring(data.displayName or (saved and saved.displayName) or (hint and hint.displayName) or "")
+			local cached=NAChat.avatarNames[Lower(name)]
+			local uid=NAChat.validAvatarId(p and (p.userId or p.avatarUserId)) or NAChat.validAvatarId(saved and (saved.userId or saved.avatarUserId)) or NAChat.validAvatarId(hint and (hint.userId or hint.avatarUserId)) or (cached and cached.uid)
 			if name==Players.LocalPlayer.Name then uid=Players.LocalPlayer.UserId;display=Players.LocalPlayer.DisplayName end
 			return display~="" and display or name,uid,p
 		end
@@ -3586,11 +3698,19 @@ originalIO.runNACHAT=function()
 			end
 			return "Member","E0E4F0",0
 		end
-		NAChat.paintAvatar=function(img,name,uid,clickable)
+		NAChat.paintAvatar=function(img,name,uid,clickable,disguised)
 			if not img then return end
 			name=tostring(name or "")
-			uid=tonumber(uid)
-			if not uid or uid<1 or uid%1~=0 then uid=nil end
+			uid=NAChat.validAvatarId(uid)
+			local nameRec,key
+			if not disguised then
+				nameRec,key=NAChat.avatarNameRecord(name)
+				if nameRec then
+					if uid then nameRec.uid=uid else uid=nameRec.uid end
+				end
+			end
+			local binding=disguised and "disguise:"..name or "user:"..name
+			img:SetAttribute("PortraitBinding",binding)
 			local layer=img:FindFirstChild("ProfileHit")
 			if not layer then
 				layer=InstanceNew("TextButton",img)
@@ -3630,7 +3750,52 @@ originalIO.runNACHAT=function()
 				layer.BackgroundTransparency=ready and 1 or 0
 				layer.TextTransparency=ready and 1 or 0
 			end
-			if not uid then show("");return end
+			if not uid then
+				show("")
+				if not nameRec then return end
+				nameRec.waiting[img]={binding=binding,clickable=clickable,name=name}
+				if nameRec.loading or os.clock()<(nameRec.retry or 0) then return end
+				nameRec.loading=true
+				NAChat.queueAvatar(function()
+					local function resolve()
+						local found=nameRec.uid
+						for _,waitTime in {0,1.5,4} do
+							if found then break end
+							if waitTime>0 then task.wait(waitTime) end
+							local ok,result=pcall(Players.GetUserIdFromNameAsync,Players,name)
+							found=ok and NAChat.validAvatarId(result) or nil
+						end
+						nameRec.loading=false
+						if found then
+							nameRec.uid=found
+							local pending=nameRec.waiting
+							nameRec.waiting=setmetatable({},{__mode="k"})
+							for view,request in pending do
+								if view.Parent and view:GetAttribute("PortraitBinding")==request.binding and not view:GetAttribute("PortraitId") then
+									NAChat.paintAvatar(view,request.name,found,request.clickable)
+								end
+							end
+						else
+							nameRec.retry=os.clock()+60
+							table.clear(nameRec.waiting)
+						end
+					end
+					resolve()
+				end)
+				return
+			end
+			if nameRec then
+				for view,request in nameRec.waiting do
+					if view~=img and view.Parent and view:GetAttribute("PortraitBinding")==request.binding and not view:GetAttribute("PortraitId") then
+						nameRec.waiting[view]=nil
+						task.defer(function()
+							if view.Parent and view:GetAttribute("PortraitBinding")==request.binding and not view:GetAttribute("PortraitId") then
+								NAChat.paintAvatar(view,request.name,uid,request.clickable)
+							end
+						end)
+					end
+				end
+			end
 			local cache=NAChat.headshots
 			local rec=cache[uid]
 			if not rec then
@@ -3654,16 +3819,50 @@ originalIO.runNACHAT=function()
 			rec.waiting[img]=true
 			if rec.loading or os.clock()<(rec.retry or 0) then return end
 			rec.loading=true
-			task.spawn(function()
-				local ok,url,ready=pcall(Players.GetUserThumbnailAsync,Players,uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
-				rec.loading=false
-				if not ok or not ready or type(url)~="string" or url=="" then rec.retry=os.clock()+30;return end
-				rec.url=url;rec.done=true
-				for view in rec.waiting do
-					if view.Parent and view:GetAttribute("PortraitId")==uid then view.Image=url end
+			NAChat.queueAvatar(function()
+				for _,waitTime in {0,1.5,4} do
+					if waitTime>0 then task.wait(waitTime) end
+					local ok,url,ready=pcall(Players.GetUserThumbnailAsync,Players,uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
+					if ok and ready and type(url)=="string" and url~="" then
+						rec.url=url;rec.done=true
+						for view in rec.waiting do
+							if view.Parent and view:GetAttribute("PortraitId")==uid then view.Image=url end
+						end
+						break
+					end
 				end
+				rec.loading=false
+				if not rec.done then rec.retry=os.clock()+30 end
 				table.clear(rec.waiting)
 			end)
+		end
+		NAChat.reportedExecutorLabel=function()
+			for _,identify in {identifyexecutor,getexecutorname} do
+				if type(identify)=="function" then
+					local ok,name=pcall(identify)
+					if ok and type(name)=="string" then
+						name=name:match("^%s*(.-)%s*$") or ""
+						local lowered=Lower(name)
+						if #name>0 and #name<=40 and name:match("^[%w][%w _%.%-%+]*$") and lowered~="unknown" and lowered~="none" and lowered~="other" and lowered~="nil" then return name end
+					end
+				end
+			end
+			return nil
+		end
+		NAChat.executorSharingEnabled=function()
+			return NAmanage.NAChat_GetSetting("naChatExecutorSharing",true)==true
+		end
+		NAChat.applyExecutorPreference=function()
+			local wanted=NAChat.executorSharingEnabled()
+			local reported=wanted and not NAChat.isHidden and NAChat.reportedExecutorLabel() or nil
+			local sidebar=chatFrame:FindFirstChild("ChannelSidebar")
+			local profile=sidebar and sidebar:FindFirstChild("MyProfile")
+			local hint=profile and profile:FindFirstChild("Hint")
+			if hint then hint.Text=not wanted and "Executor sharing off" or (NAChat.isHidden and "Executor hidden" or (reported and "Executor sharing on" or "Executor unavailable")) end
+			local svc=NAChat.service
+			if not svc or type(svc.SetExecutorPresence)~="function" then return false end
+			local ok,sent=pcall(svc.SetExecutorPresence,reported~=nil,reported)
+			return ok and sent==true
 		end
 		NAChat.hideProfile=function()
 			NAChat.cardName=nil;NAChat.cardHint=nil
@@ -3692,18 +3891,201 @@ originalIO.runNACHAT=function()
 			card.Message.Visible=not mine
 			card.Manage.Visible=not mine and group~=nil and NAChat.groupTargetControl(group,name) and (NAChat.groupPermission(group,"manage_roles") or NAChat.groupPermission(group,"timeout_members") or NAChat.groupPermission(group,"kick_members") or NAChat.groupPermission(group,"ban_members"))
 			card.Label.Visible=mine;card.Share.Visible=mine;card.Note.Visible=mine
-			card.Label.Text="Executor label    /    "..(NAChat.chosenLabel or "Choose")
-			local enabled=p and (p.executor or "")~=""
-			card.Share.Text=enabled and "Stop sharing executor" or "Share for this session"
-			card.Share.BackgroundColor3=enabled and Color3.fromRGB(126,60,78) or Color3.fromRGB(86,71,157)
+			local reported=mine and NAChat.reportedExecutorLabel() or nil
+			card.Label.Text="Reported    /    "..(reported or "Unavailable")
+			card.Label.Active=false;card.Label.Selectable=false;card.Label.Interactable=false
+			card.Label.AutoButtonColor=false
+			local enabled=NAChat.executorSharingEnabled()
+			card.Share.Text=enabled and "Sharing on  /  Turn off" or "Sharing off  /  Turn on"
+			card.Share.Active=mine;card.Share.Selectable=mine;card.Share.Interactable=mine
+			card.Share.BackgroundColor3=enabled and Color3.fromRGB(86,71,157) or Color3.fromRGB(126,60,78)
+			card.Note.Text=not enabled and "Your reported executor is private. This preference is saved." or (NAChat.isHidden and "Sharing is paused while hidden. Turn off to keep it private." or (reported and "Your reported executor is public while connected. Turn off anytime. Not verified." or "No reported executor is available. Nothing is shared."))
 			card.Alerts.Visible=mine
 			local id=tostring(NAChat.activeGroupId or "public")
 			card.Alerts.Text=(group and "Server alerts" or "DM alerts").."    /    "..(NAChat.alerts[id] or (group and "Mentions" or (isDmNotifyEnabled() and "All" or "Muted")))
-			local height=mine and 338 or (card.Manage.Visible and 220 or 180)
+			local profile=NAChat.publicProfiles and NAChat.publicProfiles[Lower(name)] or {}
+			if not mine and NAChat.blockedUsers and NAChat.blockedUsers[Lower(name)] then card.Message.Visible=false end
+			local customStatus=tostring(profile.status or "")
+			local bio=tostring(profile.bio or "")
+			local extra=(customStatus~="" and 30 or 0)+(bio~="" and 84 or 0)
+			local height=mine and 378 or (card.Manage.Visible and 265 or 221)
+			local tools=card:FindFirstChild("ProfileTools")
+			if tools then
+				tools.Visible=(mine and NAChat.service and NAChat.service.UpdateProfile~=nil or not mine and NAChat.service and NAChat.service.SetUserBlocked~=nil)==true
+				tools.Text=mine and "Edit profile / privacy" or ((NAChat.blockedUsers and NAChat.blockedUsers[Lower(name)]) and "Unblock user" or "Block user")
+				tools.Position=UDim2.fromOffset(14,mine and 329 or (card.Manage.Visible and 210 or 168))
+			end
+			local details=card:FindFirstChild("CustomProfile")
+			if not details then
+				details=InstanceNew("TextLabel",card);details.Name="CustomProfile";details.BackgroundTransparency=1;details.TextColor3=Color3.fromRGB(178,184,199);details.TextSize=12;details.FontFace=NAmanage.uiBoldFont;details.TextWrapped=true;details.TextXAlignment=Enum.TextXAlignment.Left;details.TextYAlignment=Enum.TextYAlignment.Top;details.ZIndex=96
+			end
+			details.Visible=extra>0;details.Position=UDim2.fromOffset(14,height);details.Size=UDim2.new(1,-28,0,extra);details.Text=customStatus..(bio~="" and ("\n"..bio) or "")
+			height+=extra
+			if not refresh and NAChat.service and NAChat.service.RequestProfile then NAChat.utilityRequest("RequestProfile",name)end
 			card.Size=UDim2.new(1,-22,1,-22);card.Bounds.MaxSize=Vector2.new(324,height)
 			card.CanvasSize=UDim2.fromOffset(0,height)
 			if not refresh then card.CanvasPosition=Vector2.zero end
 			overlay.Visible=true
+		end
+		NAChat.reactionTypes={{"like","👍"},{"heart","❤"},{"laugh","😂"},{"wow","😮"},{"sad","😢"},{"fire","🔥"},{"check","✅"}}
+		NAChat.blockedUsers={}
+		NAChat.publicProfiles={}
+		NAChat.profileOrder={}
+		NAChat.utilityRequest=function(method,...)
+			local svc=NAChat.service
+			if not svc or type(svc[method])~="function" then return false end
+			local ok,result=pcall(svc[method],...)
+			if not ok or result~=true then originalIO.setStatus("NA Chat: request failed",STATUS_COLORS.err);return false end
+			return true
+		end
+		NAChat.scopeAvailable=function(key)
+			if key=="public" or key:match("^dm:") then return true end
+			local gid,cid=NAChat.groupScope(key)
+			return gid and NAChat.groupChannel(NAChat.groupRecords[gid],cid)~=nil
+		end
+		NAChat.closeUtility=function()
+			local overlay=chatFrame:FindFirstChild("ChatUtilityOverlay")
+			if overlay then
+				overlay.Visible=false
+				for _,child in overlay.Card.List:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+			end
+			NAChat.utilityMode=nil;NAChat.utilityEntry=nil;NAChat.utilityResults=nil;NAChat.utilityScope=nil;NAChat.utilityTarget=nil
+		end
+		NAChat.openUtility=function(mode,target,entry,keep)
+			local overlay=chatFrame:FindFirstChild("ChatUtilityOverlay")
+			if not overlay then return end
+			if not keep then
+				NAChat.utilityScope=entry and entry.conversationKey or NAChat.activeConversation
+				NAChat.utilityQuery="";NAChat.utilityResults=nil
+			end
+			local key=NAChat.utilityScope or NAChat.activeConversation
+			if not NAChat.scopeAvailable(key) then NAChat.closeUtility();return end
+			local gid,cid=NAChat.groupScope(key)
+			local group=gid and NAChat.groupRecords[gid]
+			local svc=NAChat.service
+			local list=overlay.Card.List
+			for _,child in list:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end
+			list.CanvasPosition=Vector2.zero
+			NAChat.utilityMode=mode;NAChat.utilityTarget=target;NAChat.utilityEntry=entry
+			NAChat.utilityDirty=false
+			overlay.Visible=true
+			local titles={tools="Conversation tools",search="Search messages",pins="Pinned messages",reactions="Add a reaction",blocks="Blocked users",profile="Edit my profile",invite="Join by invite"}
+			overlay.Card.Title.Text=titles[mode] or "Chat tools"
+			local order=0
+			local function mount(template)
+				local base=chatFrame:FindFirstChild(template)
+				if not base then return nil end
+				order+=1;local row=base:Clone();row.LayoutOrder=order;row.Visible=true;row.Parent=list;return row
+			end
+			local function info(value)
+				local row=mount("NAChatSettingTextTemplate")
+				row.Text=tostring(value or "");row.RichText=false
+				row.Size=UDim2.new(1,-14,0,math.max(28,math.ceil(#row.Text/30)*15+8))
+				return row
+			end
+			local function action(label,fn)
+				local row=mount("NAChatSettingActionTemplate");row.Text=label
+				MouseButtonFix(row,fn);return row
+			end
+			local function field(label,value,placeholder)
+				local row=mount("NAChatSettingFieldTemplate");row.Caption.Text=label;row.Value.Text=value or "";row.Value.PlaceholderText=placeholder or "";return row.Value
+			end
+			local function result(record)
+				local name=tostring(record.displayName or record.username or "Unknown")
+				local at=tonumber(record.timestamp)
+				local row=mount("NAChatSettingItemTemplate")
+				row.Caption.Text=name..(at and (" / "..os.date("%m/%d %H:%M",math.floor(at))) or "")
+				row.Detail.Text=tostring(record.message or record.raw or "");row.Detail.RichText=false
+				row.Detail.TextWrapped=true;row.Detail.TextTruncate=Enum.TextTruncate.None
+				local n=math.min(8,math.max(2,math.ceil(#row.Detail.Text/32)))
+				row.Detail.Size=UDim2.new(1,-23,0,16*n);row.Size=UDim2.new(1,-14,0,28+16*n)
+				MouseButtonFix(row,function()
+					if NAChat.activeConversation~=key then NAChat.closeUtility();return end
+					local id=tostring(record.messageId or record.message_id or record.id or "")
+					local msg=messageEntriesById[id]
+					if not msg or msg.conversationKey~=key then return end
+					local idx=table.find(conversationHistory[key] or {},msg)
+					local rt=NAStuff.NAChatRuntime
+					if idx and rt.VirtualOffsets[idx] then NAChat.closeUtility();NAmanage.NAChat_SetCanvasY(rt.VirtualOffsets[idx]);NAmanage.NAChat_QueueVirtualRefresh(false) end
+				end)
+			end
+			if mode=="tools" then
+				action("Search messages",function()NAChat.openUtility("search")end)
+				if svc and svc.SetPinned and not key:match("^dm:") then action("Pinned messages",function()NAChat.openUtility("pins")end)end
+				if group and svc and svc.SetChannelFavorite then
+					local favorite=table.find(group.favorites or {},cid)~=nil
+					action(favorite and "Remove channel favorite" or "Favorite this channel",function()NAChat.utilityRequest("SetChannelFavorite",gid,cid,not favorite);NAChat.closeUtility()end)
+				end
+				if svc and svc.RequestBlockList then action("Blocked users",function()NAChat.openUtility("blocks")end) end
+				if svc and svc.RedeemInviteCode then action("Join by invite code",function()NAChat.openUtility("invite")end)end
+			elseif mode=="search" then
+				local query=field("Search in this conversation",NAChat.utilityQuery or "","Enter a word or phrase")
+				action("Search",function()
+					local q=query.Text:match("^%s*(.-)%s*$") or ""
+					if q=="" or #q>100 then return end
+					NAChat.utilityQuery=q;NAChat.utilityResults=nil
+					if key:match("^dm:") or not (svc and svc.SearchMessages) then
+						local matches={}
+						for _,v in conversationHistory[key] or {} do
+							if v.raw and (Lower(v.raw):find(Lower(q),1,true) or Lower(tostring(v.username or "")):find(Lower(q),1,true)) then matches[#matches+1]=v end
+						end
+						NAChat.utilityResults=matches;NAChat.openUtility("search",nil,nil,true)
+					elseif NAChat.utilityRequest("SearchMessages",q,gid,cid) then NAChat.openUtility("search",nil,nil,true) end
+				end)
+				if NAChat.utilityResults then
+					info(("%d results"):format(#NAChat.utilityResults))
+					for _,record in NAChat.utilityResults do result(record) end
+				elseif NAChat.utilityQuery~="" then info("Searching...") end
+			elseif mode=="pins" then
+				local count=0
+				local records=NAChat.utilityResults or conversationHistory[key] or {}
+				for _,record in records do if record.pinned then count+=1;result(record) end end
+				if count==0 then info(NAChat.utilityResults and "No pinned messages." or "No pins in currently loaded messages.") end
+				if not keep and svc and svc.SearchMessages then
+					NAChat.utilityQuery="is:pinned"
+					NAChat.utilityRequest("SearchMessages","is:pinned",gid,cid)
+				end
+			elseif mode=="reactions" and entry and entry.messageId then
+				for _,emoji in NAChat.reactionTypes do
+					local data=type(entry.reactions)=="table" and entry.reactions[emoji[1]]
+					local count=type(data)=="table" and tonumber(data.count) or 0
+					action(emoji[2].."   "..emoji[1].."   "..tostring(count or 0)..(type(data)=="table" and data.own and "  /  Yours" or ""),function()
+						if NAChat.scopeAvailable(key) then NAChat.utilityRequest("ToggleReaction",entry.messageId,emoji[1],gid,cid) end
+						NAChat.closeUtility()
+					end)
+				end
+			elseif mode=="blocks" then
+				info("Blocking prevents direct messages between accounts.")
+				local username=field("Block a user","","Roblox username")
+				action("Block user",function()
+					local name=username.Text:match("^%s*(.-)%s*$") or ""
+					if NAChat.validAvatarName(name) then NAChat.utilityRequest("SetUserBlocked",name,true) end
+				end)
+				for _,blocked in NAChat.blockedUsers do
+					local name=blocked.username
+					action("Unblock @"..name,function()NAChat.utilityRequest("SetUserBlocked",name,false)end)
+				end
+				if not keep then NAChat.utilityRequest("RequestBlockList") end
+			elseif mode=="profile" then
+				local name=Players.LocalPlayer.Name
+				local data=NAChat.publicProfiles[Lower(name)] or {}
+				local status=field("Status (80 characters)",tostring(data.status or ""),"Custom status")
+				local bio=field("Bio (240 characters)",tostring(data.bio or ""),"About me")
+				bio.MultiLine=true;bio.TextWrapped=true;bio.Parent.Size=UDim2.new(1,-4,0,108);bio.Size=UDim2.new(1,-14,0,78)
+				for _,box in {status,bio} do box:GetPropertyChangedSignal("Text"):Connect(function()NAChat.utilityDirty=true end)end
+				action("Save profile",function()
+					if #status.Text>80 or #bio.Text>240 then return end
+					if NAChat.utilityRequest("UpdateProfile",{status=status.Text,bio=bio.Text}) then NAChat.closeUtility() end
+				end)
+				action("Blocked users",function()NAChat.openUtility("blocks")end)
+				if not keep then NAChat.utilityRequest("RequestProfile",name)end
+			elseif mode=="invite" then
+				local code=field("Invite code","","Paste invite code")
+				action("Join server",function()
+					local value=code.Text:match("^%s*(.-)%s*$") or ""
+					if value~="" and #value<=160 and NAChat.utilityRequest("RedeemInviteCode",value) then NAChat.closeUtility()end
+				end)
+			end
 		end
 		NAChat.bindProfile=function()
 			local overlay=chatFrame:FindFirstChild("ProfileOverlay")
@@ -3727,18 +4109,35 @@ originalIO.runNACHAT=function()
 				local name=NAChat.cardName;NAChat.hideProfile()
 				if name then NAChat.openServerSettings("Members",name) end
 			end)
-			MouseButtonFix(card.Label,function()
-				local labels={"Lynx","Potassium","Volt","Madium","Real","Arceus X","Delta","Solara","Xeno","Other"}
-				NAChat.chosenLabel=labels[(table.find(labels,NAChat.chosenLabel) or 0)%#labels+1]
-				card.Label.Text="Executor label    /    "..NAChat.chosenLabel
-			end)
+			local utility=chatFrame:FindFirstChild("ChatUtilityOverlay")
+			if utility then
+				MouseButtonFix(utility.Card.Close,NAChat.closeUtility)
+				MouseButtonFix(utility.Dismiss,NAChat.closeUtility)
+				local tools=NAUIMANAGER.NAchatToolsBar
+				local tool=tools and tools:FindFirstChild("ChatUtility")
+				if tool then
+					chatFrame:SetAttribute("NAChatUtilityAvailable",true)
+					MouseButtonFix(tool,function()NAChat.openUtility("tools")end)
+				end
+			end
+			if card:FindFirstChild("ProfileTools") then MouseButtonFix(card.ProfileTools,function()
+				local name=NAChat.cardName
+				if name==me.Name then NAChat.hideProfile();NAChat.openUtility("profile")
+				elseif name and NAChat.service and NAChat.service.SetUserBlocked then
+					local blocked=NAChat.blockedUsers[Lower(name)]~=nil
+					if blocked then NAChat.utilityRequest("SetUserBlocked",name,false)
+					else
+						if card.ProfileTools.Text~="Confirm block?" then card.ProfileTools.Text="Confirm block?";task.delay(4,function()if card.Parent and card.ProfileTools.Text=="Confirm block?" then card.ProfileTools.Text="Block user"end end);return end
+						NAChat.utilityRequest("SetUserBlocked",name,true)
+					end
+				end
+			end)end
 			MouseButtonFix(card.Share,function()
-				local svc=NAChat.service
-				local p=NAChat.people[Lower(me.Name)]
-				local enable=not p or (p.executor or "")==""
-				if enable and NAChat.isHidden then card.Share.Text="Go visible first";return end
-				if enable and not NAChat.chosenLabel then card.Label.Text="Select a label first";return end
-				if not svc or not svc.SetExecutorPresence or not svc.SetExecutorPresence(enable,NAChat.chosenLabel) then card.Share.Text="Sharing unavailable";return end
+				local enable=not NAChat.executorSharingEnabled()
+				NAmanage.NAChat_SetSetting("naChatExecutorSharing",enable)
+				local sent=NAChat.applyExecutorPreference()
+				NAChat.showProfile(me.Name,nil,true)
+				if not sent then card.Note.Text=enable and "Preference saved. Sharing resumes on connection." or "Preference saved. Off will be applied on connection." end
 			end)
 			MouseButtonFix(card.Alerts,function()
 				local key=tostring(NAChat.activeGroupId or "public")
@@ -3810,6 +4209,19 @@ originalIO.runNACHAT=function()
 				local empty=chatFrame.NAChatCategoryTemplate:Clone();empty.Text="No matching members";empty.Visible=true;empty.Parent=drawer.List
 			end
 		end
+		NAChat.orderedChannels=function(group)
+			local channels=table.clone(NAChat.groupChannelList(group))
+			table.sort(channels,function(a,b)
+				local ac,bc=tostring(a.category or ""),tostring(b.category or "")
+				if ac~=bc then return ac<bc end
+				if tostring(a.id)==tostring(b.id) then return false end
+				if tostring(a.id)=="general" then return true elseif tostring(b.id)=="general" then return false end
+				local ap,bp=tonumber(a.position) or 10000,tonumber(b.position) or 10000
+				if ap~=bp then return ap<bp end
+				return Lower(tostring(a.name or ""))<Lower(tostring(b.name or ""))
+			end)
+			return channels
+		end
 		NAChat.refreshServerRail=function(force)
 			local sidebar=chatFrame:FindFirstChild("ChannelSidebar")
 			local rail=chatFrame:FindFirstChild("Tabs")
@@ -3840,7 +4252,8 @@ originalIO.runNACHAT=function()
 				local display,uid,p=NAChat.identity(dm.name)
 				signature[#signature+1]=id..tostring(dm.unread or 0)..display..tostring(uid)..tostring(p~=nil)
 			end
-			for _,channel in NAChat.groupChannelList(group) do signature[#signature+1]=tostring(channel.id)..tostring(channel.name)..tostring(channel.category)..tostring(channel.private)..tostring(channel.canSend) end
+			for _,channel in NAChat.groupChannelList(group) do signature[#signature+1]=tostring(channel.id)..tostring(channel.name)..tostring(channel.category)..tostring(channel.private)..tostring(channel.canSend)..tostring(channel.position) end
+			if group then signature[#signature+1]=table.concat(group.favorites or {},",")end
 			if group then signature[#signature+1]=tostring(NAChat.groupCount(group))..tostring(NAChat.groupPermission(group,"manage_channels"))..tostring(NAChat.groupPermission(group,"invite_members")) end
 			local sig=table.concat(signature,"|")
 			if group and sidebar:FindFirstChild("MyProfile") then sidebar.MyProfile.Hint.Text="Profile & server alerts" elseif sidebar:FindFirstChild("MyProfile") then sidebar.MyProfile.Hint.Text="Profile & privacy" end
@@ -3907,14 +4320,14 @@ originalIO.runNACHAT=function()
 				MouseButtonFix(b,onSelect)
 			end
 			if group then
-				local channels=table.clone(NAChat.groupChannelList(group))
-				table.sort(channels,function(a,b)
-					local ac,bc=tostring(a.category or ""),tostring(b.category or "")
-					if ac~=bc then return ac<bc end
-					if tostring(a.id)==tostring(b.id) then return false end
-					if tostring(a.id)=="general" then return true elseif tostring(b.id)=="general" then return false end
-					return Lower(tostring(a.name or ""))<Lower(tostring(b.name or ""))
-				end)
+				local channels=NAChat.orderedChannels(group)
+				local favoriteHeading=false
+				for _,channel in channels do
+					if table.find(group.favorites or {},tostring(channel.id)) and (search=="" or Lower(tostring(channel.name)):find(search,1,true)) then
+						if not favoriteHeading then heading("FAVORITES");favoriteHeading=true end
+						channelRow(tostring(channel.name),tostring(channel.id)==tostring(NAChat.activeChannelId),"star",channel.private==true,function()NAChat.switchConversation(group.id,channel.id)end,NAChat.unread[conversationKey(group.id,channel.id)])
+					end
+				end
 				local currentCategory=nil
 				for _,channel in channels do
 					local name=tostring(channel.name or "general")
@@ -4042,10 +4455,11 @@ originalIO.runNACHAT=function()
 				revision[#revision+1]=tostring(r.id)..tostring(r.position)..tostring(r.name)..tostring(r.color)
 				for _,def in NAChat.permissionDefinitions do revision[#revision+1]=tostring(r.permissions and r.permissions[def[1]])end
 			end
-			for _,c in NAChat.groupChannelList(group) do revision[#revision+1]=tostring(c.id)..tostring(c.name)..tostring(c.category)..tostring(c.private)..table.concat(c.roleIds or {},",")..table.concat(c.memberNames or {},",") end
+			for _,c in NAChat.groupChannelList(group) do revision[#revision+1]=tostring(c.id)..tostring(c.name)..tostring(c.category)..tostring(c.private)..tostring(c.position)..table.concat(c.roleIds or {},",")..table.concat(c.memberNames or {},",") end
 			for _,m in group.members or {} do local name=type(m)=="table" and tostring(m.username or m.name or "") or tostring(m);revision[#revision+1]=name..NAChat.roleNames(group,name) end
 			if group.automod then revision[#revision+1]=table.concat(group.automod.words or {},",")..tostring(group.automod.spamEnabled)..tostring(group.automod.spamLimit) end
 			for _,name in group.pending or {} do revision[#revision+1]=tostring(name) end
+			for _,invite in group.inviteCodes or {} do revision[#revision+1]=tostring(invite.code)..tostring(invite.expiresAt)..tostring(invite.uses)..tostring(invite.maxUses)end
 			for _,entry in group.audit or {} do revision[#revision+1]=tostring(entry.timestamp)..tostring(entry.action)..tostring(entry.actor)..tostring(entry.target)end
 			for _,entry in group.bans or {} do revision[#revision+1]=tostring(entry.username)..tostring(entry.at)end
 			for _,entry in group.timeouts or {} do revision[#revision+1]=tostring(entry.username)..tostring(entry["until"])end
@@ -4186,7 +4600,8 @@ originalIO.runNACHAT=function()
 			elseif section=="Channels" then
 				title("Channels")
 				local canManage=NAChat.groupPermission(group,"manage_channels")
-				for _,channel in NAChat.groupChannelList(group) do
+				local ordered=NAChat.orderedChannels(group)
+				for _,channel in ordered do
 					local label="# "..tostring(channel.name or "Channel")
 					item(label,(channel.private and "Private" or "Visible to members")..(tostring(channel.category or "")~="" and (" | "..channel.category) or ""),function()NAChat.settingsChannel=tostring(channel.id);NAChat.refreshServerSettings(true)end)
 				end
@@ -4196,6 +4611,16 @@ originalIO.runNACHAT=function()
 					if selected and tostring(selected.id)=="general" then info("General is the permanent default channel and cannot be changed.") end
 					if (selected and tostring(selected.id)~="general") or NAChat.settingsChannel==false then
 						title(selected and ("Edit #"..tostring(selected.name)) or "New channel")
+						if selected and selected.position~=nil then
+							local index=table.find(ordered,selected)
+							local previous=index and ordered[index-1]
+							local following=index and ordered[index+1]
+							local function move(other)
+								if other and tostring(other.id)~="general" and other.category==selected.category then request("UpdateGroupChannel",tostring(selected.id),{position=other.position})end
+							end
+							if previous and tostring(previous.id)~="general" and previous.category==selected.category then action("Move channel up",function()move(previous)end)end
+							if following and following.category==selected.category then action("Move channel down",function()move(following)end)end
+						end
 						local name=field("Channel name",selected and selected.name or "","Channel name")
 						local category=field("Category",selected and selected.category or "","Leave blank for uncategorized")
 						local private=selected and selected.private==true or false
@@ -4333,6 +4758,33 @@ originalIO.runNACHAT=function()
 				title("Pending invitations")
 				if #(group.pending or {})==0 then info("No pending invitations.")end
 				for _,name in group.pending or {} do action("Revoke @"..tostring(name),function()request("RevokeGroupInvite",tostring(name))end,true)end
+				if NAChat.service and NAChat.service.CreateInviteCode then
+					title("Invite codes")
+					local duration=3600
+					local durations={{900,"15 minutes"},{3600,"1 hour"},{86400,"1 day"},{604800,"7 days"}}
+					local preset
+					preset=action("Expires in: 1 hour",function()
+						local index=1
+						for i,v in durations do if v[1]==duration then index=i;break end end
+						local nextPreset=durations[index%#durations+1];duration=nextPreset[1];preset.Text="Expires in: "..nextPreset[2]
+					end)
+					local uses=field("Maximum uses","5","1 to 25")
+					action("Generate invite code",function()
+						local value=tonumber(uses.Text)
+						if value and value%1==0 and value>=1 and value<=25 then request("CreateInviteCode",duration,value) else feedback("Enter 1 to 25 uses",true)end
+					end)
+					for _,invite in group.inviteCodes or {} do
+						local code=tostring(invite.code or "")
+						if code~="" then
+							local at=tonumber(invite.expiresAt)
+							item(code,("%d/%d uses%s"):format(tonumber(invite.uses)or 0,tonumber(invite.maxUses)or 0,at and (" / "..os.date("%m/%d %H:%M",math.floor(at))) or ""),function()
+								local copy=setclipboard or toclipboard
+								if type(copy)=="function" then pcall(copy,code);feedback("Invite code copied",false)else feedback("Select and copy the displayed code",false)end
+							end)
+							action("Revoke invite code",function()request("RevokeInviteCode",code)end,true)
+						end
+					end
+				end
 			elseif section=="AutoMod" then
 				title("Safety / AutoMod")
 				info("Global filters stay on. Separate blocked phrases with commas. Rules also apply to edits and private rooms.")
@@ -4456,6 +4908,8 @@ originalIO.runNACHAT=function()
 			if inputBox then inputBox.Text=NAChat.drafts[NAChat.activeConversation] or "" end
 		end
 		NAChat.openDM=function(name)
+			if NAChat.utilityMode then NAChat.closeUtility()end
+			if NAChat.blockedUsers and NAChat.blockedUsers[Lower(tostring(name or ""))] then originalIO.setStatus("NA Chat: this user is blocked",STATUS_COLORS.info);return end
 		NAChat.hideProfile()
 			name=tostring(name or "")
 			if name=="" then return end
@@ -4487,6 +4941,7 @@ originalIO.runNACHAT=function()
 			renderConversation(true)
 		end
 		NAChat.switchConversation = function(groupId,channelId)
+			if NAChat.utilityMode then NAChat.closeUtility()end
 		NAChat.hideProfile()
 			local normalized = groupId and tostring(groupId) or nil
 			if normalized and not NAChat.groupRecords[normalized] then return end
@@ -5351,8 +5806,6 @@ originalIO.runNACHAT=function()
 		originalIO.setHiddenState = function(newHidden, skipRemote)
 			NAChat.isHidden = newHidden
 			if newHidden then
-				local svc=NAChat.service
-				if svc and svc.SetExecutorPresence then pcall(svc.SetExecutorPresence,false) end
 				NAChat.people={};NAChat.lastUserSig=nil
 				NAChat.hideProfile()
 			end
@@ -5394,10 +5847,12 @@ originalIO.runNACHAT=function()
 			if not skipRemote and NAChat.service and NAChat.service.SetHidden then
 				NAChat.service.SetHidden(newHidden)
 			end
+			NAChat.applyExecutorPreference()
 			refreshStatus()
 		end
 
 		NAChat.switchTab = function(tab)
+			if NAChat.utilityMode then NAChat.closeUtility() end
 			const page = tab == "settings" and ensureChatSettingsPage() or settingsPage
 			if tab == "settings" and not page then
 				DoNotif("NA Chat settings need the current UI.", 3)
@@ -5742,13 +6197,82 @@ originalIO.runNACHAT=function()
 				end)
 			end
 
+			if NAChat.service.OnReactionUpdated then
+				NAChat.service.OnReactionUpdated.Event:Connect(function(data)
+					if type(data)~="table" then return end
+					local entry=messageEntriesById[tostring(data.messageId or "")]
+					local key=data.groupId and tostring(data.groupId)~="" and conversationKey(data.groupId,data.channelId) or "public"
+					if not entry or entry.conversationKey~=key or not NAChat.scopeAvailable(key) then return end
+					entry.reactions=type(data.reactions)=="table" and data.reactions or {};entry.virtualHeight=nil;entry._naEstimateRevision=nil;entry._naHeightRevision=nil;entry._naRenderRevision=nil
+					refreshChatEntry(entry);NAStuff.NAChatRuntime.VirtualLayoutDirty=true
+					if NAChat.activeConversation==key then NAmanage.NAChat_QueueVirtualRefresh(false)end
+				end)
+			end
+			if NAChat.service.OnPinUpdated then
+				NAChat.service.OnPinUpdated.Event:Connect(function(data)
+					if type(data)~="table" then return end
+					local entry=messageEntriesById[tostring(data.messageId or "")]
+					local key=data.groupId and tostring(data.groupId)~="" and conversationKey(data.groupId,data.channelId) or "public"
+					if not entry or entry.conversationKey~=key or not NAChat.scopeAvailable(key) then return end
+					entry.pinned=data.pinned==true;entry.virtualHeight=nil;entry._naEstimateRevision=nil;entry._naHeightRevision=nil;entry._naRenderRevision=nil
+					refreshChatEntry(entry);NAStuff.NAChatRuntime.VirtualLayoutDirty=true
+					if NAChat.activeConversation==key then NAmanage.NAChat_QueueVirtualRefresh(false)end
+					if NAChat.utilityMode=="pins" and NAChat.utilityScope==key then
+						NAChat.utilityResults=nil
+						NAChat.utilityQuery="is:pinned"
+						NAChat.openUtility("pins",nil,nil,true)
+						NAChat.utilityRequest("SearchMessages","is:pinned",data.groupId,data.channelId)
+					end
+				end)
+			end
+			if NAChat.service.OnSearchResults then
+				NAChat.service.OnSearchResults.Event:Connect(function(data)
+					if type(data)~="table" or (NAChat.utilityMode~="search" and NAChat.utilityMode~="pins") or data.query~=NAChat.utilityQuery then return end
+					local key=data.groupId and tostring(data.groupId)~="" and conversationKey(data.groupId,data.channelId) or "public"
+					if NAChat.utilityScope~=key or NAChat.activeConversation~=key or not NAChat.scopeAvailable(key) then return end
+					NAChat.utilityResults=type(data.messages)=="table" and data.messages or {}
+					NAChat.openUtility(NAChat.utilityMode,nil,nil,true)
+				end)
+			end
+			local function profileReceived(data)
+				local profile=type(data)=="table" and data.profile
+				if type(profile)~="table" or not NAChat.validAvatarName(profile.username) then return end
+				local key=Lower(profile.username)
+				if not NAChat.publicProfiles[key] then
+					if #NAChat.profileOrder>=128 then NAChat.publicProfiles[table.remove(NAChat.profileOrder,1)]=nil end
+					table.insert(NAChat.profileOrder,key)
+				end
+				NAChat.publicProfiles[key]=profile
+				if NAChat.cardName and Lower(NAChat.cardName)==key then NAChat.showProfile(NAChat.cardName,NAChat.cardHint,true)end
+				if NAChat.utilityMode=="profile" and key==Lower(Players.LocalPlayer.Name) then
+					local overlay=chatFrame:FindFirstChild("ChatUtilityOverlay")
+					local dirty=false
+					for _,row in overlay and overlay.Card.List:GetChildren() or {} do
+						local value=row:FindFirstChild("Value")
+						if value and value:IsFocused() then dirty=true end
+					end
+					if not dirty and not NAChat.utilityDirty then NAChat.openUtility("profile",nil,nil,true)end
+				end
+			end
+			for _,name in {"OnProfileUpdated","OnUserProfile"} do if NAChat.service[name] then NAChat.service[name].Event:Connect(profileReceived)end end
+			if NAChat.service.OnBlockList then
+				NAChat.service.OnBlockList.Event:Connect(function(data)
+					if type(data)~="table" or type(data.users)~="table" then return end
+					local blocked={}
+					for _,item in data.users do if type(item)=="table" and NAChat.validAvatarName(item.username) then blocked[Lower(item.username)]=item end end
+					NAChat.blockedUsers=blocked
+					if NAChat.currentDMTarget and blocked[Lower(NAChat.currentDMTarget)] then NAChat.switchConversation(nil)end
+					if NAChat.cardName then NAChat.showProfile(NAChat.cardName,NAChat.cardHint,true)end
+					if NAChat.utilityMode=="blocks" then NAChat.openUtility("blocks",nil,nil,true)end
+				end)
+			end
 			if NAChat.service.OnChatHistory then
 				NAChat.service.OnChatHistory.Event:Connect(function(records)
 					syncPublicChatHistory(records)
 				end)
 			end
 
-			NAChat.service.OnChatMessage.Event:Connect(function(name, msg, messageTimestamp, userId, isAdmin, gameStatus, displayName, messageId, reply, edited, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages)
+			NAChat.service.OnChatMessage.Event:Connect(function(name, msg, messageTimestamp, userId, isAdmin, gameStatus, displayName, messageId, reply, edited, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages,reactions,pinned)
 				local rawSenderName = tostring(name or "?")
 				local messageText = tostring(msg or "")
 				local senderId = tonumber(userId)
@@ -5792,7 +6316,7 @@ originalIO.runNACHAT=function()
 					chatColor = tostring(chatColor or "78AAFF"),
 					chatColor2 = type(chatColor2) == "string" and chatColor2 ~= "" and tostring(chatColor2) or nil,
 					reply = type(reply) == "table" and reply or nil,
-					edited = edited == true,
+					edited = edited == true,reactions=reactions,pinned=pinned,
 				})
 
 				if mentioned and DoNotif then
@@ -6069,7 +6593,7 @@ originalIO.runNACHAT=function()
 			end
 
 			if NAChat.service.OnPrivateMessage then
-				NAChat.service.OnPrivateMessage.Event:Connect(function(fromName,toName,text)
+				NAChat.service.OnPrivateMessage.Event:Connect(function(fromName,toName,text,timestamp)
 					local lp=Players.LocalPlayer
 					local me=lp and Lower(lp.Name) or ""
 					local sender,receiver=tostring(fromName or ""),tostring(toName or "")
@@ -6077,12 +6601,12 @@ originalIO.runNACHAT=function()
 					if me=="" or (not own and Lower(receiver)~=me) then return end
 					local target=own and receiver or sender
 					local msg=tostring(text or "")
-					if target=="" or msg=="" or NAChat.mutedUsers[Lower(sender)] then return end
+					if target=="" or msg=="" or NAChat.mutedUsers[Lower(sender)] or NAChat.blockedUsers[Lower(target)] then return end
 					local key="dm:"..Lower(target)
 					local record=NAChat.dmRecords[key] or {name=target,unread=0}
 					NAChat.dmRecords[key]=record
 					local display,id=NAChat.identity(sender)
-					appendConversationMessage(key,nil,colorFromHex("B9D2FF"),msg,{kind="chat",username=sender,authorUsername=sender,displayName=display,userId=id,avatarUserId=id,own=own,chatColor="B9D2FF",showAdminTag=false})
+					appendConversationMessage(key,nil,colorFromHex("B9D2FF"),msg,{kind="chat",username=sender,authorUsername=sender,displayName=display,userId=id,avatarUserId=id,own=own,timestamp=tonumber(timestamp),chatColor="B9D2FF",showAdminTag=false})
 					local viewing=chatFrame.Visible and NAChat.activeTab=="chat" and NAChat.activeConversation==key
 					if not own and not viewing then
 						record.unread=math.min(99,(record.unread or 0)+1)
@@ -6224,7 +6748,7 @@ originalIO.runNACHAT=function()
 			end
 
 			if NAChat.service.OnGroupMessage then
-				NAChat.service.OnGroupMessage.Event:Connect(function(groupId, groupName, fromName, text, timestamp, displayName, userId, isAdmin, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages, messageId, reply, edited, editedAt, channelId)
+				NAChat.service.OnGroupMessage.Event:Connect(function(groupId, groupName, fromName, text, timestamp, displayName, userId, isAdmin, chatColor, chatColor2, authorUsername, authorUserId, disguised, showAdminTag, rainbowMessages, messageId, reply, edited, editedAt, channelId,reactions,pinned)
 					local id = tostring(groupId or "")
 					local sender = tostring(fromName or "?")
 					local senderDisplayName = tostring(displayName or "")
@@ -6256,7 +6780,7 @@ originalIO.runNACHAT=function()
 						admin=isNAadmin, disguised=isDisguised, showAdminTag=showAdminTag,
 						chatColor=chatColor, chatColor2=chatColor2, rainbowMessages=rainbowMessages,
 						message=msgText, messageId=messageId, timestamp=timestamp,
-						reply=reply, edited=edited == true or editedAt ~= nil,
+						reply=reply, edited=edited == true or editedAt ~= nil,reactions=reactions,pinned=pinned,
 					}, conversationKey(id,channelId))
 					local key=conversationKey(id,channelId)
 					local viewing=chatFrame.Visible and NAChat.activeTab=="chat" and NAChat.activeConversation==key
@@ -6396,6 +6920,8 @@ originalIO.runNACHAT=function()
 
 			NAChat.service.OnConnected.Event:Connect(function(name, _, hidden, _, isAdmin)
 				resetReconnectBackoff()
+				NAChat.utilityRequest("RequestBlockList")
+				NAChat.utilityRequest("RequestProfile",Players.LocalPlayer.Name)
 				NAChat.connecting = false
 				NAChat.serverIsAdmin = (isAdmin == true)
 				if type(refreshAdminTabUI) == "function" then
@@ -6835,7 +7361,7 @@ originalIO.runNACHAT=function()
 					ok=svc.SendPrivateMessage(resolved,dmMsg)
 				end
 			elseif NAChat.currentDMTarget or tostring(NAChat.activeConversation):match("^dm:") then
-				if NAChat.currentDMTarget and svc and type(svc.SendPrivateMessage)=="function" then ok=svc.SendPrivateMessage(NAChat.currentDMTarget,t) end
+				if NAChat.currentDMTarget and not NAChat.blockedUsers[Lower(NAChat.currentDMTarget)] and svc and type(svc.SendPrivateMessage)=="function" then ok=svc.SendPrivateMessage(NAChat.currentDMTarget,t) end
 			elseif NAChat.activeGroupId then
 				local channel=NAChat.groupChannel(NAChat.groupRecords[tostring(NAChat.activeGroupId)],NAChat.activeChannelId)
 				if channel and channel.canSend~=false and svc and type(svc.SendGroupMessage)=="function" then ok=svc.SendGroupMessage(NAChat.activeGroupId,t,nil,NAChat.activeChannelId) end

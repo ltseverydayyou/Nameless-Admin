@@ -5651,10 +5651,13 @@ NAmanage.NAChatNormalizeZIndex = function(added)
 	const invitePrompt = frame:FindFirstChild("NAChatInvitePrompt")
 	const messageMenu = frame:FindFirstChild("NAChatMessageMenu")
 	const profileOverlay=frame:FindFirstChild("ProfileOverlay")
+	const utilityOverlay=frame:FindFirstChild("ChatUtilityOverlay")
 	const function apply(item)
 		if not (item and item:IsA("GuiObject") and item:IsDescendantOf(frame)) then return end
 		local layer = 10
-		if profileOverlay and (item==profileOverlay or item:IsDescendantOf(profileOverlay)) then
+		if utilityOverlay and (item==utilityOverlay or item:IsDescendantOf(utilityOverlay)) then
+			layer=item.Name=="Dismiss" and 97 or 98
+		elseif profileOverlay and (item==profileOverlay or item:IsDescendantOf(profileOverlay)) then
 			layer=item.Name=="Dismiss" and 95 or 96
 		elseif messageMenu and (item == messageMenu or item:IsDescendantOf(messageMenu)) then
 			layer = 90
@@ -6007,11 +6010,14 @@ do
 			local channel=tools:FindFirstChild("NAChatGroups")
 			local arrow=tools:FindFirstChild("ChannelDropdownIcon")
 			local clear=tools:FindFirstChild("ClearChat")
+			local utility=tools:FindFirstChild("ChatUtility")
+			if utility then utility.Visible=frame:GetAttribute("NAChatUtilityAvailable")==true end
 			if nav then nav.Visible=not wide end
 			if members then members.Visible=group end
 			if clear then clear.Visible=wide or not group end
 			local left=wide and 0 or 38
 			local right=(clear and clear.Visible and 48 or 0)+(members and members.Visible and 42 or 0)
+			if utility and utility.Visible then utility.Position=UDim2.new(1,-right-36,.5,-17);right+=38 end
 			if channel then channel.Position=UDim2.fromOffset(left,0);channel.Size=UDim2.new(1,-left-right,1,0) end
 			if arrow then arrow.Position=UDim2.new(1,-right-6,.5,0) end
 			if channel and channel:FindFirstChild("ChannelGlyph") then

@@ -13088,6 +13088,8 @@ do
 	button(footer,"Settings","Settings",UDim2.new(.5,-3,1,-8),UDim2.new(.5,0,0,4),Color3.fromRGB(40,46,58))
 	local navigation=button(tools,"ToggleChannels","",UDim2.fromOffset(34,34),UDim2.fromOffset(0,6),surface);icon(navigation,"NavigationIcon","menu",UDim2.fromScale(1,1))
 	navigation.Visible=false
+	local utility=button(tools,"ChatUtility","",UDim2.fromOffset(34,34),UDim2.new(1,-126,.5,-17),surface);icon(utility,"UtilityIcon","search",UDim2.fromScale(1,1))
+	utility.Visible=false
 	local memberToggle=button(tools,"ToggleMembers","",UDim2.fromOffset(38,34),UDim2.new(1,-88,.5,-17),surface);icon(memberToggle,"MembersIcon","users",UDim2.fromScale(1,1))
 	memberToggle.Visible=false
 	local rail=G2L["nachat_tabs"]
@@ -13112,6 +13114,12 @@ do
 	icon(rowTemplate,"ChannelIcon","hash",UDim2.fromOffset(25,25),UDim2.fromOffset(5,4))
 	text(rowTemplate,"ChannelTitle","general",UDim2.new(1,-64,1,0),UDim2.fromOffset(34,0),fontMed,13)
 	icon(rowTemplate,"LockIcon","lock",UDim2.fromOffset(22,22),UDim2.new(1,-26,.5,-11)).Visible=false
+	local dateTemplate=frame(root,"NAChatDateTemplate",UDim2.new(1,-12,0,20),UDim2.fromOffset(6,0))
+	dateTemplate.Visible=false;dateTemplate.BackgroundTransparency=1
+	frame(dateTemplate,"Left",UDim2.new(.5,-70,0,1),UDim2.new(0,0,.5,0),Color3.fromRGB(66,72,86))
+	frame(dateTemplate,"Right",UDim2.new(.5,-70,0,1),UDim2.new(.5,70,.5,0),Color3.fromRGB(66,72,86))
+	local dateCaption=text(dateTemplate,"Caption","Today",UDim2.fromOffset(140,20),UDim2.new(.5,-70,0,0),fontBold,11,muted)
+	dateCaption.TextXAlignment=Enum.TextXAlignment.Center
 	local categoryTemplate=text(root,"NAChatCategoryTemplate","TEXT CHANNELS",UDim2.new(1,-2,0,24),nil,fontBold,11,muted); categoryTemplate.Visible=false
 	local drawer=frame(body,"MemberDrawer",UDim2.new(0,174,1,-54),UDim2.new(1,-174,0,49),Color3.fromRGB(27,31,40),7);drawer.Visible=false
 	text(drawer,"Title","Members",UDim2.new(1,-16,0,30),UDim2.fromOffset(8,4),fontBold,14)
@@ -13165,6 +13173,15 @@ do
 			Instance.new("UICorner",img).CornerRadius=UDim.new(1,0)
 			return img
 		end
+		local utilityOverlay=frame(root,"ChatUtilityOverlay",UDim2.fromScale(1,1));utilityOverlay.Visible=false
+		local utilityDismiss=button(utilityOverlay,"Dismiss","",UDim2.fromScale(1,1),nil,Color3.new());utilityDismiss.BackgroundTransparency=.45
+		local utilityCard=frame(utilityOverlay,"Card",UDim2.new(1,-18,1,-18),UDim2.fromScale(.5,.5),Color3.fromRGB(30,33,45),10)
+		utilityCard.AnchorPoint=Vector2.new(.5,.5)
+		local utilityBounds=Instance.new("UISizeConstraint",utilityCard);utilityBounds.MaxSize=Vector2.new(400,470)
+		text(utilityCard,"Title","Chat tools",UDim2.new(1,-58,0,35),UDim2.fromOffset(12,6),fontBold,16)
+		button(utilityCard,"Close","X",UDim2.fromOffset(32,32),UDim2.new(1,-39,0,8),surface)
+		local utilityList=Instance.new("ScrollingFrame",utilityCard);utilityList.Name="List";utilityList.Size=UDim2.new(1,-14,1,-54);utilityList.Position=UDim2.fromOffset(7,48);utilityList.BackgroundTransparency=1;utilityList.BorderSizePixel=0;utilityList.ScrollBarThickness=3;utilityList.CanvasSize=UDim2.new();utilityList.AutomaticCanvasSize=Enum.AutomaticSize.Y;utilityList.ScrollingDirection=Enum.ScrollingDirection.Y
+		local utilityLayout=Instance.new("UIListLayout",utilityList);utilityLayout.SortOrder=Enum.SortOrder.LayoutOrder;utilityLayout.Padding=UDim.new(0,5)
 		local overlay=frame(root,"ProfileOverlay",UDim2.fromScale(1,1))
 		overlay.Visible=false;overlay.ZIndex=95
 		local dismiss=button(overlay,"Dismiss","",UDim2.fromScale(1,1),nil,Color3.new())
@@ -13182,10 +13199,11 @@ do
 		text(card,"Status","",UDim2.new(1,-97,0,20),UDim2.fromOffset(84,63),fontMed,12,muted)
 		text(card,"Roles","",UDim2.new(1,-28,0,26),UDim2.fromOffset(14,90),fontBold,13)
 		button(card,"Close","×",UDim2.fromOffset(32,32),UDim2.new(1,-38,0,11),surface).TextSize=21
-		for _,v in {{"Message","Send message",126,primary},{"Manage","Roles and moderation",168,surface},{"Label","Choose executor",126,surface},{"Share","Share for this session",168,primary},{"Alerts","Alerts",285,surface}} do
+		for _,v in {{"Message","Send message",126,primary},{"Manage","Roles and moderation",168,surface},{"Label","Executor unavailable",126,surface},{"Share","Sharing on / Turn off",168,primary},{"Alerts","Alerts",285,surface}} do
 			button(card,v[1],v[2],UDim2.new(1,-28,0,36),UDim2.fromOffset(14,v[3]),v[4]).TextSize=14
 		end
-		local note=text(card,"Note","Your label is public until you turn it off or disconnect. No automatic detection.",UDim2.new(1,-28,0,65),UDim2.fromOffset(14,211),fontMed,12,muted)
+		button(card,"ProfileTools","Edit profile / privacy",UDim2.new(1,-28,0,36),UDim2.fromOffset(14,329),surface).TextSize=14
+		local note=text(card,"Note","Your reported executor is shared by default while connected. Turn off anytime. Not verified.",UDim2.new(1,-28,0,65),UDim2.fromOffset(14,211),fontMed,12,muted)
 		note.TextWrapped=true;note.TextTruncate=Enum.TextTruncate.None
 		list.Size=UDim2.new(1,-12,1,-187)
 		local mine=button(sidebar,"MyProfile","",UDim2.new(1,-12,0,40),UDim2.new(0,6,1,-87),Color3.fromRGB(35,38,53))
