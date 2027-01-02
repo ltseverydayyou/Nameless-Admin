@@ -870,6 +870,16 @@
       "desc": "Open the settings menu"
     },
     {
+      "name": "sfw",
+      "aliases": [
+        "sfw",
+        "sfwmode"
+      ],
+      "usage": "sfw (sfwmode)",
+      "args": "",
+      "desc": "Missing commands? Open Settings \u2192 General \u2192 Commands \u2192 SFW Mode"
+    },
+    {
       "name": "commandkeybinds",
       "aliases": [
         "commandkeybinds",
@@ -1555,7 +1565,20 @@
       ],
       "usage": "rejoin (rj)",
       "args": "",
-      "desc": "Rejoin the game"
+      "desc": "Rejoin the game. Use rjc to keep active commands once."
+    },
+    {
+      "name": "rejoincmds",
+      "aliases": [
+        "rejoincmds",
+        "rjc",
+        "rjcmds",
+        "rjkeep",
+        "rejoincommands"
+      ],
+      "usage": "rejoincmds [list] (rjc, rjcmds, rjkeep, rejoincommands)",
+      "args": "[list]",
+      "desc": "Rejoin once with active display, camera and control commands. Use rjc list to preview."
     },
     {
       "name": "teleporttoplace",

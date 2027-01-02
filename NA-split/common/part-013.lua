@@ -5097,6 +5097,10 @@ cmd.register({
 	name = "functionspy",
 	description = "Check console",
 	callback = function()
+		if type(hookfunction) ~= "function" then
+			DoNotif("FunctionSpy is unavailable on this executor.", 4)
+			return
+		end
 		const toLog={
 			debug.getconstants;
 			getconstants;

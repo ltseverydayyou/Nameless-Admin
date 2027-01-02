@@ -1699,12 +1699,133 @@ cmd.register({
 	end,
 })
 
-cmd.register({
-	name = "rejoin",
-	aliases = { "rj" },
-	description = "Rejoin the game",
-	usage = "rejoin (rj)",
-	callback = function()
+do
+	const key = "NamelessAdmin.RejoinOnce.v1"
+	const tp = Services.TeleportService
+	const function overlay(name)
+		return function()
+			const ui = windowRegistry and windowRegistry[name]
+			return ui and ui.screenGui and ui.screenGui.Parent ~= nil
+		end
+	end
+	const function lighting(mode)
+		return function()
+			const state = _na_env._LState
+			return state and state[mode] and state[mode].enabled
+		end
+	end
+	const function cursor(mode)
+		return function() return NAStuff.MouseTools and NAStuff.MouseTools.mode == mode end
+	end
+
+	const rules = {
+		{"fpsbooster", function() return _na_env.NA_FPS_ACTIVE end},
+		{"ping", overlay("Ping")},
+		{"fps", overlay("FPS")},
+		{"fpsping", overlay("FPSPing")},
+		{"stats", overlay("Stats")},
+		{"speedometer", overlay("Speedometer")},
+		{"hovername", function() return NAlib.isConnected("hovername_track") end},
+		{"hoverinventory", function() return NAlib.isConnected("hoverinventory_track") end},
+		{"cursorvisible", cursor("visible")},
+		{"cursorfree", cursor("free")},
+		{"cursorreset", cursor("reset")},
+		{"flashlight", function() return NAStuff.FlashlightTool and NAStuff.FlashlightTool.Parent ~= nil end},
+		{"loopday", function() return NAlib.isConnected("time_day") end},
+		{"loopfullbright", lighting("fb")},
+		{"loopnight", lighting("nb")},
+		{"nightmare", lighting("nm")},
+		{"shaders", lighting("shader")},
+		{"loopnofog", lighting("nf")},
+		{"loopnoeffect", lighting("ne")},
+		{"echolocation", function() return NAStuff.EcholocationState and NAStuff.EcholocationState.enabled end},
+		{"loopbrightness", function() return NAlib.isConnected("loopbrightness") and loopBrightnessValue end, 0, 100},
+		{"loopgamma", function() return NAlib.isConnected("loopgamma") and expose end, -5, 5},
+		{"loopmaxzoom", function() return NAStuff.loopZoomState and NAStuff.loopZoomState.max end, 0, 100000},
+		{"loopminzoom", function() return NAStuff.loopZoomState and NAStuff.loopZoomState.min end, 0, 100000},
+		{"loopfov", function() return NAmanage.GetLoopFOV() end, 1, 300},
+	}
+	if IsOnPC and not IsOnMobile then
+		rules[#rules + 1] = {"shiftlock", function() return ShiftLockEnabled end}
+		rules[#rules + 1] = {"freecam", function()
+			const enabled = (NAFreecam and NAFreecam.IsEnabled()) or NAlib.isConnected("freecam")
+			return enabled and NAStuff.FreecamSpeed
+		end, 0.05, 20}
+	end
+	const function valid(rule, value)
+		if not rule[3] then return value == true end
+		return type(value) == "number" and value >= rule[3] and value <= rule[4]
+	end
+
+	NAmanage.RejoinSnapshot = function()
+		const values, names = {}, {}
+		for _, rule in rules do
+			const ok, value = pcall(rule[2])
+			if ok and valid(rule, value) and cmds.Commands[rule[1]] then
+				values[rule[1]] = value
+				names[#names + 1] = rule[1]..(rule[3] and " "..tostring(value) or "")
+			end
+		end
+		return values, names
+	end
+
+	const function clear()
+		tp:SetTeleportSetting(key, "")
+	end
+	NAmanage.CancelRejoinResume = function(token)
+		if not NAStuff._resumePending or (token and token ~= NAStuff._resumePending) then return end
+		NAStuff._resumePending = nil
+		pcall(clear)
+	end
+	NAmanage.RegisterUnloadCleanup("rejoin_resume", function() NAmanage.CancelRejoinResume() end)
+
+	const function stage(values, token)
+		const raw = Services.HttpService:JSONEncode({
+			at = os.time(), user = LocalPlayer.UserId, place = game.PlaceId, gameId = game.GameId,
+			values = values,
+		})
+		NAStuff._resumePending = token
+		tp:SetTeleportSetting(key, raw)
+		return tp:GetTeleportSetting(key) == raw
+	end
+
+	const function take()
+		const raw = tp:GetTeleportSetting(key)
+		if type(raw) ~= "string" or raw == "" then return end
+		clear()
+		if #raw > 8192 then return end
+		const data = Services.HttpService:JSONDecode(raw)
+		if type(data) ~= "table" or type(data.values) ~= "table" or type(data.at) ~= "number" then return end
+		if data.user ~= LocalPlayer.UserId or data.place ~= game.PlaceId or data.gameId ~= game.GameId then return end
+		const age = os.time() - data.at
+		if age >= 0 and age <= 180 then return data.values end
+	end
+	local read, pending = pcall(take)
+	NAmanage.RestoreRejoin = function()
+		if not read or not pending or NAStuff._gateReady ~= true or NAStuff._gateDenied or NAStuff._unloading then return end
+		const values = pending
+		pending = nil
+		local count, total = 0, 0
+		for _, rule in rules do
+			if NAStuff._unloading or NAStuff._gateDenied then return end
+			const name, get = rule[1], rule[2]
+			const value = values[name]
+			if not valid(rule, value) then continue end
+			total += 1
+			const ok, current = pcall(get)
+			const command = cmds.Commands[name]
+			if not ok or not command or type(command[1]) ~= "function" then continue end
+			if current ~= value then
+				const ran = if rule[3] then pcall(command[1], value) else pcall(command[1])
+				if not ran then continue end
+			end
+			const checked, active = pcall(get)
+			if checked and active == value then count += 1 end
+		end
+		if total > 0 then DoNotif(("Rejoin complete. %d/%d commands active."):format(count, total), 4) end
+	end
+
+	local function rejoin(snapshot)
 		const plrs=Services.Players
 		const tp=Services.TeleportService
 		const lp=plrs and plrs.LocalPlayer
@@ -1745,6 +1866,15 @@ cmd.register({
 		end
 
 		const transitionToken = tostring(os.clock())..":"..tostring(math.random(1, 1e6))
+		NAmanage.CancelRejoinResume()
+		if snapshot then
+			const ok, staged = pcall(stage, snapshot, transitionToken)
+			if not ok or not staged then
+				NAmanage.CancelRejoinResume(transitionToken)
+				DoNotif("Could not save your active commands. Rejoin cancelled.", 5)
+				return
+			end
+		end
 		local pauseToken
 		if NAmanage.PauseSettingsBuildForTeleport then
 			pauseToken = NAmanage.PauseSettingsBuildForTeleport("rejoin")
@@ -1764,6 +1894,7 @@ cmd.register({
 					if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
 					NAStuff.teleportTransition = false
 					NAStuff.teleportTransitionSince = nil
+					NAmanage.CancelRejoinResume(transitionToken)
 					NAStuff.teleportTransitionToken = nil
 					if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
 						pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "failed")
@@ -1782,6 +1913,7 @@ cmd.register({
 				if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
 				NAStuff.teleportTransition = false
 				NAStuff.teleportTransitionSince = nil
+				NAmanage.CancelRejoinResume(transitionToken)
 				NAStuff.teleportTransitionToken = nil
 			end
 			if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
@@ -1804,6 +1936,7 @@ cmd.register({
 					if type(NAmanage.TeleportGui_Clear) == "function" then pcall(NAmanage.TeleportGui_Clear) end
 					NAStuff.teleportTransition = false
 					NAStuff.teleportTransitionSince = nil
+					NAmanage.CancelRejoinResume(transitionToken)
 					NAStuff.teleportTransitionToken = nil
 					if pauseToken and NAmanage.ResumeSettingsBuildAfterTeleport then
 						pcall(NAmanage.ResumeSettingsBuildAfterTeleport, pauseToken, "timeout")
@@ -1865,9 +1998,39 @@ cmd.register({
 		end
 
 		watchTeleportTimeout()
-		DoNotif("Rejoining...")
-	end,
-})
+		DoNotif(snapshot and "Rejoining with your active commands..." or "Rejoining...")
+	end
+
+	cmd.register({
+		name = "rejoin",
+		aliases = { "rj" },
+		description = "Rejoin the game. Use rjc to keep active commands once.",
+		usage = "rejoin (rj)",
+		callback = function() rejoin() end,
+	})
+
+	cmd.register({
+		name = "rejoincmds",
+		aliases = { "rjc", "rjcmds", "rjkeep", "rejoincommands" },
+		description = "Rejoin once with active display, camera and control commands. Use rjc list to preview.",
+		usage = "rejoincmds [list] (rjc, rjcmds, rjkeep, rejoincommands)",
+		callback = function(mode)
+			mode = Lower(tostring(mode or ""))
+			if mode ~= "" and mode ~= "list" and mode ~= "preview" then
+				DoNotif("Use rjc list to preview, or rjc to rejoin.", 4)
+				return
+			end
+			const snapshot, names = NAmanage.RejoinSnapshot()
+			if #names == 0 then
+				DoNotif("No supported display, camera or control commands are active. Use rj for a normal rejoin.", 5)
+			elseif mode ~= "" then
+				DoNotif("Ready for one rejoin ("..#names..")\n"..table.concat(names, ", "), 8)
+			else
+				rejoin(snapshot)
+			end
+		end,
+	})
+end
 
 cmd.register({
 	name = "teleporttoplace",
@@ -4944,23 +5107,40 @@ do
 	local rev = 0
 	local cfg = {}
 	local saved = setmetatable({}, { __mode = "k" })
-	local held, cons, queue = {}, {}, {}
-	local seen = setmetatable({}, { __mode = "k" })
-	local queued = setmetatable({}, { __mode = "k" })
+	local held, cons, globals = {}, {}, {}
+	local queue, queued, stack = {}, {}, {}
+	local cameraRoot
+	local skipSelf, skipOthers, materials, shadows, reflectance
 	local watches = setmetatable({}, { __mode = "k" })
 	local chars = setmetatable({}, { __mode = "k" })
 	local players = setmetatable({}, { __mode = "k" })
-	local scans = {}
 	local head, tail, running = 1, 0, false
 	const world = Services.Workspace
-	const classes = { "BasePart", "ParticleEmitter", "Trail", "Beam", "Fire", "Smoke", "Sparkles", "Light", "PostEffect", "Highlight", "Atmosphere", "SurfaceAppearance", "Decal", "SpecialMesh", "Explosion", "BillboardGui", "SurfaceGui" }
+	const lighting = Services.Lighting
+	const categories = {}
 	const kinds = {
 		ParticleEmitter = true, Trail = true, Beam = true, Fire = true, Smoke = true, Sparkles = true,
-		PointLight = true, SpotLight = true, SurfaceLight = true, Highlight = true, Atmosphere = true,
+		Highlight = true, Atmosphere = true,
 		SurfaceAppearance = true, Decal = true, Texture = true, SpecialMesh = true, Explosion = true,
 		BillboardGui = true, SurfaceGui = true,
 	}
-	const selector = "BasePart, ParticleEmitter, Trail, Beam, Fire, Smoke, Sparkles, Light, PostEffect, Highlight, Atmosphere, SurfaceAppearance, Decal, SpecialMesh, Explosion, BillboardGui, SurfaceGui"
+	const function category(obj)
+		const class = obj.ClassName
+		local kind = categories[class]
+		if kind == nil then
+			if obj:IsA("BasePart") then
+				kind = if class == "MeshPart" then class else "BasePart"
+			elseif obj:IsA("Light") then
+				kind = "Light"
+			elseif obj:IsA("PostEffect") then
+				kind = "PostEffect"
+			else
+				kind = kinds[class] and class or false
+			end
+			categories[class] = kind
+		end
+		return kind
+	end
 	const function option(key, fallback)
 		const value = cfg[key]
 		if value == nil then return fallback end
@@ -4971,24 +5151,32 @@ do
 		cons[#cons + 1] = conn
 		return conn
 	end
+	const function get(obj, prop) return obj[prop] end
+	const function set(obj, prop, value) obj[prop] = value end
 	const function read(obj, prop)
-		return pcall(function() return obj[prop] end)
+		return pcall(get, obj, prop)
 	end
 	const function write(obj, prop, value)
-		local ok = pcall(function() obj[prop] = value end)
-		if not ok and (prop == "Decoration" or prop == "RenderFidelity") and type(sethiddenproperty) == "function" then
+		local ok = pcall(set, obj, prop, value)
+		if not ok and prop == "Decoration" and type(sethiddenproperty) == "function" then
 			ok = pcall(sethiddenproperty, obj, prop, value)
 		end
 		return ok
 	end
-	const function change(obj, prop, value)
-		const ok, old = read(obj, prop)
-		if not ok or old == value then return false end
-		if not write(obj, prop, value) then return false end
+	const function remember(obj, prop, old)
 		local props = saved[obj]
 		if not props then props = {}; saved[obj] = props end
 		if props[prop] == nil then props[prop] = old end
-		return true
+	end
+	const function change(obj, prop, value)
+		const ok, old = read(obj, prop)
+		if ok and old ~= value and write(obj, prop, value) then remember(obj, prop, old) end
+	end
+	const function changeGlobal(obj, prop, value)
+		const ok, old = read(obj, prop)
+		if ok and old ~= value and write(obj, prop, value) then
+			globals[#globals + 1] = {obj, prop, old}
+		end
 	end
 	const function unwatch(obj)
 		const props = watches[obj]
@@ -5014,31 +5202,45 @@ do
 		if ok then props[prop] = conn end
 	end
 	const function ignore(obj)
-		if not option("ignoreSelf", true) and not option("ignorePlayers", false) then return false end
+		if not skipOthers then
+			const char = skipSelf and LocalPlayer.Character
+			return char and obj:IsDescendantOf(char)
+		end
 		local node = obj
 		while node do
 			const plr = chars[node]
-			if plr then
-				return if plr == LocalPlayer then option("ignoreSelf", true) else option("ignorePlayers", false)
-			end
+			if plr then return plr ~= LocalPlayer or skipSelf end
 			node = node.Parent
 		end
 		return false
 	end
-	const function apply(obj)
-		if not active or not obj.Parent or ignore(obj) then return end
-		const kind = obj.ClassName
-		if obj:IsA("BasePart") then
-			if option("simplifyMaterials", true) then
-				change(obj, "Material", Enum.Material.Plastic)
-				change(obj, "MaterialVariant", "")
+	const function apply(obj, kind)
+		if ignore(obj) then return end
+		if kind == "BasePart" or kind == "MeshPart" then
+			if materials then
+				const variant = obj.MaterialVariant
+				const material = obj.Material
+				if variant ~= "" then
+					remember(obj, "MaterialVariant", variant)
+					obj.MaterialVariant = ""
+				end
+				if material ~= Enum.Material.Plastic then
+					remember(obj, "Material", material)
+					obj.Material = Enum.Material.Plastic
+				end
 			end
-			if option("disableShadows", true) then change(obj, "CastShadow", false) end
-			if option("zeroReflectance", true) then change(obj, "Reflectance", 0) end
-			if obj:IsA("MeshPart") or obj:IsA("PartOperation") then
-				if option("optimizeMeshes", true) then change(obj, "RenderFidelity", Enum.RenderFidelity.Performance) end
-				if kind == "MeshPart" and option("stripTextures", true) then change(obj, "TextureID", "") end
+			if shadows and obj.CastShadow then
+				remember(obj, "CastShadow", true)
+				obj.CastShadow = false
 			end
+			if reflectance then
+				const old = obj.Reflectance
+				if old ~= 0 then
+					remember(obj, "Reflectance", old)
+					obj.Reflectance = 0
+				end
+			end
+			if kind == "MeshPart" and option("stripTextures", true) then change(obj, "TextureID", "") end
 		elseif kind == "ParticleEmitter" or kind == "Trail" or kind == "Beam" or kind == "Fire" or kind == "Smoke" or kind == "Sparkles" then
 			if option("stripParticles", true) then
 				change(obj, "Enabled", false)
@@ -5048,10 +5250,10 @@ do
 				const rate = math.clamp(tonumber(cfg.particleRate) or 0, 0, 1000)
 				if rate > 0 and obj.Rate > rate then change(obj, "Rate", rate) end
 			end
-		elseif obj:IsA("Light") then
+		elseif kind == "Light" then
 			if option("stripLights", true) then change(obj, "Enabled", false); watch(obj, "Enabled", false) end
 			if option("disableShadows", true) then change(obj, "Shadows", false) end
-		elseif obj:IsA("PostEffect") then
+		elseif kind == "PostEffect" then
 			if option("stripPostFx", true) then change(obj, "Enabled", false); watch(obj, "Enabled", false) end
 		elseif kind == "Highlight" then
 			if option("stripHighlights", true) then change(obj, "Enabled", false); watch(obj, "Enabled", false) end
@@ -5076,92 +5278,127 @@ do
 			if option("disable3dUi", false) then change(obj, "Enabled", false); watch(obj, "Enabled", false) end
 		end
 	end
+	const function inScope(obj)
+		return obj:IsDescendantOf(world) or obj:IsDescendantOf(lighting)
+			or (cameraRoot and obj:IsDescendantOf(cameraRoot))
+	end
+	const function slice(elapsed)
+		return math.clamp((elapsed or 0.008) * 0.22, 0.0013, 0.003)
+	end
+	const function walk()
+		const top = #stack
+		const batch = stack[top]
+		const n = #batch
+		const obj = batch[n]
+		batch[n] = nil
+		if n == 1 then stack[top] = nil end
+		if obj ~= world and obj ~= lighting then
+			if obj == cameraRoot then
+				if not batch.camera then return end
+			else
+				if not obj.Parent or not inScope(obj) then return end
+				if not queued[obj] then
+					const kind = category(obj)
+					if kind then pcall(apply, obj, kind) end
+				end
+			end
+		end
+		const children = obj:GetChildren()
+		if #children > 0 then stack[#stack + 1] = children end
+	end
+	const function drain(mark, first)
+		local deadline = os.clock() + (first and 0.0007 or slice())
+		local count = 0
+		while active and rev == mark do
+			if first and (#stack <= 1 or os.clock() >= deadline) then
+				Defer(drain, mark, false)
+				return
+			end
+			if head <= tail and (#stack == 0 or count % 4 ~= 3) then
+				const obj = queue[head]
+				queue[head] = nil
+				head += 1
+				queued[obj] = nil
+				if obj.Parent and inScope(obj) then pcall(apply, obj, category(obj)) end
+			elseif #stack > 0 then
+				walk()
+			else
+				queue, queued = {}, {}
+				head, tail, running = 1, 0, false
+				return
+			end
+			count += 1
+			if not first and count % 8 == 0 and os.clock() >= deadline then
+				const elapsed = Wait()
+				deadline = os.clock() + slice(elapsed)
+			end
+		end
+	end
+	const function schedule()
+		if running then return end
+		running = true
+		Defer(drain, rev, false)
+	end
 	const function enqueue(obj)
-		if not active or seen[obj] == rev or queued[obj] then return end
-		if not kinds[obj.ClassName] and not obj:IsA("BasePart") and not obj:IsA("PostEffect") then return end
+		if not active or queued[obj] or not category(obj) then return end
 		queued[obj] = true
 		tail += 1
 		queue[tail] = obj
-		if running then return end
-		running = true
-		const mark = rev
-		Defer(function()
-			local count, at = 0, os.clock()
-			while active and mark == rev and head <= tail do
-				const item = queue[head]
-				queue[head] = nil
-				head += 1
-				queued[item] = nil
-				if seen[item] ~= mark then seen[item] = mark; pcall(apply, item) end
-				count += 1
-				if count >= 64 or os.clock() - at >= 0.002 then
-					Wait()
-					count, at = 0, os.clock()
-				end
-			end
-			if mark == rev then queue = {}; head, tail, running = 1, 0, false end
-		end)
-	end
-	const function scan(root)
-		if not root then return end
-		const mark = rev
-		const token = { cancelled = false }
-		scans[#scans + 1] = token
-		const function finish()
-			const index = table.find(scans, token)
-			if index then table.remove(scans, index) end
-		end
-		Defer(function()
-			if not active or mark ~= rev then finish(); return end
-			local ok, list = pcall(function() return root:QueryDescendants(selector) end)
-			if not ok then
-				NAmanage.ForEachDescendantYield(root, function(obj)
-					if active and mark == rev then enqueue(obj) end
-				end, { yieldEvery = 64; cancelToken = token })
-				finish()
-				return
-			end
-			for i = 1, #list do
-				if not active or mark ~= rev then break end
-				enqueue(list[i])
-				list[i] = nil
-				if i % 128 == 0 then Wait() end
-			end
-			finish()
-		end)
+		schedule()
 	end
 	const function stop()
 		if restoring and not NAStuff._unloading then return end
 		active = false
 		rev += 1
-		for _, token in scans do token.cancelled = true end
-		scans = {}
-		queue = {}; queued = setmetatable({}, { __mode = "k" }); head, tail, running = 1, 0, false
+		queue, queued, stack = {}, {}, {}
+		head, tail, running = 1, 0, false
+		cameraRoot = nil
 		for _, conn in cons do pcall(function() conn:Disconnect() end) end
 		cons = {}
 		for plr, rec in players do
 			rec.conn:Disconnect()
 			players[plr] = nil
 		end
-		for obj in watches do unwatch(obj) end
 		restoring = true
-		local count, at = 0, os.clock()
+		for i = #globals, 1, -1 do
+			const entry = globals[i]
+			write(entry[1], entry[2], entry[3])
+			globals[i] = nil
+		end
+		const mark = rev
+		local count, deadline = 0, os.clock() + slice()
+		const function pause()
+			count += 1
+			if count % 8 == 0 and not NAStuff._unloading and os.clock() >= deadline then
+				const elapsed = Wait()
+				deadline = os.clock() + slice(elapsed)
+			end
+			return mark ~= rev
+		end
+		for obj in watches do
+			unwatch(obj)
+			if pause() then return end
+		end
 		for obj, props in saved do
+			if props.Material ~= nil then
+				write(obj, "Material", props.Material)
+				props.Material = nil
+			end
 			for prop, value in props do
 				const ok, current = read(obj, prop)
 				if ok and current ~= value then write(obj, prop, value) end
 			end
 			saved[obj] = nil
-			count += 1
-			if (count >= 64 or os.clock() - at >= 0.002) and not NAStuff._unloading then
-				Wait(); count, at = 0, os.clock()
-			end
+			if pause() then return end
 		end
 		for obj, parent in held do
 			if not obj.Parent and parent.Parent then write(obj, "Parent", parent) end
 			held[obj] = nil
+			if pause() then return end
 		end
-		seen = setmetatable({}, { __mode = "k" })
+		saved = setmetatable({}, { __mode = "k" })
+		watches = setmetatable({}, { __mode = "k" })
+		held = {}
 		chars = setmetatable({}, { __mode = "k" })
 		restoring = false
 	end
@@ -5171,6 +5408,10 @@ do
 		cfg = table.clone(NAStuff.FPSBoostOptions or {})
 		rev += 1
 		active = true
+		skipSelf, skipOthers = option("ignoreSelf", true), option("ignorePlayers", false)
+		materials = option("simplifyMaterials", true)
+		shadows = option("disableShadows", true)
+		reflectance = option("zeroReflectance", true)
 		const function player(plr)
 			if players[plr] then return end
 			const rec = { char = plr.Character }
@@ -5182,48 +5423,61 @@ do
 			end)
 			players[plr] = rec
 		end
-		for _, plr in Services.Players:GetPlayers() do player(plr) end
-		connect(Services.Players.PlayerAdded, player)
-		connect(Services.Players.PlayerRemoving, function(plr)
-			const rec = players[plr]
-			if rec then
-				rec.conn:Disconnect()
-				if rec.char then chars[rec.char] = nil end
-				players[plr] = nil
-			end
-		end)
-		if option("lowQuality", true) then
-			pcall(function() change(settings().Rendering, "QualityLevel", Enum.QualityLevel.Level01) end)
-			pcall(function() change(__lt.cv(UserSettings():GetService("UserGameSettings")), "SavedQualityLevel", Enum.SavedQualitySetting.QualityLevel1) end)
+		if skipOthers then
+			for _, plr in Services.Players:GetPlayers() do player(plr) end
+			connect(Services.Players.PlayerAdded, player)
+			connect(Services.Players.PlayerRemoving, function(plr)
+				const rec = players[plr]
+				if rec then
+					rec.conn:Disconnect()
+					if rec.char then chars[rec.char] = nil end
+					players[plr] = nil
+				end
+			end)
 		end
-		if option("disableShadows", true) then change(Services.Lighting, "GlobalShadows", false) end
+		if option("lowQuality", true) then
+			pcall(function() changeGlobal(settings().Rendering, "QualityLevel", Enum.QualityLevel.Level01) end)
+			pcall(function() changeGlobal(__lt.cv(UserSettings():GetService("UserGameSettings")), "SavedQualityLevel", Enum.SavedQualitySetting.QualityLevel1) end)
+		end
+		if option("optimizeMeshes", true) then
+			pcall(function() changeGlobal(settings().Rendering, "MeshPartDetailLevel", Enum.MeshPartDetailLevel.Level04) end)
+		end
+		if shadows then changeGlobal(lighting, "GlobalShadows", false) end
 		const terrain = world:FindFirstChildOfClass("Terrain")
 		if terrain then
-			if option("disableGrass", true) then change(terrain, "Decoration", false) end
+			if option("disableGrass", true) then changeGlobal(terrain, "Decoration", false) end
 			if option("simpleWater", true) then
-				for _, prop in { "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance" } do change(terrain, prop, 0) end
+				for _, prop in { "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance" } do changeGlobal(terrain, prop, 0) end
 			end
 		end
-		if option("liveUpdates", true) then
-			cons[#cons + 1] = NAmanage.descSub(world, { added = enqueue; classNames = classes })
-			cons[#cons + 1] = NAmanage.descSub(Services.Lighting, { added = enqueue; classNames = classes })
+		const live, keep = option("liveUpdates", true), option("keepEffectsOff", false)
+		for _, root in {world, lighting} do
+			if live then connect(root.DescendantAdded, enqueue) end
+			if keep then connect(root.DescendantRemoving, unwatch) end
 		end
-		cons[#cons + 1] = NAmanage.descSub(world, { removing = unwatch; classNames = classes })
-		cons[#cons + 1] = NAmanage.descSub(Services.Lighting, { removing = unwatch; classNames = classes })
-		local camConn
+		local camAdded, camRemoved
+		const function disconnectCamera()
+			if camAdded then camAdded:Disconnect(); camAdded = nil end
+			if camRemoved then camRemoved:Disconnect(); camRemoved = nil end
+		end
 		const function camera()
-			if camConn then camConn:Disconnect(); camConn = nil end
-			const cam = world.CurrentCamera
-			if cam and not cam:IsDescendantOf(world) then
-				if option("liveUpdates", true) then camConn = cam.DescendantAdded:Connect(enqueue) end
-				scan(cam)
+			if not active then return end
+			disconnectCamera()
+			cameraRoot = world.CurrentCamera
+			if not cameraRoot then return end
+			if not cameraRoot:IsDescendantOf(world) then
+				if live then camAdded = cameraRoot.DescendantAdded:Connect(enqueue) end
+				if keep then camRemoved = cameraRoot.DescendantRemoving:Connect(unwatch) end
 			end
+			stack[#stack + 1] = {cameraRoot, camera = true}
+			schedule()
 		end
 		connect(world:GetPropertyChangedSignal("CurrentCamera"), camera)
-		cons[#cons + 1] = { Disconnect = function() if camConn then camConn:Disconnect(); camConn = nil end end }
+		cons[#cons + 1] = { Disconnect = disconnectCamera }
+		stack = {{world}, {lighting}}
+		running = true
 		camera()
-		scan(world)
-		scan(Services.Lighting)
+		drain(rev, true)
 	end
 	_na_env.NA_FPS_UNHOOK = function()
 		_na_env.NA_FPS_ACTIVE = false

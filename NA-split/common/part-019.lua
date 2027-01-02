@@ -1967,6 +1967,9 @@ cmd.register({
 
 do
 	const FOVhandler = {mem={parent=nil,o=0,r=Vector3.new(0, 0, 0),u=Vector3.new(0, 0, 0),base={}}, loop=false, cam=nil, refreshConn=nil, loopHoldConn=nil, watchConn=nil}
+	NAmanage.GetLoopFOV = function()
+		return FOVhandler.loop and FOVhandler.mem.o or nil
+	end
 	const FOV_ATTR = {
 		o = "NA_FOV_O",
 		base1 = "NA_FOV_BASE_1",

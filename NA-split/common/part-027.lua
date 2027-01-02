@@ -1755,7 +1755,7 @@ do
 		{ "stripExplosions", "Hide Explosion Visuals", true },
 		{ "simplifyMaterials", "Simplify Materials", true },
 		{ "zeroReflectance", "Remove Reflectance", true },
-		{ "optimizeMeshes", "Performance Mesh LOD", true },
+		{ "optimizeMeshes", "Performance Mesh LOD (Global)", true },
 		{ "disable3dUi", "Disable 3D UI", false },
 		{ "ignorePlayers", "Ignore Other Players", false },
 		{ "ignoreSelf", "Ignore Self", true },

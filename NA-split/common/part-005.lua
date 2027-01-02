@@ -5994,6 +5994,10 @@ if NAStuff.onTP and typeof(NAStuff.onTP) == "RBXScriptSignal" then
 		NAStuff.onTPConnection = NAStuff.onTP:Connect(function(...)
 			const tpState = select(1, ...)
 			const stateName = (typeof(tpState) == "EnumItem" and tpState.Name) or tostring(tpState or "")
+			const destination = tonumber((select(2, ...)))
+			if NAStuff._resumePending and (stateName == "Failed" or (destination and destination > 0 and destination ~= game.PlaceId)) then
+				NAmanage.CancelRejoinResume()
+			end
 			if stateName == "Failed" then
 				NAStuff.teleportTransition = false
 				NAStuff.teleportTransitionSince = nil
@@ -6018,7 +6022,7 @@ if NAStuff.onTP and typeof(NAStuff.onTP) == "RBXScriptSignal" then
 					pcall(NAmanage.GameTeleportGui_OnTeleport, tpState, select(2, ...), select(3, ...))
 				end
 				NAmanage.prepareTeleportCleanup()
-				if NAQoTEnabled then
+				if NAQoTEnabled or NAStuff._resumePending then
 					NAmanage.queueNA()
 				end
 				if not NAStuff._qotAprilQueued and isAprilFools() and type(opt.queueteleport) == "function" then
@@ -6040,6 +6044,7 @@ if Services.TeleportService then
 		NAlib.connect("na_teleport_transition_fail", Services.TeleportService.TeleportInitFailed:Connect(function(player, result, errorMessage)
 			const lp = Services.Players and Services.Players.LocalPlayer
 			if lp and player == lp then
+				if NAStuff._resumePending then NAmanage.CancelRejoinResume() end
 				NAStuff.teleportTransition = false
 				NAStuff.teleportTransitionSince = nil
 				NAStuff._qotQueued = false
@@ -6547,6 +6552,44 @@ NAmanage.RefreshSFWCommandRegistry = function(opts)
 		pcall(NAgui.loadCMDS, { force = true })
 	end
 	return changed
+end
+
+NAmanage.HiddenBySFW = function(name)
+	if not NAStuff.SFWMode or type(name) ~= "string" then return false end
+	const hidden = NAStuff.SFWHiddenCommands
+	return hidden.Commands[name] ~= nil or hidden.Aliases[name] ~= nil
+end
+
+NAmanage.ShowSFWSetting = function()
+	const ui = NAUIMANAGER
+	if not (ui and ui.SettingsFrame and NAgui.settingss and NAgui.setTab) then
+		DoNotif("Settings → General → Commands → SFW Mode", 5)
+		return
+	end
+	NAgui.settingss()
+	const page = NAgui.setTab(NA_TABS.TAB_GENERAL, {user = true})
+	if page and ui.SettingsSearchBox then
+		ui.SettingsSearchBox.Text = "SFW Mode"
+		NAmanage.SetSearch.schedule("SFW Mode", 0)
+		NAmanage.SetLogicalCanvasPosition(page, 0, 0)
+	end
+end
+
+NAmanage.ShowSFWNotice = function()
+	const now = os.clock()
+	if NAStuff._sfwHintAt and now - NAStuff._sfwHintAt < 4 then return end
+	NAStuff._sfwHintAt = now
+	const message = "We found the missing command. It was hiding behind the one toggle you didn't read.\n\nSettings → General → Commands → SFW Mode is ON."
+	if type(Popup) ~= "function" then DoNotif(message, 7); return end
+	Popup({
+		Title = "Case closed. The command survived.",
+		Description = message,
+		Duration = 10,
+		Buttons = {
+			{ Text = "Show me", Callback = NAmanage.ShowSFWSetting },
+			{ Text = "I knew that", Callback = function() end },
+		},
+	})
 end
 
 NAmanage.SetSFWMode = function(enabled, opts)

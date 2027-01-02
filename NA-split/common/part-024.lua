@@ -3512,6 +3512,7 @@ NAmanage.TeleportGui_Clear = function(gui)
 end
 
 NAmanage.TeleportGui_Cancel = function()
+	if NAStuff._resumePending then NAmanage.CancelRejoinResume() end
 	NAStuff.TeleportExperienceFallback = nil
 	NAStuff.TeleportGuiCancelUntil = os.clock() + 2
 	NAStuff.teleportTransition = false
@@ -5852,6 +5853,7 @@ NAgui.filterCommandList = function(rawText)
 	const rev = (tonumber(state.filterGen) or 0) + 1
 	state.filterGen = rev
 	const searchText = NAgui.normalizeCommandFilter(rawText)
+	const showSFWHelp = NAmanage.HiddenBySFW(searchText:match("^%s*(%S+)%s*$"))
 	const entries = state.entries
 	if type(entries) ~= "table" then
 		return
@@ -5879,6 +5881,10 @@ NAgui.filterCommandList = function(rawText)
 		end
 		const entry = entries[i]
 		if not entry then continue end
+		if showSFWHelp then
+			if entry.lowerName == "sfw" or entry.name == "sfw" then filtered[1] = entry; break end
+			continue
+		end
 		const meta = entry.meta
 		if category ~= "All" and (not meta or meta.category ~= category) then continue end
 		const lowerName = entry.lowerName or Lower(tostring(entry.name or ""))

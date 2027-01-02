@@ -3892,6 +3892,10 @@ cmd.register({
 	description = "executes hydroxide",
 	usage = "hydroxide (hydro)",
 	callback = function()
+		if type(hookmetamethod) ~= "function" and type(hookfunction) ~= "function" then
+			DoNotif("Hydroxide is unavailable on this executor.", 4)
+			return
+		end
 		Spawn(function()
 			Wait(0.85)
 			const user = "ltseverydayyou"

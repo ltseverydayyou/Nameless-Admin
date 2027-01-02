@@ -67,6 +67,7 @@ NAgui.normalizeCommandFilter=Lower
 local waits=0
 local function Wait() waits+=1 end
 """ + "\n".join(rows) + "\n" +
+        section(5, "NAmanage.HiddenBySFW =", "NAmanage.ShowSFWSetting =") +
         section(20, "NAmanage._commandWorkStates =", "NAmanage.buildCommandEntries=", rev) +
         section(22, "NAmanage.computeScore=", "NAmanage.performSearch =", rev) +
         section(24, "NAgui.filterCommandList =", "commandFilterTick = 0", rev) +
@@ -103,6 +104,21 @@ for _,q in {"","a","e","s","he","cam","sample","test","mixed","example","ui",":"
         if score then print(i,score,txt) end
     end
 end
+""" + ("" if rev else """
+do
+    NAStuff.SFWHiddenCommands={Commands={hidden_example={}},Aliases={hidden_alias={}}}
+    NAStuff.SFWMode=true
+    NAStuff.CommandCategory="Camera"
+    assert(NAmanage.HiddenBySFW("hidden_alias") and not NAmanage.HiddenBySFW("sfw"))
+    for _,q in {"hidden_example","HIDDEN_ALIAS"} do
+        NAgui.filterCommandList(q)
+        assert(#state.filteredEntries==1 and state.filteredEntries[1].name=="sfw")
+    end
+    NAStuff.SFWMode=false
+    NAgui.filterCommandList("hidden_example")
+    assert(#state.filteredEntries==0)
+end
+""") + """
 for _,size in {0,1,2,7,128,255,1016,4097} do
     local entries={}
     for i=1,size do entries[i]={sortKey=tostring(i*371%47),i=i} end
@@ -552,4 +568,69 @@ gethui=function() return NAlib.huiGrabber() end
 gethiddenui=nil;gethiddengui=nil;get_hidden_ui=nil;get_hidden_gui=nil
 assert(NAmanage.guiCHECKINGAHHHHH()==fakePlayerGui)
 print("PASS 1,000 denied callbacks, alias deduplication, cooldown, normal UI fallback, later recovery, recursion guard")
+"""))
+
+resume = section(11, 'do\n\tconst key = "NamelessAdmin.RejoinOnce.v1"', '\tlocal function rejoin(snapshot)')
+print(run("""
+local function boot(data, active)
+    local NAmanage,NAStuff,cmds={},{_gateReady=true},{Commands={}}
+    local LocalPlayer,game={UserId=7},{PlaceId=31,GameId=87}
+    local _na_env={NA_FPS_ACTIVE=active}
+    local NAlib={isConnected=function() return false end}
+    local tp={raw=data and "message" or ""}
+    function tp:GetTeleportSetting(k) return self.raw end
+    function tp:SetTeleportSetting(k,v) self.raw=v end
+    local http={}
+    function http:JSONDecode(raw) assert(raw=="message") return data end
+    function http:JSONEncode(v) data=v return "message" end
+    local Services={HttpService=http, TeleportService=tp}
+    local calls,fov=0,nil
+    local function DoNotif() end
+    function NAmanage.RegisterUnloadCleanup(_,cb) NAmanage.cleanup=cb end
+    function NAmanage.GetLoopFOV() return fov end
+    cmds.Commands.fpsbooster={function()
+        calls+=1
+        _na_env.NA_FPS_ACTIVE=not _na_env.NA_FPS_ACTIVE
+    end}
+    cmds.Commands.loopfov={function(v) calls+=1 fov=v end}
+    cmds.Commands.other={function() calls+=100 end}
+""" + resume + """
+        NAmanage.stage=stage
+    end
+    assert(tp.raw=="")
+    function NAmanage.check(n)
+        NAmanage.RestoreRejoin()
+        assert(calls==n, tostring(calls).." callbacks, expected "..n)
+        return NAmanage.RejoinSnapshot()
+    end
+    function NAmanage.staged() return tp.raw~="" end
+    return NAmanage,NAStuff
+end
+
+local function snapshot()
+    return {user=7,place=31,gameId=87,at=os.time(),values={fpsbooster=true,loopfov=76,other=true}}
+end
+local man,st=boot(snapshot(),false)
+st._gateReady=false
+man.check(0)
+st._gateReady=true
+local values=man.check(2)
+assert(values.fpsbooster and values.loopfov==76 and not values.other)
+man.check(2)
+assert(man.stage(values,"a") and man.staged())
+man.CancelRejoinResume("old")
+assert(man.staged())
+man.CancelRejoinResume("a")
+assert(not man.staged())
+assert(man.stage(values,"b"))
+man.cleanup()
+assert(not man.staged())
+assert(boot(snapshot(),true).check(1).fpsbooster)
+for _,change in {{place=0},{user=1},{gameId=5},{at=os.time()-181},{at=os.time()+60},
+    {values=false},{values={fpsbooster="true",loopfov=301,other=true}},{values={loopfov="76"}}} do
+    local data=snapshot()
+    for k,v in change do data[k]=v end
+    boot(data,false).check(0)
+end
+print("PASS single-use rejoin, active toggles, cancellation, scope, expiry and invalid arguments")
 """))

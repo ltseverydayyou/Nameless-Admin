@@ -1025,6 +1025,8 @@ NAmanage.Unload = function(opts)
 		"NAadminsLol",
 		"NA_FPS_ACTIVE",
 		"NA_FPS_UNHOOK",
+		"NA_FPS_REFRESH",
+		"NA_FPS_REFRESH_PENDING",
 		"NA_BPS_Enabled",
 		"NA_BPS_Val",
 		"NA_BlockHooked",
@@ -1228,6 +1230,11 @@ cmd.run = function(args, opts)
 	const rawArgs = {}
 	for i, v in args do
 		rawArgs[i] = v
+	end
+
+	if type(args[1]) == "string" and NAmanage.HiddenBySFW(Lower(args[1])) then
+		NAmanage.ShowSFWNotice()
+		return false, "Hidden by SFW Mode. Settings → General → Commands → SFW Mode", "sfw"
 	end
 
 	const function bumpRichPresenceAsync()
@@ -2045,7 +2052,13 @@ NAmanage.InstallMCPBridge = function()
 		const entry = route == "na" and NAmanage.MCPFindCommand(name)
 		if entry then result.name = entry.name end
 		local action = "ran"
-		if not called or not ok then
+		if route == "sfw" then
+			result.ok = false
+			result.status = "filtered"
+			result.code = "MCP_SFW_MODE"
+			result.error = err
+			action = "filtered command"
+		elseif not called or not ok then
 			result.ok = false
 			result.status = "failed"
 			result.code = "MCP_COMMAND_FAILED"

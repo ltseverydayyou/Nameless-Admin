@@ -1005,7 +1005,8 @@ originalIO.naTransLatooor=function()
 		info.target = requestTarget
 		Spawn(function()
 			local ok, translated, detected = pcall(translatePayload, info.message, requestTarget, "auto")
-			Services.RunService.RenderStepped:Wait()
+			if type(task.synchronize) == "function" then pcall(task.synchronize) end
+			Wait()
 			if info.revision ~= requestRevision or info.target ~= requestTarget then
 				return
 			end

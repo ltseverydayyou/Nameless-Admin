@@ -552,87 +552,91 @@ SpawnCall(function()
 		end
 		if NAStuff._gateDenied or NAStuff._unloading then return end
 
-		if NAmanage.loadAutoExec then
-			local ok, loaded = pcall(NAmanage.loadAutoExec)
-			if not ok or not loaded then
-				NAmanage.loaderWarn("AutoExec", ok and "could not load stored commands" or tostring(loaded))
+		const function runAutoExec()
+			if NAmanage.loadAutoExec then
+				local ok, loaded = pcall(NAmanage.loadAutoExec)
+				if not ok or not loaded then
+					NAmanage.loaderWarn("AutoExec", ok and "could not load stored commands" or tostring(loaded))
+					return
+				end
+			end
+
+			if NAStuff.AutoExecEnabled == false then
+				DebugNotif("AutoExec is disabled, skipping stored commands.")
 				return
 			end
-		end
 
-		if NAStuff.AutoExecEnabled == false then
-			DebugNotif("AutoExec is disabled, skipping stored commands.")
-			return
-		end
+			const data = NAEXECDATA or { commands = {}, args = {} }
+			const commands = data.commands
 
-		const data = NAEXECDATA or { commands = {}, args = {} }
-		const commands = data.commands
-
-		if type(commands) ~= "table" or #commands == 0 then
-			return
-		end
-
-		const perf = NAStuff and NAStuff.StartupPerformance
-		const autoExecStart = os.clock()
-		if type(perf) == "table" then
-			perf.autoExecStarted = autoExecStart
-			perf.autoExecCount = #commands
-			perf.autoExecTotalElapsed = 0
-			perf.autoExecMaxElapsed = 0
-			perf.autoExecCommands = {}
-		end
-		for i = 1, #commands do
-			if NAStuff._gateReady ~= true or NAStuff._gateDenied or NAStuff._unloading then return end
-			if i > 1 then Wait() end
-			const it = commands[i]
-			local c, a
-
-			if type(it) == "table" then
-				c = it.c or it.cmd or it.command or it[1]
-				a = it.a or it.args or it.arguments or it[2] or ""
-			elseif type(it) == "string" then
-				c = it
-				a = (data.args and data.args[it]) or ""
+			if type(commands) ~= "table" or #commands == 0 then
+				return
 			end
 
-			if type(c) == "string" and not NAStuff.AutoExecBlockedCommands[NAmanage.resolveCommandName(c) or c] then
-				const run = { c }
-				if type(a) == "string" and a ~= "" then
-					const extra = ParseArguments(a)
-					if type(extra) == "table" then
-						for j = 1, #extra do
-							run[#run + 1] = extra[j]
+			const perf = NAStuff and NAStuff.StartupPerformance
+			const autoExecStart = os.clock()
+			if type(perf) == "table" then
+				perf.autoExecStarted = autoExecStart
+				perf.autoExecCount = #commands
+				perf.autoExecTotalElapsed = 0
+				perf.autoExecMaxElapsed = 0
+				perf.autoExecCommands = {}
+			end
+			for i = 1, #commands do
+				if NAStuff._gateReady ~= true or NAStuff._gateDenied or NAStuff._unloading then return end
+				if i > 1 then Wait() end
+				const it = commands[i]
+				local c, a
+
+				if type(it) == "table" then
+					c = it.c or it.cmd or it.command or it[1]
+					a = it.a or it.args or it.arguments or it[2] or ""
+				elseif type(it) == "string" then
+					c = it
+					a = (data.args and data.args[it]) or ""
+				end
+
+				if type(c) == "string" and not NAStuff.AutoExecBlockedCommands[NAmanage.resolveCommandName(c) or c] then
+					const run = { c }
+					if type(a) == "string" and a ~= "" then
+						const extra = ParseArguments(a)
+						if type(extra) == "table" then
+							for j = 1, #extra do
+								run[#run + 1] = extra[j]
+							end
 						end
 					end
-				end
-				const commandStart = os.clock()
-				local ok, ran, err = pcall(cmd.run, run)
-				if not ok or ran == false then
-					NAmanage.loaderWarn("AutoExec", tostring(c)..": "..tostring(ok and err or ran))
-				end
-				if type(perf) == "table" then
-					const commandElapsed = os.clock() - commandStart
-					perf.autoExecTotalElapsed = (tonumber(perf.autoExecTotalElapsed) or 0) + commandElapsed
-					const commandTimings = type(perf.autoExecCommands) == "table" and perf.autoExecCommands or {}
-					perf.autoExecCommands = commandTimings
-					if #commandTimings < 20 then
-						commandTimings[#commandTimings + 1] = {
-							name = tostring(c);
-							elapsed = commandElapsed;
-							index = i;
-						}
+					const commandStart = os.clock()
+					local ok, ran, err = pcall(cmd.run, run)
+					if not ok or ran == false then
+						NAmanage.loaderWarn("AutoExec", tostring(c)..": "..tostring(ok and err or ran))
 					end
-					if commandElapsed > (tonumber(perf.autoExecMaxElapsed) or 0) then
-						perf.autoExecMaxElapsed = commandElapsed
-						perf.autoExecMaxCommand = tostring(c)
+					if type(perf) == "table" then
+						const commandElapsed = os.clock() - commandStart
+						perf.autoExecTotalElapsed = (tonumber(perf.autoExecTotalElapsed) or 0) + commandElapsed
+						const commandTimings = type(perf.autoExecCommands) == "table" and perf.autoExecCommands or {}
+						perf.autoExecCommands = commandTimings
+						if #commandTimings < 20 then
+							commandTimings[#commandTimings + 1] = {
+								name = tostring(c);
+								elapsed = commandElapsed;
+								index = i;
+							}
+						end
+						if commandElapsed > (tonumber(perf.autoExecMaxElapsed) or 0) then
+							perf.autoExecMaxElapsed = commandElapsed
+							perf.autoExecMaxCommand = tostring(c)
+						end
+						perf.autoExecLastIndex = i
 					end
-					perf.autoExecLastIndex = i
 				end
 			end
+			if type(perf) == "table" then
+				perf.autoExecElapsed = os.clock() - autoExecStart
+			end
 		end
-		if type(perf) == "table" then
-			perf.autoExecElapsed = os.clock() - autoExecStart
-		end
+		runAutoExec()
+		if NAmanage.RestoreRejoin then NAmanage.RestoreRejoin() end
 	end)
 	if NAmanage.IsLegacyCommandUI and NAmanage.IsLegacyCommandUI() then
 		NAUIMANAGER.cmdInput.ZIndex = 2

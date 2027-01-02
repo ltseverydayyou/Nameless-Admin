@@ -1747,7 +1747,7 @@ originalIO.runNACHAT=function()
 			end
 
 			if isConn then
-				local ct = #NAChat.users
+				local ct = type(NAChat.users) == "table" and #NAChat.users or 0
 				if NAChat.isHidden then
 					applyStatus(Format("NA Chat: %d online (hidden)%s", ct, muteSuffix), STATUS_COLORS.ok)
 				else
@@ -3667,7 +3667,7 @@ originalIO.runNACHAT=function()
 		NAChat.indexPeople=function()
 			local people={}
 			for _,p in NAChat.users or {} do
-				if type(p)=="table" and p.username and not p.hidden then people[Lower(p.username)]=p end
+				if type(p)=="table" and type(p.username)=="string" and not p.hidden then people[Lower(p.username)]=p end
 			end
 			NAChat.people=people
 			if NAChat.refreshServerRail then NAChat.refreshServerRail(false) end
@@ -6864,61 +6864,37 @@ originalIO.runNACHAT=function()
 				end)
 			end
 
-			NAChat.service.OnUserListUpdate.Event:Connect(function(list)
-				if NAChat.serverIsAdmin and NAChat.service and NAChat.service.OnUserListUpdateAdmin then
-					NAChat.usersFetchInFlight = false
-					return
-				end
-				NAChat.users = list or {}
-				for _, info in NAChat.users do NAmanage.StreamerTrackIdentity(info) end
-				NAChat.usersFetchInFlight = false
-				NAChat.lastUsersUpdateAt = os.clock()
+			local function receiveUsers(list, adminList)
+			NAChat.usersFetchInFlight = false
+			const useAdmin = NAChat.serverIsAdmin == true and NAChat.service ~= nil and NAChat.service.OnUserListUpdateAdmin ~= nil
+			if adminList ~= useAdmin or type(list) ~= "table" then return end
 
-				local newSig = makeUserSignature(NAChat.users)
-				local changed = (newSig ~= NAChat.lastUserSig)
-				NAChat.lastUserSig = newSig
-				if changed then NAChat.indexPeople() end
+			NAChat.users = list
+			NAChat.lastUsersUpdateAt = os.clock()
+			for _, info in list do NAmanage.StreamerTrackIdentity(info) end
+			const newSig = makeUserSignature(list)
+			const changed = newSig ~= NAChat.lastUserSig
+			NAChat.lastUserSig = newSig
+			if changed then NAChat.indexPeople() end
+			refreshStatus()
 
-				refreshStatus()
-
-				local newSet, reliable = buildServerSet(NAChat.users)
-				updateServerJoinState(newSet, reliable)
-
-
-				if changed and not isChatUiSuppressed() and NAChat.activeTab == "users" then
-					queueUsersListRefresh()
-				end
-			end)
-
-			if NAChat.service.OnUserListUpdateAdmin then
-				NAChat.service.OnUserListUpdateAdmin.Event:Connect(function(list)
-					if not NAChat.serverIsAdmin then
-						NAChat.usersFetchInFlight = false
-						return
-					end
-					NAChat.users = list or {}
-					for _, info in NAChat.users do NAmanage.StreamerTrackIdentity(info) end
-					NAChat.usersFetchInFlight = false
-					NAChat.lastUsersUpdateAt = os.clock()
-
-					local newSig = makeUserSignature(NAChat.users)
-					local changed = (newSig ~= NAChat.lastUserSig)
-					NAChat.lastUserSig = newSig
-					if changed then NAChat.indexPeople() end
-
-					refreshStatus()
-
-					local newSet, reliable = buildServerSet(NAChat.users)
-					updateServerJoinState(newSet, reliable)
-
-
-					if changed and not isChatUiSuppressed() and NAChat.activeTab == "users" then
-						queueUsersListRefresh()
-					end
-				end)
+			const newSet, reliable = buildServerSet(list)
+			updateServerJoinState(newSet, reliable)
+			if changed and not isChatUiSuppressed() and NAChat.activeTab == "users" then
+				queueUsersListRefresh()
 			end
+		end
 
-			NAChat.service.OnConnected.Event:Connect(function(name, _, hidden, _, isAdmin)
+		NAChat.service.OnUserListUpdate.Event:Connect(function(list)
+			receiveUsers(list, false)
+		end)
+		if NAChat.service.OnUserListUpdateAdmin then
+			NAChat.service.OnUserListUpdateAdmin.Event:Connect(function(list)
+				receiveUsers(list, true)
+			end)
+		end
+
+		NAChat.service.OnConnected.Event:Connect(function(name, _, hidden, _, isAdmin)
 				resetReconnectBackoff()
 				NAChat.utilityRequest("RequestBlockList")
 				NAChat.utilityRequest("RequestProfile",Players.LocalPlayer.Name)

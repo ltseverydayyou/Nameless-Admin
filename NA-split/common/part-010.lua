@@ -1519,6 +1519,17 @@ cmd.register({
 })
 
 cmd.register({
+	name = "sfw",
+	aliases = { "sfwmode" },
+	description = "Missing commands? Open Settings → General → Commands → SFW Mode",
+	usage = "sfw (sfwmode)",
+	requiresArguments = false,
+	callback = function()
+		NAmanage.ShowSFWSetting()
+	end,
+})
+
+cmd.register({
 	name = "commandkeybinds",
 	aliases = { "cmdkeybinds", "ckeybinds" },
 	description = "Open the command keybinds window",

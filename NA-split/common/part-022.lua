@@ -6228,6 +6228,18 @@ NAmanage.performSearch = function(term, ctx)
 		term = first
 	end
 
+	if NAmanage.HiddenBySFW(term) then
+		NAStuff.lastCmdAutofillCompletion = ""
+		NAStuff.lastCmdAutofillQuery = term
+		NAStuff.lastCmdAutofillPendingQuery = nil
+		predictionInput.Text = ""
+		for _, entry in searchIndex do
+			if entry.lowerName == "sfw" then revealEntry(entry, 1); break end
+		end
+		finishSuggestionLayout()
+		return
+	end
+
 	const len = #term
 	const aliasExactCache, savedExactCache = {}, {}
 	const aliasPrefixCache, savedPrefixCache = {}, {}
