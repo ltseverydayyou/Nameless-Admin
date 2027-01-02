@@ -1,6 +1,6 @@
 # Nameless Admin - source use and authorization
 
-Copyright (c) 2026 ltseverydayyou. All rights reserved for proprietary material.
+Copyright (c) 2027 ltseverydayyou. All rights reserved for proprietary material.
 
 ## License scope
 

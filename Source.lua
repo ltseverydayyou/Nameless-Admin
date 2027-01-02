@@ -1,5 +1,5 @@
 --[[
-Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Nameless Admin | Copyright (c) 2027 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
@@ -15,7 +15,7 @@ local __NA_SPLIT_CONFIG = {
 local __NARootResolver
 
 --!nonstrict
--- © 2026 Nameless Admin. All rights reserved. Do not copy, paste, redistribute, or claim as your own.
+-- © 2027 Nameless Admin. All rights reserved. Do not copy, paste, redistribute, or claim as your own.
 
 local __NARootHost = (getgenv and getgenv()) or _G or {}
 local __naPrev = type(__NARootHost) == "table" and rawget(__NARootHost, "_na_boot") or nil

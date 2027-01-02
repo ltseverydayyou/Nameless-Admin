@@ -2,7 +2,7 @@ from pathlib import Path
 import argparse
 
 HEADER = """--[[
-Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Nameless Admin | Copyright (c) 2027 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
@@ -24,8 +24,8 @@ def stamped(data):
         pos = end + 1
     if data[pos:].startswith(header):
         return data
-    marker = b"--[[" + newline + b"Nameless Admin | Copyright (c) 2026 @ltseverydayyou."
-    if data[pos:].startswith(marker):
+    marker = b"--[[" + newline + b"Nameless Admin | Copyright (c) "
+    if data[pos:].startswith(marker) and data[pos + len(marker):pos + len(marker) + 4].isdigit() and data[pos + len(marker) + 4:].startswith(b" @ltseverydayyou."):
         end = data.find(newline + b"]]" + newline, pos)
         if end >= 0:
             data = data[:pos] + data[end + len(newline + b"]]" + newline):]

@@ -1,5 +1,5 @@
 --[[
-Nameless Admin | Copyright (c) 2026 @ltseverydayyou.
+Nameless Admin | Copyright (c) 2027 @ltseverydayyou.
 Current distribution as a whole is proprietary; new original material is reserved.
 Do not redistribute proprietary additions without permission or another legal basis.
 Earlier MIT grants and third-party rights remain intact, including for AI-assisted use.
